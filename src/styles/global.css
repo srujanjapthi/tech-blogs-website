@@ -300,32 +300,65 @@ button:not(:disabled):active {
 
 /*
  * A section the reader just jumped to (from "On this page", a section link or
- * "Continue reading"): a soft highlight behind the heading that fades away.
+ * "Continue reading"): a slim accent bar appears at its left edge with a faint
+ * wash behind it, then both fade out.
  */
 [data-flash='true'] {
-  border-radius: 6px;
+  position: relative;
+  border-radius: 8px;
   animation: section-flash 1.8s var(--ease) both;
 }
 
+[data-flash='true']::before {
+  content: '';
+  position: absolute;
+  top: 0.15em;
+  bottom: 0.15em;
+  left: -14px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--signal);
+  animation: section-flash-bar 1.8s var(--ease) both;
+}
+
 @keyframes section-flash {
-  0%,
-  35% {
-    background: var(--selection);
-    box-shadow: 0 0 0 8px var(--selection);
+  0% {
+    background: color-mix(in srgb, var(--signal) 0%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--signal) 0%, transparent);
+  }
+  15%,
+  45% {
+    background: color-mix(in srgb, var(--signal) 9%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--signal) 9%, transparent);
   }
   100% {
-    background: transparent;
-    box-shadow: 0 0 0 8px transparent;
+    background: color-mix(in srgb, var(--signal) 0%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--signal) 0%, transparent);
+  }
+}
+
+@keyframes section-flash-bar {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+  15%,
+  55% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-flash='true'] {
+  [data-flash='true'],
+  [data-flash='true']::before {
     animation: none;
-    background: var(--selection);
-    box-shadow: 0 0 0 8px var(--selection);
   }
 }
+
 
 /*
  * Overlay-style scrollbars for inner scroll areas such as the lesson sidebar

@@ -6,6 +6,7 @@
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+  container: lab / inline-size;
 }
 
 .frameHeader {
@@ -56,6 +57,26 @@
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 240px;
+}
+
+/*
+ * A lab measures its own width: when it is narrower than this (the reading
+ * column, small screens), the drawing takes the full width and the controls
+ * sit underneath in a grid, so the drawing stays large and readable.
+ */
+@container lab (max-width: 880px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stageWrap {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .controls {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    align-items: start;
+    gap: 18px 24px;
+  }
 }
 
 .stageWrap {

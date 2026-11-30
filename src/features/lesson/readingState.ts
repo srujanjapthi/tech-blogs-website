@@ -98,13 +98,27 @@ const FLASH_MS = 1800;
 export function jumpToSection(id: string, reducedMotion: boolean): boolean {
   const target = document.getElementById(id);
   if (!target) return false;
-  target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  scrollPageTo(target, 'start', reducedMotion);
   window.history.replaceState(window.history.state, '', `#${id}`);
   // Move keyboard focus to the section for screen reader and keyboard users.
   target.setAttribute('tabindex', '-1');
   target.focus({ preventScroll: true });
   flash(target);
   return true;
+}
+
+/**
+ * Scrolls the page vertically so `target` is at the top (below the header) or in the middle.
+ * Unlike scrollIntoView, it never scrolls sideways or moves other scroll areas.
+ */
+export function scrollPageTo(target: Element, where: 'start' | 'center', reducedMotion: boolean): void {
+  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 60;
+  const r = target.getBoundingClientRect();
+  const top =
+    where === 'start'
+      ? window.scrollY + r.top - header - 24
+      : window.scrollY + r.top + r.height / 2 - (header + (window.innerHeight - header) / 2);
+  window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? 'auto' : 'smooth' });
 }
 
 const timers = new WeakMap<Element, number>();

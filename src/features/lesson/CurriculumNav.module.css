@@ -1,4 +1,6 @@
 .sidebar {
+  grid-column: 1;
+  grid-row: 1;
   position: sticky;
   top: var(--header-height);
   align-self: start;
@@ -25,6 +27,42 @@
   transition:
     opacity 140ms var(--ease),
     visibility 0s linear 140ms;
+}
+
+/*
+ * Peek: while collapsed, hovering the "show sidebar" button slides the outline
+ * out over the page, scrolled to the current lesson. It never moves the page.
+ */
+.sidebar[data-collapsed='true'][data-peek='true'] {
+  position: fixed;
+  top: var(--header-height);
+  left: 0;
+  z-index: 40;
+  width: min(var(--sidebar-width, 280px), calc(100vw - 32px));
+  height: calc(100vh - var(--header-height));
+  padding-left: 16px;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  opacity: 1;
+  visibility: visible;
+  animation: peek-in 180ms var(--ease);
+  transition: none;
+}
+
+@keyframes peek-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sidebar[data-peek='true'] .resizer {
+  display: none;
 }
 
 /* Sidebar header: course name and the collapse button, pinned while the list scrolls. */
@@ -185,6 +223,7 @@
 }
 
 .lesson {
+  position: relative;
   display: grid;
   grid-template-columns: 30px 1fr;
   align-items: baseline;
@@ -205,7 +244,42 @@
 .lesson[data-current='true'] {
   color: var(--text);
   font-weight: 600;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+/* The current lesson's marker: a thin amber bar on the left edge. */
+.lesson[data-current='true']::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--signal);
+}
+
+/* "Current lesson" takes you here: the marker glows softly, then settles. */
+.lesson[data-located='true'] {
+  animation: located 1.4s var(--ease);
+}
+
+.lesson[data-located='true']::before {
+  animation: located-bar 1.4s var(--ease);
+}
+
+@keyframes located {
+  0%,
+  30% {
+    background: color-mix(in srgb, var(--signal) 14%, transparent);
+  }
+}
+
+@keyframes located-bar {
+  0%,
+  30% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 30%, transparent);
+  }
 }
 
 .lessonNumber {
@@ -237,6 +311,7 @@
   }
 
   .sidebar {
+    grid-row: auto;
     position: static;
     height: auto;
     padding: 16px 0 0;
@@ -276,4 +351,127 @@
   .sidebar[data-open='true'] .nav {
     display: grid;
   }
+}
+
+/* "Find a lesson" filter, pinned under the sidebar header. */
+.find {
+  position: sticky;
+  top: 56px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+  padding: 0 10px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  /* Covers the small gap above it, so list items never show between the header and the filter. */
+  box-shadow: 0 -10px 0 var(--bg);
+  color: var(--text-subtle);
+  transition: border-color var(--dur) var(--ease);
+}
+
+.find:focus-within {
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+
+.findInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.findInput::placeholder {
+  color: var(--text-subtle);
+}
+
+.findInput::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.noMatch {
+  padding: 8px 10px;
+  font-size: 0.85rem;
+  color: var(--text-subtle);
+}
+
+/* The module that contains the lesson being read stays marked, even when it is closed. */
+.moduleButton[data-current='true'] .moduleNumber {
+  color: var(--signal);
+}
+
+.moduleButton[data-current='true'][aria-expanded='false'] {
+  background: var(--accent-soft);
+}
+
+/* "Current lesson": appears when the lesson being read is scrolled out of view or inside a closed module. */
+.jump {
+  position: absolute;
+  /* Centred with auto margins, not a transform: the global button press effect uses transform. */
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  animation: jump-in 180ms var(--ease);
+}
+
+.jump[data-direction='up'] {
+  top: 100px;
+}
+
+.jump[data-direction='down'] {
+  bottom: 18px;
+}
+
+.jump:hover {
+  background: var(--surface);
+}
+
+@keyframes jump-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .find,
+  .jump {
+    position: static;
+  }
+  .jump {
+    display: none;
+  }
+}
+
+.headActions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
 }

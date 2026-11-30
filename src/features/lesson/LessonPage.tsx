@@ -36,6 +36,23 @@ export function LessonPage() {
   const activeSection = useActiveSection(sectionIds);
   const sidebar = useSidebar();
   const [resizing, setResizing] = useState(false);
+  // While collapsed, hovering the "show sidebar" button slides the outline out over the page (a peek).
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef(0);
+  const schedulePeek = useCallback((open: boolean, delay: number) => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(open), delay);
+  }, []);
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
+  useEffect(() => {
+    if (!sidebar.collapsed) setPeek(false);
+  }, [sidebar.collapsed]);
+  useEffect(() => {
+    if (!peek) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPeek(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [peek]);
   const reducedMotion = usePrefersReducedMotion();
   const key = track && lesson ? lessonKey(track.id, lesson.slug) : null;
 
@@ -93,8 +110,10 @@ export function LessonPage() {
           data-print-hide
           className={styles.sidebarTab}
           onClick={() => sidebar.setCollapsed(false)}
-          aria-label="Show sidebar"
-          title="Show sidebar (Ctrl+\)"
+          onPointerEnter={(e) => e.pointerType === 'mouse' && schedulePeek(true, 120)}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && schedulePeek(false, 260)}
+          aria-label={`Show sidebar. You are on lesson ${location.index + 1}, ${lesson.title}, in ${location.module.title}.`}
+          title={`${location.module.title} · ${lesson.title}. Click to pin the sidebar (Ctrl+\\).`}
         >
           <PanelIcon />
           <span className={styles.sidebarTabLabel}>Lessons</span>
@@ -108,6 +127,9 @@ export function LessonPage() {
         onWidthChange={sidebar.setWidth}
         onCollapse={() => sidebar.setCollapsed(true)}
         onResizing={setResizing}
+        peek={sidebar.collapsed && peek}
+        onPeekHover={(inside) => schedulePeek(inside, inside ? 0 : 260)}
+        onPin={() => sidebar.setCollapsed(false)}
       />
 
       <article ref={articleRef} className={styles.article}>

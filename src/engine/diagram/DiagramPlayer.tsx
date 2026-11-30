@@ -130,6 +130,12 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
   useEffect(() => {
     if (overflow.left) setScrollHinted(true);
   }, [overflow.left]);
+  // Diagrams whose data panels have long lines keep the explanation above the data in every step,
+  // so the layout is the same from the first step to the last.
+  const widePanels = useMemo(
+    () => spec.steps.some((st) => (st.inspect ?? []).some((p) => p.content.split('\n').some((line) => line.length > SIDE_PANEL_CHARS))),
+    [spec.steps],
+  );
   // Packet colours used anywhere in this diagram, for the colour key.
   const tonesUsed = useMemo(() => {
     const used = new Set<string>();
@@ -473,7 +479,7 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
         <p className="visually-hidden" aria-live="polite">
           Step {index + 1} of {spec.steps.length}: {scene.step.title}
         </p>
-        <div className={styles.stepStack}>
+        <div className={styles.stepStack} data-panels={widePanels ? 'wide' : 'narrow'}>
           {spec.steps.map((step, i) => (
             <StepPane key={i} step={step} previous={spec.steps[i - 1]} number={i + 1} total={spec.steps.length} current={i === index} />
           ))}
@@ -542,6 +548,9 @@ function StepPane({
     </div>
   );
 }
+
+/** Data lines up to this long fit the side column next to the explanation. */
+const SIDE_PANEL_CHARS = 58;
 
 const STUDY_PLACEMENTS: { value: StudyPlacement; label: string }[] = [
   { value: 'side', label: 'Side' },

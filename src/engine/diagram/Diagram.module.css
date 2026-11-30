@@ -636,15 +636,17 @@
  * The shared area is then as tall as the taller of the two, not both stacked,
  * so short steps leave far less empty space and nothing moves between steps.
  */
-@container steps (min-width: 720px) {
-  .stepPane:has(.inspect) {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
-    column-gap: 22px;
+@container steps (min-width: 660px) {
+  .stepStack[data-panels='narrow'] .stepPane:has(.inspect) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+    column-gap: 20px;
     align-items: start;
   }
-  /* A touch smaller so a full 64-character data line fits the column without scrolling. */
-  .stepPane:has(.inspect) .inspectPanel pre {
-    font-size: 0.76rem;
+  /* A touch smaller so long data lines fit the column. */
+  .stepStack[data-panels='narrow'] .stepPane:has(.inspect) .inspectPanel pre {
+    /* Horizontal padding matches the 12px the changed-line highlight extends to. */
+    padding: 9px 12px;
+    font-size: 0.72rem;
   }
 }
 
@@ -1398,4 +1400,9 @@
 /* Study mode: the page's smooth-selection overlay cannot draw over a full-screen element, so use the normal highlight. */
 .player.player[data-fullscreen='true'] ::selection {
   background: var(--selection);
+}
+
+/* Diagrams with wide data (long command output, tables): each data panel gets the full width. */
+.stepStack[data-panels='wide'] .inspect {
+  grid-template-columns: minmax(0, 1fr);
 }

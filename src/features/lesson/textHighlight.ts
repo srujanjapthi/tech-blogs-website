@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { scrollPageTo } from './readingState';
 import { chooseAnchor, isValidAnchor, resolveAnchor } from './passageAnchor';
 
 /**
@@ -126,7 +127,7 @@ export function useHighlightFromUrl(rootRef: RefObject<HTMLElement | null>, read
       const range = found && toRange(flat, found.from, found.to);
       if (!range) return;
       const target = range.startContainer.parentElement;
-      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (target) scrollPageTo(target, 'center', window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       const selection = window.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);

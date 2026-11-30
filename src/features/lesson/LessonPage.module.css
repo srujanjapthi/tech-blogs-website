@@ -125,6 +125,20 @@
 /* Right-hand "On this page" column. */
 .rail {
   min-width: 0;
+  grid-column: 3;
+}
+
+/*
+ * The lesson always sits in the middle column, even while the collapsed
+ * sidebar is peeking (floating over the page), so nothing shifts underneath.
+ */
+.article {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.rail {
+  grid-row: 1;
 }
 
 /* Not enough room for three columns: drop the outline, keep the content wide. */
@@ -143,13 +157,14 @@
 .article {
   position: relative;
   width: 100%;
-  max-width: var(--wide-width);
+  /* One column for everything: text, diagrams, labs, tables and code share the same edges. */
+  max-width: var(--content-width);
   margin: 0 auto;
   padding: 40px 0 0;
   min-width: 0;
 }
 
-/* Prose stays in a comfortable reading column; diagrams and labs opt out via .wide. */
+/* Every block fills the reading column, so left and right edges line up down the whole lesson. */
 .header,
 .footer,
 .status,
@@ -390,6 +405,10 @@
 }
 
 @media (max-width: 960px) {
+  .article {
+    grid-column: 1;
+    grid-row: auto;
+  }
   .sidebarTab {
     display: none;
   }
