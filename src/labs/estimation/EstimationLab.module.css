@@ -1,0 +1,76 @@
+.bar {
+  fill: var(--accent);
+}
+
+.bar[data-kind='peak'] {
+  fill: var(--signal);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar {
+    transition: width 220ms var(--ease);
+  }
+}
+
+.tick {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.marker {
+  stroke: var(--text-subtle);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.formulas {
+  display: grid;
+  gap: 8px;
+}
+
+.formulasTitle {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.formulaList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.formulaRow {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  font-size: 0.84rem;
+}
+
+.formulaRow dt {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.formulaRow dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.assumption {
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+@media (max-width: 600px) {
+  .formulaRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

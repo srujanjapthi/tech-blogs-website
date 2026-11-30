@@ -1,0 +1,453 @@
+import { defineLesson } from '@/content/types';
+import type { DiagramNode } from '@/engine/diagram/types';
+
+const app: DiagramNode = {
+  id: 'app',
+  label: 'App server',
+  sublabel: 'blog backend',
+  kind: 'server',
+  x: 110,
+  y: 180,
+  w: 140,
+  info: 'The application. It needs to show a post page and occasionally change a user’s name.',
+};
+
+const sqlDb: DiagramNode = {
+  id: 'sql',
+  label: 'Relational DB',
+  sublabel: 'normalized',
+  kind: 'database',
+  x: 500,
+  y: 80,
+  w: 170,
+  info: 'Users, posts and comments in separate tables. Each fact is stored once, and rows point at each other by id.',
+};
+
+const docDb: DiagramNode = {
+  id: 'doc',
+  label: 'Document DB',
+  sublabel: 'denormalized',
+  kind: 'file',
+  x: 500,
+  y: 280,
+  w: 170,
+  info: 'One document per post, with the author’s name and all comments copied inside it.',
+};
+
+const STORE_X = 560;
+const shopApp: DiagramNode = {
+  id: 'shop',
+  label: 'Shop backend',
+  sublabel: 'checkout feature',
+  kind: 'server',
+  x: 130,
+  y: 200,
+  w: 160,
+  info: 'The application for an online shop. We are deciding where each kind of data should live.',
+};
+
+const shopStores: DiagramNode[] = [
+  {
+    id: 'pg',
+    label: 'Orders DB',
+    sublabel: 'PostgreSQL',
+    kind: 'database',
+    x: STORE_X,
+    y: 50,
+    w: 190,
+    hidden: true,
+    info: 'The **source of truth** for users, products, stock and orders. Chosen for transactions, constraints and flexible queries.',
+  },
+  {
+    id: 'redis',
+    label: 'Session store',
+    sublabel: 'Redis',
+    kind: 'cache',
+    x: STORE_X,
+    y: 150,
+    w: 190,
+    hidden: true,
+    info: 'Login sessions: tiny values read by key on every request, and allowed to expire.',
+  },
+  {
+    id: 'search',
+    label: 'Search index',
+    sublabel: 'e.g. Elasticsearch',
+    kind: 'search',
+    x: STORE_X,
+    y: 250,
+    w: 190,
+    hidden: true,
+    info: 'A copy of product data organized for full-text search and relevance ranking. Rebuilt from the orders DB if needed.',
+  },
+  {
+    id: 'blob',
+    label: 'Object storage',
+    sublabel: 'product images',
+    kind: 'storage',
+    x: STORE_X,
+    y: 350,
+    w: 190,
+    hidden: true,
+    info: 'Large files such as images. The database stores only each file’s key or URL.',
+  },
+];
+
+export default defineLesson({
+  blocks: [
+    {
+      kind: 'text',
+      text: 'Teams often pick a database the way people pick a phone: by what is popular this year. Then six months later they discover that the one query their product runs a million times a day is slow or awkward in it.\n\nA better approach starts from the other end. Before choosing anything, write down how your app will **read and write** its data. Those access patterns, plus a few questions about consistency and scale, usually point to a sensible choice.',
+    },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Access pattern', meaning: 'A specific way the app reads or writes data, with its rough frequency: "show a post with its comments, about 500 times a second".' },
+        { term: 'Normalization', meaning: 'Storing each fact exactly once and linking records by id. Changes are easy; reads may need joins.' },
+        { term: 'Denormalization', meaning: 'Deliberately copying data into the place where it is read, so a read needs fewer lookups. Reads get simpler; changes must update every copy.' },
+        { term: 'Read/write ratio', meaning: 'How many reads the data gets for every write. Most user-facing apps read far more than they write.' },
+        { term: 'Polyglot persistence', meaning: 'Using several kinds of data store in one system, each for the access pattern it handles best.' },
+      ],
+    },
+    { kind: 'heading', text: 'Start with access patterns' },
+    {
+      kind: 'text',
+      text: 'Take a simple blog with users, posts and comments. Before drawing a schema, list what the app does:',
+    },
+    {
+      kind: 'list',
+      items: [
+        '**Show a post page**: the post, its author’s name and all comments with each commenter’s name. By far the most common operation.',
+        '**Add a comment** to a post. Common, but much rarer than viewing.',
+        '**Show a user’s profile** with their recent posts.',
+        '**Rename a user.** Rare.',
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'Now compare two ways to store this data. The first is **normalized**, as in the previous lesson: each fact lives in one place.',
+    },
+    {
+      kind: 'code',
+      language: 'sql',
+      caption: 'Normalized: three tables. A user’s name exists in exactly one row.',
+      code: `CREATE TABLE users (
+  id   BIGINT PRIMARY KEY,
+  name TEXT NOT NULL
+);
+
+CREATE TABLE posts (
+  id        BIGINT PRIMARY KEY,
+  author_id BIGINT NOT NULL REFERENCES users (id),
+  title     TEXT NOT NULL,
+  body      TEXT NOT NULL
+);
+
+CREATE TABLE comments (
+  id         BIGINT PRIMARY KEY,
+  post_id    BIGINT NOT NULL REFERENCES posts (id),
+  author_id  BIGINT NOT NULL REFERENCES users (id),
+  body       TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL
+);`,
+    },
+    {
+      kind: 'text',
+      text: 'The second is **denormalized**: one document holds everything the post page needs, including copies of the author’s and commenters’ names.',
+    },
+    {
+      kind: 'code',
+      language: 'json',
+      caption: 'Denormalized: one document per post in a "posts" collection.',
+      code: `{
+  "_id": 7,
+  "title": "Choosing a database",
+  "author": { "id": 42, "name": "Asha" },
+  "comments": [
+    { "author": { "id": 9,  "name": "Ben" },  "body": "Great post" },
+    { "author": { "id": 42, "name": "Asha" }, "body": "Thanks, Ben" }
+  ]
+}`,
+    },
+    {
+      kind: 'text',
+      text: 'Neither is "right". Each makes some operations easy and others hard. Step through the most common read and the rare rename in both.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Normalized vs denormalized: one read, one change',
+        width: 800,
+        height: 360,
+        nodes: [app, sqlDb, docDb],
+        edges: [
+          { id: 'a-s', from: 'app', to: 'sql' },
+          { id: 'a-d', from: 'app', to: 'doc' },
+        ],
+        steps: [
+          {
+            title: 'Normalized read: join three tables',
+            caption: 'To show post 7, the app asks the relational database for the post, its author, its comments and each commenter. The names live in `users`, so the query joins `users` twice.',
+            focus: ['app', 'sql'],
+            activeEdges: ['a-s'],
+            packets: [{ path: ['app', 'sql'], label: 'SELECT … JOIN' }],
+            inspect: [
+              {
+                label: 'SQL query',
+                content: 'SELECT p.title, pa.name AS author,\n       c.body, ca.name AS commenter\nFROM posts p\nJOIN users pa ON pa.id = p.author_id\nLEFT JOIN comments c ON c.post_id = p.id\nLEFT JOIN users ca ON ca.id = c.author_id\nWHERE p.id = 7\nORDER BY c.created_at;',
+              },
+            ],
+          },
+          {
+            title: 'The database combines the rows',
+            caption: 'The database does the work of matching rows across tables and returns one row per comment. This is cheap with the right **indexes**, which are sorted lookup structures ([Database Indexes](lesson:database-indexes)). But it is real work on every page view.',
+            focus: ['app', 'sql'],
+            activeEdges: ['a-s'],
+            nodeState: { sql: { tone: 'ok', badge: '2 rows' } },
+            packets: [{ path: ['sql', 'app'], label: '2 rows', tone: 'response' }],
+            inspect: [
+              {
+                label: 'Result',
+                content: 'title               | author | body        | commenter\n--------------------+--------+-------------+----------\nChoosing a database | Asha   | Great post  | Ben\nChoosing a database | Asha   | Thanks, Ben | Asha',
+              },
+            ],
+          },
+          {
+            title: 'Denormalized read: fetch one document',
+            caption: 'The same page from the document database is a single lookup by the post’s id. No joins: everything the page shows is already inside the document.',
+            focus: ['app', 'doc'],
+            activeEdges: ['a-d'],
+            packets: [{ path: ['app', 'doc'], label: 'findOne _id: 7' }],
+            inspect: [{ label: 'MongoDB query', content: 'db.posts.findOne({ _id: 7 })' }],
+          },
+          {
+            title: 'One document comes back',
+            caption: 'The page can be rendered straight from this document. For a page viewed thousands of times a second, skipping the joins is a real saving.',
+            focus: ['app', 'doc'],
+            activeEdges: ['a-d'],
+            nodeState: { doc: { tone: 'ok', badge: '1 document' } },
+            packets: [{ path: ['doc', 'app'], label: '1 document', tone: 'response' }],
+            inspect: [
+              {
+                label: 'Document returned',
+                content: '{ "_id": 7, "title": "Choosing a database",\n  "author": { "id": 42, "name": "Asha" },\n  "comments": [ { ...Ben... }, { ...Asha... } ] }',
+              },
+            ],
+          },
+          {
+            title: 'Asha renames herself: normalized',
+            caption: 'Now the rare operation. In the normalized schema her name is stored once, so one row changes and every page shows the new name immediately.',
+            focus: ['app', 'sql'],
+            activeEdges: ['a-s'],
+            nodeState: { sql: { tone: 'ok', badge: '1 row changed' } },
+            packets: [{ path: ['app', 'sql'], label: 'UPDATE users' }],
+            inspect: [{ label: 'SQL', content: "UPDATE users\nSET name = 'Asha K.'\nWHERE id = 42;" }],
+          },
+          {
+            title: 'Asha renames herself: denormalized',
+            caption: 'In the document model her name is copied into every post she wrote and every comment she left, across many documents. All of them must be updated, and until that finishes some pages still show the old name.',
+            focus: ['app', 'doc'],
+            activeEdges: ['a-d'],
+            nodeState: { doc: { tone: 'warn', badge: 'many documents' } },
+            packets: [{ path: ['app', 'doc'], label: 'updateMany ×2' }],
+            inspect: [
+              {
+                label: 'MongoDB updates',
+                content: 'db.posts.updateMany(\n  { "author.id": 42 },\n  { $set: { "author.name": "Asha K." } }\n)\ndb.posts.updateMany(\n  { "comments.author.id": 42 },\n  { $set: { "comments.$[c].author.name": "Asha K." } },\n  { arrayFilters: [ { "c.author.id": 42 } ] }\n)',
+              },
+            ],
+          },
+          {
+            title: 'The trade-off',
+            caption: 'Denormalizing made the frequent read cheaper and the rare write harder. That is a good deal when reads dominate and a briefly stale name is acceptable. It is a bad deal for data that changes often or must always agree, like an account balance.',
+            focus: ['sql', 'doc'],
+            nodeState: { sql: { badge: 'easy writes' }, doc: { badge: 'easy reads' } },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'table',
+      caption: 'What each shape makes easy or hard for this blog.',
+      columns: ['Task', 'Normalized (tables)', 'Denormalized (one document per post)'],
+      rows: [
+        ['Show a post with author and comments', 'One query with joins', 'One document read'],
+        ['Rename a user', 'Update one row', 'Update every copy of the name'],
+        ['All comments by user 42, on any post', 'Simple: `WHERE author_id = 42` on `comments`', 'Comments are buried inside posts: needs an index on the nested field and extra work to pull them out'],
+        ['A post with 50,000 comments', 'Fine: fetch comments a page at a time', 'One huge document (MongoDB caps documents at 16 MB); usually you move comments to their own collection'],
+        ['A new question nobody planned for', 'Usually just a new query', 'May need a new document shape or extra copies'],
+      ],
+    },
+    {
+      kind: 'callout',
+      tone: 'tip',
+      text: 'Real designs often mix the two. A common middle ground keeps comments in their own collection or table, and copies only small, rarely changing fields (like a display name) where they are read. You can also normalize in the database and put a **cache** in front of the expensive read. A cache is a small, fast store in memory that keeps a copy of the finished post page, so most views skip the joins ([Caching Fundamentals](lesson:caching-fundamentals)).',
+    },
+    { kind: 'heading', text: 'The questions that decide' },
+    {
+      kind: 'text',
+      text: 'Once you know the access patterns, a handful of questions narrow the choice. None of them has a universal answer; they are there to make the trade-offs visible.',
+    },
+    {
+      kind: 'list',
+      items: [
+        '**Access patterns.** Are reads mostly by a single key, or do you filter, sort and join in many ways? Do you know all the queries up front?',
+        '**Read/write ratio.** Read-heavy data can often stay in one database, with reads spread across copies ([Database Replication](lesson:database-replication)) or served from a cache. Very write-heavy data, such as events or sensor readings, may need a store designed to absorb many writes.',
+        '**Consistency needs.** Must several changes happen together or not at all (money, stock)? Can users briefly see stale data, such as a like count a few seconds old? Strong guarantees point toward databases with [transactions](lesson:transactions-and-acid). A transaction is a group of changes applied all together or not at all.',
+        '**Query flexibility.** Will product managers ask new questions every week? SQL handles unplanned questions well; key-value and wide-column stores expect you to design for each query.',
+        '**Scale.** Estimate data size and peak requests per second ([Back-of-the-Envelope Estimation](lesson:back-of-the-envelope)). Will it fit on one machine for the next year or two? If not, how will you split it ([Sharding](lesson:sharding))?',
+        '**Operational maturity.** Does your team know how to back it up, monitor it, upgrade it and recover it at 3 a.m.? Is there a managed service? A slightly worse fit that you can operate well often beats a perfect fit you cannot.',
+      ],
+    },
+    {
+      kind: 'table',
+      caption: 'A starting point, not a rulebook. Most of these databases can do more than one row suggests.',
+      columns: ['If your main need is…', 'Often a good fit', 'Watch out for'],
+      rows: [
+        ['Related data, transactions, queries you have not thought of yet', 'Relational (PostgreSQL, MySQL)', 'Spreading writes over many machines takes deliberate work'],
+        ['Very fast lookups by key: sessions, counters, rate limits', 'Key-value (Redis, DynamoDB)', 'Little or no querying by anything but the key; Redis keeps data in memory, so RAM limits size'],
+        ['Self-contained records read as a whole, with varying fields', 'Document (MongoDB)', 'Duplicated data to keep in sync; queries across many documents get awkward'],
+        ['Huge write volumes, queries known in advance (by key and time)', 'Wide-column (Cassandra)', 'One table per query; no joins; changing queries later is costly'],
+        ['Following relationships many hops deep', 'Graph (Neo4j)', 'Less suited to bulk reports over all data'],
+        ['Full-text search with relevance ranking', 'A search engine beside your main database ([Search](lesson:search-and-inverted-indexes))', 'It is a copy: keep it in sync and treat the main database as the truth'],
+        ['Images, videos, backups', '[Object storage](lesson:object-storage)', 'Not a database: store the file’s key in your database'],
+      ],
+    },
+    { kind: 'heading', text: 'Walking through a decision' },
+    {
+      kind: 'text',
+      text: 'Here is the method applied to one feature: checkout and order history for an online shop. Each step looks at one access pattern and decides where it lives. The traffic numbers are made up for the example.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Choosing stores for a shop’s checkout feature',
+        width: 800,
+        height: 400,
+        nodes: [shopApp, ...shopStores],
+        edges: [
+          { id: 's-pg', from: 'shop', to: 'pg', hidden: true },
+          { id: 's-redis', from: 'shop', to: 'redis', hidden: true },
+          { id: 's-search', from: 'shop', to: 'search', hidden: true },
+          { id: 's-blob', from: 'shop', to: 'blob', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'List the access patterns',
+            caption: 'Before naming any database, write down what the feature reads and writes, and roughly how often. This list drives every decision that follows.',
+            focus: ['shop'],
+            inspect: [
+              {
+                label: 'Access patterns (example)',
+                content: 'view a product page         ~2,000 reads/s\nsearch products by text     ~300 reads/s\ncheck the login session     on every request\ncheckout (stock + order)    ~20 writes/s\nview my order history       ~50 reads/s\nshow product images         on every page',
+              },
+            ],
+          },
+          {
+            title: 'Checkout must be all or nothing',
+            caption: 'Reducing stock and creating the order must succeed or fail together, and stock must never go below zero. That calls for **transactions** and **constraints**. A constraint is a rule the database enforces, like "stock is never negative". Order history needs joins and filters. So a relational database becomes the **source of truth**: the copy every other store is built from.',
+            show: ['pg', 's-pg'],
+            focus: ['shop', 'pg'],
+            activeEdges: ['s-pg'],
+            packets: [{ path: ['shop', 'pg'], label: 'BEGIN … COMMIT' }],
+            inspect: [
+              {
+                label: 'Checkout transaction (sketch)',
+                content: 'BEGIN;\nUPDATE products SET stock = stock - 1\n  WHERE id = 5 AND stock > 0;\n-- 0 rows updated? Sold out: ROLLBACK\nINSERT INTO orders (id, user_id, total, created_at)\n  VALUES (9001, 42, 59.00, now());\nCOMMIT;',
+              },
+            ],
+          },
+          {
+            title: 'Reads far outnumber writes',
+            caption: 'Product pages get about 100 reads for every checkout write. One relational database handles 20 writes a second easily. If reads ever become a bottleneck, add read copies or a cache in front; no need for a different database yet.',
+            focus: ['pg'],
+            nodeState: { pg: { tone: 'ok', badge: 'read-heavy' } },
+          },
+          {
+            title: 'Sessions: tiny, by key, every request',
+            caption: 'Every request checks the session, always by its id, and sessions should expire on their own. A key-value store with built-in expiry fits. PostgreSQL could also do it; Redis keeps this constant traffic off the main database.',
+            show: ['redis', 's-redis'],
+            focus: ['shop', 'redis'],
+            activeEdges: ['s-redis'],
+            packets: [{ path: ['shop', 'redis'], label: 'GET session:9f2c' }],
+            inspect: [{ label: 'Redis commands', content: 'SET session:9f2c "user:42" EX 3600\nGET session:9f2c\n\n(EX 3600: the key expires after one hour)' }],
+          },
+          {
+            title: 'Search needs relevance, not equality',
+            caption: 'Shoppers type "red running shoes" and expect the best matches first. `LIKE \'%shoes%\'` cannot use a normal index, because the word can sit anywhere in the text. It also has no idea of relevance. A search engine holds a copy of the product data built for this, fed from the orders DB.',
+            show: ['search', 's-search'],
+            focus: ['shop', 'search'],
+            activeEdges: ['s-search'],
+            packets: [{ path: ['shop', 'search'], label: 'red running shoes' }],
+          },
+          {
+            title: 'Images are files, not rows',
+            caption: 'Product photos are large binary files. They go to object storage, and the database keeps only each image’s key. See [Object Storage](lesson:object-storage).',
+            show: ['blob', 's-blob'],
+            focus: ['shop', 'blob'],
+            activeEdges: ['s-blob'],
+            packets: [{ path: ['shop', 'blob'], label: 'GET shoe-5.jpg' }],
+          },
+          {
+            title: 'The result, and its cost',
+            caption: 'Four stores, each matched to an access pattern. The price is four systems to run, monitor and back up, and copies (like the search index) that can lag behind the source of truth. On day one, PostgreSQL alone could cover all but the images.',
+            focus: ['shop', 'pg', 'redis', 'search', 'blob'],
+            nodeState: { pg: { badge: 'source of truth' } },
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Polyglot persistence, with care' },
+    {
+      kind: 'text',
+      text: 'Using several stores, each for what it does best, is called **polyglot persistence**. It is common in larger systems and it is not free. Every extra store is another thing to secure, monitor, back up and upgrade. Data copied from one store to another can drift out of sync. So for each piece of data, decide which store is the **source of truth**. Treat the others as copies that can be rebuilt.\n\nA reasonable default for many new products is one general-purpose database, often a relational one, used well. Add a specialized store when a specific access pattern clearly outgrows it, and write down why.',
+    },
+    {
+      kind: 'callout',
+      tone: 'real-world',
+      title: 'Discord chose its message store from its access patterns',
+      text: 'Discord wrote in 2017 that it replaced MongoDB for messages, and that it started by listing its access patterns. Every query worked on one channel, and reads and writes were about equal ([How Discord Stores Billions of Messages](https://discord.com/blog/how-discord-stores-billions-of-messages)). It chose Cassandra and stored each channel’s messages together, grouped by time window.',
+    },
+    {
+      kind: 'think',
+      question: 'Your app’s activity feed is read about 1,000 times for every new item, and each item shows the author’s display name. Would you join to `users` on every read, or copy the name into each feed item?',
+      answer:
+        'Copying the name (denormalizing) is a reasonable choice here. Reads dominate overwhelmingly, display names rarely change, and seeing an old name in an old feed item for a while is harmless. You would then need a way to update copies when a name changes, or accept that old items keep the old name. The opposite choice, keeping it normalized and caching the joined result, is also valid. What matters is that you decided based on the read/write ratio and how much staleness users can tolerate.',
+    },
+    {
+      kind: 'callout',
+      tone: 'note',
+      title: 'Where this leads',
+      text: 'Whatever you choose, queries that filter on a column need a way to find rows without reading the whole table. That is the next lesson: [Database Indexes](lesson:database-indexes).',
+    },
+  ],
+  takeaways: [
+    'Start from **access patterns**: what the app reads and writes, and how often. Choose the database after, not before.',
+    '**Normalized** data stores each fact once: easy, safe writes and flexible queries, at the cost of joins on read.',
+    '**Denormalized** data copies facts to where they are read: cheap reads, at the cost of updating every copy on write.',
+    'Weigh read/write ratio, consistency needs, query flexibility, scale and how well your team can operate the system.',
+    '**Polyglot persistence** fits each pattern to a store, but every extra store adds operational work and copies that can drift. Pick one source of truth.',
+  ],
+  explainIt:
+    'I start by listing the access patterns: which reads and writes the feature does and how often. Then I decide how to model the data. Normalized means each fact lives once and reads use joins. Denormalized means I copy data to where it is read, so reads are cheap but writes must update every copy. The read/write ratio, how fresh the data must be, whether I need transactions, how flexible the queries must be, the expected scale and what the team can operate all feed into the choice. Often that means a relational database as the source of truth, with specialized stores like Redis or a search engine added only when a specific pattern needs them.',
+  references: [
+    {
+      title: 'How Discord Stores Billions of Messages',
+      url: 'https://discord.com/blog/how-discord-stores-billions-of-messages',
+      source: 'Discord blog',
+      note: 'A 2017 walk-through of choosing a database from access patterns and requirements, then designing the table around them.',
+    },
+    {
+      title: 'How Discord Stores Trillions of Messages',
+      url: 'https://discord.com/blog/how-discord-stores-trillions-of-messages',
+      source: 'Discord blog',
+      note: 'The 2023 sequel: what went wrong at a larger scale and how the team migrated. Intermediate.',
+    },
+    {
+      title: 'Data Modeling in MongoDB',
+      url: 'https://www.mongodb.com/docs/manual/data-modeling/',
+      source: 'MongoDB documentation',
+      note: 'Embedding versus referencing, which is the document-database version of denormalized versus normalized.',
+    },
+  ],
+});

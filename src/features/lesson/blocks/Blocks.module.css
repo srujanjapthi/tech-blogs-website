@@ -1,0 +1,313 @@
+.text {
+  display: grid;
+  gap: 1em;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.text code,
+.list code,
+.table code,
+.callout code,
+.terms code,
+.think code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-size: 0.86em;
+}
+
+.heading {
+  margin-top: 1.4em;
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+/* Diagrams and labs use the full article width; prose stays in the narrower reading column. */
+.wide {
+  max-width: none !important;
+  margin-block: 0.75em;
+}
+
+.callout {
+  display: grid;
+  gap: 0.6em;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.98rem;
+}
+
+.calloutLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.callout[data-tone='analogy'] {
+  border-left-color: var(--signal);
+}
+
+.callout[data-tone='analogy'] .calloutLabel {
+  color: var(--signal);
+}
+
+.callout[data-tone='tip'] {
+  border-left-color: var(--ok);
+}
+
+.callout[data-tone='tip'] .calloutLabel {
+  color: var(--ok);
+}
+
+.callout[data-tone='warning'] {
+  border-left-color: var(--danger);
+}
+
+.callout[data-tone='warning'] .calloutLabel {
+  color: var(--danger);
+}
+
+.callout[data-tone='note'] {
+  border-left-color: var(--border-strong);
+}
+
+.callout[data-tone='real-world'] {
+  border-left-color: var(--accent);
+}
+
+.callout[data-tone='real-world'] .calloutLabel {
+  color: var(--accent);
+}
+
+.list {
+  display: grid;
+  gap: 0.5em;
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.list li::marker {
+  color: var(--text-subtle);
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.table caption {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 0.8rem;
+  color: var(--text-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.table th,
+.table td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.table thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+  background: var(--surface-2);
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table td {
+  color: var(--text-muted);
+}
+
+.code {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.code figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.codeLang {
+  font-family: var(--font-mono);
+  color: var(--text-subtle);
+}
+
+.code pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.terms {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.terms > div {
+  display: grid;
+  grid-template-columns: minmax(130px, 200px) 1fr;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.terms > div:last-child {
+  border-bottom: 0;
+}
+
+.terms dt {
+  font-weight: 600;
+}
+
+.terms dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+@media (max-width: 560px) {
+  .terms > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+.think {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 18px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.thinkLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.thinkQuestion {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.thinkButton {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.thinkButton:hover {
+  background: var(--surface-2);
+}
+
+.thinkReveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  opacity: 0;
+  transition:
+    grid-template-rows 260ms var(--ease),
+    opacity 200ms var(--ease);
+}
+
+.thinkReveal[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.thinkAnswer {
+  display: grid;
+  gap: 0.8em;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+}
+
+.labPlaceholder {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  padding: 24px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-subtle);
+  font-size: 0.9rem;
+}
+
+/* Keep anchored headings clear of the sticky header when jumped to. */
+.heading {
+  scroll-margin-top: calc(var(--header-height) + 24px);
+}
+
+.codeActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Decorative labels never join a text selection, so highlights stay clean. */
+.calloutLabel,
+.thinkLabel,
+.codeLang,
+.code figcaption,
+.table thead,
+.table caption {
+  -webkit-user-select: none;
+  user-select: none;
+}

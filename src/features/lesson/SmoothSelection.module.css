@@ -1,0 +1,37 @@
+/* Overlay that paints the selection; sits above text but never blocks the mouse. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.box {
+  position: absolute;
+  border-radius: 4px;
+  /*
+   * Plain alpha blending. Blend modes (multiply, screen) are skipped on purpose:
+   * Chrome can leave content on its own compositing layer, such as inline code
+   * chips, unblended, which made selected chips look unselected.
+   */
+  background: var(--selection);
+  will-change: left, width;
+  /*
+   * Only the horizontal edges ease, so the highlight grows smoothly along a
+   * line. Vertical position and height are instant, which keeps lines steady.
+   */
+  transition:
+    left 70ms var(--ease),
+    width 70ms var(--ease);
+  animation: box-in 110ms var(--ease);
+}
+
+@keyframes box-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

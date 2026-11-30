@@ -1,0 +1,431 @@
+.layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 210px;
+  gap: 40px;
+  max-width: 1640px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Right-hand "On this page" column. */
+.rail {
+  min-width: 0;
+}
+
+/* Not enough room for three columns: drop the outline, keep the content wide. */
+@media (max-width: 1240px) {
+  .layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+  .rail {
+    display: none;
+  }
+}
+
+.article {
+  position: relative;
+  width: 100%;
+  max-width: var(--wide-width);
+  margin: 0 auto;
+  padding: 40px 0 0;
+  min-width: 0;
+}
+
+/* Prose stays in a comfortable reading column; diagrams and labs opt out via .wide. */
+.header,
+.footer,
+.status,
+.body > * {
+  max-width: var(--content-width);
+  margin-inline: auto;
+  width: 100%;
+}
+
+.header {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 36px;
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-subtle);
+}
+
+.breadcrumb a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: var(--accent);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.summary {
+  font-size: 1.15rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+  font-size: 0.85rem;
+  color: var(--text-subtle);
+}
+
+.body {
+  display: grid;
+  gap: 1.5em;
+  /* backwards, not both: once finished, no transform is left behind to keep the body on its own layer. */
+  animation: enter 260ms var(--ease) backwards;
+}
+
+.skeleton {
+  display: grid;
+  gap: 14px;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  width: 100%;
+  opacity: 0;
+  animation: enter 300ms var(--ease) 220ms forwards;
+}
+
+.skeleton span {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.skeleton .skeletonBlock {
+  height: 280px;
+  border-radius: var(--radius-lg);
+  margin-block: 10px;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.status {
+  padding: 40px 24px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.sectionLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.explain {
+  display: grid;
+  gap: 8px;
+  margin-top: 1.5em;
+}
+
+.explainHint {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.explain blockquote {
+  display: grid;
+  gap: 0.8em;
+  margin: 4px 0 0;
+  padding: 16px 20px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  line-height: 1.65;
+}
+
+.takeaways {
+  display: grid;
+  gap: 10px;
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.takeaways ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.takeaways li::marker {
+  color: var(--signal);
+}
+
+.footer {
+  display: grid;
+  gap: 24px;
+  margin-top: 48px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+
+.completeButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.completeButton:hover {
+  background: var(--surface-2);
+}
+
+.completeButton[data-complete='true'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+}
+
+.completeButton[data-complete='true'] .check {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--surface);
+}
+
+.pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pagerLink {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 500;
+  transition: border-color var(--dur) var(--ease);
+}
+
+.pagerLink:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.pagerNext {
+  text-align: right;
+}
+
+.pagerLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0 16px;
+  }
+  .article {
+    padding-top: 24px;
+  }
+}
+
+@media (max-width: 560px) {
+  .pager {
+    grid-template-columns: 1fr;
+  }
+  .pagerNext {
+    text-align: left;
+  }
+}
+
+.sectionLabel {
+  scroll-margin-top: calc(var(--header-height) + 24px);
+}
+
+.references {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.referencesHint {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.references ul {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.references li {
+  display: grid;
+  gap: 2px;
+  padding-left: 14px;
+  border-left: 2px solid var(--border);
+}
+
+.referenceLink {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.referenceLink svg {
+  flex-shrink: 0;
+  color: var(--text-subtle);
+  transform: translateY(1px);
+}
+
+.referenceMeta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* The tick draws itself when a lesson is marked complete. */
+.tick {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: tick-draw 320ms var(--ease) both;
+}
+
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.completeButton {
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+
+.check {
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+/* Local copy: CSS Modules scopes animation names per file, so the global keyframe can't be referenced here. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* "Copy lesson" sits at the end of the meta row. */
+.copyLesson {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.copyLesson:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.copyLesson[data-copied='true'] {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+}
+
+/* Decorative labels never join a text selection, so highlights stay clean. */
+.breadcrumb,
+.meta,
+.sectionLabel,
+.referencesHint,
+.explainHint {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* While the smooth selection overlay is active, hide the browser's own hard-edged highlight. */
+.article[data-smooth-selection] ::selection {
+  background: transparent;
+}
+
+/* Inline code chips inside the selection drop their own background, so the highlight reads as one even colour. */
+.article[data-smooth-selection] code[data-selected] {
+  background: transparent;
+}

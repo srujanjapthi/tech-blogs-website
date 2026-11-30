@@ -1,0 +1,143 @@
+/*
+ * Design tokens. Every colour, radius and spacing value used by the app
+ * comes from here, so the whole look can be re-themed in one place.
+ * Palette: warm paper + ink navy, with a single amber "signal" colour
+ * reserved for things that move (packets, active steps).
+ */
+:root {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #efece5;
+  --surface-3: #e6e2d8;
+  --border: #e0dbd0;
+  --border-strong: #c9c2b4;
+
+  --text: #1b1a17;
+  --text-muted: #57534b;
+  --text-subtle: #868075;
+
+  /* Primary actions and links: warm ink, not a brand hue. */
+  --accent: #26241f;
+  --accent-hover: #0f0e0c;
+  --accent-contrast: #faf8f3;
+  --accent-soft: #ebe7de;
+
+  --signal: #d17a22;
+  --signal-soft: #f8ead9;
+
+  --ok: #2d7a57;
+  --ok-soft: #e1f0e8;
+  --warn: #a8701a;
+  --warn-soft: #f6ecd6;
+  --danger: #b4432d;
+  --danger-soft: #f6e2dc;
+
+  --grid-dot: #d9d3c6;
+  --selection: rgb(209 122 34 / 0.24);
+  --scrollbar-thumb: #d3ccbf;
+  --scrollbar-thumb-hover: #b3ab9c;
+
+  /* Categorical colours (muted, distinguishable) for labs and charts with several series. */
+  --cat-1: #b4572e;
+  --cat-2: #3f7d5a;
+  --cat-3: #b8862a;
+  --cat-4: #8a4f6d;
+  --cat-5: #3d6e78;
+  --cat-6: #6b6457;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  --shadow-sm: 0 1px 2px rgb(27 26 23 / 0.06);
+  --shadow: 0 1px 2px rgb(27 26 23 / 0.05), 0 6px 20px -8px rgb(27 26 23 / 0.12);
+
+  --content-width: 740px;
+  --wide-width: 980px;
+  --header-height: 60px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 180ms;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #131416;
+    --surface: #1a1c1f;
+    --surface-2: #212428;
+    --surface-3: #2a2e33;
+    --border: #2c3036;
+    --border-strong: #3c424a;
+    --text: #ebe8e1;
+    --text-muted: #aaa59b;
+    --text-subtle: #7d786f;
+    --accent: #ebe8e1;
+    --accent-hover: #ffffff;
+    --accent-contrast: #161615;
+    --accent-soft: #2a2a27;
+    --signal: #e9a24e;
+    --signal-soft: #3a2b1a;
+    --ok: #6bbf95;
+    --ok-soft: #1c2f26;
+    --warn: #d9a64a;
+    --warn-soft: #33291a;
+    --danger: #e3826d;
+    --danger-soft: #3a221d;
+    --grid-dot: #2b2f35;
+    --selection: rgb(233 162 78 / 0.3);
+    --scrollbar-thumb: #33383f;
+    --scrollbar-thumb-hover: #4a515a;
+    --cat-1: #e08a62;
+    --cat-2: #74b892;
+    --cat-3: #e0b45a;
+    --cat-4: #c48aa8;
+    --cat-5: #7fb0ba;
+    --cat-6: #a8a091;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -10px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #131416;
+  --surface: #1a1c1f;
+  --surface-2: #212428;
+  --surface-3: #2a2e33;
+  --border: #2c3036;
+  --border-strong: #3c424a;
+  --text: #ebe8e1;
+  --text-muted: #aaa59b;
+  --text-subtle: #7d786f;
+  --accent: #ebe8e1;
+  --accent-hover: #ffffff;
+  --accent-contrast: #161615;
+  --accent-soft: #2a2a27;
+  --signal: #e9a24e;
+  --signal-soft: #3a2b1a;
+  --ok: #6bbf95;
+  --ok-soft: #1c2f26;
+  --warn: #d9a64a;
+  --warn-soft: #33291a;
+  --danger: #e3826d;
+  --danger-soft: #3a221d;
+  --grid-dot: #2b2f35;
+  --selection: rgb(233 162 78 / 0.3);
+  --scrollbar-thumb: #33383f;
+  --scrollbar-thumb-hover: #4a515a;
+  --cat-1: #e08a62;
+  --cat-2: #74b892;
+  --cat-3: #e0b45a;
+  --cat-4: #c48aa8;
+  --cat-5: #7fb0ba;
+  --cat-6: #a8a091;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -10px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}

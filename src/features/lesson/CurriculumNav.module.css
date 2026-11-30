@@ -1,0 +1,159 @@
+.sidebar {
+  position: sticky;
+  top: var(--header-height);
+  align-self: start;
+  height: calc(100vh - var(--header-height));
+  overflow-y: auto;
+  padding: 24px 12px 40px 0;
+  border-right: 1px solid var(--border);
+  scrollbar-gutter: stable;
+}
+
+.mobileToggle {
+  display: none;
+}
+
+.nav {
+  display: grid;
+  gap: 2px;
+}
+
+.module {
+  display: grid;
+}
+
+.moduleButton {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moduleButton:hover {
+  background: var(--surface-2);
+}
+
+.moduleNumber {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.moduleTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.moduleCount {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-subtle);
+}
+
+.lessonsWrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--ease);
+}
+
+.lessonsWrap[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.lessonsWrap > .lessons {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lessons {
+  display: grid;
+  gap: 1px;
+  margin: 2px 0 8px;
+  padding: 0 0 0 22px;
+  list-style: none;
+}
+
+.lesson {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.lesson:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.lesson[data-current='true'] {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--accent-soft);
+}
+
+.lessonNumber {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Completed lessons: the number turns green with a check mark. */
+.lesson[data-complete='true'] .lessonNumber {
+  color: var(--ok);
+}
+
+.lesson[data-complete='true'] .lessonNumber::after {
+  content: ' ✓';
+}
+
+.lesson[data-current='true'] .lessonNumber {
+  color: var(--signal);
+}
+
+@media (max-width: 960px) {
+  .sidebar {
+    position: static;
+    height: auto;
+    padding: 16px 0 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mobileToggle {
+    display: block;
+    width: 100%;
+    height: 40px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .nav {
+    display: none;
+    padding-bottom: 16px;
+  }
+
+  .sidebar[data-open='true'] .nav {
+    display: grid;
+  }
+}

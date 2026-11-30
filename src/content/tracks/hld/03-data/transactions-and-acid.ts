@@ -1,0 +1,543 @@
+import { defineLesson } from '@/content/types';
+import type { DiagramNode } from '@/engine/diagram/types';
+
+const app: DiagramNode = {
+  id: 'app',
+  label: 'App server',
+  sublabel: 'transfer code',
+  kind: 'server',
+  x: 110,
+  y: 150,
+  w: 140,
+  info: 'Your application. It runs the transfer by sending SQL statements to the database over one connection.',
+};
+
+const db: DiagramNode = {
+  id: 'db',
+  label: 'Database',
+  sublabel: 'PostgreSQL',
+  kind: 'database',
+  x: 400,
+  y: 150,
+  w: 140,
+  info: 'The database server. It tracks each open transaction and decides which changes other sessions can see.',
+};
+
+const accounts: DiagramNode = {
+  id: 'accounts',
+  label: 'accounts',
+  sublabel: 'table',
+  kind: 'file',
+  x: 670,
+  y: 150,
+  info: 'The table being changed: Asha (id 1) and Ben (id 2) and their balances.',
+};
+
+const walApp: DiagramNode = { ...app, y: 170 };
+const walDb: DiagramNode = {
+  id: 'db',
+  label: 'Database',
+  sublabel: 'pages in memory',
+  kind: 'database',
+  x: 380,
+  y: 170,
+  w: 150,
+  info: 'The database works on copies of table pages kept in memory. Changing them is fast, but memory is wiped if the machine crashes or loses power.',
+};
+const wal: DiagramNode = {
+  id: 'wal',
+  label: 'Write-ahead log',
+  sublabel: 'append-only, disk',
+  kind: 'file',
+  x: 650,
+  y: 80,
+  w: 170,
+  info: 'An append-only file on disk. Every change is recorded here, and flushed to disk, before the commit is confirmed.',
+};
+const dataFiles: DiagramNode = {
+  id: 'data',
+  label: 'Data files',
+  sublabel: 'tables on disk',
+  kind: 'storage',
+  x: 650,
+  y: 260,
+  w: 170,
+  info: 'The table and index files on disk. They are updated later, in the background, from the pages in memory.',
+};
+
+const reqA: DiagramNode = {
+  id: 'ta',
+  label: 'Request A',
+  sublabel: 'withdraw $10',
+  kind: 'server',
+  x: 120,
+  y: 80,
+  w: 150,
+  info: 'One request handling a $10 withdrawal from account 1, running in its own transaction.',
+};
+const reqB: DiagramNode = {
+  id: 'tb',
+  label: 'Request B',
+  sublabel: 'withdraw $10',
+  kind: 'server',
+  x: 120,
+  y: 260,
+  w: 150,
+  info: 'Another request, at the same moment, also withdrawing $10 from account 1 in its own transaction.',
+};
+const acct: DiagramNode = {
+  id: 'db',
+  label: 'Database',
+  sublabel: 'account 1',
+  kind: 'database',
+  x: 560,
+  y: 170,
+  w: 150,
+  info: 'Holds account 1, which starts with a balance of $100. Both withdrawals should leave $80.',
+};
+const raceEdges = [
+  { id: 'a-db', from: 'ta', to: 'db' },
+  { id: 'b-db', from: 'tb', to: 'db' },
+];
+
+export default defineLesson({
+  blocks: [
+    {
+      kind: 'text',
+      text: 'Asha sends Ben $100. In the database that is two changes: subtract 100 from Asha’s balance, add 100 to Ben’s. What if the server crashes after the first change and before the second? $100 has vanished. And what if two transfers from Asha’s account run at the same moment, both reading the same starting balance?\n\nA **transaction** groups several changes into one unit that the database treats as all-or-nothing and protects from interference. The guarantees it gives are summed up as **ACID**.',
+    },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Transaction', meaning: 'A group of reads and writes that the database treats as one unit, started with `BEGIN` and ended with `COMMIT` or `ROLLBACK`.' },
+        { term: 'Commit', meaning: 'Make all of the transaction’s changes permanent and visible to others, all at once.' },
+        { term: 'Rollback', meaning: 'Undo all of the transaction’s changes, as if it never ran.' },
+        { term: 'ACID', meaning: 'Atomicity, Consistency, Isolation, Durability: the four guarantees of a database transaction.' },
+        { term: 'Isolation level', meaning: 'A setting that trades protection from concurrent transactions against speed.' },
+        { term: 'Write-ahead log (WAL)', meaning: 'An append-only file where the database records every change before applying it, so committed work survives a crash.' },
+      ],
+    },
+    {
+      kind: 'code',
+      language: 'sql',
+      caption: 'A transfer as one transaction. Either both updates happen, or neither does.',
+      code: `BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;  -- Asha
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;  -- Ben
+COMMIT;`,
+    },
+    { kind: 'heading', text: 'Atomicity: all or nothing' },
+    {
+      kind: 'text',
+      text: '**Atomicity** means a transaction’s changes are applied completely or not at all. If anything goes wrong before `COMMIT` (an error, a crash, a lost connection, or an explicit `ROLLBACK`), the database undoes every change the transaction made. Step through a transfer that fails halfway.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A transfer that fails halfway',
+        width: 800,
+        height: 300,
+        nodes: [app, db, accounts],
+        edges: [
+          { id: 'a-d', from: 'app', to: 'db' },
+          { id: 'd-t', from: 'db', to: 'accounts' },
+        ],
+        steps: [
+          {
+            title: 'Start a transaction',
+            caption: 'The app opens a transaction with `BEGIN`. From now on, its changes are provisional until it commits.',
+            focus: ['app', 'db'],
+            activeEdges: ['a-d'],
+            nodeState: { db: { badge: 'tx 77 open' } },
+            packets: [{ path: ['app', 'db'], label: 'BEGIN' }],
+            inspect: [{ label: 'accounts (committed)', content: 'id | owner | balance\n---+-------+--------\n 1 | Asha  |   500\n 2 | Ben   |   200' }],
+          },
+          {
+            title: 'Debit Asha',
+            caption: 'The first update subtracts 100 from Asha. Inside transaction 77 her balance is now 400, but the change is not committed: other connections normally still see 500 (the Isolation section below explains why).',
+            focus: ['app', 'db', 'accounts'],
+            activeEdges: ['a-d', 'd-t'],
+            nodeState: { db: { badge: 'tx 77 open' }, accounts: { tone: 'busy', badge: 'uncommitted' } },
+            packets: [{ path: ['app', 'db', 'accounts'], label: 'UPDATE id = 1' }],
+            inspect: [
+              { label: 'SQL', content: 'UPDATE accounts SET balance = balance - 100\nWHERE id = 1;' },
+              { label: 'As seen inside tx 77', content: 'id | owner | balance\n---+-------+--------\n 1 | Asha  |   400   (not committed)\n 2 | Ben   |   200' },
+            ],
+          },
+          {
+            title: 'The app server crashes',
+            caption: 'Before it can send the second update, the app server process dies (a bug, running out of memory, a bad deploy). Its connection to the database drops. Ben has not been credited.',
+            focus: ['app', 'db'],
+            nodeState: { app: { tone: 'error', badge: 'crashed' }, db: { badge: 'tx 77 open' }, accounts: { tone: 'busy', badge: 'uncommitted' } },
+          },
+          {
+            title: 'The database rolls back',
+            caption: 'The database sees that the connection is gone while transaction 77 was still open. It never received `COMMIT`, so it **rolls back**: the debit is undone.',
+            focus: ['db', 'accounts'],
+            activeEdges: ['d-t'],
+            nodeState: { app: { tone: 'error', badge: 'crashed' }, db: { tone: 'warn', badge: 'ROLLBACK' } },
+            packets: [{ path: ['db', 'accounts'], label: 'undo tx 77', tone: 'error' }],
+          },
+          {
+            title: 'As if nothing happened',
+            caption: 'Asha has 500 and Ben has 200, exactly as before. No money vanished. The transfer failed cleanly, which is far easier to deal with than a half-finished one.',
+            focus: ['accounts'],
+            nodeState: { accounts: { tone: 'ok', badge: 'unchanged' } },
+            inspect: [{ label: 'accounts (committed)', content: 'id | owner | balance\n---+-------+--------\n 1 | Asha  |   500\n 2 | Ben   |   200' }],
+          },
+          {
+            title: 'The retry commits',
+            caption: 'After restarting, the app runs the whole transfer again. This time both updates succeed and it sends `COMMIT`. Both changes become visible to everyone at the same instant.',
+            focus: ['app', 'db', 'accounts'],
+            activeEdges: ['a-d', 'd-t'],
+            nodeState: { app: { tone: 'ok', badge: 'retried' }, db: { tone: 'ok', badge: 'COMMIT' }, accounts: { tone: 'ok', badge: 'both changed' } },
+            packets: [{ path: ['app', 'db'], label: 'COMMIT', tone: 'request' }],
+            inspect: [{ label: 'accounts (committed)', content: 'id | owner | balance\n---+-------+--------\n 1 | Asha  |   400\n 2 | Ben   |   300' }],
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Consistency: the rules still hold' },
+    {
+      kind: 'text',
+      text: '**Consistency** means a transaction takes the database from one valid state to another. Rules you declare, such as `NOT NULL`, `UNIQUE`, foreign keys and `CHECK` constraints, are enforced: a transaction that would break one fails, and is rolled back.\n\nThe database can only enforce the rules it knows about. An **invariant** is a rule that must always be true, like "transfers never create or destroy money". Your code keeps it by writing correct transactions. Atomicity and isolation make that possible, but the database cannot guess the rule. Do not confuse this "C" with the "C" in the CAP theorem, which means something different ([CAP Theorem and PACELC](lesson:cap-theorem-and-pacelc)).',
+    },
+    {
+      kind: 'code',
+      language: 'sql',
+      caption: 'PostgreSQL rejects the overdraft and the transaction is aborted.',
+      code: `ALTER TABLE accounts
+  ADD CONSTRAINT balance_non_negative CHECK (balance >= 0);
+
+BEGIN;
+UPDATE accounts SET balance = balance - 900 WHERE id = 1;
+-- ERROR:  new row for relation "accounts" violates check
+--         constraint "balance_non_negative"
+ROLLBACK;`,
+    },
+    { kind: 'heading', text: 'Durability: committed means committed' },
+    {
+      kind: 'text',
+      text: '**Durability** means that once the database says a transaction is committed, its changes survive a crash or power loss.\n\nThis is harder than it sounds. For speed, the database changes table **pages** in memory. (Pages are the fixed-size blocks from [Database Indexes](lesson:database-indexes).) Memory is wiped when the power goes. But writing every changed page to disk at each commit would be slow, because the pages are scattered across the data files.\n\nThe usual fix is the **write-ahead log**. A **log** is a file you only ever add to at the end, like a ledger. The database writes each change to this log on disk first, and updates the table files later. PostgreSQL calls this the WAL; MySQL’s InnoDB calls it the redo log.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'How a commit survives a crash',
+        width: 800,
+        height: 340,
+        nodes: [walApp, walDb, wal, dataFiles],
+        edges: [
+          { id: 'a-d', from: 'app', to: 'db' },
+          { id: 'd-w', from: 'db', to: 'wal' },
+          { id: 'd-f', from: 'db', to: 'data' },
+        ],
+        steps: [
+          {
+            title: 'The app commits',
+            caption: 'The transfer’s two updates have changed table pages in the database’s memory. Now the app sends `COMMIT`.',
+            focus: ['app', 'db'],
+            activeEdges: ['a-d'],
+            nodeState: { db: { tone: 'busy', badge: '2 pages changed' } },
+            packets: [{ path: ['app', 'db'], label: 'COMMIT' }],
+          },
+          {
+            title: 'Append to the log and flush',
+            caption: 'The database appends records describing the changes, plus a commit record, to the write-ahead log. The operating system usually holds new data in memory for a moment before writing it to disk. So the database calls `fsync`, which waits until the data is really on disk. Each record has a position in the log, its **log sequence number** (LSN).',
+            focus: ['db', 'wal'],
+            activeEdges: ['d-w'],
+            nodeState: { wal: { tone: 'ok', badge: 'flushed' } },
+            packets: [{ path: ['db', 'wal'], label: '3 log records', tone: 'data' }],
+            inspect: [
+              {
+                label: 'WAL records (simplified)',
+                content: 'LSN 1041  tx 78  accounts id=1  balance 500 -> 400\nLSN 1042  tx 78  accounts id=2  balance 200 -> 300\nLSN 1043  tx 78  COMMIT',
+              },
+            ],
+          },
+          {
+            title: 'Only now: "committed"',
+            caption: 'Once the log records are safely on disk, the database tells the app the commit succeeded. Appending to one log file is much faster than rewriting pages scattered all over the data files, which is why the log comes first.',
+            focus: ['app', 'db'],
+            activeEdges: ['a-d'],
+            nodeState: { wal: { tone: 'ok', badge: 'flushed' } },
+            packets: [{ path: ['db', 'app'], label: 'COMMIT OK', tone: 'response' }],
+          },
+          {
+            title: 'Data files are updated later',
+            caption: 'The changed pages are still only in memory. The database writes them to the data files later, in the background (during a **checkpoint**). For now, the data files still say 500 and 200.',
+            focus: ['db', 'data'],
+            nodeState: { db: { tone: 'busy', badge: '2 pages pending' }, data: { tone: 'warn', badge: 'outdated' } },
+          },
+          {
+            title: 'Power failure',
+            caption: 'The machine loses power. Everything in memory is gone, including the changed pages. The data files on disk are out of date, but the log on disk is intact.',
+            focus: ['db', 'wal', 'data'],
+            nodeState: { db: { tone: 'error', badge: 'crashed' }, data: { tone: 'warn', badge: 'outdated' }, wal: { tone: 'ok', badge: 'intact' } },
+          },
+          {
+            title: 'Recovery replays the log',
+            caption: 'On restart, the database reads the log from the last checkpoint and reapplies the changes of committed transactions to the data files. Changes from transactions that never committed are not kept. Asha has 400 and Ben has 300, as promised.',
+            focus: ['db', 'wal', 'data'],
+            activeEdges: ['d-w', 'd-f'],
+            nodeState: { db: { tone: 'ok', badge: 'recovered' }, data: { tone: 'ok', badge: 'up to date' } },
+            packets: [
+              { path: ['wal', 'db'], label: 'replay 1041–1043', tone: 'data' },
+              { path: ['db', 'data'], label: 'write pages', tone: 'data', delay: 1 },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'callout',
+      tone: 'warning',
+      text: 'Durability has limits. It assumes the disk really keeps data it reports as flushed. Some databases let you relax it for speed: PostgreSQL’s `synchronous_commit = off`, for example, can lose the last few transactions confirmed just before a crash (without corrupting the database). And a committed write on one machine is gone if that machine’s disk dies, which is one reason for [Database Replication](lesson:database-replication).',
+    },
+    { kind: 'heading', text: 'Isolation: transactions running at the same time' },
+    {
+      kind: 'text',
+      text: 'A busy database runs many transactions at once. **Isolation** is about how much they can see of, and interfere with, each other. The strongest level, **serializable**, guarantees the result is the same as if the transactions had run one after another. That protection costs throughput, so databases also offer weaker levels that allow some **anomalies**.',
+    },
+    {
+      kind: 'table',
+      caption: 'The four classic anomalies.',
+      columns: ['Anomaly', 'What happens', 'Example'],
+      rows: [
+        ['Dirty read', 'A transaction reads another transaction’s changes before they are committed', 'You see Asha’s balance as 400 mid-transfer; then the transfer rolls back'],
+        ['Non-repeatable read', 'Reading the same row twice in one transaction gives different values, because another transaction committed a change in between', 'A report reads Asha’s balance as 500, then later as 400'],
+        ['Phantom read', 'Re-running a query with the same condition returns a different set of rows, because another transaction inserted or deleted matching rows', '`COUNT(*) WHERE balance > 1000` returns 3, then 4'],
+        ['Lost update', 'Two transactions read the same value, both modify it, and the second write overwrites the first', 'Two $10 withdrawals from $100 leave $90 instead of $80'],
+      ],
+    },
+    {
+      kind: 'table',
+      caption: 'What the SQL standard requires each level to prevent. Real databases often prevent more than the minimum.',
+      columns: ['Isolation level', 'Dirty read', 'Non-repeatable read', 'Phantom read'],
+      rows: [
+        ['Read uncommitted', 'Possible', 'Possible', 'Possible'],
+        ['Read committed', 'Prevented', 'Possible', 'Possible'],
+        ['Repeatable read', 'Prevented', 'Prevented', 'Possible'],
+        ['Serializable', 'Prevented', 'Prevented', 'Prevented'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**Lost update** is not one of the three phenomena the standard’s table names, and engines handle it differently. Read committed allows it. At repeatable read, PostgreSQL aborts one of the two conflicting transactions with a serialization error, while MySQL’s InnoDB does not prevent it when you read with a plain `SELECT` and then write. Serializable prevents it.\n\nDefaults and details differ too. **PostgreSQL** defaults to read committed; it treats read uncommitted as read committed, and its repeatable read also prevents phantom reads. **MySQL’s InnoDB** defaults to repeatable read. At serializable, a database may abort a transaction it cannot safely order, so the application must be ready to retry. Always check your database’s documentation rather than relying on the standard alone.',
+    },
+    {
+      kind: 'callout',
+      tone: 'real-world',
+      title: 'Giving up transactions, then adding them back',
+      text: 'Amazon’s 2007 Dynamo paper says Dynamo gave up isolation and let each write change only one key, to stay available ([Amazon’s Dynamo](https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html)). Amazon DynamoDB, a later AWS service, added ACID transactions across multiple items in November 2018 ([announcement](https://aws.amazon.com/about-aws/whats-new/2018/11/announcing-amazon-dynamodb-support-for-transactions/)).',
+    },
+    { kind: 'heading', text: 'A lost update, step by step' },
+    {
+      kind: 'text',
+      text: 'The most common concurrency bug in application code is a **read-modify-write** cycle: read a value, change it in your code, write it back. Here two withdrawals of $10 run at the same time against a $100 balance, at PostgreSQL’s default level, read committed.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two withdrawals, one lost',
+        width: 800,
+        height: 340,
+        nodes: [reqA, reqB, acct],
+        edges: raceEdges,
+        steps: [
+          {
+            title: 'A reads the balance',
+            caption: 'Request A reads the current balance: 100. It plans to subtract 10 in application code.',
+            focus: ['ta', 'db'],
+            activeEdges: ['a-db'],
+            nodeState: { db: { badge: 'balance 100' } },
+            packets: [
+              { path: ['ta', 'db'], label: 'SELECT balance' },
+              { path: ['db', 'ta'], label: '100', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Request A', content: 'BEGIN;\nSELECT balance FROM accounts WHERE id = 1;\n-- 100' }],
+          },
+          {
+            title: 'B reads the same balance',
+            caption: 'Before A writes anything, request B reads the same row. It also gets 100. Nothing is wrong yet: reading does not block anyone at this level.',
+            focus: ['tb', 'db'],
+            activeEdges: ['b-db'],
+            nodeState: { db: { badge: 'balance 100' }, ta: { note: 'holds 100' } },
+            packets: [
+              { path: ['tb', 'db'], label: 'SELECT balance' },
+              { path: ['db', 'tb'], label: '100', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Request B', content: 'BEGIN;\nSELECT balance FROM accounts WHERE id = 1;\n-- 100' }],
+          },
+          {
+            title: 'A writes 90 and commits',
+            caption: 'A computes 100 − 10 = 90 and writes that number back, then commits. The balance is now 90, which is correct so far.',
+            focus: ['ta', 'db'],
+            activeEdges: ['a-db'],
+            nodeState: { db: { tone: 'ok', badge: 'balance 90' }, tb: { note: 'still holds 100' } },
+            packets: [{ path: ['ta', 'db'], label: 'SET balance = 90' }],
+            inspect: [{ label: 'Request A', content: 'UPDATE accounts SET balance = 90 WHERE id = 1;\nCOMMIT;' }],
+          },
+          {
+            title: 'B writes 90 too',
+            caption: 'B still holds the 100 it read earlier. It computes 100 − 10 = 90 and writes 90, overwriting A’s result. At read committed nothing stops this: B’s update simply replaces the committed value.',
+            focus: ['tb', 'db'],
+            activeEdges: ['b-db'],
+            nodeState: { db: { tone: 'warn', badge: 'balance 90' } },
+            packets: [{ path: ['tb', 'db'], label: 'SET balance = 90' }],
+            inspect: [{ label: 'Request B', content: 'UPDATE accounts SET balance = 90 WHERE id = 1;\nCOMMIT;' }],
+          },
+          {
+            title: 'One withdrawal vanished',
+            caption: 'Two withdrawals of $10 succeeded, yet the balance dropped by only $10. A’s update was **lost**. No error was raised anywhere, which is what makes this bug so hard to spot.',
+            focus: ['db'],
+            nodeState: { db: { tone: 'error', badge: 'should be 80' }, ta: { tone: 'ok', badge: 'success' }, tb: { tone: 'ok', badge: 'success' } },
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Three ways to prevent it' },
+    {
+      kind: 'text',
+      text: 'The first two fixes rely on a **lock**. A lock is a marker on a row that says "transaction A is changing this row". Any other transaction that wants to change it must wait until A commits or rolls back. It works like the "occupied" sign on a fitting-room door.\n\n**1. Let the database do the arithmetic.** An atomic update reads and writes the row in one statement while holding a lock on it. A concurrent update of the same row waits, then applies its change to the new value.',
+    },
+    {
+      kind: 'code',
+      language: 'sql',
+      caption: 'Atomic update. The second withdrawal waits for the first, then sees 90 and writes 80.',
+      code: `UPDATE accounts
+SET balance = balance - 10
+WHERE id = 1 AND balance >= 10;
+-- "0 rows updated" means there was not enough money.`,
+    },
+    {
+      kind: 'text',
+      text: '**2. Lock the row when you read it.** If your code must read a value and decide in the application, `SELECT … FOR UPDATE` locks the row until your transaction ends. Anyone else who tries to lock it waits.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The same withdrawals with SELECT … FOR UPDATE',
+        width: 800,
+        height: 340,
+        nodes: [reqA, reqB, acct],
+        edges: raceEdges,
+        steps: [
+          {
+            title: 'A reads and locks the row',
+            caption: 'A reads the balance with `FOR UPDATE`. It gets 100, and the database locks the row for A until A commits or rolls back.',
+            focus: ['ta', 'db'],
+            activeEdges: ['a-db'],
+            nodeState: { db: { tone: 'busy', badge: 'locked by A' } },
+            packets: [
+              { path: ['ta', 'db'], label: 'FOR UPDATE' },
+              { path: ['db', 'ta'], label: '100', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Request A', content: 'BEGIN;\nSELECT balance FROM accounts\nWHERE id = 1 FOR UPDATE;\n-- 100 (row now locked)' }],
+          },
+          {
+            title: 'B has to wait',
+            caption: 'B asks for the same row with `FOR UPDATE`. The row is locked by A, so B’s query blocks. It gets no answer yet.',
+            focus: ['tb', 'db'],
+            activeEdges: ['b-db'],
+            nodeState: { db: { tone: 'busy', badge: 'locked by A' }, tb: { tone: 'warn', badge: 'waiting', note: 'blocked on the row lock' } },
+            packets: [{ path: ['tb', 'db'], label: 'FOR UPDATE' }],
+          },
+          {
+            title: 'A writes 90 and commits',
+            caption: 'A writes 90 and commits. Committing releases A’s lock.',
+            focus: ['ta', 'db'],
+            activeEdges: ['a-db'],
+            nodeState: { db: { tone: 'ok', badge: 'balance 90' }, tb: { tone: 'warn', badge: 'waiting', note: 'blocked on the row lock' } },
+            packets: [{ path: ['ta', 'db'], label: 'SET 90, COMMIT' }],
+          },
+          {
+            title: 'B finally reads: 90',
+            caption: 'With the lock free, B’s query completes and returns the latest committed value, 90, not the 100 it would have seen earlier. B now holds the lock.',
+            focus: ['tb', 'db'],
+            activeEdges: ['b-db'],
+            nodeState: { db: { tone: 'busy', badge: 'locked by B' } },
+            packets: [{ path: ['db', 'tb'], label: '90', tone: 'response' }],
+          },
+          {
+            title: 'B writes 80',
+            caption: 'B computes 90 − 10 = 80, writes it and commits. Both withdrawals counted. The cost: B spent time waiting. And code that locks several rows in different orders can **deadlock**: A holds row 1 and waits for row 2, while B holds row 2 and waits for row 1. The database detects this and aborts one of them.',
+            focus: ['tb', 'db'],
+            activeEdges: ['b-db'],
+            nodeState: { db: { tone: 'ok', badge: 'balance 80' } },
+            packets: [{ path: ['tb', 'db'], label: 'SET 80, COMMIT' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: '**3. Optimistic locking with a version column.** Do not lock at all. Read the row along with a version number, and make the write conditional on the version being unchanged. If someone else wrote in between, your update matches zero rows and you retry. This also works when the read and the write happen in different requests, such as a form a user keeps open for minutes.',
+    },
+    {
+      kind: 'code',
+      language: 'sql',
+      code: `-- Read the row and remember its version
+SELECT balance, version FROM accounts WHERE id = 1;
+-- balance = 100, version = 7
+
+-- Write only if nobody changed it since
+UPDATE accounts
+SET balance = 90, version = version + 1
+WHERE id = 1 AND version = 7;
+-- 1 row updated:  success
+-- 0 rows updated: someone else got there first; re-read and retry`,
+    },
+    {
+      kind: 'table',
+      columns: ['Fix', 'Good when', 'Cost'],
+      rows: [
+        ['Atomic `UPDATE … SET x = x - 10`', 'The change can be written as a single SQL expression (counters, balances, stock)', 'Not possible when real application logic must run between the read and the write'],
+        ['`SELECT … FOR UPDATE` (pessimistic)', 'Conflicts are frequent and transactions are short', 'Others wait; possible deadlocks; locks held across slow work hurt throughput'],
+        ['Version column (optimistic)', 'Conflicts are rare, or the read and write are far apart in time', 'The application must detect the conflict and retry'],
+        ['`SERIALIZABLE` isolation', 'You want the database to catch every such conflict for you', 'Some transactions are aborted and must be retried; usually lower throughput'],
+      ],
+    },
+    {
+      kind: 'think',
+      question: 'A concert has one ticket left. Two fans click "Buy" at the same instant, and your code does `SELECT sold, capacity`, checks `sold < capacity` and then runs `UPDATE tickets SET sold = sold + 1`. Can both fans get the ticket?',
+      answer:
+        'Yes, at read committed. Both transactions can read `sold = 99, capacity = 100`, both pass the check in application code, and both increment, leaving `sold = 101`. Wrapping the code in a transaction is not enough on its own. There are three fixes. Put the check in the update itself (`UPDATE tickets SET sold = sold + 1 WHERE id = 5 AND sold < capacity` and confirm that one row changed), lock the row with `SELECT … FOR UPDATE` before checking, or run the transaction at serializable and retry when it is aborted.',
+    },
+  ],
+  takeaways: [
+    'A **transaction** groups changes into one unit: `BEGIN`, then `COMMIT` to keep them or `ROLLBACK` to discard them.',
+    '**Atomicity**: all or nothing. **Consistency**: declared rules hold. **Isolation**: concurrent transactions do not trample each other. **Durability**: committed data survives crashes.',
+    'Durability usually comes from a **write-ahead log** that is flushed to disk before the commit is confirmed and replayed after a crash.',
+    'Isolation levels trade safety for speed. The standard defines what each must prevent, but engines differ: PostgreSQL defaults to **read committed**, MySQL InnoDB to **repeatable read**.',
+    'Read-modify-write code can **lose updates**. Fix it with an atomic `UPDATE`, `SELECT … FOR UPDATE`, a version column, or serializable isolation with retries.',
+  ],
+  explainIt:
+    'A transaction groups several reads and writes so the database treats them as one unit with the ACID guarantees. Atomicity means all or nothing: if the app crashes halfway through a transfer, the database rolls back the debit. Consistency means declared rules like CHECK constraints still hold. Durability means a committed change survives a crash, because it was flushed to a write-ahead log first. Isolation controls how concurrent transactions interact. Weaker isolation levels like read committed, the PostgreSQL default, allow anomalies such as lost updates. So for something like a balance I use an atomic UPDATE, a SELECT FOR UPDATE lock, or optimistic locking with a version column.',
+  references: [
+    {
+      title: '13.2. Transaction Isolation',
+      url: 'https://www.postgresql.org/docs/current/transaction-iso.html',
+      source: 'PostgreSQL documentation',
+      note: 'The isolation levels, the anomalies each allows, and exactly how PostgreSQL differs from the SQL standard.',
+    },
+    {
+      title: '13.3. Explicit Locking',
+      url: 'https://www.postgresql.org/docs/current/explicit-locking.html',
+      source: 'PostgreSQL documentation',
+      note: 'Row locks such as SELECT ... FOR UPDATE, and how deadlocks arise and are detected. Intermediate.',
+    },
+    {
+      title: '28.3. Write-Ahead Logging (WAL)',
+      url: 'https://www.postgresql.org/docs/current/wal-intro.html',
+      source: 'PostgreSQL documentation',
+      note: 'A short, clear explanation of why logging changes first makes commits both safe and fast.',
+    },
+    {
+      title: 'Announcing Amazon DynamoDB Support for Transactions',
+      url: 'https://aws.amazon.com/about-aws/whats-new/2018/11/announcing-amazon-dynamodb-support-for-transactions/',
+      source: 'AWS',
+      note: 'The 2018 announcement of ACID transactions in a NoSQL database built for scale.',
+    },
+  ],
+});

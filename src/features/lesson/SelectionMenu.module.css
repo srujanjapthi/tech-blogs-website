@@ -1,0 +1,71 @@
+/* Inverse pill (dark on light, light on dark) so it reads as a tool, not content. */
+.menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 8px 24px -6px rgb(0 0 0 / 0.3);
+  transform: translate(-50%, -100%);
+  animation: menu-in 160ms var(--ease);
+  /* Glides to the new spot when the selection changes or the page scrolls. */
+  transition:
+    top 140ms var(--ease),
+    left 140ms var(--ease);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.menu[data-tracking='true'] {
+  transition: none;
+}
+
+.menu[data-below='true'] {
+  transform: translateX(-50%);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    margin-top: 4px;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms var(--ease);
+}
+
+.action:hover,
+.action:focus-visible {
+  background: color-mix(in srgb, var(--bg) 16%, transparent);
+  outline: none;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--bg) 22%, transparent);
+}

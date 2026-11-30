@@ -1,0 +1,628 @@
+/* ---------- Frame ---------- */
+
+.frame {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.frameHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal);
+  margin-bottom: 2px;
+}
+
+.frameTitle {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.goal {
+  margin-top: 2px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.resetButton {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.resetButton:hover {
+  background: var(--surface-2);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+}
+
+.stage {
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.controls {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 16px;
+}
+
+.readout {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .body {
+    grid-template-columns: 1fr;
+  }
+  .stage {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* ---------- Controls ---------- */
+
+.control {
+  display: grid;
+  gap: 6px;
+}
+
+.controlHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.controlLabel {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.controlValue {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.segment {
+  flex: 1;
+  min-width: max-content;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.segment[data-active='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.toggle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.toggleTrack {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 9px;
+  background: var(--surface-3);
+  transition: background var(--dur) var(--ease);
+}
+
+.toggleTrack::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur) var(--ease);
+}
+
+.toggle input:checked + .toggleTrack {
+  background: var(--accent);
+}
+
+.toggle input:checked + .toggleTrack::after {
+  transform: translateX(12px);
+}
+
+.toggle input:focus-visible + .toggleTrack {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toggleLabel {
+  display: block;
+  font-weight: 600;
+}
+
+.toggleHint {
+  display: block;
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.button {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button[data-variant='primary'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.button[data-variant='danger'] {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+
+/* ---------- Readout ---------- */
+
+.statRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.stat {
+  display: grid;
+  gap: 1px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.statLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.statValue {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.statHint {
+  font-size: 0.72rem;
+  color: var(--text-subtle);
+}
+
+.stat[data-tone='ok'] .statValue {
+  color: var(--ok);
+}
+
+.stat[data-tone='warn'] .statValue {
+  color: var(--warn);
+}
+
+.stat[data-tone='error'] .statValue {
+  color: var(--danger);
+}
+
+.meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transition: width 200ms linear;
+}
+
+.meter[data-tone='ok'] span {
+  background: var(--ok);
+}
+
+.meter[data-tone='warn'] span {
+  background: var(--warn);
+}
+
+.meter[data-tone='error'] span {
+  background: var(--danger);
+}
+
+.sparkline {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.sparkline figcaption {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.sparkline svg {
+  width: 100%;
+  height: 44px;
+}
+
+.sparkLine {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.sparkThreshold {
+  stroke: var(--danger);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.narration {
+  /* Room for two lines, so changing messages don't push the content below up and down. */
+  min-height: calc(2 * 1.6em + 20px);
+  line-height: 1.6;
+  padding: 10px 12px;
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.narration[data-tone='ok'] {
+  border-left-color: var(--ok);
+}
+
+.narration[data-tone='warn'] {
+  border-left-color: var(--warn);
+}
+
+.narration[data-tone='error'] {
+  border-left-color: var(--danger);
+}
+
+.missions {
+  display: grid;
+  gap: 8px;
+}
+
+.missionsTitle {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.missions ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missions li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 8px;
+  align-items: start;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.missions li[data-done='true'] {
+  color: var(--text);
+}
+
+.missionCheck {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--accent-contrast);
+  transition: background var(--dur) var(--ease);
+}
+
+.missions li[data-done='true'] .missionCheck {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+/* ---------- SVG primitives ---------- */
+
+.simCanvas {
+  width: 100%;
+  height: auto;
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+@media (max-width: 700px) {
+  .simCanvas {
+    min-width: 560px;
+  }
+}
+
+.gridDot {
+  fill: var(--grid-dot);
+}
+
+.simNode {
+  outline: none;
+  transition: opacity 250ms var(--ease);
+}
+
+.simNodeBox {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  transition:
+    fill var(--dur) var(--ease),
+    stroke var(--dur) var(--ease);
+}
+
+.simNodeIcon {
+  color: var(--text-muted);
+}
+
+.simNodeLabel {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.simNodeSublabel {
+  font-size: 11px;
+  fill: var(--text-subtle);
+}
+
+.simNode[data-tone='ok'] .simNodeBox {
+  stroke: var(--ok);
+  fill: var(--ok-soft);
+}
+
+.simNode[data-tone='warn'] .simNodeBox {
+  stroke: var(--warn);
+  fill: var(--warn-soft);
+}
+
+.simNode[data-tone='error'] .simNodeBox {
+  stroke: var(--danger);
+  fill: var(--danger-soft);
+}
+
+.simNode[data-tone='busy'] .simNodeBox {
+  stroke: var(--signal);
+  fill: var(--signal-soft);
+}
+
+.simNode[data-tone='off'] {
+  opacity: 0.45;
+}
+
+.simNode[data-tone='off'] .simNodeBox {
+  stroke-dasharray: 4 3;
+}
+
+.simNode[data-tone='error'] .simNodeIcon {
+  color: var(--danger);
+}
+
+.simNode[data-tone='ok'] .simNodeIcon {
+  color: var(--ok);
+}
+
+.simNode[data-interactive='true'] {
+  cursor: pointer;
+}
+
+.simNode[data-interactive='true']:hover .simNodeBox,
+.simNode[data-interactive='true']:focus-visible .simNodeBox {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.simLine {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.simLine[data-active='true'] {
+  stroke: var(--signal);
+}
+
+.simDot {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.simDot[data-tone='request'] {
+  fill: var(--signal);
+}
+
+.simDot[data-tone='response'] {
+  fill: var(--ok);
+}
+
+.simDot[data-tone='error'] {
+  fill: var(--danger);
+}
+
+.simDot[data-tone='data'] {
+  fill: var(--accent);
+}
+
+.simDot[data-tone='event'] {
+  fill: var(--warn);
+}
+
+/* Shared text styles labs can use inside their SVG. */
+.svgText {
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.svgTextStrong {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.svgMono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.svgBarTrack {
+  fill: var(--surface-3);
+}
+
+.svgBarFill[data-tone='ok'] {
+  fill: var(--ok);
+}
+
+.svgBarFill[data-tone='warn'] {
+  fill: var(--warn);
+}
+
+.svgBarFill[data-tone='error'] {
+  fill: var(--danger);
+}
+
+.svgSlot {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+}
+
+.svgSlot[data-tone='ok'] {
+  fill: var(--ok-soft);
+  stroke: var(--ok);
+}
+
+.svgSlot[data-tone='warn'] {
+  fill: var(--warn-soft);
+  stroke: var(--warn);
+}
+
+.svgSlot[data-tone='error'] {
+  fill: var(--danger-soft);
+  stroke: var(--danger);
+}
+
+.svgSlot[data-tone='accent'] {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+
+.svgSlot[data-tone='empty'] {
+  fill: none;
+  stroke-dasharray: 4 3;
+}

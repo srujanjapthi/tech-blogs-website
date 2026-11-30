@@ -1,0 +1,235 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-subtle);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.trigger:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.triggerText {
+  min-width: 120px;
+  text-align: left;
+}
+
+.kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .triggerText,
+  .trigger .kbd {
+    display: none;
+  }
+}
+
+/* ---------- Dialog ---------- */
+
+.dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 120px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.panel {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  max-height: inherit;
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-subtle);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.results {
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.result {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.result[data-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.resultNumber {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.resultText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.resultTitle {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.resultMeta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+/* ---------- Open and close ---------- */
+
+/* No focus ring around the panel or the search field; the field's caret shows where typing goes. */
+.dialog:focus,
+.dialog:focus-visible,
+.input:focus,
+.input:focus-visible {
+  outline: none;
+}
+
+/* Keyboard focus on a result is still visible (the selected row is highlighted). */
+.result:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+.dialog[open] {
+  animation: dialog-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The page behind is softly blurred and dimmed, so the panel stands out without a harsh overlay. */
+.dialog::backdrop {
+  background: rgb(18 17 15 / 0.28);
+  -webkit-backdrop-filter: blur(6px) saturate(1.05);
+  backdrop-filter: blur(6px) saturate(1.05);
+}
+
+.dialog[open]::backdrop {
+  animation: backdrop-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dialog[data-closing] {
+  animation: dialog-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.dialog[data-closing]::backdrop {
+  animation: backdrop-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+.result {
+  transition: background 120ms var(--ease);
+}
+
+.resultSection {
+  color: var(--text);
+}

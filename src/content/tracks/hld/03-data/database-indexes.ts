@@ -1,0 +1,416 @@
+import { defineLesson } from '@/content/types';
+import type { DiagramNode } from '@/engine/diagram/types';
+
+const app: DiagramNode = {
+  id: 'app',
+  label: 'App server',
+  sublabel: 'login handler',
+  kind: 'server',
+  x: 100,
+  y: 170,
+  w: 140,
+  info: 'Your application. On every login it looks up a user by email.',
+};
+
+const engine: DiagramNode = {
+  id: 'engine',
+  label: 'Database',
+  sublabel: 'query engine',
+  kind: 'database',
+  x: 360,
+  y: 170,
+  w: 140,
+  info: 'The database server. It decides how to run each query: read the whole table, or use an index if a suitable one exists.',
+};
+
+const table: DiagramNode = {
+  id: 'table',
+  label: 'users table',
+  sublabel: '10M rows',
+  kind: 'file',
+  x: 650,
+  y: 90,
+  w: 150,
+  info: 'The table itself: 10 million rows stored in pages on disk, in no particular order of email.',
+};
+
+const index: DiagramNode = {
+  id: 'index',
+  label: 'email index',
+  sublabel: 'B-tree',
+  kind: 'search',
+  x: 650,
+  y: 260,
+  w: 150,
+  hidden: true,
+  info: 'A separate structure that keeps every email in sorted order, each with the location of its row in the table.',
+};
+
+const tree: DiagramNode[] = [
+  { id: 'root', label: 'Root', sublabel: 'keys: g | p', kind: 'generic', x: 400, y: 50, w: 150, info: 'The top page of the index. Every lookup starts here. Its keys split the whole range of emails into three parts.' },
+  { id: 'i1', label: 'Internal', sublabel: 'keys: c | e', kind: 'generic', x: 130, y: 150, w: 150, info: 'Guides lookups for emails before "g". Its children are not shown.' },
+  { id: 'i2', label: 'Internal', sublabel: 'keys: j | m', kind: 'generic', x: 400, y: 150, w: 150, info: 'Guides lookups for emails from "g" up to (not including) "p".' },
+  { id: 'i3', label: 'Internal', sublabel: 'keys: s | v', kind: 'generic', x: 670, y: 150, w: 150, info: 'Guides lookups for emails from "p" onwards. Its children are not shown.' },
+  { id: 'l1', label: 'Leaf', sublabel: 'emails g… to i…', kind: 'file', x: 200, y: 260, w: 150, info: 'A leaf page: sorted emails, each with the location of its row.' },
+  { id: 'l2', label: 'Leaf', sublabel: 'emails j… to l…', kind: 'file', x: 400, y: 260, w: 150, info: 'A leaf page: sorted emails, each with the location of its row. Leaves link to their neighbors.' },
+  { id: 'l3', label: 'Leaf', sublabel: 'emails m… to o…', kind: 'file', x: 600, y: 260, w: 150, info: 'A leaf page: sorted emails, each with the location of its row.' },
+  { id: 'row', label: 'users table', sublabel: 'page 4120', kind: 'database', x: 400, y: 360, w: 150, info: 'The table page that holds Kim’s row. The index told the database exactly where to look.' },
+];
+
+export default defineLesson({
+  blocks: [
+    {
+      kind: 'text',
+      text: 'Your `users` table has grown to 10 million rows. Every login runs `SELECT * FROM users WHERE email = ?`, and logins are getting slow. The database is not broken. It simply has no faster way to find one email than to read all 10 million rows and check each one.\n\nA database stores each table on disk in fixed-size blocks called **pages**. A page is 8 KB in PostgreSQL and holds dozens of rows. The database always reads whole pages, and one page read from an SSD takes about 100 µs. So a query’s cost is mostly the number of pages it touches.\n\nAn **index** fixes this. It is a second, sorted structure that lets the database jump straight to the rows it needs, the same way you use the index at the back of a book instead of reading every page.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      text: 'A book’s index lists topics in alphabetical order, each with the pages where it appears. To find "replication" you jump to the R section, read the page numbers, and turn straight there. You pay for this with a few extra pages at the back, and the author must update the index whenever pages move.',
+    },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Page', meaning: 'A fixed-size block of storage, such as 8 KB, that holds many rows. A row’s address is its page number plus its **slot**, its position in the page: "page 4120, slot 7".' },
+        { term: 'Full table scan', meaning: 'Reading every row of a table to find the ones that match. Fine for small tables, slow for large ones.' },
+        { term: 'Index', meaning: 'A separate data structure that keeps the values of one or more columns in sorted order, each pointing to its row.' },
+        { term: 'B-tree', meaning: 'The balanced tree structure behind most database indexes. Lookups touch only a few pages, even for huge tables.' },
+        { term: 'Composite index', meaning: 'An index on several columns, sorted by the first column, then by the second within it, and so on.' },
+        { term: 'Covering index', meaning: 'An index that contains every column a query needs, so the database never has to visit the table.' },
+        { term: 'Query plan', meaning: 'The steps the database chooses to run a query. `EXPLAIN` shows it.' },
+      ],
+    },
+    { kind: 'heading', text: 'Without an index, then with one' },
+    {
+      kind: 'text',
+      text: 'Step through the same login query twice: first on a table with no index on `email`, then after adding one. Watch the number of rows the database has to examine.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Full table scan vs index lookup',
+        width: 800,
+        height: 340,
+        nodes: [app, engine, table, index],
+        edges: [
+          { id: 'a-e', from: 'app', to: 'engine' },
+          { id: 'e-t', from: 'engine', to: 'table' },
+          { id: 'e-i', from: 'engine', to: 'index', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'The login query arrives',
+            caption: 'The app asks for the user with a given email. Nothing in the table is sorted by email, and there is no index on that column yet.',
+            focus: ['app', 'engine'],
+            activeEdges: ['a-e'],
+            packets: [{ path: ['app', 'engine'], label: 'WHERE email = …' }],
+            inspect: [{ label: 'SQL query', content: "SELECT * FROM users\nWHERE email = 'kim@example.com';" }],
+          },
+          {
+            title: 'No index: read from the first row',
+            caption: 'With no better option, the database starts a **full table scan**: it reads the table page by page and compares every row’s email with the one it wants.',
+            focus: ['engine', 'table'],
+            activeEdges: ['e-t'],
+            nodeState: { table: { tone: 'busy', badge: 'scanning' }, engine: { tone: 'busy', badge: 'comparing' } },
+            packets: [{ path: ['engine', 'table'], label: 'read every row', tone: 'data' }],
+            inspect: [
+              {
+                label: 'Rows examined so far',
+                content: "row 1   ana@example.com    no\nrow 2   bo@example.com     no\nrow 3   zed@example.com    no\nrow 4   chen@example.com   no\n...",
+              },
+            ],
+          },
+          {
+            title: 'A match, but it cannot stop',
+            caption: 'Kim’s row turns up about 6 million rows in. The database still cannot stop: nothing tells it that emails are unique, so another matching row could be anywhere in the rest of the table.',
+            focus: ['engine', 'table'],
+            activeEdges: ['e-t'],
+            nodeState: { table: { tone: 'busy', badge: '6.1M read' }, engine: { tone: 'busy', badge: '1 match so far' } },
+            inspect: [{ label: 'Rows examined so far', content: '...\nrow 6,108,233   kim@example.com   MATCH\nrow 6,108,234   lu@example.com    no\n...' }],
+          },
+          {
+            title: '10 million rows read, 1 returned',
+            caption: 'After checking every row, the scan finishes and returns the single match. On a large table this can take seconds, and every login repeats all of it.',
+            focus: ['engine', 'table', 'app'],
+            activeEdges: ['e-t', 'a-e'],
+            nodeState: { table: { tone: 'warn', badge: '10M rows read' } },
+            packets: [
+              { path: ['table', 'engine'], label: '1 match', tone: 'data' },
+              { path: ['engine', 'app'], label: '1 row', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Add an index on email',
+            caption: 'One statement builds an index: every email in sorted order, each with the location of its row. Building it reads the whole table once; after that, the database keeps it up to date on every write.',
+            show: ['index', 'e-i'],
+            focus: ['engine', 'index'],
+            nodeState: { index: { tone: 'ok', badge: 'built' } },
+            inspect: [{ label: 'SQL', content: 'CREATE INDEX idx_users_email ON users (email);' }],
+          },
+          {
+            title: 'Same query: walk the index',
+            caption: 'Now the database searches the sorted index instead of the table. Because the entries are sorted, it reaches the right one by reading only a few index pages (the next diagram shows how).',
+            focus: ['engine', 'index'],
+            activeEdges: ['e-i'],
+            nodeState: { index: { tone: 'busy', badge: '3 pages read' } },
+            packets: [
+              { path: ['engine', 'index'], label: 'kim@…', tone: 'data' },
+              { path: ['index', 'engine'], label: 'page 4120', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Index entry found', content: 'kim@example.com  ->  row at (page 4120, slot 7)' }],
+          },
+          {
+            title: 'Fetch exactly one row',
+            caption: 'The index entry says where the row lives, so the database reads that one table page and nothing else.',
+            focus: ['engine', 'table'],
+            activeEdges: ['e-t'],
+            nodeState: { table: { tone: 'ok', badge: '1 row read' } },
+            packets: [
+              { path: ['engine', 'table'], label: 'page 4120', tone: 'data' },
+              { path: ['table', 'engine'], label: '1 row', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Row', content: 'id     | name | email\n-------+------+----------------\n913307 | Kim  | kim@example.com' }],
+          },
+          {
+            title: 'From millions of rows to a handful of pages',
+            caption: 'The answer is the same, but the work dropped from 10 million rows to a few index pages plus one table page. That is the difference between a slow login and a fast one.',
+            focus: ['app', 'engine'],
+            activeEdges: ['a-e'],
+            packets: [{ path: ['engine', 'app'], label: '1 row', tone: 'response' }],
+            nodeState: { app: { tone: 'ok', note: 'login is fast again' } },
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Inside the index: a B-tree' },
+    {
+      kind: 'text',
+      text: 'Most relational databases build indexes as a **B-tree**, usually the variant called a **B+ tree**. It is a tree of fixed-size pages (commonly 8 KB in PostgreSQL and 16 KB in MySQL’s InnoDB). Each page holds hundreds of sorted keys, so the tree is very wide and very shallow.',
+    },
+    {
+      kind: 'list',
+      items: [
+        '**Internal pages** (including the **root** at the top) hold only keys that act as signposts: "emails before g go left, g up to p go in the middle".',
+        '**Leaf pages** at the bottom hold every key in sorted order, each with the location of its row, and each leaf links to the next one.',
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'The tree stays **balanced**: every leaf is the same distance from the root, so every lookup costs the same few steps. Step through a lookup for `kim@example.com`.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Looking up one key in a B+ tree',
+        width: 800,
+        height: 400,
+        nodes: tree,
+        edges: [
+          { id: 'r-i1', from: 'root', to: 'i1' },
+          { id: 'r-i2', from: 'root', to: 'i2' },
+          { id: 'r-i3', from: 'root', to: 'i3' },
+          { id: 'i2-l1', from: 'i2', to: 'l1' },
+          { id: 'i2-l2', from: 'i2', to: 'l2' },
+          { id: 'i2-l3', from: 'i2', to: 'l3' },
+          { id: 'l1-l2', from: 'l1', to: 'l2', dashed: true },
+          { id: 'l2-l3', from: 'l2', to: 'l3', dashed: true },
+          { id: 'l2-row', from: 'l2', to: 'row', dashed: true },
+        ],
+        steps: [
+          {
+            title: 'Start at the root',
+            caption: 'Every lookup starts at the root page. Its keys `g` and `p` split all emails into three ranges. "kim" sorts after "g" and before "p", so the database follows the middle pointer.',
+            focus: ['root'],
+            activeEdges: ['r-i2'],
+            nodeState: { root: { tone: 'busy', badge: 'page read 1' } },
+            inspect: [
+              {
+                label: 'Root page',
+                content: "  < 'g'      'g' to 'p'     >= 'p'\n    |            |             |\n  page 3       page 9       page 17\n\n'kim' >= 'g' and < 'p'   ->  go to page 9",
+              },
+            ],
+          },
+          {
+            title: 'One level down',
+            caption: 'The internal page narrows the range further. Its keys are `j` and `m`. "kim" falls between them, so the database follows the middle pointer again, to a leaf.',
+            focus: ['root', 'i2'],
+            activeEdges: ['r-i2', 'i2-l2'],
+            nodeState: { i2: { tone: 'busy', badge: 'page read 2' } },
+            packets: [{ path: ['root', 'i2'], label: 'kim', tone: 'data' }],
+            inspect: [
+              {
+                label: 'Internal page 9',
+                content: "  < 'j'      'j' to 'm'     >= 'm'\n    |            |             |\n  page 30      page 31      page 32\n\n'kim' >= 'j' and < 'm'   ->  go to page 31",
+              },
+            ],
+          },
+          {
+            title: 'Find the key in the leaf',
+            caption: 'The leaf holds real entries in sorted order, each with the location of its row. The database searches within this one page and finds "kim@example.com".',
+            focus: ['i2', 'l2'],
+            activeEdges: ['i2-l2'],
+            nodeState: { l2: { tone: 'ok', badge: 'page read 3' } },
+            packets: [{ path: ['i2', 'l2'], label: 'kim', tone: 'data' }],
+            inspect: [
+              {
+                label: 'Leaf page 31',
+                content: 'jo@example.com    -> (page 812,  slot 3)\nkai@example.com   -> (page 77,   slot 12)\nkim@example.com   -> (page 4120, slot 7)   <- found\nlee@example.com   -> (page 950,  slot 1)',
+              },
+            ],
+          },
+          {
+            title: 'Follow the pointer to the row',
+            caption: 'The leaf entry points to page 4120 of the table. The database reads that page and returns Kim’s row. (Simplified: in MySQL’s InnoDB the entry holds the row’s primary key instead, and a second lookup finds the row.)',
+            focus: ['l2', 'row'],
+            activeEdges: ['l2-row'],
+            nodeState: { row: { tone: 'ok', badge: 'page read 4' } },
+            packets: [{ path: ['l2', 'row'], label: 'page 4120', tone: 'data' }],
+            inspect: [{ label: 'Row', content: 'id     | name | email\n-------+------+----------------\n913307 | Kim  | kim@example.com' }],
+          },
+          {
+            title: 'Why this stays fast as data grows',
+            caption: 'The lookup read one page per level, plus the row. Each page points to hundreds of child pages. So each extra level multiplies capacity by hundreds, and growing the table 500 times adds only about one level. This slow growth is called **logarithmic**, written O(log n). Three or four levels can index hundreds of millions of rows.',
+            focus: ['root', 'i2', 'l2', 'row'],
+            activeEdges: ['r-i2', 'i2-l2', 'l2-row'],
+            nodeState: { root: { badge: 'level 1' }, i2: { badge: 'level 2' }, l2: { badge: 'level 3' } },
+          },
+          {
+            title: 'Range queries walk the leaves',
+            caption: 'Take a range such as emails from "kim" up to "mo". The database descends once to the first match. Then it walks sideways along the linked leaves, reading entries in order until it passes the end of the range.',
+            focus: ['l2', 'l3'],
+            activeEdges: ['l2-l3'],
+            nodeState: { l2: { tone: 'ok', badge: 'start here' }, l3: { tone: 'ok', badge: 'continue' } },
+            packets: [{ path: ['l2', 'l3'], label: 'next leaf', tone: 'data' }],
+            inspect: [{ label: 'SQL', content: "SELECT * FROM users\nWHERE email >= 'kim' AND email < 'mo'\nORDER BY email;" }],
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Primary and secondary indexes' },
+    {
+      kind: 'text',
+      text: 'The **primary key** always gets an index automatically, because the database must check that every new key is unique. Any other index you create, like the one on `email`, is a **secondary index**. Declaring a column `UNIQUE` also creates an index behind the scenes.\n\nDatabases lay this out differently. In MySQL’s InnoDB the table itself is stored as a B+ tree ordered by primary key. This is called a **clustered index**. A primary key lookup lands directly on the row, while a secondary index stores the primary key and needs a second lookup. In PostgreSQL rows live in an unordered **heap**, and every index, primary or not, points to a row location.',
+    },
+    { kind: 'heading', text: 'Composite indexes and the leftmost-prefix rule' },
+    {
+      kind: 'text',
+      text: 'An index can cover several columns. Take an index on `orders (user_id, created_at)`. Entries are sorted by `user_id` first, and **within each user** by `created_at`. It is like a phone book sorted by last name, then first name: easy to find all the Patels, or Priya Patel, but no help finding everyone named Priya.',
+    },
+    {
+      kind: 'code',
+      language: 'sql',
+      code: `CREATE INDEX idx_orders_user_created ON orders (user_id, created_at);
+
+-- Index entries, in order:
+-- (7,  2026-03-01) (7,  2026-05-12)
+-- (42, 2026-01-09) (42, 2026-02-14) (42, 2026-06-30)
+-- (57, 2026-02-02) ...`,
+    },
+    {
+      kind: 'table',
+      caption: 'The index helps when the query constrains a leftmost prefix of its columns.',
+      columns: ['Query', 'Uses the index?', 'Why'],
+      rows: [
+        ['`WHERE user_id = 42`', 'Yes', '`user_id` is the first column, so all of user 42’s entries sit together'],
+        ["`WHERE user_id = 42 AND created_at >= '2026-02-01'`", 'Yes, both columns', 'Jump to user 42, then to the first date in range, and read forwards'],
+        ['`WHERE user_id = 42 ORDER BY created_at DESC LIMIT 20`', 'Yes, and no sort needed', 'User 42’s entries are already in date order; read the last 20'],
+        ["`WHERE created_at >= '2026-02-01'`", 'Usually not', 'Matching dates are scattered across every user. Some engines can "skip scan" in special cases, but do not rely on it'],
+      ],
+    },
+    {
+      kind: 'callout',
+      tone: 'tip',
+      text: 'Order the columns of a composite index to match your queries: columns you test with `=` usually go first, and a column you filter by range or sort by goes after them.',
+    },
+    { kind: 'heading', text: 'Covering indexes' },
+    {
+      kind: 'text',
+      text: 'If an index contains every column a query needs, the database can answer from the index alone and skip the table. Such an index is said to **cover** the query, and the plan is often called an index-only scan. With the index above, `SELECT created_at FROM orders WHERE user_id = 42` never touches the table.\n\nPostgreSQL and SQL Server let you add extra, non-searchable columns to an index with `INCLUDE`, purely so it can cover more queries: `CREATE INDEX ON orders (user_id) INCLUDE (total);`. The cost is a bigger index. (Simplified: PostgreSQL sometimes still checks the table, to make sure a row was not just deleted by work that has not finished yet.)',
+    },
+    { kind: 'heading', text: 'Checking the plan with EXPLAIN' },
+    {
+      kind: 'text',
+      text: 'You do not have to guess whether a query uses an index. Prefix it with `EXPLAIN` and the database shows the plan it chose.',
+    },
+    {
+      kind: 'code',
+      language: 'sql',
+      caption: 'Illustrative output in PostgreSQL’s format. Exact numbers, wording and even the chosen plan vary by database, version and data.',
+      code: `EXPLAIN SELECT * FROM users WHERE email = 'kim@example.com';
+
+-- Before the index:
+Seq Scan on users  (cost=0.00..208334.00 rows=1 width=72)
+  Filter: (email = 'kim@example.com'::text)
+
+-- After CREATE INDEX idx_users_email ON users (email):
+Index Scan using idx_users_email on users  (cost=0.43..8.45 rows=1 width=72)
+  Index Cond: (email = 'kim@example.com'::text)`,
+    },
+    {
+      kind: 'text',
+      text: '`Seq Scan` is PostgreSQL’s name for a full table scan. The **planner** is the part of the database that chooses the plan. The `cost` numbers are its estimates, in its own units, not milliseconds. `EXPLAIN ANALYZE` actually runs the query and adds real timings and row counts. In MySQL, `EXPLAIN` shows a `type` column: `ALL` means a full table scan, while values like `ref` or `const` mean an index was used.',
+    },
+    { kind: 'heading', text: 'Indexes are not free' },
+    {
+      kind: 'list',
+      items: [
+        '**Slower writes.** Every `INSERT`, and every `UPDATE` of an indexed column, must also update each affected index, and deleted rows must eventually be removed from every index too. A table with ten indexes does much more work per write than one with two. Random primary keys make inserts costlier still, as [Unique ID generation](lesson:unique-id-generation) shows.',
+        '**Extra storage.** An index is a copy of its columns plus pointers. Several indexes can together take as much space as the table itself.',
+        '**Not always used.** Say a query filters on a `status` column where 90% of rows are `active`. When a query matches such a large share of the table, reading the whole table can be cheaper than jumping around via the index. The planner will then skip the index.',
+        '**Maintenance.** Unused indexes still cost writes and storage. Most databases can report which indexes are never read, so you can drop them.',
+      ],
+    },
+    {
+      kind: 'think',
+      question: 'If indexes make reads so much faster, why not index every column?',
+      answer:
+        'Because each index slows down every write that touches its columns and takes extra storage, and most of those indexes would never be used. A write-heavy table with many indexes can become slow to insert into. The usual practice is to index for the queries you actually run, especially frequent ones and those on large tables, check them with `EXPLAIN`, and remove indexes nothing uses.',
+    },
+    {
+      kind: 'callout',
+      tone: 'note',
+      title: 'A different design: LSM trees',
+      text: 'B-trees update pages in place, so each insert rewrites a page somewhere on disk. Some storage engines, such as RocksDB, LevelDB and Cassandra’s, use a **log-structured merge tree (LSM tree)** instead. New writes collect in a sorted structure in memory. When it fills up, it is written to disk as a new sorted file that is never edited again.\n\nIn the background, **compaction** merges these files into fewer, larger ones. Writing whole files in order is much cheaper than rewriting scattered pages, so writes are fast. The cost is that a read may have to check several files. Engines speed this up with Bloom filters: small summaries that can say a key is definitely not in a file ([Probabilistic Data Structures](lesson:probabilistic-data-structures)).',
+    },
+    {
+      kind: 'callout',
+      tone: 'real-world',
+      text: 'Facebook wrote in 2016 that it was moving its main user database from MySQL’s usual B-tree engine, InnoDB, to MyRocks, an LSM-tree engine ([source](https://engineering.fb.com/2016/08/31/core-infra/myrocks-a-space-and-write-optimized-mysql-database/)). In one of its data center regions, the same data then took 50 percent less storage than with compressed InnoDB.',
+    },
+  ],
+  takeaways: [
+    'Without a suitable index, the database must do a **full table scan**: read every row to find the matches.',
+    'An **index** keeps column values sorted with pointers to rows. Most databases use a **B+ tree**, so a lookup reads only a few pages: O(log n).',
+    'A **composite index** helps queries that constrain a **leftmost prefix** of its columns; a **covering index** answers a query without touching the table.',
+    'Indexes cost **slower writes and extra storage**. Index for the queries you actually run and confirm with `EXPLAIN`.',
+    '**LSM-tree** engines like RocksDB and Cassandra trade some read work for much cheaper writes.',
+  ],
+  explainIt:
+    'Without an index, a query like "find the user with this email" makes the database scan every row. An index is a separate sorted structure, usually a B+ tree. Its root and internal pages act as signposts, and its leaves hold every key with a pointer to its row. So a lookup reads three or four pages instead of millions of rows, which is O(log n). Composite indexes work for queries that use a leftmost prefix of their columns, and a covering index can answer a query without visiting the table at all. The trade-off is that every index slows down writes and uses storage, so I add indexes for the real query patterns and check the plan with EXPLAIN.',
+  references: [
+    {
+      title: 'SQL Indexing and Tuning e-Book for developers: Use The Index, Luke',
+      url: 'https://use-the-index-luke.com/',
+      source: 'Markus Winand',
+      note: 'A free, developer-focused book on B-tree indexes, composite indexes and reading plans across major databases.',
+    },
+    {
+      title: 'Chapter 11. Indexes',
+      url: 'https://www.postgresql.org/docs/current/indexes.html',
+      source: 'PostgreSQL documentation',
+      note: 'Index types, multicolumn indexes and index-only scans, straight from the source.',
+    },
+    {
+      title: '14.1. Using EXPLAIN',
+      url: 'https://www.postgresql.org/docs/current/using-explain.html',
+      source: 'PostgreSQL documentation',
+      note: 'How to read query plans and costs, with worked examples. Intermediate.',
+    },
+    {
+      title: 'MyRocks: A space- and write-optimized MySQL database',
+      url: 'https://engineering.fb.com/2016/08/31/core-infra/myrocks-a-space-and-write-optimized-mysql-database/',
+      source: 'Engineering at Meta',
+      note: 'Why Facebook began moving a large MySQL tier from a B-tree engine to an LSM-tree engine.',
+    },
+  ],
+});

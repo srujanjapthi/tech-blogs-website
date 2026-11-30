@@ -1,0 +1,73 @@
+import type { Module } from '@/content/types';
+
+export const foundations: Module = {
+  id: 'foundations',
+  title: "How the Web Works",
+  summary: "What happens between typing a URL and seeing a page: clients, servers, DNS, HTTP, APIs and the numbers that matter.",
+  lessons: [
+    {
+      slug: 'what-is-system-design',
+      title: "What Is System Design?",
+      summary: "Why software needs a blueprint, and what \"designing a system\" actually means.",
+      level: 'beginner',
+      minutes: 10,
+      load: () => import('./what-is-system-design'),
+    },
+    {
+      slug: 'client-server',
+      title: "Clients and Servers",
+      summary: "The basic conversation behind every app: one side asks, the other answers.",
+      level: 'beginner',
+      minutes: 8,
+      load: () => import('./client-server'),
+    },
+    {
+      slug: 'ip-addresses-and-dns',
+      title: "IP Addresses and DNS",
+      summary: "How computers find each other, and how a name like example.com becomes an address.",
+      level: 'beginner',
+      minutes: 17,
+      load: () => import('./ip-addresses-and-dns'),
+    },
+    {
+      slug: 'http-and-request-lifecycle',
+      title: "HTTP and the Request Lifecycle",
+      summary: "The language browsers and servers speak: methods, status codes, headers and the full journey of a request.",
+      level: 'beginner',
+      minutes: 16,
+      load: () => import('./http-and-request-lifecycle'),
+    },
+    {
+      slug: 'https-and-tls',
+      title: "HTTPS and TLS",
+      summary: "How a connection becomes private and trustworthy, step by step.",
+      level: 'beginner',
+      minutes: 14,
+      load: () => import('./https-and-tls'),
+    },
+    {
+      slug: 'apis-rest-graphql-grpc',
+      title: "APIs: REST, GraphQL and gRPC",
+      summary: "Three ways for programs to talk to each other, and when each one fits.",
+      level: 'beginner',
+      minutes: 14,
+      load: () => import('./apis-rest-graphql-grpc'),
+    },
+    {
+      slug: 'latency-and-throughput',
+      title: "Latency, Throughput and Bandwidth",
+      summary: "The three numbers that describe how fast a system feels and how much it can handle.",
+      level: 'beginner',
+      minutes: 13,
+      load: () => import('./latency-and-throughput'),
+    },
+    {
+      slug: 'back-of-the-envelope',
+      title: "Back-of-the-Envelope Estimation",
+      summary: "Turning \"millions of users\" into requests per second, storage and bandwidth in minutes.",
+      level: 'beginner',
+      minutes: 13,
+      load: () => import('./back-of-the-envelope'),
+    },
+  ],
+};

@@ -1,0 +1,234 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+/* Links read as text with a quiet underline that warms to amber on hover. */
+a {
+  color: var(--text);
+  text-decoration-line: underline;
+  text-decoration-color: var(--border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur) var(--ease);
+}
+
+a:hover {
+  color: var(--text);
+  text-decoration-color: var(--signal);
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+/* Selection: a soft amber wash that keeps text readable in both themes. */
+::selection {
+  background: var(--selection);
+  color: inherit;
+}
+
+/* Text cursor in inputs matches the accent used for motion and focus. */
+input,
+textarea {
+  caret-color: var(--signal);
+}
+
+/*
+ * Interface chrome is not selectable, so double-clicking Next, a speed
+ * option or a sidebar item never highlights its label. Lesson text,
+ * code and data panels stay fully selectable.
+ */
+button,
+[role='button'],
+[role='radio'],
+nav,
+label,
+summary,
+kbd {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------- Scrollbars: thin, quiet, theme-aware ---------- */
+
+/*
+ * Always reserve the scrollbar's space so the layout never shifts sideways
+ * when content becomes tall enough to scroll (moving between pages, a lesson
+ * finishing loading, a sidebar section expanding).
+ */
+html {
+  scrollbar-gutter: stable;
+}
+
+/*
+ * Chrome, Edge and Safari use the ::-webkit-scrollbar styles below, which have
+ * no arrow buttons. The standard properties are applied only where those
+ * aren't supported (Firefox): in Chrome they would override the custom
+ * styles and bring back the arrow buttons on Windows.
+ */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  /* Transparent border + padding-box keeps the visible thumb slim inside a wider hit area. */
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb) padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover) padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---------- Motion ---------- */
+
+/* Content eases in after navigation instead of popping. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Applied briefly while the theme switches, so colours cross-fade instead of flashing. */
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition:
+    background-color 220ms var(--ease),
+    color 220ms var(--ease),
+    border-color 220ms var(--ease),
+    fill 220ms var(--ease),
+    stroke 220ms var(--ease) !important;
+}
+
+/* Entrance (see src/lib/reveal.ts): only items on the first screen, a few pixels of rise and a fade. Content below is never hidden. */
+[data-reveal='pending'] {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+[data-reveal='shown'] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 420ms var(--ease) var(--reveal-delay, 0ms),
+    transform 520ms var(--ease) var(--reveal-delay, 0ms);
+}
+
+/* Subtle press feedback on every button. */
+button:not(:disabled):active {
+  transform: translateY(0.5px) scale(0.985);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Printing a lesson: show everything, including sections not yet scrolled into view. */
+@media print {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

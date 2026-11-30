@@ -1,0 +1,156 @@
+/* Each server gets a stable colour from the design tokens, keyed by its name. */
+[data-color='0'] {
+  --server-color: var(--cat-1);
+}
+[data-color='1'] {
+  --server-color: var(--cat-2);
+}
+[data-color='2'] {
+  --server-color: var(--cat-3);
+}
+[data-color='3'] {
+  --server-color: var(--cat-4);
+}
+[data-color='4'] {
+  --server-color: var(--cat-5);
+}
+[data-color='5'] {
+  --server-color: var(--cat-6);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.ringFaded {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.point {
+  fill: var(--server-color);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.tick {
+  stroke: var(--server-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.spoke {
+  stroke: var(--server-color);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.pointLabel {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--server-color);
+}
+
+.arc {
+  fill: none;
+  stroke: var(--server-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.45;
+  transition: stroke 250ms var(--ease);
+}
+
+.key {
+  fill: var(--server-color);
+  stroke: var(--surface);
+  stroke-width: 1;
+  transition: fill 250ms var(--ease);
+}
+
+.moved {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  animation: pulse 1.2s var(--ease) 2;
+}
+
+@keyframes pulse {
+  0% {
+    stroke-opacity: 0;
+    r: 12px;
+  }
+  60% {
+    stroke-opacity: 1;
+  }
+  100% {
+    r: 6.5px;
+  }
+}
+
+.centerTitle {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.swatch {
+  fill: var(--server-color);
+}
+
+.barFill {
+  fill: var(--server-color);
+  transition: width 300ms var(--ease);
+}
+
+.evenLine {
+  stroke: var(--text-subtle);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.row {
+  outline: none;
+  cursor: pointer;
+}
+
+.rowHit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.5;
+}
+
+.row:hover .rowHit,
+.row:focus-visible .rowHit {
+  fill: var(--surface-2);
+  stroke: var(--accent);
+}
+
+.row[data-disabled='true'] {
+  cursor: default;
+}
+
+.row[data-disabled='true']:hover .rowHit {
+  fill: transparent;
+  stroke: transparent;
+}
+
+.offBalance {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--warn);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moved {
+    animation: none;
+  }
+  .arc,
+  .key,
+  .barFill {
+    transition: none;
+  }
+}

@@ -1,0 +1,189 @@
+# Authoring Guide
+
+How to write lessons, diagrams and labs for Blueprint. Read this before adding or changing content.
+The reference lesson is `src/content/tracks/hld/01-foundations/client-server.ts`. Match its quality and structure.
+
+---
+
+## 1. Teaching principles
+
+1. **One small step at a time, no hidden prerequisites.** If explaining A needs B, B must already be taught in an earlier lesson, or explained right there in plain words before A is used (one or two sentences is often enough, plus a forward link if B gets a full lesson later). This applies to diagram captions, inspect panels and node `info` too, not just paragraphs. Each lesson introduces one concept and assumes only what earlier lessons taught. Read the module manifests (`src/content/tracks/hld/*/index.ts`) to see what comes before and after. Never use a term before the lesson that introduces it. If you must mention it, explain it in one line and link forward: "(covered in [Sharding](lesson:sharding))".
+2. **Problem first.** Start with the situation that makes the concept necessary ("one server is overloaded…"), then introduce the idea as the fix.
+3. **Show, then tell.** Each core mechanism is a step-by-step diagram. **One step = one interaction or one state change.** For example: client sends request → server runs code → server queries database → database returns row → server responds with status + data → client renders. Never cram two hops into one step unless they are genuinely simultaneous.
+4. **Show the real data.** When something travels or changes, add an `inspect` panel with the actual HTTP request, SQL, JSON, cache entry, log line or message. Keep it realistic and correct.
+5. **Let them play.** Where a concept has a "what if I change this?" quality (capacity, rates, failures, policies), use or build a lab.
+6. **Close the loop.** End with `takeaways` (3–6) and `explainIt`: a 3–5 sentence script the learner could say out loud in a design review or interview.
+
+## 2. Accuracy rules (non-negotiable)
+
+Learners trust this material. A wrong fact is worse than a missing one.
+
+- State only what you are certain is correct. If you are not sure about a detail, leave it out.
+- Protocol details must be exact: HTTP methods/status codes/headers, TLS 1.3 (1-RTT handshake; 0-RTT resumption), TCP 3-way handshake, DNS resolution order (browser cache → OS → recursive resolver → root → TLD → authoritative), SQL syntax, isolation level anomalies, Raft terms/elections, etc.
+- Numbers are approximate and labelled as such ("about", "roughly", "~"). Use widely accepted orders of magnitude (e.g. memory read ~100 ns, SSD random read ~100 µs (tens to low hundreds), same-datacenter round trip ~0.5 ms, cross-continent round trip ~100–150 ms).
+- When you simplify, say so ("Simplified: real systems also…").
+- **Real-world examples are encouraged**, because they make concepts concrete: name well-known systems that run at scale (Netflix, Discord, Stripe, WhatsApp, Uber, Google, Amazon, Cloudflare, LinkedIn, Instagram…). Rules:
+  - Only use facts the company itself has published (engineering blog, conference talk, research paper, official docs), or that are documented in widely cited sources. If you cannot point to such a source, do not use the example.
+  - Attribute and date them: "Discord has written that in 2017 it moved messages to Cassandra", "Stripe's API accepts an `Idempotency-Key` header". Numbers must come from the source and say when ("about 2 million connections per server, as WhatsApp described in 2012").
+  - Never present a guess about internals as fact. Never invent figures.
+  - Use the `real-world` callout for these, or weave a short mention into the text.
+- Case-study projects say "Notion-like", "Vercel-like": designs *in the style of* the product, not claims about its internals.
+- Trade-offs must be honest: every technique has a cost. Say what it is.
+- Use correct terminology and introduce synonyms when the industry uses several (e.g. "sharding (also called partitioning)").
+
+## 3. Writing style
+
+- Plain, professional English. Short sentences. Second person ("you") is fine.
+- **Keep it simple.** One idea per sentence; aim for under 25 words. Paragraphs of 3–5 sentences. Define a term in its own short sentence ("A quorum is a majority of the replicas.") instead of a long parenthetical, and never stack parentheses. Use an everyday word when it is just as accurate. The validator enforces a hard limit of 45 words per sentence and 130 per paragraph (`npx vitest run src/content/readability.test.ts`).
+- Explain every term on first use. Prefer concrete examples (user 42, `GET /users/42`) over abstractions.
+- No hype or filler. Avoid: "delve", "robust", "seamless", "leverage", "cutting-edge", "in today's world", "game-changer", "it's important to note".
+- **Do not use em dashes (—) or en dashes as punctuation** in lesson text. Use a colon, comma, parentheses or a new sentence. (En dash in number ranges like "100–150 ms" is fine.)
+- No emojis. No exclamation marks.
+- Inline formatting available everywhere: `**bold**`, `*italic*`, `` `code` ``, `[label](lesson:slug)`, `[label](https://…)`. No HTML.
+
+## 4. Lesson file
+
+```ts
+import { defineLesson } from '@/content/types';
+
+export default defineLesson({
+  blocks: [ /* see block kinds below */ ],
+  takeaways: ['…', '…', '…'],
+  explainIt: '…',
+});
+```
+
+Metadata (title, summary, level, minutes) lives in the module's `index.ts`, not the lesson file.
+
+### References ("Go deeper")
+
+Optional `references` (2–5 per lesson) are shown after the takeaways as further reading. They are an add-on: the lesson must fully explain every concept without them.
+
+```ts
+references: [
+  {
+    title: 'RFC 9110: HTTP Semantics',
+    url: 'https://www.rfc-editor.org/rfc/rfc9110',
+    source: 'IETF',
+    note: 'The authoritative definition of methods, status codes and headers.',
+  },
+],
+```
+
+- Prefer primary, standard sources: RFCs and specs, the original paper, official documentation, and well-known engineering posts by the company that built the system.
+- Every URL must be `https` and must have been opened and checked by the author. Never add a guessed or reconstructed URL.
+- `title` matches the source's own title; `source` names the publisher; `note` says in one line why it's worth reading and what level it is.
+
+### Block kinds (`src/content/types.ts`)
+
+| kind | Use for |
+|---|---|
+| `text` | Paragraphs. Separate paragraphs with a blank line (`\n\n`). |
+| `heading` | Section headings inside the lesson (h2). |
+| `diagram` | Step-by-step animated diagram (`DiagramSpec`). |
+| `lab` | An interactive lab by id (`src/labs/registry.ts`). |
+| `callout` | `analogy`, `tip`, `warning`, `note`, `real-world`. Optional `title`. |
+| `list` | Bulleted or `ordered` list. |
+| `table` | Comparisons. First column renders as a row header. |
+| `code` | Code, config, API examples. `language` + optional `caption`. |
+| `terms` | Vocabulary definitions. |
+| `think` | A question to pause on, with an answer revealed on request. |
+
+### Recommended lesson shape
+
+1. `text`: the problem / motivation in 1–2 short paragraphs.
+2. `callout` (`analogy`): an everyday analogy, only if it is accurate.
+3. `terms`: the 3–6 words this lesson introduces.
+4. `heading` + `text` + `diagram`: the core mechanism, step by step, with `inspect` panels.
+5. More `heading` sections for variations, failure cases (a second diagram is often the best way: "what happens when X fails"), trade-offs (`table`), and real-world notes.
+6. At least one `think` block.
+7. A `lab` where one exists for the topic.
+8. `takeaways` + `explainIt`.
+
+Typical length: 8–16 blocks. Advanced lessons and projects can be longer.
+
+## 5. Diagrams (`src/engine/diagram/types.ts`)
+
+```ts
+{
+  title: 'Loading a user profile',
+  width: 800, height: 300,
+  nodes: [{ id: 'browser', label: 'Browser', sublabel: 'the client', kind: 'browser', x: 110, y: 150, info: '…' }],
+  edges: [{ id: 'b-s', from: 'browser', to: 'server' }],
+  groups: [{ id: 'dc', label: 'Data center', x: 300, y: 40, w: 460, h: 220 }],
+  steps: [{
+    title: 'The request travels to the server',
+    caption: 'One or two sentences. What happens and why.',
+    focus: ['browser', 'server'],          // others dim
+    activeEdges: ['b-s'],                  // highlighted edges
+    nodeState: { browser: { tone: 'busy', badge: 'waiting', note: 'one-line note' } },
+    packets: [{ path: ['browser', 'server'], label: 'GET /users/42', tone: 'request' }],
+    inspect: [{ label: 'HTTP request', content: 'GET /users/42 HTTP/1.1\nHost: api.example.com' }],
+    show: ['cache'], hide: ['old-node'],   // cumulative visibility changes
+  }],
+}
+```
+
+**Layout conventions**
+
+- Canvas: `width: 800`, `height` 260–420. Flow left → right: clients on the left, data stores on the right. Use `groups` for boundaries (data center, region, private network).
+- Node `x`/`y` are the **centre**. Default size 132 × 56. Keep ≥ 10 units between boxes, ≥ 10 units from the top (badges), and ≥ 24 units at the bottom if a node shows a `note`.
+- **Label width:** a node needs `w ≥ 50 + 7.3 × label characters` (13px font). Default width fits about 11 characters. Sublabels need `w ≥ 50 + 6.2 × characters`. Widen the node (`w: 150`) or shorten the text.
+- Every edge needs at least 24 units of visible line between the two boxes, or its arrowheads collide. Dense architecture diagrams usually need a taller canvas (420–520) and more rows rather than tightly packed boxes.
+- Edge labels must fit within the edge's length. Packet labels ≤ 18 chars. Badges ≤ 16 chars.
+- Give **every node an `info`** string: one or two sentences on what it is and why it's there. Learners click nodes to read it.
+- Reuse node objects across diagrams in the same lesson by declaring them as constants.
+- Use `hidden: true` + a later step's `show` to build the picture up gradually (e.g. "now we add a cache").
+
+**Steps**
+
+- 4–10 steps per diagram (max 14). Caption ≤ 420 characters, ideally 1–2 sentences.
+- One interaction per step. Use `delay` (in hops) only to sequence a request and its immediate reply, or to show genuinely parallel work.
+- Packet tones: `request` (amber, client → server direction), `response` (green, successful reply), `data` (blue, data moving between internal components or stored), `event` (yellow, async events/messages), `error` (red, failures and error responses).
+- `nodeState` tones: `ok`, `warn`, `error`, `busy`. It applies to that step only; repeat it in later steps if the state persists.
+- `inspect`: up to 3 panels per step, ≤ 14 lines each, ≤ 64 characters per line.
+- Use `loop: true` only for steps that show continuous background traffic.
+
+## 6. Labs (`src/labs/`)
+
+A lab is a small, self-contained simulation the learner plays with. Existing labs: `load-balancer`, `cache`. Study `src/labs/load-balancer/` and `src/labs/cache/` before writing one.
+
+Structure:
+
+```
+src/labs/<name>/
+  <name>Model.ts or simulation.ts   pure TypeScript model, no React (deterministic, testable)
+  <name>.test.ts                     unit tests for the model, including that every "thing to try" is achievable
+  <Name>Lab.tsx                      default-export React component built from the kit
+  <Name>Lab.module.css               only if the kit classes are not enough
+```
+
+Rules:
+
+- Build the UI from `src/labs/kit` (`LabFrame`, `Slider`, `Segmented`, `Toggle`, `LabButton`, `Stat`, `Sparkline`, `Meter`, `Narration`, `Missions`, `SimCanvas`, `SimNode`, `SimDot`, `SimLine`, `labStyles`). Colours only via CSS variables from `src/styles/tokens.css`. No hard-coded colours.
+- Drive time with `useSimulationClock(onFrame, running)` and pause when off-screen with `useInView`. Respect `usePrefersReducedMotion()` (resolve instantly instead of animating).
+- Use `createRandom(seed)` for randomness so behaviour is repeatable.
+- `Narration` explains what is happening *right now* in one or two plain sentences. It is the most important teaching element of a lab.
+- `Missions` ("Things to try") are 3–5 experiments that tick themselves off when the learner actually causes the behaviour. Each must be achievable; prove it in the model's tests.
+- Interactive SVG elements must be keyboard accessible (`SimNode` with `onClick` already is).
+- No new dependencies. No `dangerouslySetInnerHTML`. No network calls.
+- Register in `src/labs/registry.ts`, then reference it from a lesson with `{ kind: 'lab', lab: '<id>' }`.
+- In development, `/dev/labs` renders every registered lab.
+
+## 7. Validation
+
+```bash
+npm run typecheck                         # TypeScript
+npm run validate                          # every lesson + diagram
+npx vitest run src/content -t "<module-id>"   # one module, e.g. -t "foundations"
+npm test                                  # everything, including lab models
+```
+
+The validator (`src/content/validate.ts`) catches: unknown/duplicate ids, references to hidden or missing nodes, overlapping or off-canvas nodes, labels too long for their boxes, oversized captions and panels, unbalanced inline formatting, HTML in text, broken lesson links, lessons without a diagram or lab, and malformed tables. It cannot check facts: that is the author's job.
+
+## 8. Adding a new course
+
+1. Create `src/content/tracks/<course>/index.ts` exporting a `Track`, with modules in sub-folders like the HLD course.
+2. Add it to `TRACKS` in `src/content/registry.ts`.
+
+Routing, navigation, progress tracking and validation pick it up automatically.

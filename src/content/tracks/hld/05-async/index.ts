@@ -1,0 +1,65 @@
+import type { Module } from '@/content/types';
+
+export const asyncCommunication: Module = {
+  id: 'async',
+  title: "Async and Communication",
+  summary: "Decoupling work with queues and events, real-time connections, and how services find and talk to each other.",
+  lessons: [
+    {
+      slug: 'message-queues',
+      title: "Message Queues",
+      summary: "Hand off slow work to be done later, absorb spikes, and keep services independent.",
+      level: 'intermediate',
+      minutes: 22,
+      load: () => import('./message-queues'),
+    },
+    {
+      slug: 'pub-sub-and-event-streaming',
+      title: "Pub/Sub and Event Streaming",
+      summary: "One event, many listeners: topics, partitions, consumer groups and replayable logs.",
+      level: 'intermediate',
+      minutes: 13,
+      load: () => import('./pub-sub-and-event-streaming'),
+    },
+    {
+      slug: 'batch-and-stream-processing',
+      title: 'Batch and Stream Processing',
+      summary: 'Turning raw events into answers: ETL, batch jobs, stream processing and analytics warehouses.',
+      level: 'intermediate',
+      minutes: 20,
+      load: () => import('./batch-and-stream-processing'),
+    },
+    {
+      slug: 'delivery-guarantees-and-idempotency',
+      title: "Delivery Guarantees and Idempotency",
+      summary: "At-most-once, at-least-once, \"exactly-once\", and making retries safe.",
+      level: 'intermediate',
+      minutes: 15,
+      load: () => import('./delivery-guarantees-and-idempotency'),
+    },
+    {
+      slug: 'real-time-communication',
+      title: "Real-Time: Polling, WebSockets and SSE",
+      summary: "Pushing updates to users the moment they happen.",
+      level: 'intermediate',
+      minutes: 16,
+      load: () => import('./real-time-communication'),
+    },
+    {
+      slug: 'monoliths-and-microservices',
+      title: "Monoliths and Microservices",
+      summary: "One deployable or many? What you gain, what you pay, and when to split.",
+      level: 'intermediate',
+      minutes: 11,
+      load: () => import('./monoliths-and-microservices'),
+    },
+    {
+      slug: 'service-discovery-and-communication',
+      title: "Service Discovery and Communication",
+      summary: "How services find each other, and choosing between sync calls and async events.",
+      level: 'intermediate',
+      minutes: 15,
+      load: () => import('./service-discovery-and-communication'),
+    },
+  ],
+};

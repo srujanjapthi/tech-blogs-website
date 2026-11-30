@@ -1,0 +1,37 @@
+.slot {
+  transition: transform 320ms var(--ease);
+}
+
+.keys {
+  display: grid;
+  gap: 6px;
+}
+
+.keyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.key {
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.key:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.key[data-cached='true'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}

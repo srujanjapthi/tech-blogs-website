@@ -1,0 +1,65 @@
+import type { Module } from '@/content/types';
+
+export const scaling: Module = {
+  id: 'scaling',
+  title: "From One Server to Many",
+  summary: "Start with a single machine, find where it breaks, and grow it into a fleet behind a load balancer.",
+  lessons: [
+    {
+      slug: 'single-server-setup',
+      title: "Starting Simple: One Server",
+      summary: "Everything on one machine: how it works, and the first signs it will not last.",
+      level: 'beginner',
+      minutes: 12,
+      load: () => import('./single-server-setup'),
+    },
+    {
+      slug: 'vertical-vs-horizontal-scaling',
+      title: "Vertical vs Horizontal Scaling",
+      summary: "Buy a bigger machine or add more machines? The trade-offs behind the first big decision.",
+      level: 'beginner',
+      minutes: 10,
+      load: () => import('./vertical-vs-horizontal-scaling'),
+    },
+    {
+      slug: 'load-balancers',
+      title: "Load Balancers",
+      summary: "The traffic controller that spreads requests across servers and routes around failures.",
+      level: 'beginner',
+      minutes: 19,
+      load: () => import('./load-balancers'),
+    },
+    {
+      slug: 'load-balancing-algorithms',
+      title: "Load Balancing Algorithms",
+      summary: "Round robin, least connections, hashing and weights: how the balancer picks a server.",
+      level: 'intermediate',
+      minutes: 18,
+      load: () => import('./load-balancing-algorithms'),
+    },
+    {
+      slug: 'stateless-services-and-sessions',
+      title: "Stateless Services and Sessions",
+      summary: "Why servers should forget you between requests, and where user sessions live instead.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./stateless-services-and-sessions'),
+    },
+    {
+      slug: 'reverse-proxies-and-api-gateways',
+      title: "Reverse Proxies and API Gateways",
+      summary: "The front door of a system: TLS, routing, auth, rate limits and more in one place.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./reverse-proxies-and-api-gateways'),
+    },
+    {
+      slug: 'containers-and-orchestration',
+      title: 'Containers, VMs and Orchestration',
+      summary: 'How apps are packaged and run on shared machines, and how an orchestrator like Kubernetes keeps them running.',
+      level: 'intermediate',
+      minutes: 25,
+      load: () => import('./containers-and-orchestration'),
+    },
+  ],
+};

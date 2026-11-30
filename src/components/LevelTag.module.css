@@ -1,0 +1,40 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.bars span {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--surface-3);
+}
+
+.bars span:nth-child(1) {
+  height: 6px;
+}
+
+.bars span:nth-child(2) {
+  height: 9px;
+}
+
+.bars span:nth-child(3) {
+  height: 12px;
+}
+
+.bars span[data-filled='true'] {
+  background: var(--accent);
+}
+
+.tag {
+  -webkit-user-select: none;
+  user-select: none;
+}

@@ -1,0 +1,19 @@
+.stateText {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  fill: var(--text-subtle);
+}
+
+.stateText[data-tone='ok'] {
+  fill: var(--ok);
+}
+
+.stateText[data-tone='error'] {
+  fill: var(--danger);
+}
+
+.stateText[data-tone='warn'] {
+  fill: var(--warn);
+}
