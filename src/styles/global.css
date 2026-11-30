@@ -119,6 +119,11 @@ html {
 @supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
+    /* Hidden until the area scrolls or the pointer nears its edge (see lib/scrollbars.ts). */
+    scrollbar-color: transparent transparent;
+  }
+
+  [data-scrolling='true'] {
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 }
@@ -138,14 +143,23 @@ html {
   background: transparent;
 }
 
+/*
+ * Every scrollbar is hidden until it is needed: it shows while its area
+ * scrolls or the pointer is near its edge, then fades (see lib/scrollbars.ts).
+ * The space stays reserved, so nothing shifts when it appears.
+ */
 *::-webkit-scrollbar-thumb {
   /* Transparent border + padding-box keeps the visible thumb slim inside a wider hit area. */
   border: 3px solid transparent;
   border-radius: 999px;
+  background: transparent padding-box;
+}
+
+[data-scrolling='true']::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb) padding-box;
 }
 
-*::-webkit-scrollbar-thumb:hover {
+[data-scrolling='true']::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover) padding-box;
 }
 
@@ -359,31 +373,3 @@ button:not(:disabled):active {
   }
 }
 
-
-/*
- * Overlay-style scrollbars for inner scroll areas such as the lesson sidebar
- * (see useAutoHideScrollbar): the thumb shows while scrolling or while the
- * pointer moves over the area, then fades away.
- */
-[data-autohide-scrollbar]::-webkit-scrollbar-thumb {
-  background: transparent padding-box;
-}
-
-[data-autohide-scrollbar][data-scrolling='true']::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb) padding-box;
-}
-
-[data-autohide-scrollbar][data-scrolling='true']::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover) padding-box;
-}
-
-@supports not selector(::-webkit-scrollbar) {
-  [data-autohide-scrollbar] {
-    scrollbar-color: transparent transparent;
-    transition: scrollbar-color 300ms var(--ease);
-  }
-
-  [data-autohide-scrollbar][data-scrolling='true'] {
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-}

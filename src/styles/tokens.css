@@ -5,6 +5,13 @@
  * reserved for things that move (packets, active steps).
  */
 :root {
+  /* Brand colours, used only for the share buttons' platform logos. */
+  --brand-x: #000000;
+  --brand-linkedin: #0a66c2;
+  --brand-reddit: #ff4500;
+  --brand-hackernews: #ff6600;
+  --brand-whatsapp: #25d366;
+
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;

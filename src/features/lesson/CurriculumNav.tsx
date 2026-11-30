@@ -4,7 +4,6 @@ import { prefetchProps } from '@/content/prefetch';
 import { lessonKey, lessonPath, trackPath } from '@/content/registry';
 import type { Track } from '@/content/types';
 import { useProgress } from '@/features/progress/progressStore';
-import { useAutoHideScrollbar } from '@/lib/hooks';
 import { SIDEBAR_COLLAPSE_AT, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from './readingState';
 import styles from './CurriculumNav.module.css';
 
@@ -48,7 +47,6 @@ export function CurriculumNav({
   const [mobileOpen, setMobileOpen] = useState(false);
   const currentRef = useRef<HTMLAnchorElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  useAutoHideScrollbar(scrollRef);
   const navRef = useRef<HTMLElement>(null);
 
   // "Find a lesson": matches titles and numbers such as "3.2"; matching modules open automatically.

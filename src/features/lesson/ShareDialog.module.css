@@ -1,0 +1,326 @@
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.45);
+  overflow: auto;
+}
+
+.dialog:focus,
+.dialog:focus-visible {
+  outline: none;
+}
+
+.dialog[open] {
+  animation: share-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dialog::backdrop {
+  background: rgb(18 17 15 / 0.32);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.dialog[open]::backdrop {
+  animation: backdrop-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dialog[data-closing] {
+  animation: share-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.dialog[data-closing]::backdrop {
+  animation: backdrop-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes share-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes share-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.preview {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.previewTitle {
+  font-weight: 600;
+}
+
+.previewSummary {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.linkRow {
+  display: flex;
+  gap: 8px;
+}
+
+.linkField {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.linkField:focus {
+  outline: none;
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.copyButton {
+  flex: none;
+  min-width: 96px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent-contrast);
+  cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+
+.copyButton:hover {
+  background: var(--accent-hover);
+}
+
+.copyButton[data-copied='true'] {
+  background: var(--ok);
+  color: var(--bg);
+}
+
+/* Share options as a grid of tiles: easy to scan and easy to tap. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 6px;
+  padding-top: 2px;
+}
+
+.tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font: inherit;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.tile:hover {
+  color: var(--text);
+}
+
+.tile:hover .tileIcon {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.tile[data-copied='true'] .tileLabel {
+  color: var(--ok);
+}
+
+.tileIcon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.tile[data-copied='true'] .tileIcon {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+  color: var(--ok);
+}
+
+.letter {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.tileLabel {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.note {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-subtle);
+}
+
+/* Phones: a bottom sheet that is easy to reach with a thumb. */
+@media (max-width: 560px) {
+  .dialog {
+    width: 100vw;
+    max-width: none;
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .dialog[open] {
+    animation-name: sheet-in;
+  }
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open],
+  .dialog[data-closing],
+  .dialog[open]::backdrop,
+  .dialog[data-closing]::backdrop {
+    animation: none;
+  }
+}
+
+/* Platform logos: white marks on each platform's own colour, as share buttons usually look. */
+.tileIcon[data-brand] {
+  border-color: transparent;
+  color: #fff;
+}
+
+.tileIcon[data-brand='x'] {
+  background: var(--brand-x);
+  border-color: var(--border-strong);
+}
+
+.tileIcon[data-brand='linkedin'] {
+  background: var(--brand-linkedin);
+}
+
+.tileIcon[data-brand='whatsapp'] {
+  background: var(--brand-whatsapp);
+}
+
+.tileIcon[data-brand='reddit'] {
+  background: var(--brand-reddit);
+}
+
+.tileIcon[data-brand='hackernews'] {
+  background: var(--brand-hackernews);
+  border-radius: 10px;
+}
+
+.tile:hover .tileIcon[data-brand] {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.tileIcon {
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    filter var(--dur) var(--ease);
+}
