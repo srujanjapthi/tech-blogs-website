@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { popoverContainer } from '@/lib/hooks';
 import { openSearch } from '@/features/search/openSearch';
 import { buildPassageUrl } from './textHighlight';
 import styles from './SelectionMenu.module.css';
@@ -177,7 +178,7 @@ export function SelectionMenu({ containerRef }: { containerRef: RefObject<HTMLEl
         {copied === 'link' ? 'Link copied' : 'Copy link'}
       </button>
     </div>,
-    document.body,
+    popoverContainer(),
   );
 }
 

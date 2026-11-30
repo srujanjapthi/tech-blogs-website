@@ -144,6 +144,38 @@ describe('PipelineModel', () => {
     expect(m.canRollback).toBe(false);
   });
 
+  it('marks a live release as failed only once production shows the bug', () => {
+    const m = new PipelineModel(2);
+    m.setDetection('never');
+    const good = m.push()!;
+    shipToGate(m, good);
+    m.approve();
+    runUntil(m, () => good.status === 'live');
+    run(m, 2_000);
+    expect(m.isFailedRelease(good.tag)).toBe(false);
+    const bad = m.push({ bug: true })!;
+    shipToGate(m, bad);
+    m.approve();
+    runUntil(m, () => bad.status === 'live');
+    expect(m.isFailedRelease(bad.tag)).toBe(false);
+    runUntil(m, () => m.errorRate >= ALERT_ERROR_RATE);
+    expect(m.isFailedRelease(bad.tag)).toBe(true);
+    expect(m.isFailedRelease(good.tag)).toBe(false);
+  });
+
+  it('at 50%, QA and staging each get their own chance, so about 3 in 4 bugs are caught', () => {
+    let caught = 0;
+    const runs = 40;
+    for (let seed = 1; seed <= runs; seed++) {
+      const m = new PipelineModel(seed);
+      const c = m.push({ bug: true })!;
+      runUntil(m, () => c.status === 'failed' || c.status === 'awaiting-approval');
+      if (c.status === 'failed') caught++;
+    }
+    expect(caught / runs).toBeGreaterThan(0.55);
+    expect(caught / runs).toBeLessThan(0.95);
+  });
+
   it('only shows production errors once the buggy release is serving users', () => {
     const m = new PipelineModel(1);
     m.setDetection('never');

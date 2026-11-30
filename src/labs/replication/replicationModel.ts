@@ -121,6 +121,8 @@ export interface Failover {
   modeAtCrash: Mode;
   /** The leader had entries that not every follower had received. */
   atRisk: boolean;
+  /** A write made in semi-sync or sync mode was in flight or not yet on every follower. */
+  protectedAtRisk: boolean;
   newLeader?: NodeId;
   lostConfirmed: LogEntry[];
   lostUnconfirmed: LogEntry[];
@@ -298,6 +300,14 @@ export class ReplicationModel {
     const followers = this.followersOf(leader.id);
     const unconfirmedBefore = this.writes.filter((w) => w.status === 'replicating' || w.status === 'confirming').length;
     const atRisk = unconfirmedBefore > 0 || followers.some((f) => nodeVersion(f) < nodeVersion(leader));
+    // Was a write made in semi-sync or sync mode still unconfirmed, or confirmed but missing on some follower?
+    const notEverywhere = (w: WriteOp) => w.entry !== undefined && followers.some((f) => !sameEntry(f.log[w.entry!.index - 1], w.entry));
+    const protectedAtRisk = this.writes.some(
+      (w) =>
+        w.mode !== 'async' &&
+        w.target === leader.id &&
+        (w.status === 'replicating' || w.status === 'confirming' || (w.status === 'confirmed' && notEverywhere(w))),
+    );
 
     leader.up = false;
     leader.rejoining = false;
@@ -325,6 +335,7 @@ export class ReplicationModel {
       nextAt: this.now + DETECT_MS,
       modeAtCrash: this.mode,
       atRisk,
+      protectedAtRisk,
       lostConfirmed: [],
       lostUnconfirmed: [],
       survivedUnconfirmed: 0,
@@ -364,9 +375,17 @@ export class ReplicationModel {
     if (discarded.length > 0) {
       text += ` It discarded ${plural(discarded.length, 'entry')} (${discarded.map((e) => `v${e.index}: ${e.value}`).join(', ')}) that ${leader.name} never had, because the new leader's log wins.`;
     }
-    if (nodeVersion(node) < nodeVersion(leader)) text += ` Now it is catching up from v${nodeVersion(node)} to v${nodeVersion(leader)}.`;
-    this.say(text, discarded.length > 0 ? 'warn' : 'neutral', 2);
-    this.checkRejoined(node);
+    if (nodeVersion(node) < nodeVersion(leader)) {
+      text += ` Now it is catching up from v${nodeVersion(node)} to v${nodeVersion(leader)}.`;
+      this.say(text, discarded.length > 0 ? 'warn' : 'neutral', 2);
+    } else {
+      // Nothing to copy: it is a normal follower straight away. One message, so the
+      // explanation of any discarded entries is not replaced before it can be read.
+      node.rejoining = false;
+      this.missions.add('rejoin');
+      text += ` It already has everything ${leader.name} has (v${nodeVersion(leader)}), so it is a normal follower again.`;
+      this.say(text, discarded.length > 0 ? 'warn' : 'ok', 2);
+    }
     return true;
   }
 
@@ -656,7 +675,7 @@ export class ReplicationModel {
     for (const follower of this.followersOf(leader.id)) this.shipMissing(leader, follower);
 
     if (f.lostConfirmed.length > 0) this.missions.add('lose');
-    if (f.modeAtCrash !== 'async' && f.atRisk && f.lostConfirmed.length === 0) this.missions.add('safe');
+    if (f.protectedAtRisk && f.lostConfirmed.length === 0) this.missions.add('safe');
 
     let text = `${leader.name} is the new leader at v${nodeVersion(leader)}, and the client now sends writes to it.`;
     let tone: NarrationTone = 'ok';

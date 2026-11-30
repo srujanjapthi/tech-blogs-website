@@ -1,6 +1,8 @@
-import { useId, useMemo, type KeyboardEvent } from 'react';
+import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+
 import { NodeIcon } from './icons';
 import {
+  contentBounds,
   estimateTextWidth,
   nodeRect,
   segmentBetween,
@@ -11,6 +13,7 @@ import { PacketLayer } from './PacketLayer';
 import type { SceneState } from './timeline';
 import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, NodeState } from './types';
 import styles from './Diagram.module.css';
+
 
 interface DiagramCanvasProps {
   spec: DiagramSpec;
@@ -24,6 +27,8 @@ interface DiagramCanvasProps {
   label: string;
   selectedNodeId: string | null;
   onNodeSelect: (id: string) => void;
+  /** Components that appeared or changed state since the previous step; they pulse once. */
+  changedIds?: ReadonlySet<string>;
 }
 
 export function DiagramCanvas({
@@ -37,11 +42,16 @@ export function DiagramCanvas({
   label,
   selectedNodeId,
   onNodeSelect,
+  changedIds,
 }: DiagramCanvasProps) {
+  // Hovering a component highlights it and its direct connections, and fades the rest.
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const uid = useId().replace(/:/g, '');
   const { visible, step } = scene;
   const nodesById = useMemo(() => new Map(spec.nodes.map((n) => [n.id, n])), [spec.nodes]);
   const edges = spec.edges ?? [];
+  // Draw only the area the diagram uses (stable across steps), so it fills the width.
+  const bounds = useMemo(() => contentBounds(spec), [spec]);
   const focus = step.focus && step.focus.length > 0 ? new Set(step.focus) : null;
   // Edges a packet travels this step stay highlighted after it lands, so the
   // learner can still see what just happened once the animation is over.
@@ -58,13 +68,29 @@ export function DiagramCanvas({
     return active;
   }, [step, edges]);
 
+  const related = useMemo(() => {
+    if (!hoveredId) return null;
+    const nodes = new Set([hoveredId]);
+    const edgeIds = new Set<string>();
+    for (const e of edges) {
+      if (!visible.has(e.id)) continue;
+      if (e.from === hoveredId || e.to === hoveredId) {
+        edgeIds.add(e.id);
+        nodes.add(e.from);
+        nodes.add(e.to);
+      }
+    }
+    return { nodes, edgeIds };
+  }, [hoveredId, edges, visible]);
+
   return (
     <svg
       className={styles.canvas}
-      viewBox={`0 0 ${spec.width} ${spec.height}`}
+      viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
       role="img"
       aria-label={label}
       preserveAspectRatio="xMidYMid meet"
+      data-hovering={related !== null}
     >
       <defs>
         <pattern id={`${uid}-grid`} width="20" height="20" patternUnits="userSpaceOnUse">
@@ -94,7 +120,7 @@ export function DiagramCanvas({
         </marker>
       </defs>
 
-      <rect width={spec.width} height={spec.height} fill={`url(#${uid}-grid)`} />
+      <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} fill={`url(#${uid}-grid)`} />
 
       {(spec.groups ?? []).map((g) => (
         <GroupBox key={g.id} group={g} visible={visible.has(g.id)} />
@@ -113,6 +139,7 @@ export function DiagramCanvas({
             to={to}
             visible={shown}
             active={activeEdges.has(e.id)}
+            faded={related !== null && !related.edgeIds.has(e.id)}
             markerId={`${uid}-arrow`}
           />
         );
@@ -128,12 +155,17 @@ export function DiagramCanvas({
           state={step.nodeState?.[n.id]}
           selected={selectedNodeId === n.id}
           onSelect={n.info ? onNodeSelect : undefined}
+          faded={related !== null && !related.nodes.has(n.id)}
+          pulse={!reducedMotion && (changedIds?.has(n.id) ?? false)}
+          pulseKey={runKey}
+          onHover={reducedMotion ? undefined : setHoveredId}
         />
       ))}
 
       <PacketLayer
         key={runKey}
         packets={step.packets ?? []}
+        bounds={bounds}
         nodesById={nodesById}
         edges={edges}
         playing={playing}
@@ -149,8 +181,17 @@ export function DiagramCanvas({
 function GroupBox({ group, visible }: { group: DiagramGroup; visible: boolean }) {
   return (
     <g className={styles.group} data-visible={visible}>
-      <rect x={group.x} y={group.y} width={group.w} height={group.h} rx={12} />
-      <text x={group.x + 12} y={group.y + 18}>
+      <rect className={styles.groupBox} x={group.x} y={group.y} width={group.w} height={group.h} rx={12} />
+      {/* The label sits on a small tab on the group's top edge, clear of the content inside. */}
+      <rect
+        className={styles.groupTab}
+        x={group.x + 12}
+        y={Math.max(group.y - 9, 2)}
+        width={estimateTextWidth(group.label.toUpperCase(), 10.5) + 16}
+        height={18}
+        rx={5}
+      />
+      <text x={group.x + 20} y={Math.max(group.y - 9, 2) + 13}>
         {group.label}
       </text>
     </g>
@@ -163,17 +204,18 @@ interface EdgeLineProps {
   to: DiagramNode;
   visible: boolean;
   active: boolean;
+  faded: boolean;
   markerId: string;
 }
 
-function EdgeLine({ edge, from, to, visible, active, markerId }: EdgeLineProps) {
+function EdgeLine({ edge, from, to, visible, active, faded, markerId }: EdgeLineProps) {
   const seg = segmentBetween(from, to, edge.curve);
   const marker = `url(#${markerId}${active ? '-active' : ''})`;
   const mid = segmentMidpoint(seg);
   const labelWidth = edge.label ? estimateTextWidth(edge.label, 11) + 12 : 0;
 
   return (
-    <g className={styles.edge} data-visible={visible} data-active={active}>
+    <g className={styles.edge} data-visible={visible} data-active={active} data-faded={faded}>
       <path
         d={segmentToPath(seg)}
         className={edge.dashed ? undefined : styles.drawable}
@@ -202,9 +244,13 @@ interface NodeBoxProps {
   state: NodeState | undefined;
   selected: boolean;
   onSelect: ((id: string) => void) | undefined;
+  faded: boolean;
+  pulse: boolean;
+  pulseKey: number;
+  onHover: ((id: string | null) => void) | undefined;
 }
 
-function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect }: NodeBoxProps) {
+function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect, faded, pulse, pulseKey, onHover }: NodeBoxProps) {
   const rect = nodeRect(node);
   const tone = state?.tone ?? 'neutral';
   const hasSub = Boolean(node.sublabel);
@@ -222,7 +268,10 @@ function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect }: 
       data-tone={tone}
       data-selected={selected}
       data-interactive={interactive}
+      data-faded={faded}
       transform={`translate(${rect.x} ${rect.y})`}
+      onPointerEnter={(e) => visible && e.pointerType === 'mouse' && onHover?.(node.id)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && onHover?.(null)}
       {...(interactive && {
         role: 'button',
         tabIndex: 0,
@@ -238,6 +287,7 @@ function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect }: 
       })}
     >
       <g className={styles.nodeInner}>
+      {pulse && visible && <rect key={pulseKey} className={styles.pulse} x={-4} y={-4} width={rect.w + 8} height={rect.h + 8} rx={13} />}
       <rect className={styles.nodeBox} width={rect.w} height={rect.h} rx={10} />
       <g className={styles.nodeIcon}>
         <NodeIcon kind={node.kind} x={12} y={rect.h / 2 - 10} />

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as RM from './ringModel';
 import {
   HASH_SPACE,
   KEYS,
@@ -219,5 +220,53 @@ describe('missions are achievable', () => {
     expect(missionsAchieved(initialState(), null)).not.toContain('balance');
     expect(missionsAchieved({ ...initialState(), vnodes: 128 }, null)).toContain('balance');
     expect(missionsAchieved({ ...initialState(), vnodes: 128, mode: 'modulo' }, null)).not.toContain('balance');
+  });
+});
+
+describe('ring narration', () => {
+  const narrate = (before: RM.RingState, after: RM.RingState, kind: RM.ChangeKind) =>
+    RM.describeRing(after, { type: 'change', change: RM.summarizeChange(before, after, kind), id: 1 }, RM.loadShares(after));
+
+  it('quotes the same counts as the change summary', () => {
+    const before = RM.initialState();
+    const after = RM.addServer(before);
+    const change = RM.summarizeChange(before, after, 'add');
+    const { text } = narrate(before, after, 'add');
+    expect(text).toContain(`moved ${change.moved.length} of ${change.total} keys`);
+    expect(text).toContain(`would have moved ${change.otherModeMoved}`);
+  });
+
+  it('never says "all of them" or "the 0 keys" when nothing moved', () => {
+    // Find any add or remove on the ring that moves no keys, and check its wording.
+    let checked = 0;
+    for (const vnodes of RM.VNODE_OPTIONS) {
+      for (let size = RM.MIN_SERVERS; size <= RM.MAX_SERVERS; size++) {
+        const state: RM.RingState = { servers: RM.SERVER_NAMES.slice(0, size), vnodes, mode: 'ring' };
+        const changes: [RM.RingState, RM.ChangeKind][] = [[RM.addServer(state), 'add'], ...state.servers.map((s) => [RM.removeServer(state, s), 'remove'] as [RM.RingState, RM.ChangeKind])];
+        for (const [after, kind] of changes) {
+          if (after === state) continue;
+          const change = RM.summarizeChange(state, after, kind);
+          const { text } = narrate(state, after, kind);
+          if (change.moved.length === 0) {
+            checked++;
+            expect(text).toContain('moved no keys');
+          }
+          expect(text).not.toMatch(/\b0 keys\b|all of them to [A-F]\. It took them from \./);
+        }
+      }
+    }
+    // Such changes do happen with few keys, so the wording matters.
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('uses the singular for one moved key', () => {
+    for (const vnodes of RM.VNODE_OPTIONS) {
+      const state: RM.RingState = { servers: ['A', 'B', 'C', 'D', 'E'], vnodes, mode: 'ring' };
+      for (const s of state.servers) {
+        const after = RM.removeServer(state, s);
+        const { text } = narrate(state, after, 'remove');
+        expect(text).not.toMatch(/\b1 keys\b/);
+      }
+    }
   });
 });

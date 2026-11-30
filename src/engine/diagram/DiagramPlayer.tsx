@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject, type CSSProperties } from 'react';
 import { CopyButton } from '@/components/CopyButton';
+import { HighlightedCode, changedLineNumbers } from '@/components/HighlightedCode';
+import { guessLanguage } from '@/lib/highlight';
 import { Inline } from '@/lib/inline';
 import { useInView, usePrefersReducedMotion } from '@/lib/hooks';
 import { DiagramCanvas } from './DiagramCanvas';
 import { SPEEDS, setDiagramSpeed, useDiagramSpeed } from './speed';
+import { SNAP_CLOSED, resetStudySize, setStudyPlacement, setStudySize, useStudyLayout, type StudyPlacement } from './studyLayout';
 import { resolveScene } from './timeline';
 import type { DiagramSpec, DiagramStep } from './types';
 import styles from './Diagram.module.css';
@@ -14,9 +17,10 @@ import styles from './Diagram.module.css';
  * length but is capped, so each speed setting feels consistent. The speed
  * selector divides the whole pause (0.5x doubles it, 3x makes it a third).
  */
-const BASE_PAUSE_MS = 630;
-const PAUSE_MS_PER_CHAR = 4;
-const MAX_CAPTION_CHARS = 260;
+const BASE_PAUSE_MS = 1300;
+/** Roughly a calm reading pace for the step title and caption. */
+const PAUSE_MS_PER_CHAR = 13;
+const MAX_CAPTION_CHARS = 320;
 /** Horizontal swipe distance (px) that counts as "next" or "back" on touch screens. */
 const SWIPE_PX = 48;
 
@@ -54,6 +58,84 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
   const speed = useDiagramSpeed();
   const lastIndex = spec.steps.length - 1;
   const scene = useMemo(() => resolveScene(spec, index), [spec, index]);
+  // Components that appeared or changed state since the step before (they pulse once on arrival).
+  const changedIds = useMemo(() => {
+    const changed = new Set<string>();
+    if (index === 0) return changed;
+    const before = resolveScene(spec, index - 1);
+    for (const n of spec.nodes) {
+      if (!scene.visible.has(n.id)) continue;
+      const was = before.step.nodeState?.[n.id];
+      const now = scene.step.nodeState?.[n.id];
+      const appeared = !before.visible.has(n.id);
+      const stateChanged = (now?.badge ?? '') !== (was?.badge ?? '') || (now?.tone ?? 'neutral') !== (was?.tone ?? 'neutral');
+      if (appeared || (stateChanged && now !== undefined)) changed.add(n.id);
+    }
+    return changed;
+  }, [spec, index, scene]);
+  const [hoveredDot, setHoveredDot] = useState<{ index: number; x: number } | null>(null);
+  const study = useStudyLayout();
+  const [dragging, setDraggingState] = useState(false);
+  // A ref as well as state: pointer moves can arrive before React re-renders with the new state.
+  const draggingRef = useRef(false);
+  const setDragging = (value: boolean) => {
+    draggingRef.current = value;
+    setDraggingState(value);
+  };
+  const panelSize = study.placement === 'bottom' ? study.bottom : study.side;
+
+  // Dragging the divider resizes the explanation; dragging it nearly shut hides it ("Diagram only").
+  const onDividerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* capture is a nicety; dragging still works without it */
+    }
+    setDragging(true);
+  };
+  const onDividerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current || !rootRef.current) return;
+    const rect = rootRef.current.getBoundingClientRect();
+    // In narrow windows the side layout stacks, so the divider resizes vertically there.
+    const side = study.placement === 'side' && !window.matchMedia('(max-width: 900px)').matches;
+    const size = side ? rect.right - e.clientX : rect.bottom - e.clientY;
+    if (size < SNAP_CLOSED) {
+      setDragging(false);
+      setStudyPlacement('hidden');
+      return;
+    }
+    setStudySize(size, side ? rect.width : rect.height);
+  };
+  const onDividerKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!rootRef.current) return;
+    const rect = rootRef.current.getBoundingClientRect();
+    // In narrow windows the side layout stacks, so the divider resizes vertically there.
+    const side = study.placement === 'side' && !window.matchMedia('(max-width: 900px)').matches;
+    const available = side ? rect.width : rect.height;
+    const grow = side ? 'ArrowLeft' : 'ArrowUp';
+    const shrink = side ? 'ArrowRight' : 'ArrowDown';
+    const step = e.shiftKey ? 96 : 32;
+    if (e.key === grow) setStudySize(panelSize + step, available);
+    else if (e.key === shrink) setStudySize(panelSize - step, available);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  // On narrow screens the canvas keeps a readable size and scrolls sideways instead of shrinking.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const overflow = useHorizontalOverflow(scrollRef);
+  const [scrollHinted, setScrollHinted] = useState(false);
+  useEffect(() => {
+    if (overflow.left) setScrollHinted(true);
+  }, [overflow.left]);
+  // Packet colours used anywhere in this diagram, for the colour key.
+  const tonesUsed = useMemo(() => {
+    const used = new Set<string>();
+    for (const st of spec.steps) for (const p of st.packets ?? []) used.add(p.tone ?? 'request');
+    return TONE_ORDER.filter((t) => used.has(t));
+  }, [spec.steps]);
   const selectedNode = selectedNodeId ? spec.nodes.find((n) => n.id === selectedNodeId) : undefined;
   const hasClickableNodes = spec.nodes.some((n) => n.info);
   const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled;
@@ -118,12 +200,23 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
       goTo(index - 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      goTo(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      goTo(lastIndex);
+    } else if (e.key === ' ' && !(e.target as HTMLElement).closest('button, a, [role="button"]')) {
+      // Space plays or pauses, unless a button has focus (then Space presses that button).
+      e.preventDefault();
+      toggleAutoplay();
     }
   };
 
   // Swipe left/right on the diagram to step (touch and pen only, so mouse clicks on nodes are unaffected).
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse') return;
+    // When the diagram is wider than the screen, a sideways swipe scrolls it instead of changing step.
+    if (e.pointerType === 'mouse' || overflow.left || overflow.right) return;
     swipeStart.current = { x: e.clientX, y: e.clientY };
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
@@ -139,13 +232,56 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
   const label = spec.title ?? 'Animated system diagram';
 
   return (
-    <div ref={rootRef} className={styles.player} data-fullscreen={fullscreen} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div
+      ref={rootRef}
+      className={styles.player}
+      data-fullscreen={fullscreen}
+      data-layout={fullscreen ? study.placement : undefined}
+      data-dragging={dragging}
+      style={fullscreen ? ({ '--panel-size': `${panelSize}px` } as CSSProperties) : undefined}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+    >
       <div className={styles.header}>
         <div className={styles.headerText}>
           <span className={styles.title}>{spec.title ?? 'Step-by-step diagram'}</span>
-          {hasClickableNodes && <span className={styles.hint}>Click a component to learn what it does</span>}
+          {hasClickableNodes && (
+            <span className={styles.hint}>
+              <span className={styles.hintMouse}>Click</span>
+              <span className={styles.hintTouch}>Tap</span> a component to learn what it does
+            </span>
+          )}
+          {tonesUsed.length > 1 && (
+            <span className={styles.legend} aria-label="Colour key">
+              {tonesUsed.map((tone) => (
+                <span key={tone} className={styles.legendItem}>
+                  <span className={styles.legendDot} data-tone={tone} aria-hidden="true" />
+                  {TONE_NAMES[tone]}
+                </span>
+              ))}
+            </span>
+          )}
         </div>
         <div className={styles.headerActions}>
+          {fullscreen && (
+            <div className={styles.layoutSwitch} role="radiogroup" aria-label="Where the explanation goes">
+              {STUDY_PLACEMENTS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={study.placement === value}
+                  className={styles.layoutOption}
+                  data-active={study.placement === value}
+                  onClick={() => setStudyPlacement(value)}
+                  title={label}
+                >
+                  <LayoutIcon placement={value} />
+                  <span className={styles.layoutLabel}>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <button type="button" className={styles.outlineToggle} aria-expanded={outlineOpen} onClick={() => setOutlineOpen((o) => !o)}>
             {outlineOpen ? 'Hide steps' : `All ${spec.steps.length} steps`}
           </button>
@@ -154,8 +290,8 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
               type="button"
               className={styles.iconButton}
               onClick={toggleFullscreen}
-              aria-label={fullscreen ? 'Exit full screen' : 'View full screen'}
-              title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
+              aria-label={fullscreen ? 'Exit study mode' : 'Open study mode (full screen)'}
+              title={fullscreen ? 'Exit study mode (Esc)' : 'Study mode: diagram and explanation side by side'}
             >
               <FullscreenIcon exit={fullscreen} />
             </button>
@@ -182,7 +318,8 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
         </ol>
       )}
 
-      <div className={styles.stage} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+      <div className={styles.stageWrap} data-more-left={overflow.left} data-more-right={overflow.right}>
+      <div ref={scrollRef} className={styles.stage} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
         <DiagramCanvas
           spec={spec}
           scene={scene}
@@ -194,7 +331,33 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
           label={label}
           selectedNodeId={selectedNodeId}
           onNodeSelect={(id) => setSelectedNodeId((current) => (current === id ? null : id))}
+          changedIds={changedIds}
         />
+      </div>
+
+        {/* "Diagram only" hides the explanation, so keep the step title on the canvas. */}
+        {fullscreen && study.placement === 'hidden' && (
+          <div className={styles.stepChip} aria-hidden="true">
+            <span className={styles.stepChipNumber}>
+              Step {index + 1} of {spec.steps.length}
+            </span>
+            {scene.step.title}
+          </div>
+        )}
+
+        {overflow.right && !scrollHinted && (
+          <button
+            type="button"
+            className={styles.scrollHint}
+            onClick={() => {
+              const el = scrollRef.current;
+              el?.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+              setScrollHinted(true);
+            }}
+          >
+            Swipe to see the whole diagram <span aria-hidden="true">→</span>
+          </button>
+        )}
 
         {/* Component details float over the canvas so opening them never shifts the layout. */}
         {selectedNode?.info && (
@@ -218,12 +381,19 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
           <ChevronIcon direction="left" />
           Back
         </button>
-        <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => goTo(index + 1)} disabled={index === lastIndex}>
-          Next
-          <ChevronIcon direction="right" />
-        </button>
+        {index === lastIndex ? (
+          <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => goTo(0)} title="Back to the first step">
+            <ReplayIcon />
+            Start again
+          </button>
+        ) : (
+          <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => goTo(index + 1)}>
+            Next
+            <ChevronIcon direction="right" />
+          </button>
+        )}
 
-        <div className={styles.dots} role="group" aria-label="Jump to step">
+        <div className={styles.dots} role="group" aria-label="Jump to step" onPointerLeave={() => setHoveredDot(null)}>
           {spec.steps.map((s, i) => (
             <button
               key={i}
@@ -231,11 +401,20 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
               className={styles.dot}
               data-state={i === index ? 'current' : i < index ? 'done' : 'todo'}
               onClick={() => goTo(i)}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && setHoveredDot({ index: i, x: dotCenter(e.currentTarget) })}
+              onFocus={(e) => e.currentTarget.matches(':focus-visible') && setHoveredDot({ index: i, x: dotCenter(e.currentTarget) })}
+              onBlur={() => setHoveredDot(null)}
               aria-label={`Step ${i + 1}: ${s.title}`}
               aria-current={i === index ? 'step' : undefined}
-              title={`${i + 1}. ${s.title}`}
             />
           ))}
+          {/* Preview of a step's title while hovering its dot, so learners can scan ahead and jump. */}
+          {hoveredDot !== null && spec.steps[hoveredDot.index] && (
+            <span className={styles.dotPreview} aria-hidden="true" style={{ left: hoveredDot.x }}>
+              <span className={styles.dotPreviewNumber}>Step {hoveredDot.index + 1}</span>
+              {spec.steps[hoveredDot.index]!.title}
+            </span>
+          )}
         </div>
 
         <button type="button" className={styles.button} onClick={replay} aria-label="Replay this step" title="Replay this step">
@@ -270,6 +449,25 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
         </div>
       </div>
 
+      {fullscreen && study.placement !== 'hidden' && (
+        <div
+          className={styles.divider}
+          role="separator"
+          aria-orientation={study.placement === 'side' ? 'vertical' : 'horizontal'}
+          aria-label="Resize the explanation"
+          aria-valuenow={panelSize}
+          tabIndex={0}
+          title="Drag to resize. Double-click to reset."
+          onPointerDown={onDividerDown}
+          onPointerMove={onDividerMove}
+          onPointerUp={() => setDragging(false)}
+          onPointerCancel={() => setDragging(false)}
+          onLostPointerCapture={() => setDragging(false)}
+          onDoubleClick={resetStudySize}
+          onKeyDown={onDividerKey}
+        />
+      )}
+
       <div className={styles.footer}>
         {/* Announces each step change; inactive panes below are `inert`, so only the current one is readable. */}
         <p className="visually-hidden" aria-live="polite">
@@ -277,7 +475,7 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
         </p>
         <div className={styles.stepStack}>
           {spec.steps.map((step, i) => (
-            <StepPane key={i} step={step} number={i + 1} total={spec.steps.length} current={i === index} />
+            <StepPane key={i} step={step} previous={spec.steps[i - 1]} number={i + 1} total={spec.steps.length} current={i === index} />
           ))}
         </div>
       </div>
@@ -289,13 +487,25 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
  * One step's caption and data panels. All panes share one grid cell; only the
  * current one is visible, so the area is always as tall as the tallest step.
  */
-function StepPane({ step, number, total, current }: { step: DiagramStep; number: number; total: number; current: boolean }) {
+function StepPane({
+  step,
+  previous,
+  number,
+  total,
+  current,
+}: {
+  step: DiagramStep;
+  previous: DiagramStep | undefined;
+  number: number;
+  total: number;
+  current: boolean;
+}) {
   return (
     <div className={styles.stepPane} data-current={current} inert={!current}>
       <div className={styles.caption}>
         <span className={styles.stepLabel}>
           Step {number} of {total}
-          <span className={styles.keyHint}> · use ← → keys to step</span>
+          <span className={styles.keyHint}> · ← → to step, Space to play</span>
         </span>
         <p className={styles.stepTitle}>{step.title}</p>
         <p className={styles.stepText}>
@@ -304,19 +514,82 @@ function StepPane({ step, number, total, current }: { step: DiagramStep; number:
       </div>
       {step.inspect && step.inspect.length > 0 && (
         <div className={styles.inspect}>
-          {step.inspect.map((panel, i) => (
-            <figure key={i} className={styles.inspectPanel}>
-              <figcaption>
-                <span>{panel.label}</span>
-                <CopyButton text={panel.content} label={panel.label} />
-              </figcaption>
-              <pre>{panel.content}</pre>
-            </figure>
-          ))}
+          {step.inspect.map((panel, i) => {
+            // Compare with the same panel in the previous step, so what this step changed stands out.
+            const before = previous?.inspect?.find((p) => p.label === panel.label)?.content;
+            const changed = changedLineNumbers(panel.content, before);
+            return (
+              <figure key={i} className={styles.inspectPanel}>
+                <figcaption>
+                  <span>{panel.label}</span>
+                  <span className={styles.panelActions}>
+                    {changed.size > 0 && <span className={styles.changedChip}>Changed</span>}
+                    <CopyButton text={panel.content} label={panel.label} />
+                  </span>
+                </figcaption>
+                <pre>
+                  <HighlightedCode
+                    code={panel.content}
+                    language={panel.language ?? guessLanguage(panel.label, panel.content)}
+                    changedLines={changed}
+                  />
+                </pre>
+              </figure>
+            );
+          })}
         </div>
       )}
     </div>
   );
+}
+
+const STUDY_PLACEMENTS: { value: StudyPlacement; label: string }[] = [
+  { value: 'side', label: 'Side' },
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'hidden', label: 'Diagram only' },
+];
+
+function LayoutIcon({ placement }: { placement: StudyPlacement }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
+      {placement === 'side' && <path d="M10 2.75v10.5" />}
+      {placement === 'bottom' && <path d="M1.75 9.5h12.5" />}
+    </svg>
+  );
+}
+
+const TONE_ORDER = ['request', 'response', 'data', 'event', 'error'] as const;
+const TONE_NAMES: Record<string, string> = { request: 'Request', response: 'Response', data: 'Data', event: 'Event', error: 'Error' };
+
+/** Whether a scroll container has more content to the left or right. */
+function useHorizontalOverflow(ref: RefObject<HTMLDivElement | null>) {
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setMore((prev) => {
+        const next = { left: el.scrollLeft > 4, right: max > 4 && el.scrollLeft < max - 4 };
+        return prev.left === next.left && prev.right === next.right ? prev : next;
+      });
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [ref]);
+  return more;
+}
+
+/** Horizontal centre of a step dot, relative to the dots row. */
+function dotCenter(dot: HTMLElement): number {
+  return dot.offsetLeft + dot.offsetWidth / 2;
 }
 
 function ChevronIcon({ direction }: { direction: 'left' | 'right' }) {

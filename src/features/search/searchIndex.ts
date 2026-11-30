@@ -8,6 +8,8 @@ export interface SearchEntry {
   title: string;
   summary: string;
   moduleTitle: string;
+  /** The course this lesson belongs to, e.g. "Kubernetes". */
+  courseTitle: string;
   terms: string[];
   sections: { id: string; title: string }[];
 }
@@ -30,6 +32,7 @@ export const SEARCH_INDEX: readonly SearchEntry[] = TRACKS.flatMap((track) =>
         title: lesson.title,
         summary: lesson.summary,
         moduleTitle: module.title,
+        courseTitle: track.title,
         terms: extras?.terms ?? [],
         sections: extras?.sections ?? [],
       };
@@ -75,7 +78,8 @@ export function searchLessons(query: string, limit = 8): SearchResult[] {
   const scored = SEARCH_INDEX.map((entry, order) => {
     const title = entry.title.toLowerCase();
     const summary = entry.summary.toLowerCase();
-    const module = entry.moduleTitle.toLowerCase();
+    // The course name counts like a module name, so "docker volumes" prefers the Docker course.
+    const module = `${entry.moduleTitle} ${entry.courseTitle}`.toLowerCase();
     const terms = entry.terms.join(' | ').toLowerCase();
 
     let score = 0;

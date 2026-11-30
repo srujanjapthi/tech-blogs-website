@@ -37,6 +37,7 @@ import {
   type LimiterView,
   type MissionId,
 } from './rateLimiterModel';
+import styles from './RateLimiterLab.module.css';
 
 const WIDTH = 680;
 const HEIGHT = 320;
@@ -56,6 +57,8 @@ const TL_RIGHT = 640;
 const TL_WIDTH = TL_RIGHT - TL_LEFT;
 const SAMPLE_MS = 100;
 const HISTORY_SAMPLES = 60;
+/** Each decision stays in the narration for at least this long (sim ms), so steady traffic does not flicker it. */
+const NARRATION_HOLD_MS = 1000;
 
 const ALGORITHMS = [
   { value: 'token-bucket', label: 'Token bucket' },
@@ -101,6 +104,7 @@ export default function RateLimiterLab() {
   const [rateHistory, setRateHistory] = useState<number[]>([]);
   const [, setFrame] = useState(0);
   const sampleClock = useRef(0);
+  const shown = useRef<{ decision: DecidedRequest; at: number } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inView = useInView(rootRef, 0.2);
@@ -108,6 +112,14 @@ export default function RateLimiterLab() {
   useSimulationClock((dt) => {
     const simDt = dt * (slow ? 0.25 : 1);
     sim.step(simDt);
+    // Hold each explained decision for a moment; a fresh rejection still replaces an allowed one at once.
+    const latest = sim.last;
+    const held = shown.current;
+    if (!latest) shown.current = null;
+    else if (latest.id !== held?.decision.id) {
+      const stale = !held || sim.now - held.at >= NARRATION_HOLD_MS || held.decision.algorithm !== latest.algorithm;
+      if (stale || (held.decision.allowed && !latest.allowed)) shown.current = { decision: latest, at: sim.now };
+    }
     sampleClock.current += simDt;
     if (sampleClock.current >= SAMPLE_MS) {
       sampleClock.current %= SAMPLE_MS;
@@ -136,6 +148,7 @@ export default function RateLimiterLab() {
     setSlow(false);
     setRateHistory([]);
     sampleClock.current = 0;
+    shown.current = null;
   };
 
   const view = sim.view();
@@ -181,7 +194,7 @@ export default function RateLimiterLab() {
     </>
   );
 
-  const narration = describe(last, settings.algorithm);
+  const narration = describe(shown.current?.decision ?? null, settings.algorithm);
   const overLimit = sim.maxInAnySecond > settings.limit;
   const missions: Mission[] = MISSION_IDS.map((id) => ({ id, text: missionText(id, settings.limit), done: sim.achieved.has(id) }));
 
@@ -301,7 +314,7 @@ function BucketPanel({ view }: { view: Extract<LimiterView, { algorithm: 'token-
         const refilling = i === view.tokens && view.nextTokenInMs !== null;
         return (
           <g key={i}>
-            <rect className={labStyles.svgSlot} data-tone={filled ? 'accent' : 'empty'} x={x} y={y} width={slotW} height={slotH} rx={6} />
+            <rect className={styles.token} data-filled={filled} x={x} y={y} width={slotW} height={slotH} rx={6} />
             {refilling && <rect className={labStyles.svgBarFill} data-tone="ok" opacity={0.55} x={x + 2} y={y + slotH - 2 - (slotH - 4) * view.nextTokenProgress} width={slotW - 4} height={(slotH - 4) * view.nextTokenProgress} rx={4} />}
           </g>
         );
@@ -341,13 +354,14 @@ function FixedWindowPanel({ view, sim }: { view: Extract<LimiterView, { algorith
   const boundaries: number[] = [];
   for (let b = Math.ceil(from / WINDOW_MS) * WINDOW_MS; b <= sim.now; b += WINDOW_MS) boundaries.push(b);
   const currentStart = view.windowIndex * WINDOW_MS;
+  const windowX = Math.min(TL_RIGHT, Math.max(TL_LEFT, xAt(currentStart, from, span)));
   const full = view.count >= view.limit;
   return (
     <g>
       <Title>{`This window: ${view.count} of ${view.limit} used · resets in ${Math.ceil(view.msRemaining)} ms`}</Title>
       <rect className={labStyles.svgBarTrack} x={TL_LEFT} y={PANEL_TOP + 12} width={TL_WIDTH} height={8} rx={4} />
       <rect className={labStyles.svgBarFill} data-tone={full ? 'error' : 'ok'} x={TL_LEFT} y={PANEL_TOP + 12} width={TL_WIDTH * Math.min(1, view.count / view.limit)} height={8} rx={4} />
-      <rect className={labStyles.svgSlot} data-tone="accent" opacity={0.5} x={Math.max(TL_LEFT, xAt(currentStart, from, span))} y={tlY - 6} width={TL_RIGHT - Math.max(TL_LEFT, xAt(currentStart, from, span))} height={46} rx={4} />
+      <rect className={styles.window} x={windowX} y={tlY - 6} width={Math.max(0, TL_RIGHT - windowX)} height={46} rx={4} />
       {boundaries.map((b) => {
         const x = xAt(b, from, span);
         return (
@@ -373,7 +387,7 @@ function SlidingLogPanel({ view, sim }: { view: Extract<LimiterView, { algorithm
   return (
     <g>
       <Title>{`Log: ${view.log.length} of ${view.limit} timestamps in the last 1000 ms`}</Title>
-      <rect className={labStyles.svgSlot} data-tone="accent" opacity={0.5} x={TL_LEFT} y={tlY - 6} width={TL_WIDTH} height={46} rx={4} />
+      <rect className={styles.window} x={TL_LEFT} y={tlY - 6} width={TL_WIDTH} height={46} rx={4} />
       <DecisionTicks sim={sim} from={from} span={WINDOW_MS} y={tlY} />
       <text className={labStyles.svgMono} x={TL_LEFT} y={tlY + 58}>
         −1000 ms
@@ -406,7 +420,7 @@ function SlidingCounterPanel({ view, sim }: { view: Extract<LimiterView, { algor
       <Title>{`Estimate = ${view.current} + ${view.previous} × ${weight.toFixed(2)} = ${est} (limit ${view.limit})`}</Title>
       <rect className={labStyles.svgSlot} x={TL_LEFT} y={tlY - 6} width={mid - TL_LEFT} height={46} rx={4} />
       <rect className={labStyles.svgSlot} x={mid} y={tlY - 6} width={TL_RIGHT - mid} height={46} rx={4} />
-      <rect className={labStyles.svgSlot} data-tone="accent" opacity={0.55} x={windowLeft} y={tlY - 10} width={nowX - windowLeft} height={54} rx={4} />
+      <rect className={styles.window} x={windowLeft} y={tlY - 10} width={Math.max(0, nowX - windowLeft)} height={54} rx={4} />
       <line x1={nowX} x2={nowX} y1={tlY - 14} y2={tlY + 48} className={labStyles.simLine} data-active="true" />
       <DecisionTicks sim={sim} from={from} span={span} y={tlY} showRejected={false} />
       <text className={labStyles.svgMono} x={TL_LEFT + 6} y={tlY + 58}>

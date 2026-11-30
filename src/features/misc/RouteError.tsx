@@ -15,7 +15,7 @@ export function RouteError() {
         <button type="button" onClick={() => window.location.reload()}>
           Refresh
         </button>
-        <Link to="/">Go home</Link>
+        <Link viewTransition to="/">Go home</Link>
       </div>
     </div>
   );

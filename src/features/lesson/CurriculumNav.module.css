@@ -3,10 +3,113 @@
   top: var(--header-height);
   align-self: start;
   height: calc(100vh - var(--header-height));
-  overflow-y: auto;
-  padding: 24px 12px 40px 0;
   border-right: 1px solid var(--border);
+  transition:
+    opacity 180ms var(--ease),
+    visibility 0s linear 0s;
+}
+
+/* The list scrolls inside the sidebar; the frame (and its resize handle) stays put. */
+.scroll {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 12px 40px 0;
   scrollbar-gutter: stable;
+}
+
+/* Collapsed: the grid column shrinks to zero (see LessonPage.module.css) and the sidebar fades out. */
+.sidebar[data-collapsed='true'] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 140ms var(--ease),
+    visibility 0s linear 140ms;
+}
+
+/* Sidebar header: course name and the collapse button, pinned while the list scrolls. */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 20px 0 10px;
+  background: var(--bg);
+}
+
+.headTitle {
+  overflow: hidden;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.headTitle:hover {
+  color: var(--text);
+}
+
+.collapse {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-subtle);
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.collapse:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+/* The right edge is a drag handle: a thin line that thickens on hover or focus. */
+.resizer {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  z-index: 2;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 150ms var(--ease);
+}
+
+.resizer:hover::after,
+:global(:root[data-keyboard-nav]) .resizer:focus-visible::after,
+.sidebar[data-resizing='true'] .resizer::after {
+  background: var(--accent);
+}
+
+.resizer:focus-visible {
+  outline: none;
 }
 
 .mobileToggle {
@@ -127,12 +230,29 @@
 }
 
 @media (max-width: 960px) {
+  .scroll {
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+
   .sidebar {
     position: static;
     height: auto;
     padding: 16px 0 0;
     border-right: 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  .head,
+  .resizer {
+    display: none;
+  }
+
+  /* On small screens the sidebar is a menu above the lesson, never collapsed. */
+  .sidebar[data-collapsed='true'] {
+    opacity: 1;
+    visibility: visible;
   }
 
   .mobileToggle {

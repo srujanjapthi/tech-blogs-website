@@ -52,6 +52,8 @@ const BREAKER = { x: 450, w: 140 };
 const DEP = { x: 640, w: 150 };
 const GAP = 6;
 const SEG_MS = 220;
+/** Slightly smaller than the kit default: at 20 req/s the short links carry several dots at once. */
+const DOT_R = 3.5;
 const HISTORY = 40;
 /** How long (sim ms) a state transition stays in the narration. */
 const TRANSITION_NARRATION_MS = 3000;
@@ -250,7 +252,7 @@ export default function CircuitBreakerLab() {
         Worker threads {busy}/{POOL_SIZE}
       </text>
       {Array.from({ length: POOL_SIZE }, (_, i) => {
-        const call = sim.inFlight[i];
+        const call = sim.inFlight.find((c) => c.slot === i);
         const x = gridLeft + (i % SLOT_COLS) * (SLOT_W + SLOT_GAP);
         const y = 162 + Math.floor(i / SLOT_COLS) * (SLOT_H + SLOT_GAP);
         const waited = call ? sim.now - call.startedAt : 0;
@@ -306,9 +308,7 @@ export default function CircuitBreakerLab() {
         <DotView key={i} dot={d} />
       ))}
 
-      <text className={labStyles.svgText} x={12} y={HEIGHT - 12}>
-        amber: request · green: real answer · blue: fallback · red: error
-      </text>
+      <Legend />
     </SimCanvas>
   );
 
@@ -338,7 +338,7 @@ export default function CircuitBreakerLab() {
           label="Avg latency"
           value={metrics ? formatMs(metrics.avgLatencyMs) : '—'}
           tone={latencyTone(metrics)}
-          hint={metrics && metrics.total > 0 ? `slowest ${formatMs(metrics.maxLatencyMs)}` : undefined}
+          hint={metrics && metrics.maxLatencyMs > 0 ? `slowest ${formatMs(metrics.maxLatencyMs)}` : undefined}
         />
         <div>
           <Stat label="Threads busy" value={`${busy}/${POOL_SIZE}`} tone={poolFull ? 'error' : busy >= POOL_SIZE * 0.7 ? 'warn' : 'neutral'} />
@@ -374,7 +374,35 @@ function DotView({ dot }: { dot: Dot }) {
   const index = Math.min(dot.segs.length - 1, Math.floor(dot.age / SEG_MS));
   const s = dot.segs[index]!;
   const t = Math.min(1, (dot.age - index * SEG_MS) / SEG_MS);
-  return <SimDot x={lerp(s.x1, s.x2, t)} y={s.y} tone={s.tone} />;
+  return <SimDot x={lerp(s.x1, s.x2, t)} y={s.y} tone={s.tone} r={DOT_R} />;
+}
+
+const LEGEND: readonly { tone: DotTone; label: string; w: number }[] = [
+  { tone: 'request', label: 'request', w: 78 },
+  { tone: 'response', label: 'real answer', w: 98 },
+  { tone: 'data', label: 'fallback answer', w: 122 },
+  { tone: 'error', label: 'error', w: 60 },
+];
+
+/** Colour key drawn with the same dots the animation uses, so it reads correctly in both themes. */
+function Legend() {
+  let x = 18;
+  return (
+    <g aria-hidden="true">
+      {LEGEND.map((item) => {
+        const at = x;
+        x += item.w;
+        return (
+          <g key={item.tone}>
+            <SimDot x={at} y={HEIGHT - 16} tone={item.tone} r={DOT_R} />
+            <text className={labStyles.svgText} x={at + 9} y={HEIGHT - 12}>
+              {item.label}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
 }
 
 function breakerDetail(config: BreakerConfig, state: BreakerState, failures: number, calls: number, remainingMs: number, successes: number): string {

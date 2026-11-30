@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { usePrefersReducedMotion } from '@/lib/hooks';
+import { jumpToSection } from './readingState';
 import type { LessonSection } from './sections';
 import styles from './OnThisPage.module.css';
 
@@ -25,15 +26,8 @@ export function OnThisPage({ sections, activeSection }: OnThisPageProps) {
   }, [activeSection, sections]);
 
   const jump = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
-    const target = document.getElementById(id);
-    if (!target) return;
-    e.preventDefault();
-    target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-    // Update the address bar so the section can be shared, without adding history entries.
-    window.history.replaceState(window.history.state, '', `#${id}`);
-    // Move keyboard focus to the section for screen reader and keyboard users.
-    target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
+    // Scrolls there, updates the address bar for sharing, moves focus, and briefly highlights the heading.
+    if (jumpToSection(id, reducedMotion)) e.preventDefault();
   };
 
   if (sections.length === 0) return null;

@@ -1,0 +1,23 @@
+/* A token is a solid green block; a spent slot is a dashed outline. */
+.token {
+  stroke-width: 1.25;
+}
+
+.token[data-filled='true'] {
+  fill: var(--ok-soft);
+  stroke: var(--ok);
+}
+
+.token[data-filled='false'] {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 3;
+}
+
+/* The span a window algorithm is counting: a soft band, not a heavy outline. */
+.window {
+  fill: var(--signal-soft);
+  stroke: var(--signal);
+  stroke-width: 1;
+  stroke-opacity: 0.6;
+}

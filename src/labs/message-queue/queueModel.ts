@@ -6,9 +6,11 @@
  * Simplified on purpose:
  * - A failed job goes straight back to the head of the queue to be retried.
  *   Real systems often wait (a retry delay or backoff) before retrying.
- * - A crashed consumer's job stays invisible for a fixed visibility timeout,
- *   then becomes available again, like Amazon SQS. Every delivery counts as an
- *   attempt; after `maxAttempts` failed attempts the job is dead-lettered.
+ * - Every delivery starts a visibility timeout, like Amazon SQS. The queue does
+ *   not know when a consumer crashes; it only notices that no acknowledgement
+ *   arrived before the timeout ran out, and then makes the job available again.
+ *   Every delivery counts as an attempt; after `maxAttempts` failed attempts
+ *   the job is dead-lettered.
  * - The queue has a maximum length. When it is full, new jobs are rejected and
  *   the producer has to deal with it (backpressure).
  */
@@ -21,6 +23,8 @@ export interface Job {
   attempts: number;
   /** True once the job came back after a consumer crashed holding it. */
   redelivered: boolean;
+  /** Sim time the job (re)entered the queue. A consumer cannot start it earlier. */
+  availableAt: number;
 }
 
 export interface Consumer {
@@ -161,9 +165,17 @@ export class QueueSim {
     return config.publishRate * (this.spikeActive ? SPIKE_MULTIPLIER : 1);
   }
 
-  /** Jobs per second the live consumers can work through. */
+  /** Processing attempts per second the live consumers can make. */
   capacity(config: QueueConfig): number {
     return (this.aliveConsumers * 1000) / config.jobMs;
+  }
+
+  /**
+   * Jobs per second the live consumers can clear from the queue (acknowledged
+   * or dead-lettered), counting the extra attempts that retries cost.
+   */
+  throughput(config: QueueConfig): number {
+    return this.capacity(config) / expectedAttempts(config);
   }
 
   /** Advance the simulation by dt milliseconds. */
@@ -178,6 +190,7 @@ export class QueueSim {
       this.invisible = this.invisible.filter((m) => m.visibleAt > this.now);
       for (const m of expired.reverse()) {
         m.job.redelivered = true;
+        m.job.availableAt = m.visibleAt;
         this.redeliveredTotal++;
         events.redelivered++;
         if (m.job.attempts >= config.maxAttempts) this.deadLetter(m.job, events);
@@ -195,7 +208,7 @@ export class QueueSim {
         events.rejected++;
         continue;
       }
-      this.queue.push({ id: this.nextId++, publishedAt: this.now, attempts: 0, redelivered: false });
+      this.queue.push({ id: this.nextId++, publishedAt: this.now, attempts: 0, redelivered: false, availableAt: this.now });
       this.publishedTotal++;
       this.windowPublished++;
       events.published++;
@@ -217,6 +230,8 @@ export class QueueSim {
         }
         const next = this.queue.shift();
         if (!next) break;
+        // An idle consumer cannot start a job before the job reached the queue.
+        cursor = Math.max(cursor, next.availableAt);
         next.attempts++;
         c.job = next;
         c.startedAt = cursor;
@@ -239,6 +254,7 @@ export class QueueSim {
       events.failures++;
       c.lastFailureAt = c.finishAt;
       this.lastFailureAt = c.finishAt;
+      job.availableAt = c.finishAt;
       if (job.attempts >= config.maxAttempts) this.deadLetter(job, events);
       else this.queue.unshift(job);
       return;
@@ -313,14 +329,16 @@ export class QueueSim {
     const c = this.consumers.pop();
     if (c?.job) {
       c.job.attempts--;
+      c.job.availableAt = this.now;
       this.queue.unshift(c.job);
     }
   }
 
   /**
    * Crash a live consumer, or restart a crashed one. A crash loses the job in
-   * memory without an acknowledgement, so the queue keeps it invisible until
-   * the visibility timeout expires and then offers it to another consumer.
+   * memory without an acknowledgement. The queue cannot tell: the job simply
+   * stays invisible until the visibility timeout that started when it was
+   * delivered runs out, and is then offered to another consumer.
    */
   toggleConsumer(index: number): void {
     const c = this.consumers[index];
@@ -332,10 +350,21 @@ export class QueueSim {
     c.alive = false;
     this.lastCrash = { consumer: index, jobId: c.job?.id ?? null, at: this.now };
     if (c.job) {
-      this.invisible.push({ job: c.job, visibleAt: this.now + VISIBILITY_TIMEOUT_MS, consumer: index });
+      this.invisible.push({ job: c.job, visibleAt: c.startedAt + VISIBILITY_TIMEOUT_MS, consumer: index });
       c.job = null;
     }
   }
+}
+
+/**
+ * Average deliveries one job needs before it is acknowledged or dead-lettered:
+ * 1 + f + f² + … + f^(maxAttempts − 1), where f is the failure rate.
+ */
+export function expectedAttempts(config: QueueConfig): number {
+  const f = Math.min(Math.max(config.failureRate, 0), 1);
+  let total = 0;
+  for (let i = 0; i < config.maxAttempts; i++) total += f ** i;
+  return Math.max(1, total);
 }
 
 export interface Narration {
@@ -352,7 +381,8 @@ function fmt(n: number): string {
 /** One or two plain sentences explaining what the simulation is doing right now. */
 export function describeQueue(sim: QueueSim, config: QueueConfig): Narration {
   const target = sim.targetRate(config);
-  const capacity = sim.capacity(config);
+  const capacity = sim.throughput(config);
+  const retries = config.failureRate > 0 ? ', counting retries' : '';
   const depth = sim.depth;
   const recent = (at: number | null) => at !== null && sim.now - at < RECENT_MS;
 
@@ -374,7 +404,7 @@ export function describeQueue(sim: QueueSim, config: QueueConfig): Narration {
   if (recent(sim.lastDeadLetterAt) && sim.deadLetters[0]) {
     const job = sim.deadLetters[0];
     return {
-      text: `Job #${job.id} failed ${job.attempts} ${job.attempts === 1 ? 'time' : 'times'}, so the queue moved it to the dead-letter queue instead of retrying it forever. A person or a tool can inspect it later.`,
+      text: `Job #${job.id} failed on ${job.attempts === 1 ? 'its only attempt' : `all ${job.attempts} attempts`}, so the queue moved it to the dead-letter queue instead of retrying it forever. A person or a tool can inspect it later.`,
       tone: 'error',
     };
   }
@@ -401,7 +431,7 @@ export function describeQueue(sim: QueueSim, config: QueueConfig): Narration {
   }
   if (target > capacity * 1.05) {
     return {
-      text: `Producers add ${fmt(target)} jobs/s but consumers can finish about ${fmt(capacity)}/s: the backlog grows by about ${fmt(target - capacity)} every second. Add consumers or speed them up.`,
+      text: `Producers add ${fmt(target)} jobs/s but consumers can clear only about ${fmt(capacity)}/s${retries}: the backlog grows by about ${fmt(target - capacity)} every second. Add consumers or speed them up.`,
       tone: depth >= BACKLOG_TARGET ? 'error' : 'warn',
     };
   }
@@ -411,7 +441,7 @@ export function describeQueue(sim: QueueSim, config: QueueConfig): Narration {
     return {
       text:
         seconds !== null
-          ? `Consumers can finish about ${fmt(capacity)} jobs/s and producers add ${fmt(target)}/s, so the backlog shrinks. About ${seconds} s until it is empty.`
+          ? `Consumers can clear about ${fmt(capacity)} jobs/s${retries} and producers add ${fmt(target)}/s, so the backlog shrinks. About ${seconds} s until it is empty.`
           : `Consumers are only just keeping up, so the backlog of ${depth} jobs is not shrinking. Add a consumer to drain it.`,
       tone: 'neutral',
     };
@@ -426,7 +456,7 @@ export function describeQueue(sim: QueueSim, config: QueueConfig): Narration {
     return { text: 'Producers are idle, so the queue is empty and consumers are waiting for work.', tone: 'neutral' };
   }
   return {
-    text: `Healthy: consumers can finish about ${fmt(capacity)} jobs/s and producers add ${fmt(target)}/s, so jobs barely wait in the queue.`,
+    text: `Healthy: consumers can clear about ${fmt(capacity)} jobs/s${retries} and producers add ${fmt(target)}/s, so jobs barely wait in the queue.`,
     tone: 'ok',
   };
 }

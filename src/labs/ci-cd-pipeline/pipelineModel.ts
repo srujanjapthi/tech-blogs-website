@@ -219,6 +219,11 @@ export class PipelineModel {
     return this.events[this.events.length - 1]!;
   }
 
+  /** True once a release has been seen failing in production (alert fired or rolled back). */
+  isFailedRelease(tag: string): boolean {
+    return this.failedTags.has(tag);
+  }
+
   commitsAt(stage: number): Commit[] {
     return this.commits.filter((c) => c.stage === stage);
   }

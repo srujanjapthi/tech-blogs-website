@@ -110,6 +110,8 @@ export default function BloomFilterLab() {
 
   const start = (next: Op) => {
     setNote(null);
+    // A new word cut the previous animation short: still credit what that operation showed.
+    if (op && op.revealed < op.result.positions.length) finishOp(op);
     if (reducedMotion) {
       const instant = { ...next, revealed: filter.k };
       setOp(instant);

@@ -2,11 +2,15 @@
 
 Learn system design one small step at a time. Every concept is an animated, step-by-step diagram you can move through forwards and backwards, and the key ideas come with interactive labs you can push until they break.
 
-The first course is **System Design (HLD)**: 70 lessons in 9 modules, from "what happens when you open a website" to complete designs of a news feed, a chat app, a deployment platform, a collaborative workspace, an AI chat assistant, a cloud code editor and an API client.
+Three courses so far:
+
+- **System Design (HLD)**: 70 lessons in 9 modules, from "what happens when you open a website" to complete designs of a news feed, a chat app, a deployment platform, a collaborative workspace, an AI chat assistant, a cloud code editor and an API client.
+- **Docker**: 18 lessons in 4 modules, from the problem containers solve, through how Docker works inside Linux (namespaces, cgroups, layers, containerd and runc), to small and safe images and a complete multi-container project.
+- **Kubernetes**: 23 lessons in 5 modules, from the cluster architecture and control loops, through workloads, networking, storage, scheduling and autoscaling, to access control, debugging, GitOps and a full production deployment.
 
 Every lesson explains its prerequisites before using them, uses real-world examples from systems that run at scale (each checked against its published source), ends with "Go deeper" references to standard sources, and is checked automatically for plain English.
 
-Reading tools: search across lessons, terms and sections (Ctrl/⌘+K or `/`), an "On this page" outline, a selection menu (copy, search the course, or copy a link that opens the lesson at exactly the selected passage), and "Copy lesson" to copy a whole lesson as Markdown.
+Reading tools: search across every course (Ctrl/⌘+K or `/`); hover previews on links between lessons, with each lesson's key points; "Builds on" and "Where this comes up next" to connect lessons; an "On this page" outline that highlights the section you jump to; "Continue reading" from where you stopped; a resizable, collapsible sidebar (Ctrl/⌘+\); syntax-highlighted code and data panels that mark what each diagram step changed; a selection menu (copy, search, or copy a link to the exact passage); and "Copy lesson" as Markdown.
 
 ## Quick start
 
@@ -23,7 +27,7 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck` | TypeScript only |
 | `npm run validate` | Validate every lesson, diagram and lab reference |
 | `npm test` | All tests: content validation, readability, lab simulation models, engine, search |
-| `npm run gen:search` | Regenerate the search index of lesson terms and sections (a test fails when it is stale) |
+| `npm run gen:search` | Regenerate the index of lesson terms, sections and links between lessons (a test fails when it is stale) |
 
 In development, `/dev/labs` shows every interactive lab on one page.
 

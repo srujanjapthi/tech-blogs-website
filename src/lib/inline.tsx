@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 /**
@@ -8,11 +8,28 @@ import { Link } from 'react-router';
  * Supported syntax:
  *   **bold**   *italic*   `code`
  *   [text](lesson:slug)        link to another lesson in the same track
+ *   [text](lesson:track/slug)  link to a lesson in another course
  *   [text](https://example)    external link (https only)
  */
 
 /** Maps a lesson slug to an in-app path. Provided by the lesson page. */
 export const LessonLinkContext = createContext<((slug: string) => string | null) | null>(null);
+
+/**
+ * Optional component used to render resolved lesson links, so a page can add
+ * behavior such as hover previews. Without it, lesson links are plain links.
+ */
+export const LessonLinkComponentContext = createContext<ComponentType<{ href: string; children: ReactNode }> | null>(null);
+
+function LessonAnchor({ href, children }: { href: string; children: ReactNode }) {
+  const Custom = useContext(LessonLinkComponentContext);
+  if (Custom) return <Custom href={href}>{children}</Custom>;
+  return (
+    <Link viewTransition to={href}>
+      {children}
+    </Link>
+  );
+}
 
 const TOKEN = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
 const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
@@ -57,9 +74,9 @@ function renderLink(
   if (target.startsWith('lesson:')) {
     const href = resolveLesson?.(target.slice('lesson:'.length));
     return href ? (
-      <Link key={key} to={href}>
+      <LessonAnchor key={key} href={href}>
         {label}
-      </Link>
+      </LessonAnchor>
     ) : (
       label
     );

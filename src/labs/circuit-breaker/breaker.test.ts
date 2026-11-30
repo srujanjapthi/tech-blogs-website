@@ -149,6 +149,43 @@ describe('BreakerSim: state transitions', () => {
   });
 });
 
+describe('BreakerSim: details the view relies on', () => {
+  it('a trial left over from before the breaker was switched off does not judge a later half-open period', () => {
+    const sim = newSim();
+    const slowCfg = { ...base, dependency: 'slow' as const, cooldownMs: 2000 };
+    run(sim, { ...base, dependency: 'failing', cooldownMs: 2000 }, 1000);
+    run(sim, slowCfg, 1800); // half-open; the trial now hangs for 2 s
+    expect(sim.state).toBe('half-open');
+    expect(sim.inFlight.some((c) => c.trial)).toBe(true);
+    run(sim, { ...slowCfg, breakerOn: false }, 32);
+    expect(sim.inFlight.some((c) => c.trial)).toBe(false);
+  });
+
+  it('keeps each call on the same worker thread until it ends', () => {
+    const sim = newSim();
+    const slots = new Map<number, number>();
+    for (let t = 0; t < 4000; t += 16) {
+      sim.step(16, { ...base, dependency: t < 2000 ? 'healthy' : 'slow', breakerOn: false });
+      const used = new Set<number>();
+      for (const c of sim.inFlight) {
+        if (slots.has(c.id)) expect(c.slot).toBe(slots.get(c.id));
+        slots.set(c.id, c.slot);
+        expect(c.slot).toBeGreaterThanOrEqual(0);
+        expect(c.slot).toBeLessThan(POOL_SIZE);
+        expect(used.has(c.slot)).toBe(false);
+        used.add(c.slot);
+      }
+    }
+  });
+
+  it('reports slow answers while calls are still hanging, not only once they time out', () => {
+    const sim = newSim();
+    const { windows } = run(sim, { ...base, dependency: 'slow', breakerOn: false }, 1500);
+    // After one second, every thread has waited about a second and no call has finished yet.
+    expect(windows[0]!.maxLatencyMs).toBeGreaterThan(400);
+  });
+});
+
 describe('BreakerSim: thread pool', () => {
   it('a slow dependency with no breaker exhausts every thread and requests get rejected', () => {
     const sim = newSim();

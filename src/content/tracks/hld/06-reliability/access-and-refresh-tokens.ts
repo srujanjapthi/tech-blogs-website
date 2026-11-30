@@ -275,8 +275,29 @@ const oPhotos: DiagramNode = {
   info: 'The **resource server**: the API that holds your photos. It accepts requests carrying a valid access token with the right scope.',
 };
 
-const RT1 = 'rt_9Kq2vXw8LmZ4pT1bH7sD3f';
-const RT2 = 'rt_Hk27nQ4wLp8sV3xB6mT1zY';
+/* ---------- Diagram G: what the token endpoint does at sign-in ---------- */
+
+const gRng: DiagramNode = {
+  id: 'rng',
+  label: 'Random source',
+  sublabel: 'CSPRNG',
+  kind: 'generic',
+  x: 400,
+  y: 290,
+  w: 170,
+  info: 'A **cryptographically secure random number generator** (CSPRNG). Nobody can predict its output, even after seeing earlier output. Operating systems and crypto libraries, such as Node.js `crypto`, provide one.',
+};
+
+/*
+ * Refresh tokens: "rt_" + Base64URL of 32 random bytes (43 characters).
+ * Values below were checked with Node.js: the bytes decode from the
+ * Base64URL part, and each hash is SHA-256 of the whole token string.
+ */
+const RT1 = 'rt_9Kq2vXw8LmZ4pT1bH7sD3fbrvMQ1OYs0EzsMkd0EjFU';
+const RT2 = 'rt_Hk27nQ4wLp8sV3xB6mT1zYJ7NILNRsnLYBjqgtJK8w8';
+const RT1_BYTES_HEX = 'f4aab6bd7c3c2e6678a53d5b1fbb03dd\nf6ebbcc435398b34133b0c91dd048c55';
+const RT1_HASH = '7aee7d5427d02f36009ad09b981a1fb5037bab426f37f1bba5b19957c65471d7';
+const RT2_HASH = '131d55b0ef85c954640aac3ddc7a1c867ae53818dfa1ae0ae2ac73ca97430d8a';
 const AT = 'eyJhbGciOiJSUzI1NiIs…';
 
 const JWT_HEADER_B64 = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImtleS0yMDI2LTExIn0';
@@ -343,7 +364,7 @@ export default defineLesson({
             activeEdges: ['c-a'],
             nodeState: { client: { tone: 'ok', badge: '2 tokens' } },
             packets: [{ path: ['auth', 'client'], label: 'access + refresh', tone: 'response' }],
-            inspect: [{ label: 'Token response (simplified)', content: `{ "access_token": "${AT}",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token": "${RT1}" }` }],
+            inspect: [{ label: 'Token response (simplified)', content: `{ "access_token": "${AT}",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token":\n    "${RT1}" }` }],
           },
           {
             title: 'The access token goes to the API',
@@ -534,7 +555,7 @@ export default defineLesson({
             activeEdges: ['app-auth'],
             nodeState: { app: { tone: 'ok', badge: 'tokens stored' } },
             packets: [{ path: ['auth', 'app'], label: 'tokens', tone: 'response' }],
-            inspect: [{ label: 'Token response', content: `HTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store\n\n{ "access_token": "${AT}",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token": "${RT1}" }` }],
+            inspect: [{ label: 'Token response', content: `HTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store\n\n{ "access_token": "${AT}",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token":\n    "${RT1}" }` }],
           },
           {
             title: 'An API call succeeds',
@@ -584,7 +605,7 @@ export default defineLesson({
             activeEdges: ['app-auth'],
             nodeState: { app: { tone: 'ok', badge: 'new tokens' } },
             packets: [{ path: ['auth', 'app'], label: 'new tokens', tone: 'response' }],
-            inspect: [{ label: 'Token response body', content: `{ "access_token": "eyJhbGciOiJSUzI1NiIs…(new)",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token": "${RT2}" }` }],
+            inspect: [{ label: 'Token response body', content: `{ "access_token": "eyJhbGciOiJSUzI1NiIs…(new)",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token":\n    "${RT2}" }` }],
           },
           {
             title: 'An attacker replays the old refresh token',
@@ -788,6 +809,267 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
     {
       kind: 'text',
       text: 'The alternative is the opaque token with introspection you saw earlier. It gives session-like control: instant revocation and claims that are always current. The cost is a call to the authorization server per request, or a short cache. Many systems mix the two. They use JWT access tokens that live for minutes, plus opaque refresh tokens that the server records and can revoke.',
+    },
+    { kind: 'heading', text: 'Inside the token endpoint: how the tokens are made' },
+    {
+      kind: 'text',
+      text: 'So far, tokens simply came back from the token endpoint. This section opens it up. You will see how the server creates a refresh token at sign-in, how it mints an access token, and what happens inside a refresh. The example is Asha’s sign-in from the lifecycle diagram: user 42, client `orders-mobile`, family `fam_81`.\n\nTwo tools do most of the work. The first is a **cryptographically secure random number generator (CSPRNG)**. It produces bytes that nobody can predict, even after seeing earlier output. Operating systems and crypto libraries provide one. JavaScript’s `Math.random()` is not cryptographically secure, so it must never be used for tokens.\n\nThe second is a **hash** such as SHA-256, which you met with passwords in [Authentication and authorization](lesson:authentication-and-authorization). It turns any input into a fixed-size fingerprint of 32 bytes. It is one-way: the input cannot be worked out from the fingerprint.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'At sign-in: making a refresh token and an access token',
+        width: 800,
+        height: 360,
+        nodes: [bApp, bAuth, bStore, gRng],
+        edges: [
+          { id: 'app-auth', from: 'app', to: 'auth' },
+          { id: 'auth-store', from: 'auth', to: 'store' },
+          { id: 'auth-rng', from: 'auth', to: 'rng' },
+        ],
+        steps: [
+          {
+            title: 'Asha has proved who she is',
+            caption: 'The authorization server has checked Asha’s sign-in. It now knows the user, the client app and the scope she granted. How sign-in works is shown at the end of this lesson.',
+            focus: ['app', 'auth'],
+            activeEdges: ['app-auth'],
+            packets: [{ path: ['app', 'auth'], label: 'sign in' }],
+            inspect: [{ label: 'What the server knows', content: 'user_id:   42\nclient_id: orders-mobile\nscope:     orders.read\ntime:      2026-11-29 10:00:00 UTC (1795946400)' }],
+          },
+          {
+            title: 'Ask for 32 random bytes',
+            caption: 'The server asks the CSPRNG for 32 bytes, which is 256 bits. Nobody can predict them, so nobody can guess the token they become.',
+            focus: ['auth', 'rng'],
+            activeEdges: ['auth-rng'],
+            packets: [
+              { path: ['auth', 'rng'], label: 'randomBytes(32)' },
+              { path: ['rng', 'auth'], label: '32 bytes', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Random bytes (hex)', content: `${RT1_BYTES_HEX}\n\n32 bytes = 256 bits` }],
+          },
+          {
+            title: 'Encode the bytes as text',
+            caption: 'Base64URL, from the JWT section, writes the 32 bytes as 43 URL-safe characters. The server adds the prefix `rt_` so a leaked token is easy to recognize. The prefix is not secret and adds no strength.',
+            focus: ['auth'],
+            nodeState: { auth: { tone: 'busy', badge: 'token made' } },
+            inspect: [{ label: 'Refresh token 1', content: `base64url(bytes), 43 characters:\n  ${RT1.slice(3)}\n\ntoken = "rt_" + base64url(bytes)\n  ${RT1}` }],
+          },
+          {
+            title: 'Hash the token',
+            caption: 'The server computes the SHA-256 hash of the whole token. The database will hold this hash, never the token itself. Someone who copies the database gets fingerprints that cannot be turned back into tokens.',
+            focus: ['auth'],
+            nodeState: { auth: { tone: 'busy', badge: 'hashed' } },
+            inspect: [{ label: 'SHA-256 of the token (hex)', content: `sha256("${RT1}")\n=\n${RT1_HASH}` }],
+          },
+          {
+            title: 'Store the row',
+            caption: 'The server inserts one row: the hash, the user, the client, the scope and a new family, `fam_81`. Empty `used_at` and `revoked_at` mean the token is active. It expires after 30 days unless a refresh replaces it first.',
+            focus: ['auth', 'store'],
+            activeEdges: ['auth-store'],
+            nodeState: { store: { tone: 'ok', badge: 'token 1 active' } },
+            packets: [{ path: ['auth', 'store'], label: 'INSERT row', tone: 'data' }],
+            inspect: [{ label: 'SQL (hash shortened)', content: `INSERT INTO refresh_tokens\n  (token_hash, user_id, client_id, scope,\n   family_id, created_at, expires_at,\n   used_at, revoked_at)\nVALUES\n  ('${RT1_HASH.slice(0, 16)}…', 42, 'orders-mobile',\n   'orders.read', 'fam_81',\n   '2026-11-29 10:00:00+00',\n   '2026-12-29 10:00:00+00',\n   NULL, NULL);` }],
+          },
+          {
+            title: 'Build the access token’s claims',
+            caption: 'Now the access token. The server writes the claims: issuer, user, API, client app and scope. `exp` is `iat` plus 900 seconds, so the token lasts 15 minutes. `jti` is a unique ID for this one token.',
+            focus: ['auth'],
+            nodeState: { auth: { tone: 'busy', badge: 'claims ready' } },
+            inspect: [{ label: 'Claims (the JWT payload)', content: '{ "iss": "https://auth.example.com",\n  "sub": "42",\n  "aud": "api.example.com",\n  "client_id": "orders-mobile",\n  "scope": "orders.read",\n  "iat": 1795946400,\n  "exp": 1795947300,\n  "jti": "b05302fd-0264-4bc4-a0f8-2cb2f150803d" }' }],
+          },
+          {
+            title: 'Sign the claims with the private key',
+            caption: 'The server Base64URL-encodes the header and the claims, then signs both with its private key. The header’s `kid` names that key, `key-2026-11`. APIs check the signature with the matching public key, as in the verification diagram above.',
+            focus: ['auth'],
+            nodeState: { auth: { tone: 'busy', badge: 'signed' } },
+            inspect: [{ label: 'Signing (RS256)', content: `header = { "alg": "RS256", "typ": "at+jwt",\n           "kid": "key-2026-11" }\ninput  = base64url(header) + "." +\n         base64url(claims)\nsig    = RS256_sign(private key-2026-11, input)\ntoken  = input + "." + base64url(sig)\n       = ${AT}` }],
+          },
+          {
+            title: 'Both tokens go back',
+            caption: 'The response carries the raw refresh token. After this, the server cannot produce it again, because it kept only the hash. `Cache-Control: no-store` keeps the response out of every cache.',
+            focus: ['app', 'auth'],
+            activeEdges: ['app-auth'],
+            nodeState: { app: { tone: 'ok', badge: 'tokens stored' } },
+            packets: [{ path: ['auth', 'app'], label: 'tokens', tone: 'response' }],
+            inspect: [{ label: 'Token response', content: `HTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store\n\n{ "access_token": "${AT}",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token":\n    "${RT1}",\n  "scope": "orders.read" }` }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'The lifecycle diagram labeled the stored rows by token so you could follow them. A real store holds no raw tokens, only hashes like the one above.\n\nThe claims follow [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), the JWT profile for access tokens. It marks `iss`, `exp`, `aud`, `sub`, `client_id`, `iat` and `jti` as required. It also says the token "SHOULD include" a `scope` claim when the client asked for a scope. The header’s `typ` is `at+jwt`, the type RFC 9068 defines, so an API cannot mistake another kind of JWT, such as an OpenID Connect ID token, for an access token.',
+    },
+    {
+      kind: 'text',
+      text: '**Why is a fast hash fine here, when passwords need a slow one?** The answer is how much guessing an attacker must do. A password is short and chosen by a person. An attacker with a stolen password hash tries common passwords first and often finds a match. A slow hash makes each of those guesses expensive.\n\nA refresh token has no such weakness. Its 256 random bits allow 2^256 values, a number with 78 digits. To match a stolen hash, an attacker must guess the token. Even a trillion guesses per second would take far longer than the age of the universe. Making each guess slower adds nothing. A salt adds nothing either, because no two random tokens are alike.',
+    },
+    {
+      kind: 'text',
+      text: 'The OAuth standards say the same. [RFC 6819](https://www.rfc-editor.org/rfc/rfc6819), the OAuth threat model, says the server "should not store credentials in clear text" and that typical approaches "store hashes instead". It adds a salt only when a credential "lacks a reasonable entropy level (because it is a user password)". Entropy here means unpredictable randomness. RFC 6749 sets the bar for guessing: the chance must be at most 2^-128, and should be at most 2^-160. A 256-bit token clears both easily.',
+    },
+    {
+      kind: 'callout',
+      tone: 'real-world',
+      title: 'Token prefixes at GitHub',
+      text: 'GitHub described its token formats in April 2021 in [Behind GitHub’s new authentication token formats](https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/). Each token starts with a short prefix and an underscore, such as `ghp_` for personal access tokens and `ghr_` for refresh tokens. GitHub wrote that "token prefixes are a clear way to make tokens identifiable". That helps its secret scanning find leaked tokens in code. The `rt_` prefix in this lesson follows the same idea.',
+    },
+    {
+      kind: 'text',
+      text: 'The diagram minted a JWT access token. An **opaque** access token is made differently. The server takes another random string from the CSPRNG and stores a record for it, keyed by the token’s hash. The record holds the same facts as the claims: user, client, scope and expiry. The introspection endpoint you saw earlier answers from that record, and revoking the token means marking the record revoked.',
+    },
+    { kind: 'heading', text: 'Inside a refresh: checks, then rotation' },
+    {
+      kind: 'text',
+      text: 'Sixteen minutes later, Asha’s access token has expired and the app sends refresh token 1. The server must find the token, make sure it is still good, and replace it. The rules come from RFC 6749. The server "MUST maintain the binding between a refresh token and the client to whom it was issued", so a token works only for the app it was issued to. The new access token may carry the same scope or a narrower one. The client may never ask for a scope "not originally granted".',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A refresh, inside the authorization server',
+        width: 800,
+        height: 300,
+        nodes: [bApp, bAuth, bStore],
+        edges: [
+          { id: 'app-auth', from: 'app', to: 'auth' },
+          { id: 'auth-store', from: 'auth', to: 'store' },
+        ],
+        steps: [
+          {
+            title: 'The app presents refresh token 1',
+            caption: 'Asha’s access token expired after 15 minutes. At 10:16 the app sends refresh token 1 to the token endpoint, as in the lifecycle diagram.',
+            focus: ['app', 'auth'],
+            activeEdges: ['app-auth'],
+            packets: [{ path: ['app', 'auth'], label: 'refresh token 1' }],
+            inspect: [{ label: 'HTTP request', content: `POST /token HTTP/1.1\nHost: auth.example.com\nContent-Type: application/x-www-form-urlencoded\n\ngrant_type=refresh_token\n&refresh_token=${RT1}\n&client_id=orders-mobile` }],
+          },
+          {
+            title: 'Hash what was presented',
+            caption: 'The server never stored the raw token, so it cannot search for it. It hashes the presented token with SHA-256. The same token always gives the same hash.',
+            focus: ['auth'],
+            nodeState: { auth: { tone: 'busy', badge: 'hashed' } },
+            inspect: [{ label: 'SHA-256 of the presented token', content: `sha256("${RT1}")\n=\n${RT1_HASH}` }],
+          },
+          {
+            title: 'Find the row and lock it',
+            caption: 'The server opens a database transaction and looks up the row by its hash. `FOR UPDATE` locks the row. A second refresh with the same token must now wait until this one finishes.',
+            focus: ['auth', 'store'],
+            activeEdges: ['auth-store'],
+            packets: [{ path: ['auth', 'store'], label: 'SELECT FOR UPDATE', tone: 'data' }],
+            inspect: [{ label: 'SQL (hash shortened)', content: `BEGIN;\nSELECT user_id, client_id, scope, family_id,\n       expires_at, used_at, revoked_at\nFROM refresh_tokens\nWHERE token_hash = '${RT1_HASH.slice(0, 16)}…'\nFOR UPDATE;` }],
+          },
+          {
+            title: 'The row comes back',
+            caption: 'The database returns the row stored at sign-in. Nothing in it is secret: the token itself is not there.',
+            focus: ['auth', 'store'],
+            activeEdges: ['auth-store'],
+            nodeState: { store: { tone: 'ok', badge: 'row locked' } },
+            packets: [{ path: ['store', 'auth'], label: 'row', tone: 'data' }],
+            inspect: [{ label: 'Row returned', content: 'user_id:    42\nclient_id:  orders-mobile\nscope:      orders.read\nfamily_id:  fam_81\nexpires_at: 2026-12-29 10:00:00+00\nused_at:    NULL\nrevoked_at: NULL' }],
+          },
+          {
+            title: 'Run the checks',
+            caption: 'Every check must pass, or the answer is `400 invalid_grant`. If `used_at` were already set, the token would be a reused one. The server would then revoke the whole family, as in the lifecycle diagram.',
+            focus: ['auth'],
+            nodeState: { auth: { tone: 'ok', badge: 'checks passed' } },
+            inspect: [{ label: 'Checks', content: '✓ row exists              (token was issued)\n✓ expires_at in the future (not expired)\n✓ revoked_at IS NULL      (not revoked)\n✓ client_id matches       (same app)\n✓ used_at IS NULL         (never used)\n\nalready used? -> reuse: revoke family fam_81' }],
+          },
+          {
+            title: 'Rotate, in the same transaction',
+            caption: 'The server marks token 1 as used. It makes refresh token 2 exactly as at sign-in and inserts its hash into the same family, with a fresh 30-day expiry. `COMMIT` applies both changes together, or neither.',
+            focus: ['auth', 'store'],
+            activeEdges: ['auth-store'],
+            nodeState: { store: { tone: 'ok', badge: 'rotated' } },
+            packets: [{ path: ['auth', 'store'], label: 'rotate', tone: 'data' }],
+            inspect: [{ label: 'SQL (hashes shortened)', content: `UPDATE refresh_tokens\nSET used_at = '2026-11-29 10:16:00+00'\nWHERE token_hash = '${RT1_HASH.slice(0, 16)}…';\n\nINSERT INTO refresh_tokens\n  (token_hash, user_id, client_id, scope,\n   family_id, created_at, expires_at)\nVALUES ('${RT2_HASH.slice(0, 16)}…', 42,\n  'orders-mobile', 'orders.read', 'fam_81',\n  '2026-11-29 10:16:00+00',\n  '2026-12-29 10:16:00+00');\nCOMMIT;` }],
+          },
+          {
+            title: 'Mint a new access token',
+            caption: 'The server builds and signs a new access token, exactly as at sign-in. The scope comes from the row. The app may ask for less, never more.',
+            focus: ['auth'],
+            nodeState: { auth: { tone: 'busy', badge: 'signed' } },
+            inspect: [{ label: 'New claims', content: '{ "iss": "https://auth.example.com",\n  "sub": "42",\n  "aud": "api.example.com",\n  "client_id": "orders-mobile",\n  "scope": "orders.read",\n  "iat": 1795947360,\n  "exp": 1795948260,\n  "jti": "6a21e1cd-a80d-4e31-87a7-35e4441e879b" }' }],
+          },
+          {
+            title: 'Both new tokens go back',
+            caption: 'The app replaces both tokens. Token 1 is now marked used, so if anyone presents it again, the server detects reuse.',
+            focus: ['app', 'auth'],
+            activeEdges: ['app-auth'],
+            nodeState: { app: { tone: 'ok', badge: 'new tokens' } },
+            packets: [{ path: ['auth', 'app'], label: 'new tokens', tone: 'response' }],
+            inspect: [{ label: 'Token response', content: `HTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store\n\n{ "access_token": "${AT}",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token":\n    "${RT2}",\n  "scope": "orders.read" }` }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: '**Why one transaction?** Picture two refreshes with token 1 arriving at the same moment. A thief may be racing the real app, or the app may have sent two by mistake. Without the lock, both could read an empty `used_at`. Both would then mark it used and insert a new token. The family would split into two live branches, and reuse detection would never fire.\n\nWith `FOR UPDATE`, the second request waits. When the first commits, the second sees `used_at` set and treats the token as reused. This is the same idea as locking a row before deciding, from [Transactions and ACID](lesson:transactions-and-acid).',
+    },
+    {
+      kind: 'text',
+      text: 'Strict reuse detection has a cost. Suppose the app’s refresh succeeds but the response is lost on a bad network. The app retries with token 1, which is now used, and Asha is signed out. Two refreshes sent in parallel by the app itself cause the same problem. Clients avoid this by sending only one refresh at a time.\n\nSome providers also allow a short grace window. Auth0’s guide [Configure Refresh Token Rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-rotation) describes a "Rotation Overlap Period", set in seconds and disabled by default. During it, the previous token can be used again, and "the breach detection features don’t apply". The trade-off is that a thief’s replay inside that window is not caught either.',
+    },
+    {
+      kind: 'code',
+      language: 'ts',
+      caption: 'A sketch in TypeScript with Node.js `crypto`. `Db`, `db.transaction`, `tx.oneOrNone`, `tx.query` and `signAccessToken` stand in for your database and JWT libraries.',
+      code: `import { randomBytes, createHash } from 'node:crypto';
+
+const sha256 = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+
+// Make a refresh token, store only its hash, return the raw token once.
+async function issueRefreshToken(
+  db: Db, userId: string, clientId: string, scope: string, familyId: string,
+): Promise<string> {
+  const token = 'rt_' + randomBytes(32).toString('base64url'); // 256 random bits
+  await db.query(
+    \`INSERT INTO refresh_tokens
+       (token_hash, user_id, client_id, scope, family_id, created_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, now(), now() + interval '30 days')\`,
+    [sha256(token), userId, clientId, scope, familyId],
+  );
+  return token;
+}
+
+// grant_type=refresh_token
+async function refresh(db: Db, presented: string, clientId: string) {
+  return db.transaction(async (tx) => {
+    const row = await tx.oneOrNone(
+      \`SELECT * FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE\`,
+      [sha256(presented)],
+    );
+    if (!row || row.client_id !== clientId) return { error: 'invalid_grant' };
+    if (row.revoked_at || row.expires_at <= new Date()) return { error: 'invalid_grant' };
+
+    if (row.used_at) {
+      // Reuse detected: revoke the whole family. Returning (not throwing)
+      // lets the transaction commit, so the revocation is saved.
+      await tx.query(
+        \`UPDATE refresh_tokens SET revoked_at = now()
+         WHERE family_id = $1 AND revoked_at IS NULL\`,
+        [row.family_id],
+      );
+      return { error: 'invalid_grant' };
+    }
+
+    await tx.query(
+      \`UPDATE refresh_tokens SET used_at = now() WHERE token_hash = $1\`,
+      [row.token_hash],
+    );
+    const refreshToken = await issueRefreshToken(
+      tx, row.user_id, clientId, row.scope, row.family_id,
+    );
+    const accessToken = signAccessToken({ sub: row.user_id, clientId, scope: row.scope });
+    return { accessToken, refreshToken };
+  });
+}`,
+    },
+    {
+      kind: 'think',
+      question: 'Why does the server store only a hash of each refresh token, and not the token itself?',
+      answer: 'Because the server never needs the raw token again. It only needs to recognize the token when a client presents it, and comparing hashes does that.\n\nNow suppose an attacker copies the token table, through a leaked backup, a SQL injection bug or an insider. Raw tokens would let them refresh as every user at once. Hashes are useless to them: a token cannot be worked out from its hash, and guessing 256 random bits is hopeless. The cost is one SHA-256 per refresh, a tiny fraction of a millisecond.',
     },
     { kind: 'heading', text: 'Tokens in the browser' },
     {
@@ -996,7 +1278,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
             activeEdges: ['c-a'],
             nodeState: { auth: { tone: 'ok', badge: 'PKCE OK' }, client: { tone: 'ok', badge: 'has token' } },
             packets: [{ path: ['auth', 'client'], label: 'access token', tone: 'response' }],
-            inspect: [{ label: 'Token response', content: '{ "access_token": "eyJhbGciOiJSUzI1NiIs…",\n  "token_type": "Bearer",\n  "expires_in": 3600,\n  "refresh_token": "rt_Hk27…",\n  "scope": "photos.read" }' }],
+            inspect: [{ label: 'Token response', content: '{ "access_token": "eyJhbGciOiJSUzI1NiIs…",\n  "token_type": "Bearer",\n  "expires_in": 3600,\n  "refresh_token": "rt_Vb5mR9…",\n  "scope": "photos.read" }' }],
           },
           {
             title: 'PrintShop calls the Photos API',
@@ -1042,13 +1324,13 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
   takeaways: [
     'Tokens serve callers that cookie sessions fit poorly: mobile apps, APIs on other domains, service-to-service calls, and delegated access for third-party apps.',
     'An **access token** is a short-lived bearer credential sent to APIs in `Authorization: Bearer …`. It is either opaque (checked by introspection) or self-contained (a JWT checked locally).',
-    'A **refresh token** is a long-lived secret sent only to the authorization server’s token endpoint. Rotate it on every use; if an old one is reused, revoke the whole family.',
+    'A **refresh token** is a long-lived secret sent only to the authorization server’s token endpoint. Make it from 256 bits of secure randomness and store only its hash. Rotate it on every use inside one transaction; if an old one is reused, revoke the whole family.',
     'A JWT is `header.payload.signature`, **signed, not encrypted**. Verify it against an allowed algorithm and key, then check `exp`, `iss` and `aud`. It suits short-lived access tokens, service calls and ID tokens, not long-lived browser sessions.',
     'In the browser, keep tokens away from JavaScript: a backend for frontend holds them and gives the browser only a session cookie.',
     '**OAuth 2.0** (authorization code + PKCE) delegates limited access without sharing passwords. **OpenID Connect** adds an ID token for login.',
   ],
   explainIt:
-    'Access tokens and refresh tokens split one job in two. The access token is a short-lived bearer credential, say 15 minutes, sent to APIs in the Authorization header. It can be opaque and checked by introspection, or a signed JWT that APIs verify locally with a public key, checking the algorithm, expiry, issuer and audience. The refresh token is long-lived and goes only to the authorization server to get new access tokens. I rotate it on every use and revoke the whole family if an old one is replayed.\n\nJWTs are signed, not encrypted, and cannot be revoked before they expire, so I keep them short-lived and never use them as long-lived browser sessions. For a browser app that calls token-protected APIs, a backend for frontend holds the tokens and the browser gets only a session cookie. OAuth 2.0 with the authorization code flow and PKCE issues the tokens, and OpenID Connect adds an ID token for login.',
+    'Access tokens and refresh tokens split one job in two. The access token is a short-lived bearer credential, say 15 minutes, sent to APIs in the Authorization header. It can be opaque and checked by introspection, or a signed JWT that APIs verify locally with a public key, checking the algorithm, expiry, issuer and audience. The refresh token is long-lived and goes only to the authorization server to get new access tokens. I rotate it on every use and revoke the whole family if an old one is replayed. The server makes it from 32 random bytes and stores only a SHA-256 hash, so a database leak reveals no usable tokens.\n\nJWTs are signed, not encrypted, and cannot be revoked before they expire, so I keep them short-lived and never use them as long-lived browser sessions. For a browser app that calls token-protected APIs, a backend for frontend holds the tokens and the browser gets only a session cookie. OAuth 2.0 with the authorization code flow and PKCE issues the tokens, and OpenID Connect adds an ID token for login.',
   references: [
     {
       title: 'RFC 6749: The OAuth 2.0 Authorization Framework',

@@ -12,7 +12,11 @@ describe.each(TRACKS.map((t) => [t.id, t] as const))('track %s', (_id, track) =>
     expect(validateTrack(track)).toEqual([]);
   });
 
-  const trackSlugs = new Set(flattenLessons(track).map((e) => e.lesson.slug));
+  // Same-course slugs, plus `track-id/slug` for links into any course.
+  const trackSlugs = new Set([
+    ...flattenLessons(track).map((e) => e.lesson.slug),
+    ...TRACKS.flatMap((t) => flattenLessons(t).map((e) => `${t.id}/${e.lesson.slug}`)),
+  ]);
   const cases = flattenLessons(track).map(({ lesson, module }) => [`${module.id} › ${lesson.slug}`, lesson] as const);
   if (cases.length === 0) return;
 

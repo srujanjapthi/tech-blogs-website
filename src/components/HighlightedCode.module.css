@@ -1,0 +1,73 @@
+/* Token colours come from tokens.css (--code-*), so both themes stay consistent. */
+.code {
+  font-family: var(--font-mono);
+  /* Show code exactly as typed: no ligatures turning => or <= into symbols. */
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
+.comment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.string {
+  color: var(--code-string);
+}
+
+.number {
+  color: var(--code-number);
+}
+
+.keyword {
+  color: var(--code-keyword);
+}
+
+.function {
+  color: var(--code-function);
+}
+
+.property {
+  color: var(--code-property);
+}
+
+.variable {
+  color: var(--code-variable);
+}
+
+.attribute {
+  color: var(--code-attribute);
+}
+
+.meta {
+  color: var(--code-meta);
+}
+
+.punctuation {
+  color: var(--code-punctuation);
+}
+
+/* Lines a diagram step changed: a soft marker in the gutter and a light tint, so the change is easy to spot. */
+.line {
+  display: block;
+}
+
+.line[data-changed='true'] {
+  margin: 0 -12px;
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--signal) 13%, transparent);
+  box-shadow: inset 2px 0 0 var(--signal);
+  animation: line-in 600ms var(--ease);
+}
+
+@keyframes line-in {
+  from {
+    background: color-mix(in srgb, var(--signal) 32%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line[data-changed='true'] {
+    animation: none;
+  }
+}

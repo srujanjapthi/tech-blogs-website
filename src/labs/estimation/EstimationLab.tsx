@@ -132,8 +132,8 @@ export default function EstimationLab() {
       label={`Estimates on log scales: peak ${formatCount(r.peakQps)} requests per second, ${formatBytes(r.totalStorage)} stored, ${formatBitRate(r.peakEgressBytesPerSec)} peak egress, ${r.servers} servers`}
     >
       <Section y={18} title="Requests per second (log scale)" axis={TRAFFIC_AXIS} marker={{ value: inputs.serverRps, label: `one server: ${formatCount(inputs.serverRps)}/s` }} rows={3}>
-        <BarRow y={38} label="Writes" value={r.writeQps} axis={TRAFFIC_AXIS} text={`${formatCount(r.writeQps)}/s`} />
-        <BarRow y={58} label="Reads" value={r.readQps} axis={TRAFFIC_AXIS} text={`${formatCount(r.readQps)}/s`} />
+        <BarRow y={38} label="Avg writes" value={r.writeQps} axis={TRAFFIC_AXIS} text={`${formatCount(r.writeQps)}/s`} />
+        <BarRow y={58} label="Avg reads" value={r.readQps} axis={TRAFFIC_AXIS} text={`${formatCount(r.readQps)}/s`} />
         <BarRow y={78} label="Peak total" value={r.peakQps} axis={TRAFFIC_AXIS} text={`${formatCount(r.peakQps)}/s`} peak />
       </Section>
 
@@ -152,12 +152,13 @@ export default function EstimationLab() {
       </text>
       <text className={labStyles.svgText} x={VALUE_X} y={316} textAnchor="end">
         each box = {formatPlain(per)} {per === 1 ? 'server' : 'servers'}
+        {r.servers % per !== 0 ? ', dashed = part of a box' : ''}
       </text>
       {Array.from({ length: icons }, (_, k) => (
         <rect
           key={k}
           className={labStyles.svgSlot}
-          data-tone={r.servers > 100 ? 'warn' : 'accent'}
+          data-tone={k === icons - 1 && r.servers % per !== 0 ? 'empty' : r.servers > 100 ? 'warn' : 'accent'}
           x={LABEL_X + (k % ICONS_PER_ROW) * 15}
           y={326 + Math.floor(k / ICONS_PER_ROW) * 19}
           width={10}

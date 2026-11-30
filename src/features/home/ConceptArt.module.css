@@ -1,0 +1,66 @@
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 120px;
+}
+
+.principle {
+  display: block;
+  width: 48px;
+  height: 32px;
+}
+
+.line,
+.dashed,
+.faint,
+.signalLine,
+.signalDashed,
+.check {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line {
+  stroke: var(--text-subtle);
+}
+
+.dashed {
+  stroke: var(--text-subtle);
+  stroke-dasharray: 4 4;
+}
+
+.faint {
+  stroke: var(--border-strong);
+}
+
+.signalLine {
+  stroke: var(--signal);
+}
+
+.signalDashed {
+  stroke: var(--signal);
+  stroke-dasharray: 5 4;
+}
+
+.check {
+  stroke: var(--bg);
+  stroke-width: 1.6;
+}
+
+.fill,
+.pod {
+  fill: var(--border-strong);
+}
+
+.podGone {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-dasharray: 3 3;
+}
+
+.signal {
+  fill: var(--signal);
+}

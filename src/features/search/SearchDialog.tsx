@@ -50,7 +50,7 @@ export function Search() {
 
   const go = (path: string) => {
     close();
-    navigate(path);
+    navigate(path, { viewTransition: true });
   };
 
   useEffect(() => {
@@ -153,11 +153,11 @@ export function Search() {
                     <span className={styles.resultMeta}>
                       {r.section ? (
                         <>
-                          <span className={styles.resultSection}>{r.section}</span> · {r.moduleTitle}
+                          <span className={styles.resultSection}>{r.section}</span> · {r.courseTitle} · {r.moduleTitle}
                         </>
                       ) : (
                         <>
-                          {r.moduleTitle} · {r.summary}
+                          {r.courseTitle} · {r.moduleTitle} · {r.summary}
                         </>
                       )}
                     </span>

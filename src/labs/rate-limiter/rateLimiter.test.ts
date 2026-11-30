@@ -7,8 +7,11 @@ import {
   SlidingLog,
   TokenBucket,
   boundaryTarget,
+  createLimiter,
+  type Algorithm,
   type LimiterSettings,
 } from './rateLimiterModel';
+import { createRandom } from '../kit/useSimulationClock';
 
 const allowedCount = (decide: () => { allowed: boolean }, n: number) => {
   let ok = 0;
@@ -248,4 +251,31 @@ describe('missions are achievable with the lab controls', () => {
     run(sim, 5000);
     expect(sim.rejected).toBeGreaterThan(0);
   });
+});
+
+describe('Retry-After hints', () => {
+  const algorithms: Algorithm[] = ['token-bucket', 'fixed-window', 'sliding-log', 'sliding-counter'];
+  for (const algorithm of algorithms) {
+    it(`${algorithm}: a rejected request is allowed exactly when Retry-After says, not a millisecond earlier`, () => {
+      for (const limit of [2, 5, 7]) {
+        const random = createRandom(limit);
+        const limiter = createLimiter({ algorithm, limit, capacity: limit + 1 });
+        let now = 0;
+        let checked = 0;
+        for (let i = 0; i < 400; i++) {
+          now += Math.floor(random() * 120);
+          const d = limiter.decide(now);
+          if (d.allowed) continue;
+          const wait = d.retryAfterMs!;
+          expect(wait).toBeGreaterThan(0);
+          // Rejections do not change limiter state, so probing is safe.
+          expect(limiter.decide(now + wait - 1).allowed).toBe(false);
+          now += wait;
+          expect(limiter.decide(now).allowed).toBe(true);
+          checked++;
+        }
+        expect(checked).toBeGreaterThan(5);
+      }
+    });
+  }
 });

@@ -24,7 +24,7 @@ import {
   type SimTone,
   type StatTone,
 } from '../kit';
-import { LoadBalancerSim, routableServers, serverLatencyMs, type Algorithm, type LbConfig, type RouteOutcome, type WindowMetrics } from './simulation';
+import { LoadBalancerSim, describeLb, routableServers, serverStatus, type Algorithm, type LbConfig, type RouteOutcome, type WindowMetrics } from './simulation';
 
 const WIDTH = 700;
 const HEIGHT = 340;
@@ -38,6 +38,8 @@ const LEG2_MS = 450;
 /** Animate at most this many request dots per second, whatever the real rate. */
 const MAX_DOTS_PER_SECOND = 16;
 const HISTORY = 40;
+/** Latency above this shows as an error; it is also the dashed line on the latency chart. */
+const LATENCY_LIMIT_MS = 200;
 
 const ALGORITHMS = [
   { value: 'round-robin', label: 'Round robin' },
@@ -57,7 +59,7 @@ const MISSION_TEXT: Record<MissionId, string> = {
   scale: 'Serve 500+ requests per second with zero errors.',
   crash: 'Turn health checks off, then click a server to crash it. Watch what happens.',
   heal: 'Turn health checks back on and watch traffic route around the dead server.',
-  slow: 'Make one server slow at 300 req/s. Find the algorithm that brings errors back to zero.',
+  slow: 'With three or more servers at 300 req/s, make server 1 slow. Find the algorithm that brings errors back to zero.',
 };
 
 function serverY(index: number, count: number): number {
@@ -115,7 +117,8 @@ export default function LoadBalancerLab() {
         dotBudget.current -= 1;
       }
       for (const d of dots.current) d.age += dt;
-      dots.current = dots.current.filter((d) => d.age < LEG1_MS + LEG2_MS);
+      const count = sim.servers.length;
+      dots.current = dots.current.filter((d) => d.age < LEG1_MS + LEG2_MS && (d.outcome.kind === 'none' || d.outcome.server < count));
     }
 
     if (closed) {
@@ -206,18 +209,18 @@ export default function LoadBalancerLab() {
     </>
   );
 
-  const narration = describe(sim.servers.length, metrics, config, sim);
+  const narration = describeLb(metrics, config, sim);
 
   const readout = (
     <>
       <StatRow>
-        <Stat label="Throughput" value={metrics ? `${Math.round(metrics.throughput)}/s` : '—'} />
+        <Stat label="Throughput" value={metrics ? `${Math.round(metrics.throughput)}/s` : '—'} hint="requests answered" />
         <Stat label="Avg latency" value={metrics ? `${Math.round(metrics.avgLatencyMs)} ms` : '—'} tone={latencyTone(metrics?.avgLatencyMs)} />
         <Stat label="Error rate" value={metrics ? `${(metrics.errorRate * 100).toFixed(1)}%` : '—'} tone={errorTone(metrics?.errorRate)} />
         <Stat label="Capacity" value={`${sim.servers.reduce((sum, s) => sum + (s.alive ? s.capacity : 0), 0)}/s`} hint="sum of healthy servers" />
       </StatRow>
       <StatRow>
-        <Sparkline label="Latency (ms)" values={history.latency} threshold={200} />
+        <Sparkline label={`Latency (ms), dashed line at ${LATENCY_LIMIT_MS} ms`} values={history.latency} threshold={LATENCY_LIMIT_MS} />
         <Sparkline label="Errors (%)" values={history.errors} max={100} />
       </StatRow>
       <Narration tone={narration.tone}>{narration.text}</Narration>
@@ -244,7 +247,7 @@ function ServerNode({ index, count, server, slow, onToggle }: { index: number; c
   const util = server.utilization;
   const tone: SimTone = !server.alive ? 'error' : util >= 1 ? 'error' : util >= 0.8 ? 'busy' : util > 0.05 ? 'ok' : 'neutral';
   const barTone = util >= 1 ? 'error' : util >= 0.8 ? 'warn' : 'ok';
-  const sublabel = server.alive ? `${Math.round(util * 100)}% busy${slow ? ' · slow' : ''}` : 'down';
+  const sublabel = server.alive ? `${serverStatus(server)}${slow ? ' · slow' : ''}` : 'down';
   const barWidth = SERVER_W - 52;
   return (
     <SimNode
@@ -300,41 +303,10 @@ function RequestDot({ dot, serverCount }: { dot: Dot; serverCount: number }) {
 
 function latencyTone(ms: number | undefined): StatTone {
   if (ms === undefined) return 'neutral';
-  return ms > 250 ? 'error' : ms > 120 ? 'warn' : 'ok';
+  return ms > LATENCY_LIMIT_MS ? 'error' : ms > 100 ? 'warn' : 'ok';
 }
 
 function errorTone(rate: number | undefined): StatTone {
   if (rate === undefined) return 'neutral';
   return rate > 0.05 ? 'error' : rate > 0 ? 'warn' : 'ok';
-}
-
-function describe(count: number, m: WindowMetrics | null, config: LbConfig, sim: LoadBalancerSim): { text: string; tone: StatTone } {
-  if (!m) return { text: 'Traffic is starting to flow…', tone: 'neutral' };
-  if (m.noServerErrors > 0) {
-    return { text: 'Every server is down or marked unhealthy. The load balancer has nowhere to send requests, so users get errors.', tone: 'error' };
-  }
-  if (m.deadServerErrors > 0) {
-    return {
-      text: config.healthChecks
-        ? 'A server just died. Health checks take a moment to notice, so a few requests fail before traffic is rerouted.'
-        : 'A server is down, but without health checks the load balancer has no idea. It keeps sending its share of requests into the void.',
-      tone: 'error',
-    };
-  }
-  if (m.overloadErrors > 0) {
-    const slowOverloaded = config.slowServer && (sim.servers[0]?.utilization ?? 0) >= 1 && sim.servers.slice(1).some((s) => s.utilization < 0.9);
-    if (slowOverloaded && config.algorithm !== 'least-connections') {
-      return { text: `${config.algorithm === 'round-robin' ? 'Round robin' : 'Random'} gives every server an equal share, but server 1 is slow. Its queue overflows while the others have spare room.`, tone: 'error' };
-    }
-    return {
-      text: count === 1 ? 'One server can only do so much. Its queue is full, so new requests are rejected (HTTP 503). Add servers to scale out.' : 'Total traffic is above what the pool can handle. Queues are full and requests are being rejected.',
-      tone: 'error',
-    };
-  }
-  const busiest = Math.max(...sim.servers.map((s) => s.utilization));
-  if (busiest >= 0.8) {
-    const latency = Math.round(Math.max(...sim.servers.map(serverLatencyMs)));
-    return { text: `Getting close to the limit. Requests wait in queues before being processed, and the slowest server is taking ~${latency} ms.`, tone: 'warn' };
-  }
-  return { text: 'Healthy: every request is answered quickly and servers have room to spare.', tone: 'ok' };
 }

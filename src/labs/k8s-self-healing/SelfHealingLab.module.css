@@ -1,0 +1,119 @@
+.group {
+  display: grid;
+  gap: 6px;
+}
+
+.hint {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-subtle);
+}
+
+/* ---------- SVG ---------- */
+
+.plane {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.groupLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--text-subtle);
+}
+
+.passive {
+  pointer-events: none;
+}
+
+.chip {
+  cursor: default;
+  outline: none;
+}
+
+.chip[data-interactive='true'] {
+  cursor: pointer;
+}
+
+.chip rect {
+  transition:
+    fill var(--dur) var(--ease),
+    stroke var(--dur) var(--ease);
+}
+
+.chip[data-interactive='true']:hover rect,
+:global(:root[data-keyboard-nav]) .chip[data-interactive='true']:focus-visible rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.chipName {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.chipStatus {
+  font-size: 9px;
+  fill: var(--text-muted);
+}
+
+.root[data-reduced='true'] .chip rect {
+  transition: none;
+}
+
+/* ---------- Event log ---------- */
+
+.logTitle {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.log {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.log time {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-subtle);
+}
+
+.log span {
+  overflow-wrap: anywhere;
+}
+
+.log strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.log li[data-type='Warning'] strong {
+  color: var(--warn);
+}
+
+.empty {
+  color: var(--text-subtle);
+}

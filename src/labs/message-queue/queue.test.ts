@@ -7,6 +7,7 @@ import {
   SPIKE_MS,
   VISIBILITY_TIMEOUT_MS,
   describeQueue,
+  expectedAttempts,
   type QueueConfig,
 } from './queueModel';
 
@@ -118,6 +119,69 @@ describe('QueueSim basics', () => {
     sim.removeConsumer();
     expect(sim.queue[0]).toBe(job);
     expect(job.attempts).toBe(0);
+  });
+});
+
+describe('QueueSim rules that match real queues', () => {
+  it('starts the visibility timeout at delivery, not at the crash', () => {
+    const sim = new QueueSim(1, createRandom(20));
+    const config = { ...base, publishRate: 0, jobMs: 500 };
+    sim.queue.push({ id: 999, publishedAt: 0, attempts: 0, redelivered: false, availableAt: 0 });
+    sim.step(FRAME, config);
+    const consumer = sim.consumers[0]!;
+    expect(consumer.job?.id).toBe(999);
+    const deliveredAt = consumer.startedAt;
+    sim.step(300, config); // crash about 300 ms into the job
+    sim.toggleConsumer(0);
+    expect(sim.invisible[0]!.visibleAt).toBe(deliveredAt + VISIBILITY_TIMEOUT_MS);
+    // The queue cannot see the crash: the job reappears when the timeout that began at delivery ends.
+    sim.step(deliveredAt + VISIBILITY_TIMEOUT_MS - sim.now - 1, config);
+    expect(sim.invisible).toHaveLength(1);
+    sim.step(2, config);
+    expect(sim.invisible).toHaveLength(0);
+    expect(sim.queue[0]!.id).toBe(999);
+  });
+
+  it('never starts a job before it reached the queue', () => {
+    const sim = new QueueSim(3, createRandom(21));
+    for (let t = 0; t < 5_000; t += FRAME) {
+      const { events } = sim.step(FRAME, { ...base, failureRate: 0.3 });
+      for (const index of events.deliveries) {
+        const c = sim.consumers[index]!;
+        if (c.job) expect(c.startedAt).toBeGreaterThanOrEqual(c.job.availableAt);
+      }
+    }
+  });
+
+  it('expected attempts per job follow 1 + f + … + f^(n-1)', () => {
+    expect(expectedAttempts({ ...base, failureRate: 0 })).toBe(1);
+    expect(expectedAttempts({ ...base, failureRate: 0.5, maxAttempts: 3 })).toBeCloseTo(1.75);
+    expect(expectedAttempts({ ...base, failureRate: 0.5, maxAttempts: 1 })).toBe(1);
+  });
+
+  it('counts retries when it says whether the backlog grows', () => {
+    // 6 consumers make 60 attempts/s, but at 50% failure with 3 attempts each job needs 1.75 attempts:
+    // only ~34 jobs/s leave the queue, so 45 jobs/s is too many.
+    const sim = new QueueSim(6, createRandom(22));
+    const config = { ...base, publishRate: 45, failureRate: 0.5, maxAttempts: 3 };
+    expect(sim.throughput(config)).toBeCloseTo(60 / 1.75);
+    run(sim, config, 8_000);
+    expect(sim.depth).toBeGreaterThan(40);
+    sim.lastDeadLetterAt = null;
+    sim.lastFailureAt = null;
+    expect(describeQueue(sim, config).text).toContain('backlog grows');
+    expect(describeQueue(sim, config).text).toContain('counting retries');
+  });
+
+  it('measured processing rate matches the throughput the narration quotes', () => {
+    const sim = new QueueSim(2, createRandom(23));
+    const config = { ...base, publishRate: 100, failureRate: 0.4, maxAttempts: 5 };
+    run(sim, config, 2_000);
+    const done0 = sim.completedTotal + sim.deadLetteredTotal;
+    run(sim, config, 20_000);
+    const perSecond = (sim.completedTotal + sim.deadLetteredTotal - done0) / 20;
+    expect(perSecond).toBeGreaterThan(sim.throughput(config) * 0.9);
+    expect(perSecond).toBeLessThan(sim.throughput(config) * 1.1);
   });
 });
 

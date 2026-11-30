@@ -7,7 +7,7 @@ The reference lesson is `src/content/tracks/hld/01-foundations/client-server.ts`
 
 ## 1. Teaching principles
 
-1. **One small step at a time, no hidden prerequisites.** If explaining A needs B, B must already be taught in an earlier lesson, or explained right there in plain words before A is used (one or two sentences is often enough, plus a forward link if B gets a full lesson later). This applies to diagram captions, inspect panels and node `info` too, not just paragraphs. Each lesson introduces one concept and assumes only what earlier lessons taught. Read the module manifests (`src/content/tracks/hld/*/index.ts`) to see what comes before and after. Never use a term before the lesson that introduces it. If you must mention it, explain it in one line and link forward: "(covered in [Sharding](lesson:sharding))".
+1. **One small step at a time, no hidden prerequisites.** If explaining A needs B, B must already be taught in an earlier lesson, or explained right there in plain words before A is used (one or two sentences is often enough, plus a forward link if B gets a full lesson later). This applies to diagram captions, inspect panels and node `info` too, not just paragraphs. Each lesson introduces one concept and assumes only what earlier lessons taught. Read the module manifests (`src/content/tracks/<course>/*/index.ts`) to see what comes before and after. Never use a term before the lesson that introduces it. If you must mention it, explain it in one line and link forward: "(covered in [Sharding](lesson:sharding))".
 2. **Problem first.** Start with the situation that makes the concept necessary ("one server is overloaded…"), then introduce the idea as the fix.
 3. **Show, then tell.** Each core mechanism is a step-by-step diagram. **One step = one interaction or one state change.** For example: client sends request → server runs code → server queries database → database returns row → server responds with status + data → client renders. Never cram two hops into one step unless they are genuinely simultaneous.
 4. **Show the real data.** When something travels or changes, add an `inspect` panel with the actual HTTP request, SQL, JSON, cache entry, log line or message. Keep it realistic and correct.
@@ -39,7 +39,7 @@ Learners trust this material. A wrong fact is worse than a missing one.
 - No hype or filler. Avoid: "delve", "robust", "seamless", "leverage", "cutting-edge", "in today's world", "game-changer", "it's important to note".
 - **Do not use em dashes (—) or en dashes as punctuation** in lesson text. Use a colon, comma, parentheses or a new sentence. (En dash in number ranges like "100–150 ms" is fine.)
 - No emojis. No exclamation marks.
-- Inline formatting available everywhere: `**bold**`, `*italic*`, `` `code` ``, `[label](lesson:slug)`, `[label](https://…)`. No HTML.
+- Inline formatting available everywhere: `**bold**`, `*italic*`, `` `code` ``, `[label](lesson:slug)`, `[label](lesson:track-id/slug)` (a lesson in another course, e.g. `lesson:docker/images-and-containers` or `lesson:system-design/load-balancers`), `[label](https://…)`. No HTML.
 
 ## 4. Lesson file
 
@@ -85,9 +85,19 @@ references: [
 | `callout` | `analogy`, `tip`, `warning`, `note`, `real-world`. Optional `title`. |
 | `list` | Bulleted or `ordered` list. |
 | `table` | Comparisons. First column renders as a row header. |
-| `code` | Code, config, API examples. `language` + optional `caption`. |
+| `code` | Code, config, API examples. `language` + optional `caption`. See *Code and commands* below. |
 | `terms` | Vocabulary definitions. |
 | `think` | A question to pause on, with an answer revealed on request. |
+
+### Code and commands
+
+Code blocks and diagram `inspect` panels are syntax-highlighted (`src/lib/highlight.ts`). The validator rejects unknown languages.
+
+- `language` must be lowercase, one of: `bash` (also `sh`, `shell`, `console`), `dockerfile`, `yaml`, `json`, `ts` / `typescript` / `js`, `python`, `go`, `sql`, `http`, `nginx`, `hcl`, `lua`, `protobuf`, `graphql`, `redis`, `ini`, `toml`, or `text` / `dns` / `html` (shown plain).
+- **Commands with output:** prefix each command line with `$ ` and leave output lines without it. Only `$ ` lines (and their `\` continuation lines) are coloured as commands; the rest renders as plain output. Keep output real: copy the exact column layout a tool prints, trimmed to what matters.
+- **Commands only:** no prompt needed; put one command per line and a `#` comment above any that needs explaining.
+- Inspect panels detect HTTP messages, SQL, JSON, YAML manifests (`apiVersion:`), Dockerfiles (`FROM ...`) and `$ ` shell sessions automatically. Set `language` on the panel for anything else (for example a Redis command panel stays `text`).
+- Prefer complete, runnable snippets with realistic names and versions. Mark sketches clearly as sketches.
 
 ### Recommended lesson shape
 
@@ -185,5 +195,7 @@ The validator (`src/content/validate.ts`) catches: unknown/duplicate ids, refere
 
 1. Create `src/content/tracks/<course>/index.ts` exporting a `Track`, with modules in sub-folders like the HLD course.
 2. Add it to `TRACKS` in `src/content/registry.ts`.
+
+Current courses: `system-design` (`tracks/hld/`), `docker` (`tracks/docker/`), `kubernetes` (`tracks/kubernetes/`). Each course must stand on its own: explain prerequisites in place, and link to another course's lesson with `lesson:track-id/slug` when a learner may want the background.
 
 Routing, navigation, progress tracking and validation pick it up automatically.

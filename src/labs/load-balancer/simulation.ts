@@ -18,7 +18,7 @@ export interface ServerState {
   diedAt: number | null;
   /** Requests routed here during the current metrics window. */
   windowRouted: number;
-  /** Smoothed arrival rate / capacity. Can exceed 1. */
+  /** Offered load: smoothed arrival rate / capacity. Above 1 means overloaded. */
   utilization: number;
 }
 
@@ -50,6 +50,8 @@ const MAX_QUEUE_SECONDS = 0.5;
 const BASE_LATENCY_MS = 40;
 export const HEALTH_CHECK_DELAY_MS = 1500;
 export const WINDOW_MS = 500;
+/** Weight of the newest window when smoothing each server's load, so the display does not flicker. */
+const LOAD_SMOOTHING = 0.5;
 
 export function createServer(id: number, slow = false): ServerState {
   return {
@@ -74,11 +76,21 @@ export function routableServers(servers: readonly ServerState[], config: LbConfi
   return servers.filter((s) => s.alive || (s.diedAt !== null && now - s.diedAt < HEALTH_CHECK_DELAY_MS));
 }
 
+/** Time until the next request in a Poisson process with this rate (exponential gap). */
+export function nextArrivalGapMs(rps: number, random: () => number): number {
+  if (rps <= 0) return Infinity;
+  // 1 - random() is in (0, 1], so the log is always finite.
+  return (-Math.log(1 - random()) / rps) * 1000;
+}
+
 export class LoadBalancerSim {
   servers: ServerState[];
   now = 0;
   private rrCursor = 0;
-  private arrivals = 0;
+  /** Rotates through tied servers so least-connections does not always favour server 1. */
+  private tieCursor = 0;
+  /** Milliseconds until the next request arrives; null until the first step picks one. */
+  private untilNextArrival: number | null = null;
   private windowElapsed = 0;
   private windowServed = 0;
   private windowErrors = { overload: 0, dead: 0, none: 0 };
@@ -97,7 +109,13 @@ export class LoadBalancerSim {
 
     let target: ServerState;
     if (config.algorithm === 'least-connections') {
-      target = candidates.reduce((best, s) => (s.queue / s.capacity < best.queue / best.capacity ? s : best));
+      // How long this request would take to clear if added: (queued + 1) / speed. An idle fast
+      // server beats an idle slow one, so traffic follows capacity. Ties take turns, as in nginx's least_conn.
+      const score = (s: ServerState) => (s.queue + 1) / s.capacity;
+      const best = Math.min(...candidates.map(score));
+      const tied = candidates.filter((s) => score(s) === best);
+      target = tied[this.tieCursor % tied.length]!;
+      this.tieCursor = (this.tieCursor + 1) % 1_000_000;
     } else if (config.algorithm === 'random') {
       target = candidates[Math.floor(this.random() * candidates.length)] ?? candidates[0]!;
     } else {
@@ -122,9 +140,12 @@ export class LoadBalancerSim {
     this.now += dtMs;
     const outcomes: RouteOutcome[] = [];
 
-    this.arrivals += (config.rps * dtMs) / 1000;
-    while (this.arrivals >= 1) {
-      this.arrivals -= 1;
+    // Requests arrive as a Poisson process: random gaps that average 1/rps. Real traffic is
+    // bursty like this, which is why queues (and latency) grow before a server is at 100%.
+    if (this.untilNextArrival === null) this.untilNextArrival = nextArrivalGapMs(config.rps, this.random);
+    this.untilNextArrival -= dtMs;
+    while (this.untilNextArrival <= 0) {
+      this.untilNextArrival += nextArrivalGapMs(config.rps, this.random);
       const outcome = this.route(config);
       outcomes.push(outcome);
       if (outcome.kind === 'overload') this.windowErrors.overload++;
@@ -154,8 +175,8 @@ export class LoadBalancerSim {
     const errors = this.windowErrors.overload + this.windowErrors.dead + this.windowErrors.none;
     const accepted = this.servers.reduce((sum, s) => sum + s.windowRouted, 0) - this.windowErrors.overload - this.windowErrors.dead;
     for (const s of this.servers) {
-      const rate = s.windowRouted / seconds;
-      s.utilization = s.alive ? rate / s.capacity : 0;
+      const load = s.windowRouted / seconds / s.capacity;
+      s.utilization = s.alive ? s.utilization + (load - s.utilization) * LOAD_SMOOTHING : 0;
       s.windowRouted = 0;
     }
     const total = accepted + errors;
@@ -192,5 +213,63 @@ export class LoadBalancerSim {
     s.alive = !s.alive;
     s.diedAt = s.alive ? null : this.now;
     s.queue = 0;
+    s.utilization = 0;
   }
+}
+
+/* ---------- Text shown in the lab ---------- */
+
+/** Short status under a server's name. A server cannot be more than 100% busy, so overload is named. */
+export function serverStatus(server: ServerState): string {
+  if (!server.alive) return 'down';
+  if (server.utilization >= 1) return 'overloaded';
+  return `${Math.round(server.utilization * 100)}% busy`;
+}
+
+export type NarrationTone = 'neutral' | 'ok' | 'warn' | 'error';
+
+/** One or two plain sentences on what is happening right now. */
+export function describeLb(m: WindowMetrics | null, config: LbConfig, sim: LoadBalancerSim): { text: string; tone: NarrationTone } {
+  const count = sim.servers.length;
+  if (!m) return { text: 'Traffic is starting to flow.', tone: 'neutral' };
+  if (m.noServerErrors > 0) {
+    return { text: 'Every server is down or marked unhealthy. The load balancer has nowhere to send requests, so users get errors.', tone: 'error' };
+  }
+  if (m.deadServerErrors > 0) {
+    if (config.healthChecks) {
+      return { text: 'A server just died. Health checks take a moment to notice, so a few requests fail before traffic is rerouted.', tone: 'error' };
+    }
+    if (config.algorithm === 'least-connections') {
+      return {
+        text: 'A server is down and, without health checks, the load balancer does not know. Least busy makes it worse: failed requests end at once, so the dead server always looks idle and gets more than its share.',
+        tone: 'error',
+      };
+    }
+    return { text: 'A server is down, but without health checks the load balancer does not know. It keeps sending that server its share of requests, and they all fail.', tone: 'error' };
+  }
+  if (m.overloadErrors > 0) {
+    const slow = sim.servers[0];
+    const slowOverloaded = config.slowServer && slow !== undefined && slow.utilization >= 1 && sim.servers.slice(1).some((s) => s.alive && s.utilization < 0.9);
+    if (slowOverloaded && config.algorithm !== 'least-connections') {
+      return {
+        text: `${config.algorithm === 'round-robin' ? 'Round robin' : 'Random'} gives every server an equal share, but server 1 is slow. Its queue overflows while the others have spare room.`,
+        tone: 'error',
+      };
+    }
+    return {
+      text:
+        count === 1
+          ? 'One server can only do so much. Its queue is full, so new requests are rejected (HTTP 503). Add servers to scale out.'
+          : 'Total traffic is above what the pool can handle. Queues are full and requests are being rejected.',
+      tone: 'error',
+    };
+  }
+  const busiest = Math.max(...sim.servers.map((s) => (s.alive ? s.utilization : 0)));
+  if (busiest >= 0.8) {
+    return {
+      text: `Close to the limit: the busiest server is ${Math.round(busiest * 100)}% busy. Bursts of requests now wait in its queue (average latency about ${Math.round(m.avgLatencyMs)} ms), and there is little room left for a spike or a failed server.`,
+      tone: 'warn',
+    };
+  }
+  return { text: 'Healthy: every request is answered quickly and servers have room to spare.', tone: 'ok' };
 }

@@ -124,7 +124,7 @@
 }
 
 .row:hover .rowHit,
-.row:focus-visible .rowHit {
+:global(:root[data-keyboard-nav]) .row:focus-visible .rowHit {
   fill: var(--surface-2);
   stroke: var(--accent);
 }

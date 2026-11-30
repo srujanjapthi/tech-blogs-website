@@ -183,10 +183,111 @@
   }
 }
 
-.stage {
+.stageWrap {
   position: relative;
   background: var(--bg);
+}
+
+.stage {
   overflow-x: auto;
+}
+
+/* Narrow screens: soft fades on the side with more diagram, and a one-time swipe hint. */
+.stageWrap::before,
+.stageWrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
+}
+
+.stageWrap::before {
+  left: 0;
+  background: linear-gradient(to right, var(--bg), transparent);
+}
+
+.stageWrap::after {
+  right: 0;
+  background: linear-gradient(to left, var(--bg), transparent);
+}
+
+.stageWrap[data-more-left='true']::before,
+.stageWrap[data-more-right='true']::after {
+  opacity: 1;
+}
+
+.scrollHint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* "Click" for mouse users, "Tap" on touch screens. */
+.hintTouch {
+  display: none;
+}
+
+@media (hover: none) {
+  .hintMouse {
+    display: none;
+  }
+  .hintTouch {
+    display: inline;
+  }
+}
+
+/* Colour key for the moving dots, built from the colours this diagram uses. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--text-subtle);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legendDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.legendDot[data-tone='response'] {
+  background: var(--ok);
+}
+
+.legendDot[data-tone='data'] {
+  background: var(--cat-5);
+}
+
+.legendDot[data-tone='event'] {
+  background: var(--warn);
+}
+
+.legendDot[data-tone='error'] {
+  background: var(--danger);
 }
 
 .canvas {
@@ -205,6 +306,8 @@
 
 .gridDot {
   fill: var(--grid-dot);
+  /* A quiet background: the grid should be felt, not read. */
+  opacity: 0.6;
 }
 
 /* ---------- Groups ---------- */
@@ -217,15 +320,21 @@
   opacity: 0;
 }
 
-.group rect {
+.groupBox {
   fill: var(--surface-2);
-  fill-opacity: 0.55;
-  stroke: var(--border-strong);
-  stroke-dasharray: 4 4;
+  fill-opacity: 0.4;
+  stroke: var(--border);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+}
+
+.groupTab {
+  fill: var(--bg);
+  stroke: var(--border);
 }
 
 .group text {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -300,7 +409,8 @@
 }
 
 .node[data-dimmed='true'] {
-  opacity: 0.45;
+  /* Faded enough to step back, still readable. */
+  opacity: 0.6;
 }
 
 .nodeInner {
@@ -348,6 +458,15 @@
 .node[data-focused='true'] .nodeBox {
   stroke: var(--accent);
   stroke-width: 2;
+}
+
+/* The components a step is about are lifted slightly, so the eye lands there first. */
+.node[data-focused='true'] .nodeInner,
+.node[data-tone='busy'] .nodeInner,
+.node[data-tone='ok'] .nodeInner,
+.node[data-tone='warn'] .nodeInner,
+.node[data-tone='error'] .nodeInner {
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.18));
 }
 
 .node[data-focused='true'] .nodeIcon {
@@ -398,7 +517,7 @@
   stroke: var(--accent);
 }
 
-.node[data-interactive='true']:focus-visible .nodeBox,
+:global(:root[data-keyboard-nav]) .node[data-interactive='true']:focus-visible .nodeBox,
 .node[data-selected='true'] .nodeBox {
   stroke: var(--accent);
   stroke-width: 2;
@@ -460,13 +579,19 @@
   stroke-width: 2;
 }
 
-.packet rect {
+/* Packet labels: a solid, outlined tag that stays readable over nodes and edges in both themes. */
+.packetLabel rect {
   fill: var(--text);
+  stroke: var(--bg);
+  stroke-width: 2;
+  paint-order: stroke;
 }
 
-.packet text {
-  font-size: 10.5px;
+.packetLabel text {
+  font-size: 12px;
+  font-weight: 600;
   font-family: var(--font-mono);
+  font-variant-ligatures: none;
   fill: var(--bg);
   text-anchor: middle;
 }
@@ -480,7 +605,7 @@
 }
 
 .packet[data-tone='data'] circle {
-  fill: var(--accent);
+  fill: var(--cat-5);
 }
 
 .packet[data-tone='event'] circle {
@@ -491,7 +616,7 @@
   fill: var(--danger);
 }
 
-.packet[data-tone='error'] rect {
+.packet[data-tone='error'] .packetLabel rect {
   fill: var(--danger);
 }
 
@@ -502,6 +627,25 @@
   gap: 14px;
   padding: 16px;
   border-top: 1px solid var(--border);
+  /* The step area measures its own width, so the side-by-side layout below also adapts inside study mode. */
+  container: steps / inline-size;
+}
+
+/*
+ * Wide step areas: the explanation on the left and its data panels on the right.
+ * The shared area is then as tall as the taller of the two, not both stacked,
+ * so short steps leave far less empty space and nothing moves between steps.
+ */
+@container steps (min-width: 720px) {
+  .stepPane:has(.inspect) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    column-gap: 22px;
+    align-items: start;
+  }
+  /* A touch smaller so a full 64-character data line fits the column without scrolling. */
+  .stepPane:has(.inspect) .inspectPanel pre {
+    font-size: 0.76rem;
+  }
 }
 
 .caption {
@@ -635,6 +779,7 @@
 }
 
 .dots {
+  position: relative;
   display: flex;
   gap: 4px;
   flex: 1;
@@ -782,25 +927,232 @@
 
 /* ---------- Full screen ---------- */
 
+/*
+ * Study mode (full screen). The learner chooses where the explanation goes
+ * (beside the diagram, below it, or hidden) and drags the divider to size it.
+ */
 .player[data-fullscreen='true'] {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  height: 100vh;
   border: 0;
   border-radius: 0;
-  overflow: auto;
+  overflow: hidden;
+}
+
+.player[data-layout='side'] {
+  grid-template-columns: minmax(0, 1fr) 9px var(--panel-size, 420px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header header header'
+    'outline outline outline'
+    'stage divider footer'
+    'controls divider footer';
+}
+
+.player[data-layout='bottom'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto 9px var(--panel-size, 300px);
+  grid-template-areas:
+    'header'
+    'outline'
+    'stage'
+    'controls'
+    'divider'
+    'footer';
+}
+
+.player[data-layout='hidden'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header'
+    'outline'
+    'stage'
+    'controls';
+}
+
+.player[data-layout='hidden'] > .footer {
+  display: none;
+}
+
+.player[data-fullscreen='true'] > .header {
+  grid-area: header;
+}
+
+.player[data-fullscreen='true'] > .outline {
+  grid-area: outline;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.player[data-fullscreen='true'] > .stageWrap {
+  grid-area: stage;
+  display: flex;
+  min-height: 0;
 }
 
 .player[data-fullscreen='true'] .stage {
-  flex: 1;
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
   min-height: 0;
+  padding: 16px;
 }
 
 .player[data-fullscreen='true'] .canvas {
   max-height: 100%;
   min-width: 0;
+}
+
+.player[data-fullscreen='true'] > .controls {
+  grid-area: controls;
+}
+
+.player[data-fullscreen='true'] > .footer {
+  grid-area: footer;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 0;
+  font-size: 1.05rem;
+}
+
+/* The divider: a thin line that thickens on hover, focus or drag. */
+.divider {
+  grid-area: divider;
+  position: relative;
+  background: transparent;
+  touch-action: none;
+}
+
+.player[data-layout='side'] > .divider {
+  cursor: col-resize;
+}
+
+.player[data-layout='bottom'] > .divider {
+  cursor: row-resize;
+}
+
+.divider::after {
+  content: '';
+  position: absolute;
+  background: var(--border);
+  transition: background 150ms var(--ease);
+}
+
+.player[data-layout='side'] > .divider::after {
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+}
+
+.player[data-layout='bottom'] > .divider::after {
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 1px;
+}
+
+.divider:hover::after,
+.player[data-dragging='true'] > .divider::after,
+:global(:root[data-keyboard-nav]) .divider:focus-visible::after {
+  background: var(--accent);
+}
+
+.player[data-layout='side'] > .divider:hover::after,
+.player[data-layout='side'][data-dragging='true'] > .divider::after {
+  left: 3px;
+  width: 3px;
+}
+
+.player[data-layout='bottom'] > .divider:hover::after,
+.player[data-layout='bottom'][data-dragging='true'] > .divider::after {
+  top: 3px;
+  height: 3px;
+}
+
+.divider:focus-visible {
+  outline: none;
+}
+
+.player[data-dragging='true'] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.player[data-dragging='true'][data-layout='side'] {
+  cursor: col-resize;
+}
+
+.player[data-dragging='true'][data-layout='bottom'] {
+  cursor: row-resize;
+}
+
+/* Layout switch in the study mode header. */
+.layoutSwitch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.layoutOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.layoutOption:hover {
+  color: var(--text);
+}
+
+.layoutOption[data-active='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* Narrow windows: study mode always stacks, explanation below. */
+@media (max-width: 900px) {
+  .player[data-layout='side'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto 9px var(--panel-size, 300px);
+    grid-template-areas:
+      'header'
+      'outline'
+      'stage'
+      'controls'
+      'divider'
+      'footer';
+  }
+  .layoutLabel {
+    display: none;
+  }
+  .player[data-layout='side'] > .divider {
+    cursor: row-resize;
+  }
+  .player[data-layout='side'] > .divider::after {
+    top: 4px;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 1px;
+  }
 }
 
 /* ---------- Small motion details ---------- */
@@ -819,7 +1171,7 @@
 }
 
 .packet[data-tone='data'] .packetHalo {
-  fill: var(--accent);
+  fill: var(--cat-5);
 }
 
 .packet[data-tone='event'] .packetHalo {
@@ -847,4 +1199,203 @@
 .outline {
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Data panels: a small "Changed" tag when this step changed lines of the same panel from the step before. */
+.panelActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.changedChip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--signal) 16%, transparent);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--signal);
+}
+
+/* The path a packet has covered on its current hop, in the packet's colour. */
+.packetTrail {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-opacity: 0.45;
+}
+
+.packetTrail[data-tone='request'] {
+  stroke: var(--signal);
+}
+
+.packetTrail[data-tone='response'] {
+  stroke: var(--ok);
+}
+
+.packetTrail[data-tone='data'] {
+  stroke: var(--cat-5);
+}
+
+.packetTrail[data-tone='event'] {
+  stroke: var(--warn);
+}
+
+.packetTrail[data-tone='error'] {
+  stroke: var(--danger);
+}
+
+/* Hover a component: it and its direct connections stay clear, everything else fades back. */
+.canvas .node,
+.canvas .edge {
+  transition: opacity 180ms var(--ease);
+}
+
+.canvas[data-hovering='true'] .node[data-visible='true'][data-faded='true'] {
+  opacity: 0.32;
+}
+
+.canvas[data-hovering='true'] .edge[data-visible='true'][data-faded='true'] {
+  opacity: 0.18;
+}
+
+/* A component that appeared or changed in this step pulses once, so the eye knows where to look. */
+.pulse {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 2;
+  opacity: 0;
+  pointer-events: none;
+  animation: node-pulse 1100ms var(--ease) 120ms;
+}
+
+@keyframes node-pulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+.pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Step dots are thin; a taller invisible area makes them easy to hover and click. */
+.dot {
+  position: relative;
+}
+
+.dot::before {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+
+/* Hovering a dot previews that step's title above the row. */
+.dotPreview {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  z-index: 5;
+  display: grid;
+  gap: 1px;
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: dot-preview-in 140ms var(--ease);
+}
+
+.dotPreviewNumber {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+@keyframes dot-preview-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 3px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Printing (or saving as PDF): every step's caption and data in order, without the playback controls. */
+@media print {
+  .controls,
+  .headerActions,
+  .hint,
+  .keyHint,
+  .info {
+    display: none !important;
+  }
+
+  .player {
+    break-inside: auto;
+    border-color: #999;
+  }
+
+  .stepStack {
+    display: grid;
+    gap: 14px;
+  }
+
+  .stepPane {
+    grid-area: auto;
+    visibility: visible !important;
+    opacity: 1 !important;
+    break-inside: avoid;
+  }
+}
+
+/* Step title shown on the canvas in study mode's "Diagram only" layout. */
+.stepChip {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 3;
+  display: grid;
+  gap: 1px;
+  max-width: min(60%, 520px);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(4px);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stepChipNumber {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+/* Study mode: the page's smooth-selection overlay cannot draw over a full-screen element, so use the normal highlight. */
+.player.player[data-fullscreen='true'] ::selection {
+  background: var(--selection);
 }

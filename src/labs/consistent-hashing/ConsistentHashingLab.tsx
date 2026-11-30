@@ -26,16 +26,19 @@ import {
   addServer,
   assign,
   buildPoints,
+  describeRing,
   hashOf,
   initialState,
   keyCounts,
   loadShares,
   missionsAchieved,
   ownerIndex,
+  pct,
   removeServer,
   summarizeChange,
   type ChangeKind,
   type ChangeSummary,
+  type LastAction,
   type MissionId,
   type Mode,
   type RingPoint,
@@ -64,8 +67,6 @@ const MODES = [
   { value: 'ring', label: 'Hash ring' },
   { value: 'modulo', label: 'Modulo (hash mod N)' },
 ] as const satisfies readonly { value: Mode; label: string }[];
-
-type LastAction = { type: 'change'; change: ChangeSummary; id: number } | { type: 'mode' } | null;
 
 const KEY_POSITIONS = KEYS.map((key) => ({ key, position: hashOf(key) }));
 
@@ -220,7 +221,7 @@ export default function ConsistentHashingLab() {
   );
 
   const change = last?.type === 'change' ? last.change : null;
-  const narration = describe(state, last, shares);
+  const narration = describeRing(state, last, shares);
 
   const readout = (
     <>
@@ -356,81 +357,8 @@ function colorOf(server: ServerName): string {
   return String(SERVER_NAMES.indexOf(server));
 }
 
-function pct(fraction: number): string {
-  return `${Math.round(fraction * 100)}%`;
-}
-
-function list(names: readonly string[]): string {
-  if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
 function movedTone(change: ChangeSummary): StatTone {
   if (change.kind === 'vnodes') return 'neutral';
   const fraction = change.moved.length / change.total;
   return fraction > 0.5 ? 'error' : fraction > 1 / 3 ? 'warn' : 'ok';
-}
-
-function describe(state: RingState, last: LastAction, shares: ReadonlyMap<ServerName, number>): { text: string; tone: StatTone } {
-  const n = state.servers.length;
-  if (!last) {
-    return {
-      text: `${KEYS.length} keys sit on the ring at the position their hash gives them. Each key belongs to the first server point clockwise from it. With one point per server the arcs are very uneven: look at the bars. Add or remove a server to see which keys move.`,
-      tone: 'neutral',
-    };
-  }
-  if (last.type === 'mode') {
-    return state.mode === 'modulo'
-      ? {
-          text: `Modulo mode: each key goes to server number (hash mod ${n}), counting ${list(state.servers)} from 0. The load is even on average, but watch what happens when N changes.`,
-          tone: 'neutral',
-        }
-      : { text: 'Hash ring mode: each key walks clockwise from its position to the first server point it meets.', tone: 'neutral' };
-  }
-
-  const c = last.change;
-  const m = c.moved.length;
-  const share = `${m} of ${c.total} keys (${pct(m / c.total)})`;
-
-  if (c.kind === 'vnodes') {
-    if (state.mode === 'modulo') {
-      return { text: `Virtual nodes only matter on the ring. In modulo mode every key still goes to hash mod ${n}, so nothing moved.`, tone: 'neutral' };
-    }
-    const values = [...shares.values()];
-    const balanced = values.every((s) => Math.abs(s - 1 / n) <= BALANCE_TOLERANCE / n);
-    return {
-      text: `Each server now has ${state.vnodes} ${state.vnodes === 1 ? 'point' : 'points'} on the ring (${state.vnodes * n} in all). Shares range from ${pct(Math.min(...values))} to ${pct(Math.max(...values))}, against an even ${pct(1 / n)}. Re-placing the points moved ${m} keys.${balanced ? ' Every server is now within 20% of an even share.' : ''}`,
-      tone: balanced ? 'ok' : 'neutral',
-    };
-  }
-
-  if (c.kind === 'add' && c.mode === 'ring') {
-    const from = c.donors.length ? ` It took them from ${list(c.donors)}.` : '';
-    return {
-      text: `Adding server ${c.server} moved ${share}, all of them to ${c.server}.${from} Every other key stayed put. With modulo hashing, the same change would have moved ${c.otherModeMoved}.`,
-      tone: 'ok',
-    };
-  }
-  if (c.kind === 'add') {
-    return {
-      text: `Adding server ${c.server} moved ${share}. Going from ${c.serversBefore} to ${c.serversAfter} servers changed hash mod N for most keys, so keys also moved between servers that already existed. On the ring, the same change would have moved ${c.otherModeMoved}.`,
-      tone: m > c.total / 2 ? 'error' : 'warn',
-    };
-  }
-  if (c.mode === 'ring') {
-    const where =
-      c.receivers.length > 1
-        ? `They spread across ${list(c.receivers)}, because ${c.server}'s points were scattered around the ring.`
-        : c.receivers.length === 1
-          ? `They all went to ${c.receivers[0]}, the next server clockwise.`
-          : '';
-    return {
-      text: `Removing server ${c.server} moved only the ${m} ${m === 1 ? 'key' : 'keys'} it held. ${where} With modulo hashing, the same change would have moved ${c.otherModeMoved}.`,
-      tone: 'ok',
-    };
-  }
-  return {
-    text: `Removing server ${c.server} moved ${share}, not just the ${c.removedHeld} that ${c.server} held. N went from ${c.serversBefore} to ${c.serversAfter}, so most keys got a new answer for hash mod N. On the ring, only ${c.server}'s keys would have moved (${c.otherModeMoved}).`,
-    tone: m > c.total / 2 ? 'error' : 'warn',
-  };
 }

@@ -1,0 +1,157 @@
+.card {
+  position: fixed;
+  z-index: 60;
+  width: min(340px, calc(100vw - 16px));
+  /* Never taller than the window; very small screens scroll inside the card. */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text);
+  pointer-events: auto;
+  opacity: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.card[data-ready='true'] {
+  animation: card-in 160ms var(--ease) forwards;
+}
+
+.card[data-ready='true'][data-placement='below'] {
+  animation-name: card-in-below;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes card-in-below {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.where {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.title {
+  margin-top: 4px;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.summary {
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+
+.points {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.pointsLabel {
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--signal);
+}
+
+.points ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+}
+
+.points li {
+  color: var(--text);
+}
+
+.points code {
+  font-size: 0.85em;
+}
+
+.skeleton {
+  display: block;
+  height: 10px;
+  margin: 6px 0;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.skeleton[data-short] {
+  width: 70%;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+  color: var(--text-subtle);
+}
+
+.open {
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.open:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.status {
+  color: var(--ok);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-ready='true'] {
+    animation: none;
+    opacity: 1;
+  }
+}

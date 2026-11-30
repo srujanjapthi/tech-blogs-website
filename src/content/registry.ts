@@ -1,4 +1,6 @@
+import { dockerTrack } from './tracks/docker';
 import { hldTrack } from './tracks/hld';
+import { kubernetesTrack } from './tracks/kubernetes';
 import type { LessonMeta, Module, Track } from './types';
 
 /**
@@ -7,7 +9,7 @@ import type { LessonMeta, Module, Track } from './types';
  * `tracks/<name>/index.ts` exporting a Track and add it to this list.
  * Routing, navigation, progress and validation all pick it up automatically.
  */
-export const TRACKS: readonly Track[] = [hldTrack];
+export const TRACKS: readonly Track[] = [hldTrack, dockerTrack, kubernetesTrack];
 
 export const DEFAULT_TRACK = hldTrack;
 
@@ -39,6 +41,16 @@ export function locateLesson(track: Track, slug: string | undefined): LessonLoca
     previous: all[index - 1]?.lesson ?? null,
     next: all[index + 1]?.lesson ?? null,
   };
+}
+
+/**
+ * Resolves a lesson link target to a path. `slug` links within `fromTrack`;
+ * `track-id/slug` links to a lesson in another course.
+ */
+export function resolveLessonTarget(fromTrack: Track, target: string): string | null {
+  const [trackId, slug] = target.includes('/') ? target.split('/', 2) : [fromTrack.id, target];
+  const track = getTrack(trackId);
+  return track && locateLesson(track, slug) ? lessonPath(track.id, slug!) : null;
 }
 
 export function lessonPath(trackId: string, slug: string): string {

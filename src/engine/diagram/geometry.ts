@@ -134,3 +134,52 @@ export function estimateTextWidth(text: string, fontSize: number): number {
 function r(n: number): number {
   return Math.round(n * 10) / 10;
 }
+
+/** Room kept around a diagram's content: packet labels above, notes below, a little air at the sides. */
+const PAD = { x: 28, top: 44, bottom: 26 };
+
+/**
+ * The part of the canvas a diagram actually uses: every node (with its badge
+ * and note), group (with its label tab), edge and edge label, including those
+ * that only appear in later steps, so the frame never changes between steps.
+ * Drawing just this area makes diagrams fill the available width instead of
+ * floating in empty space.
+ */
+export function contentBounds(spec: {
+  width: number;
+  height: number;
+  nodes: readonly DiagramNode[];
+  groups?: readonly { x: number; y: number; w: number; h: number }[];
+  edges?: readonly { from: string; to: string; curve?: number; label?: string }[];
+}): Rect {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const include = (x1: number, y1: number, x2: number, y2: number) => {
+    minX = Math.min(minX, x1);
+    minY = Math.min(minY, y1);
+    maxX = Math.max(maxX, x2);
+    maxY = Math.max(maxY, y2);
+  };
+  const byId = new Map(spec.nodes.map((n) => [n.id, n]));
+  for (const n of spec.nodes) {
+    const r = nodeRect(n);
+    include(r.x, r.y - 12, r.x + r.w, r.y + r.h + 22);
+  }
+  for (const g of spec.groups ?? []) include(g.x, g.y - 9, g.x + g.w, g.y + g.h);
+  for (const e of spec.edges ?? []) {
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) continue;
+    const mid = segmentMidpoint(segmentBetween(a, b, e.curve ?? 0));
+    const half = e.label ? estimateTextWidth(e.label, 11) / 2 + 8 : 0;
+    include(mid.x - half, mid.y - 10, mid.x + half, mid.y + 10);
+  }
+  if (!Number.isFinite(minX)) return { x: 0, y: 0, w: spec.width, h: spec.height };
+  const x = Math.max(0, minX - PAD.x);
+  const y = Math.max(0, minY - PAD.top);
+  const right = Math.min(spec.width, maxX + PAD.x);
+  const bottom = Math.min(spec.height, maxY + PAD.bottom);
+  return { x, y, w: right - x, h: bottom - y };
+}

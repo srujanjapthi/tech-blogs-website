@@ -1,10 +1,125 @@
 .layout {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 210px;
+  grid-template-columns: var(--sidebar-width, 280px) minmax(0, 1fr) 210px;
   gap: 40px;
   max-width: 1640px;
   margin: 0 auto;
   padding: 0 24px;
+}
+
+/* Collapsing the sidebar shrinks its column smoothly; dragging the width updates it directly. */
+.layout {
+  transition: grid-template-columns 220ms var(--ease);
+}
+
+.layout[data-collapsed='true'] {
+  grid-template-columns: 0 minmax(0, 1fr) 210px;
+}
+
+.layout[data-resizing='true'] {
+  transition: none;
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.headerTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebarTab {
+  position: fixed;
+  top: calc(var(--header-height) + 16px);
+  left: 16px;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  animation: enter 220ms var(--ease) backwards;
+  transition:
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+
+.sidebarTab:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+/* Compact (icon only) unless the window has spare margin; the layout keeps a gutter free for it. */
+.sidebarTab {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.sidebarTabLabel {
+  display: none;
+}
+
+.layout[data-collapsed='true'] {
+  padding-left: 68px;
+}
+
+@media (min-width: 1500px) {
+  .sidebarTab {
+    width: auto;
+    padding: 0 12px 0 10px;
+  }
+  .sidebarTabLabel {
+    display: inline;
+  }
+  .layout[data-collapsed='true'] {
+    padding-left: 24px;
+  }
+}
+
+/* "Continue reading": jumps back to the section the reader was on last time. */
+.resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 14px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--signal) 45%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--signal) 8%, transparent);
+  font-size: 0.85rem;
+  color: var(--text);
+  cursor: pointer;
+  animation: enter 260ms var(--ease) backwards;
+  transition: background var(--dur) var(--ease);
+}
+
+.resume:hover {
+  background: color-mix(in srgb, var(--signal) 15%, transparent);
+}
+
+.resumeLabel {
+  flex: none;
+  font-weight: 600;
+}
+
+.resumeTitle {
+  overflow: hidden;
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Right-hand "On this page" column. */
@@ -15,7 +130,10 @@
 /* Not enough room for three columns: drop the outline, keep the content wide. */
 @media (max-width: 1240px) {
   .layout {
-    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-columns: var(--sidebar-width, 280px) minmax(0, 1fr);
+  }
+  .layout[data-collapsed='true'] {
+    grid-template-columns: 0 minmax(0, 1fr);
   }
   .rail {
     display: none;
@@ -272,6 +390,15 @@
 }
 
 @media (max-width: 960px) {
+  .sidebarTab {
+    display: none;
+  }
+  .layout[data-collapsed='true'] {
+    padding-left: 16px;
+  }
+  .layout[data-collapsed='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -386,7 +513,6 @@
   align-items: center;
   gap: 6px;
   height: 28px;
-  margin-left: auto;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

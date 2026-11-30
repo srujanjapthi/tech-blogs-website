@@ -51,6 +51,8 @@ export interface InFlightCall {
   result: CallResult;
   /** A half-open trial call. */
   trial: boolean;
+  /** Worker thread (0..POOL_SIZE - 1) the call holds, so the view can keep it in one place. */
+  slot: number;
 }
 
 /** What happened to one user request, for the view to animate. */
@@ -92,7 +94,7 @@ export interface WindowMetrics {
   /** (ok + degraded) / total. 1 when nothing was answered. */
   servedRate: number;
   avgLatencyMs: number;
-  /** Slowest answer in the window. */
+  /** Slowest answer in the window, or longer if a call still waiting has already waited longer. */
   maxLatencyMs: number;
   /** Average threads busy over the window. */
   avgThreadsBusy: number;
@@ -175,10 +177,12 @@ export class BreakerSim {
       transitions.push(t);
     };
 
-    if (!config.breakerOn && (this.state !== 'closed' || this.window.length > 0)) {
+    if (!config.breakerOn && (this.state !== 'closed' || this.window.length > 0 || this.inFlight.some((c) => c.trial))) {
       this.state = 'closed';
       this.window = [];
       this.halfOpenSuccesses = 0;
+      // A trial still in flight belongs to the old breaker; it must not judge a later half-open period.
+      for (const c of this.inFlight) c.trial = false;
     }
 
     // 1. Calls that finish (answer or time out) during this tick.
@@ -229,7 +233,10 @@ export class BreakerSim {
       return;
     }
     const { result, duration } = this.callOutcome(config.dependency);
-    const call: InFlightCall = { id: this.nextId++, startedAt: this.now, endsAt: this.now + duration, result, trial };
+    const used = new Set(this.inFlight.map((c) => c.slot));
+    let slot = 0;
+    while (used.has(slot)) slot++;
+    const call: InFlightCall = { id: this.nextId++, startedAt: this.now, endsAt: this.now + duration, result, trial, slot };
     this.inFlight.push(call);
     events.push({ kind: 'call', id: call.id, trial });
   }
@@ -295,6 +302,8 @@ export class BreakerSim {
   private closeWindow(): WindowMetrics {
     const a = this.acc;
     const total = a.ok + a.degraded + a.failed + a.shortCircuitErrors + a.poolRejected;
+    // Calls still hanging count too: a user waiting 1.5 s is a slow answer even before it times out.
+    const longestWait = this.inFlight.reduce((m, c) => Math.max(m, this.now - c.startedAt), 0);
     const metrics: WindowMetrics = {
       total,
       ok: a.ok,
@@ -305,7 +314,7 @@ export class BreakerSim {
       poolRejected: a.poolRejected,
       servedRate: total > 0 ? (a.ok + a.degraded) / total : 1,
       avgLatencyMs: total > 0 ? a.latencySum / total : 0,
-      maxLatencyMs: total > 0 ? Math.max(a.maxLatency, FAST_FAIL_MS) : 0,
+      maxLatencyMs: Math.max(total > 0 ? Math.max(a.maxLatency, FAST_FAIL_MS) : 0, longestWait),
       avgThreadsBusy: a.elapsed > 0 ? a.threadMs / a.elapsed : 0,
       maxThreadsBusy: a.maxThreads,
       openShare: a.elapsed > 0 ? a.openMs / a.elapsed : 0,

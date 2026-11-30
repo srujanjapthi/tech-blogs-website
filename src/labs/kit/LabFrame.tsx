@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './Lab.module.css';
 
 interface LabFrameProps {
@@ -31,10 +31,62 @@ export function LabFrame({ title, goal, stage, controls, readout, onReset }: Lab
         )}
       </header>
       <div className={styles.body}>
-        <div className={styles.stage}>{stage}</div>
+        <ScrollableStage>{stage}</ScrollableStage>
         <div className={styles.controls}>{controls}</div>
       </div>
       {readout && <div className={styles.readout}>{readout}</div>}
     </section>
+  );
+}
+
+/**
+ * The stage scrolls sideways when the drawing is wider than the screen (small
+ * phones), because shrinking it would make its text unreadable. A fade on the
+ * edge that has more, plus a one-time hint, makes that scroll obvious.
+ */
+function ScrollableStage({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState<{ left: boolean; right: boolean }>({ left: false, right: false });
+  const [hinted, setHinted] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setMore({ left: el.scrollLeft > 4, right: max > 4 && el.scrollLeft < max - 4 });
+    };
+    const onScroll = () => {
+      update();
+      if (el.scrollLeft > 4) setHinted(true);
+    };
+    update();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, []);
+
+  return (
+    <div className={styles.stageWrap} data-more-left={more.left} data-more-right={more.right}>
+      <div ref={ref} className={styles.stage}>
+        {children}
+      </div>
+      {more.right && !hinted && (
+        <button
+          type="button"
+          className={styles.scrollHint}
+          onClick={() => {
+            const el = ref.current;
+            el?.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+          }}
+        >
+          Swipe to see the whole lab <span aria-hidden="true">→</span>
+        </button>
+      )}
+    </div>
   );
 }

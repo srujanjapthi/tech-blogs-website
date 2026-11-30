@@ -56,6 +56,8 @@ kbd,
 pre {
   font-family: var(--font-mono);
   font-size: 0.9em;
+  /* Code shows exactly as typed: no ligatures turning => or <= into symbols. */
+  font-variant-ligatures: none;
 }
 
 button {
@@ -196,10 +198,24 @@ button:not(:disabled):active {
   transform: translateY(0.5px) scale(0.985);
 }
 
+/*
+ * Focus rings show only while navigating with the Tab key (see lib/focusMode.ts),
+ * so clicking and then pressing Space or Enter never leaves a stray border.
+ */
 :focus-visible {
+  outline: none;
+}
+
+:root[data-keyboard-nav] :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* Things the app focuses for you (a heading you jumped to, a diagram) never show a ring. */
+[tabindex='-1']:focus,
+:root[data-keyboard-nav] [tabindex='-1']:focus-visible {
+  outline: none;
 }
 
 .visually-hidden {
@@ -230,5 +246,111 @@ button:not(:disabled):active {
   [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  /* Site and reading chrome (header, sidebar, outline, buttons) is left out of printouts. */
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  a {
+    text-decoration: underline;
+  }
+}
+
+/*
+ * Page transitions (View Transitions API, enabled per link with React Router's
+ * `viewTransition`). The outgoing page fades out on top of the incoming one,
+ * which plays its own short entrance. The header has its own name, so it stays
+ * perfectly still between pages.
+ */
+::view-transition-old(root) {
+  z-index: 1;
+  animation: page-out 160ms var(--ease) both;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(site-header),
+::view-transition-old(site-header),
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/*
+ * A section the reader just jumped to (from "On this page", a section link or
+ * "Continue reading"): a soft highlight behind the heading that fades away.
+ */
+[data-flash='true'] {
+  border-radius: 6px;
+  animation: section-flash 1.8s var(--ease) both;
+}
+
+@keyframes section-flash {
+  0%,
+  35% {
+    background: var(--selection);
+    box-shadow: 0 0 0 8px var(--selection);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-flash='true'] {
+    animation: none;
+    background: var(--selection);
+    box-shadow: 0 0 0 8px var(--selection);
+  }
+}
+
+/*
+ * Overlay-style scrollbars for inner scroll areas such as the lesson sidebar
+ * (see useAutoHideScrollbar): the thumb shows while scrolling or while the
+ * pointer moves over the area, then fades away.
+ */
+[data-autohide-scrollbar]::-webkit-scrollbar-thumb {
+  background: transparent padding-box;
+}
+
+[data-autohide-scrollbar][data-scrolling='true']::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb) padding-box;
+}
+
+[data-autohide-scrollbar][data-scrolling='true']::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover) padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  [data-autohide-scrollbar] {
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color 300ms var(--ease);
+  }
+
+  [data-autohide-scrollbar][data-scrolling='true'] {
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 }

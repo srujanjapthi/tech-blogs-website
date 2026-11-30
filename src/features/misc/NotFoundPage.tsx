@@ -1,5 +1,4 @@
 import { Link } from 'react-router';
-import { DEFAULT_TRACK, trackPath } from '@/content/registry';
 import styles from './Misc.module.css';
 
 export function NotFoundPage() {
@@ -9,8 +8,8 @@ export function NotFoundPage() {
       <h1 className={styles.title}>This page doesn’t exist</h1>
       <p className={styles.text}>The link may be outdated, or the lesson may have moved.</p>
       <div className={styles.actions}>
-        <Link to={trackPath(DEFAULT_TRACK.id)}>Browse the curriculum</Link>
-        <Link to="/">Go home</Link>
+        <Link viewTransition to="/#courses">Browse the courses</Link>
+        <Link viewTransition to="/">Go home</Link>
       </div>
     </div>
   );

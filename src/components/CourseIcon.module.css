@@ -1,0 +1,38 @@
+.icon {
+  flex: none;
+  width: 72px;
+  height: 42px;
+}
+
+.icon[data-size='sm'] {
+  width: 40px;
+  height: 24px;
+}
+
+.line {
+  fill: none;
+  stroke: var(--text-subtle);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.icon[data-size='sm'] .line,
+.icon[data-size='sm'] .signalLine {
+  stroke-width: 2.4;
+}
+
+.signalLine {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.fill {
+  fill: var(--border-strong);
+}
+
+.signal {
+  fill: var(--signal);
+}

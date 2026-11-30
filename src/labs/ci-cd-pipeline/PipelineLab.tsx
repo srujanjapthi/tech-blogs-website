@@ -70,10 +70,10 @@ const DETECTION = [
 ] as const satisfies readonly { value: Detection; label: string }[];
 
 const MISSION_TEXT: Record<MissionId, string> = {
-  ship: 'Ship a commit all the way to production (approve it at the gate).',
+  ship: 'Ship a commit all the way to production. In continuous delivery, you approve it at the gate.',
   blocked: 'Turn on "Break a unit test" and push. Watch the merge get blocked.',
   caught: 'Push a commit with a hidden bug and catch it in QA or staging, before users see it.',
-  rollback: 'Let a bug reach production (set bug catching to Never), then roll back.',
+  rollback: 'Let a bug reach production (set the catch chance to Never), then roll back.',
   auto: 'Switch to continuous deployment and ship a commit with no human approval.',
 };
 
@@ -125,7 +125,7 @@ export default function PipelineLab() {
         <GroupBracket from={FIRST_ENV_STAGE} to={STAGES.length - 1} label="Promotion: one release per environment at a time" />
 
         {STAGES.map((s, i) => (
-          <StageHeader key={s.id} index={i} commits={model.commitsAt(i)} detail={s.id === 'approval' ? (model.mode === 'delivery' ? 'manual' : 'automatic') : s.detail} label={s.label} />
+          <StageHeader key={s.id} index={i} commits={model.commitsAt(i)} model={model} detail={s.id === 'approval' ? (model.mode === 'delivery' ? 'manual' : 'automatic') : s.detail} label={s.label} />
         ))}
         <line className={styles.bracket} x1={X0 + 2} y1={HEAD_Y + HEAD_H + 8} x2={WIDTH - 12} y2={HEAD_Y + HEAD_H + 8} />
         <polygon className={styles.arrow} points={`${WIDTH - 12},${HEAD_Y + HEAD_H + 4} ${WIDTH - 4},${HEAD_Y + HEAD_H + 8} ${WIDTH - 12},${HEAD_Y + HEAD_H + 12}`} />
@@ -136,7 +136,7 @@ export default function PipelineLab() {
           return (
             <g key={s.id}>
               {cards.slice(0, MAX_CARDS).map((c, slot) => (
-                <CommitCard key={c.id} commit={c} x={colX(i) + (COL_W - CARD_W) / 2} y={CARD_Y + slot * CARD_STEP} />
+                <CommitCard key={c.id} commit={c} failing={c.status === 'live' && model.isFailedRelease(c.tag)} x={colX(i) + (COL_W - CARD_W) / 2} y={CARD_Y + slot * CARD_STEP} />
               ))}
               {hidden > 0 && (
                 <text className={labStyles.svgText} x={colX(i) + COL_W / 2} y={CARD_Y + MAX_CARDS * CARD_STEP + 8} textAnchor="middle">
@@ -276,7 +276,7 @@ export default function PipelineLab() {
           {model.mode === 'delivery' ? 'Every release stops at the gate until a person approves it.' : 'A release that passes every automated check goes straight to production.'}
         </p>
       </div>
-      <Segmented label="QA and staging catch a hidden bug" value={model.detection} options={DETECTION} onChange={(d) => act(() => model.setDetection(d))()} />
+      <Segmented label="Chance each test stage (QA, staging) catches a hidden bug" value={model.detection} options={DETECTION} onChange={(d) => act(() => model.setDetection(d))()} />
     </>
   );
 
@@ -345,10 +345,10 @@ function GroupBracket({ from, to, label }: { from: number; to: number; label: st
   );
 }
 
-function StageHeader({ index, label, detail, commits }: { index: number; label: string; detail: string; commits: readonly Commit[] }) {
+function StageHeader({ index, label, detail, commits, model }: { index: number; label: string; detail: string; commits: readonly Commit[]; model: PipelineModel }) {
   const tone = commits.some((c) => c.status === 'awaiting-approval')
     ? 'warn'
-    : commits.some((c) => c.status === 'failed' || c.status === 'rejected')
+    : commits.some((c) => c.status === 'failed' || c.status === 'rejected' || (c.status === 'live' && model.isFailedRelease(c.tag)))
       ? 'error'
       : commits.some((c) => c.status === 'running')
         ? 'accent'
@@ -369,11 +369,11 @@ function StageHeader({ index, label, detail, commits }: { index: number; label: 
   );
 }
 
-function CommitCard({ commit, x, y }: { commit: Commit; x: number; y: number }) {
+function CommitCard({ commit, failing, x, y }: { commit: Commit; failing: boolean; x: number; y: number }) {
   const stageId = STAGES[commit.stage]!.id;
   const duration = STAGE_MS[stageId];
   const progress = Math.min(1, commit.elapsed / duration);
-  const tone = cardTone(commit);
+  const tone = failing ? 'error' : cardTone(commit);
   return (
     <g className={styles.card} style={{ transform: `translate(${x}px, ${y}px)` }}>
       <rect className={labStyles.svgSlot} data-tone={tone} width={CARD_W} height={CARD_H} rx={6} />
@@ -382,7 +382,7 @@ function CommitCard({ commit, x, y }: { commit: Commit; x: number; y: number }) 
       </text>
       {commit.bugs.length > 0 && <circle className={styles.bugDot} cx={CARD_W - 8} cy={10} r={3.5} />}
       <text className={labStyles.svgText} x={7} y={29}>
-        {statusText(commit)}
+        {failing ? 'failing' : statusText(commit)}
       </text>
       {commit.isFix && (
         <text className={styles.small} x={CARD_W - 6} y={29} textAnchor="end">

@@ -80,6 +80,10 @@ export interface Track {
   shortTitle: string;
   tagline: string;
   description: string;
+  /** Groups courses on the home page once there are many, e.g. "Architecture" or "Infrastructure". */
+  category: string;
+  /** Which line drawing represents the course (see `CourseIcon`). Unknown values get a generic drawing. */
+  icon: string;
   status: 'available' | 'coming-soon';
   modules: Module[];
 }

@@ -39,6 +39,7 @@ import {
   type QueueConfig,
   type WindowMetrics,
 } from './queueModel';
+import styles from './MessageQueueLab.module.css';
 
 const WIDTH = 720;
 const HEIGHT = 360;
@@ -164,6 +165,7 @@ export default function MessageQueueLab() {
   const filled = Math.ceil(depth / perCell);
   const target = sim.targetRate(config);
   const count = sim.consumers.length;
+  const hasRetry = perCell === 1 && sim.queue.some((j) => j.attempts > 0);
   const nextVisible = sim.invisible.length ? Math.max(0, (sim.invisible[0]!.visibleAt - sim.now) / 1000) : null;
 
   const stage = (
@@ -201,12 +203,11 @@ export default function MessageQueueLab() {
         const col = COLS - 1 - (k % COLS);
         const x = GRID_X + col * (CELL + CELL_GAP);
         const y = GRID_BOTTOM - CELL - row * (CELL + CELL_GAP);
-        if (k >= filled) return <rect key={k} className={labStyles.svgBarTrack} x={x} y={y} width={CELL} height={CELL} rx={3} />;
-        const retried = perCell === 1 && (sim.queue[k]?.attempts ?? 0) > 0;
-        return <rect key={k} className={labStyles.svgSlot} data-tone={retried ? 'warn' : 'accent'} x={x} y={y} width={CELL} height={CELL} rx={3} />;
+        const state = k >= filled ? 'empty' : perCell === 1 && (sim.queue[k]?.attempts ?? 0) > 0 ? 'retry' : 'job';
+        return <rect key={k} className={styles.cell} data-state={state} x={x} y={y} width={CELL} height={CELL} rx={3} />;
       })}
       <text className={labStyles.svgText} x={FRAME.x + FRAME.w / 2} y={FRAME.y + FRAME.h - 9} textAnchor="middle">
-        {perCell === 1 ? '1 block = 1 job · next out ↘' : `1 block = ${perCell} jobs`}
+        {perCell > 1 ? `1 block = ${perCell} jobs` : hasRetry ? 'red = retry · next out ↘' : '1 block = 1 job · next out ↘'}
       </text>
       <text className={labStyles.svgMono} x={FRAME.x + FRAME.w / 2} y={FRAME.y + FRAME.h + 18} textAnchor="middle">
         {nextVisible !== null ? `${sim.invisible.length} invisible · back in ${nextVisible.toFixed(1)} s` : `${sim.inFlight} in flight (unacked)`}
@@ -268,7 +269,7 @@ export default function MessageQueueLab() {
       <Slider label="Job failure rate" value={settings.failurePercent} min={0} max={60} step={5} format={(v) => `${v}%`} onChange={(failurePercent) => update({ failurePercent })} />
       <Segmented label="Attempts before dead-letter" value={settings.attempts} options={ATTEMPTS} onChange={(attempts) => update({ attempts })} />
       <p className={labStyles.toggleHint}>
-        Click a consumer to crash it. Its unacknowledged job reappears after a {VISIBILITY_TIMEOUT_MS / 1000} s visibility timeout. Click again to restart it.
+        Click a consumer to crash it. Its unacknowledged job reappears when the {VISIBILITY_TIMEOUT_MS / 1000} s visibility timeout, which started at delivery, runs out. Click again to restart it.
       </p>
     </>
   );
@@ -348,12 +349,12 @@ function MessageDot({ dot, count }: { dot: Dot; count: number }) {
   if (dot.kind === 'publish') {
     x = lerp(PRODUCER.x + PRODUCER.w / 2 + 6, FRAME.x - 6, t);
     y = PRODUCER.y;
-    tone = 'event';
+    tone = 'request';
   } else if (dot.kind === 'deliver') {
     if (dot.consumer >= count) return null;
     x = lerp(FRAME.x + FRAME.w + 6, CONSUMER_X - CONSUMER_W / 2 - 6, t);
     y = lerp(QUEUE_MID_Y, consumerY(dot.consumer, count), t);
-    tone = 'data';
+    tone = 'request';
   } else {
     x = DLQ.x;
     y = lerp(FRAME.y + FRAME.h + 24, DLQ.y - 29, t);

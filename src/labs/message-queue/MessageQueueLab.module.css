@@ -1,0 +1,16 @@
+/* Queue cells: a waiting job is a solid block, an empty slot is a faint outline. */
+.cell {
+  transition: fill var(--dur) var(--ease);
+}
+
+.cell[data-state='empty'] {
+  fill: var(--surface-2);
+}
+
+.cell[data-state='job'] {
+  fill: var(--signal);
+}
+
+.cell[data-state='retry'] {
+  fill: var(--danger);
+}

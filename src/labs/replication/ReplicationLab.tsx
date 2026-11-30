@@ -154,7 +154,7 @@ export default function ReplicationLab() {
       )}
       {lastRead && (
         <text className={labStyles.svgMono} x={CLIENT.x} y={CLIENT.y + 62} textAnchor="middle">
-          {lastRead.status === 'failed' ? `read from ${model.node(lastRead.target).name} failed` : `read v${lastRead.version} from ${model.node(lastRead.target).name}`}
+          {lastRead.status === 'failed' ? `last read: ${model.node(lastRead.target).name} failed` : `last read: v${lastRead.version} from ${model.node(lastRead.target).name}`}
         </text>
       )}
       {lastRead && lastRead.status === 'done' && lastRead.leaderVersion != null && lastRead.leaderVersion > (lastRead.version ?? 0) && (

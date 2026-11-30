@@ -58,7 +58,7 @@ export const reliability: Module = {
       title: 'Access Tokens, Refresh Tokens and JWT',
       summary: 'What access and refresh tokens are (and are not), how JWTs work, where they fit, and OAuth with PKCE.',
       level: 'intermediate',
-      minutes: 31,
+      minutes: 42,
       load: () => import('./access-and-refresh-tokens'),
     },
     {

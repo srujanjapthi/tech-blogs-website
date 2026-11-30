@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { DiagramPlayer } from '@/engine/diagram';
 import type { Block, CalloutTone } from '@/content/types';
 import { CopyButton } from '@/components/CopyButton';
+import { HighlightedCode } from '@/components/HighlightedCode';
 import { Inline, paragraphs } from '@/lib/inline';
 import { LabBlock } from './LabBlock';
 import styles from './Blocks.module.css';
@@ -94,7 +95,11 @@ function TableBlock({ columns, rows, caption }: { columns: string[]; rows: strin
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table}>
-        {caption && <caption>{caption}</caption>}
+        {caption && (
+          <caption>
+            <Inline text={caption} />
+          </caption>
+        )}
         <thead>
           <tr>
             {columns.map((c) => (
@@ -130,14 +135,14 @@ function CodeBlock({ language, code, caption }: { language: string; code: string
   return (
     <figure className={styles.code}>
       <figcaption>
-        <span>{caption}</span>
+        <span>{caption && <Inline text={caption} />}</span>
         <span className={styles.codeActions}>
           <span className={styles.codeLang}>{language}</span>
           <CopyButton text={code.trim()} label="code" />
         </span>
       </figcaption>
       <pre>
-        <code>{code.trim()}</code>
+        <HighlightedCode code={code.trim()} language={language} />
       </pre>
     </figure>
   );

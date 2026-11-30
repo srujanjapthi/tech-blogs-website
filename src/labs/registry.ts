@@ -19,6 +19,9 @@ const loaders = {
   'circuit-breaker': () => import('./circuit-breaker/CircuitBreakerLab'),
   'bloom-filter': () => import('./bloom-filter/BloomFilterLab'),
   'ci-cd-pipeline': () => import('./ci-cd-pipeline/PipelineLab'),
+  'docker-build-cache': () => import('./docker-build-cache/BuildCacheLab'),
+  'k8s-self-healing': () => import('./k8s-self-healing/SelfHealingLab'),
+  'k8s-rolling-update': () => import('./k8s-rolling-update/RollingUpdateLab'),
 } satisfies Record<string, () => Promise<{ default: ComponentType }>>;
 
 export type LabId = keyof typeof loaders;

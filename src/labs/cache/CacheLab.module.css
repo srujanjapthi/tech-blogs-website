@@ -35,3 +35,14 @@
   border-color: var(--ok);
   background: var(--ok-soft);
 }
+
+.keyHint {
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot {
+    transition: none;
+  }
+}

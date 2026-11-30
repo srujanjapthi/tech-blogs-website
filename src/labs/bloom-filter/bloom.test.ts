@@ -135,6 +135,31 @@ describe('false-positive rate', () => {
     }
   });
 
+  it('the hash functions are independent enough for the formula to hold, even at k = 5', () => {
+    // Average over many random word sets so the comparison is about the hashing, not luck.
+    const cases = [
+      { m: 32, k: 3, n: 5 },
+      { m: 64, k: 5, n: 10 },
+      { m: 96, k: 5, n: 10 },
+      { m: 96, k: 5, n: 5 },
+    ];
+    for (const { m, k, n } of cases) {
+      let positives = 0;
+      let probes = 0;
+      for (let t = 0; t < 300; t++) {
+        const f = new BloomFilter(m, k);
+        for (let j = 0; j < n; j++) f.add(`w${t}-${j}`);
+        for (let q = 0; q < 200; q++) {
+          probes++;
+          if (f.check(`~probe-${t}-${q}`).verdict === 'probably') positives++;
+        }
+      }
+      const observed = positives / probes;
+      const theory = theoreticalFpRate(m, k, n);
+      expect(Math.abs(observed / theory - 1), `m=${m} k=${k} n=${n}: observed ${observed}, theory ${theory}`).toBeLessThan(0.25);
+    }
+  });
+
   it('observed rate tracks the theoretical rate', () => {
     const f = new BloomFilter(64, 3);
     RANDOM_POOL.slice(0, 16).forEach((w) => f.add(w));

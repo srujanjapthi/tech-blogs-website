@@ -1,0 +1,771 @@
+import { defineLesson } from '@/content/types';
+import type { DiagramNode } from '@/engine/diagram/types';
+
+/* ---------- Diagram: Deployment -> ReplicaSet -> Pods ---------- */
+
+const oDev: DiagramNode = {
+  id: 'dev',
+  label: 'Dev',
+  sublabel: 'kubectl apply',
+  kind: 'user',
+  x: 90,
+  y: 190,
+  w: 140,
+  info: 'Dev, Acme’s platform engineer. They write the Deployment and send it to the API server. They never create the ReplicaSet or the Pods by hand.',
+};
+
+const oDeploy: DiagramNode = {
+  id: 'deploy',
+  label: 'Deployment',
+  sublabel: 'notes-api',
+  kind: 'file',
+  x: 280,
+  y: 190,
+  w: 150,
+  info: 'The object you manage. It holds the Pod template and the replica count. The **Deployment controller** turns it into ReplicaSets.',
+};
+
+const oRs: DiagramNode = {
+  id: 'rs',
+  label: 'ReplicaSet',
+  sublabel: 'notes-api-6d8f9c7b45',
+  kind: 'file',
+  x: 495,
+  y: 190,
+  w: 180,
+  hidden: true,
+  info: 'Created by the Deployment controller. Its only job is to keep the right number of Pods that match its selector. The **ReplicaSet controller** does the work.',
+};
+
+const oPod = (id: string, name: string, node: string, y: number): DiagramNode => ({
+  id,
+  label: `Pod ${name}`,
+  sublabel: node,
+  kind: 'container',
+  x: 710,
+  y,
+  w: 140,
+  hidden: true,
+  info: `Pod \`notes-api-6d8f9c7b45-${name}\`, created by the ReplicaSet from its Pod template and running on ${node}.`,
+});
+
+/* ---------- Diagram: labels and selectors ---------- */
+
+const lRs: DiagramNode = {
+  id: 'rs',
+  label: 'ReplicaSet',
+  sublabel: 'wants 3 Pods',
+  kind: 'file',
+  x: 130,
+  y: 210,
+  w: 170,
+  info: 'ReplicaSet `notes-api-6d8f9c7b45`. Its selector is `app=notes-api,pod-template-hash=6d8f9c7b45`. It counts only Pods whose labels match.',
+};
+
+const lPod = (id: string, name: string, y: number, hidden = false): DiagramNode => ({
+  id,
+  label: `Pod ${name}`,
+  sublabel: 'app=notes-api',
+  kind: 'container',
+  x: 420,
+  y,
+  w: 150,
+  hidden,
+  info: `Pod \`notes-api-6d8f9c7b45-${name}\`. Labels: \`app=notes-api\` and \`pod-template-hash=6d8f9c7b45\`.`,
+});
+
+const lRedis: DiagramNode = {
+  id: 'redis',
+  label: 'Pod m9wsb',
+  sublabel: 'app=redis',
+  kind: 'cache',
+  x: 680,
+  y: 60,
+  w: 150,
+  info: 'A Redis Pod in the same namespace. Its label is `app=redis`, so selectors for `app=notes-api` never match it.',
+};
+
+/* ---------- Diagram: self-healing after a deleted Pod ---------- */
+
+const sDev: DiagramNode = {
+  id: 'dev',
+  label: 'Dev',
+  sublabel: 'kubectl',
+  kind: 'user',
+  x: 85,
+  y: 70,
+  w: 130,
+  info: 'Dev deletes a Pod by hand. A crash of the node, an eviction or a mistake would start the same chain of events.',
+};
+
+const sApi: DiagramNode = {
+  id: 'api',
+  label: 'API server',
+  sublabel: 'kube-apiserver',
+  kind: 'server',
+  x: 320,
+  y: 70,
+  w: 150,
+  info: 'Stores every object and tells watchers about each change. Controllers, the scheduler and kubelets all talk only to it.',
+};
+
+const sRsc: DiagramNode = {
+  id: 'rsc',
+  label: 'RS controller',
+  sublabel: 'in controller-manager',
+  kind: 'service',
+  x: 610,
+  y: 70,
+  w: 200,
+  info: 'The ReplicaSet controller, one of the control loops inside `kube-controller-manager`. It watches ReplicaSets and Pods, compares the desired count with the Pods that exist, and creates or deletes Pods to close the gap.',
+};
+
+const sSched: DiagramNode = {
+  id: 'sched',
+  label: 'Scheduler',
+  sublabel: 'kube-scheduler',
+  kind: 'service',
+  x: 610,
+  y: 175,
+  w: 200,
+  info: 'Watches for Pods that have no node yet and binds each one to a node that has room for it.',
+};
+
+const sPod = (id: string, name: string, x: number, hidden = false): DiagramNode => ({
+  id,
+  label: name,
+  sublabel: 'Pod',
+  kind: 'container',
+  x,
+  y: 320,
+  w: 100,
+  hidden,
+  info: `Pod \`notes-api-6d8f9c7b45-${name}\`, owned by the ReplicaSet.`,
+});
+
+/* ---------- Diagram: a node fails ---------- */
+
+const nNodeCtl: DiagramNode = {
+  id: 'ncl',
+  label: 'Node controller',
+  sublabel: 'in controller-manager',
+  kind: 'service',
+  x: 110,
+  y: 70,
+  w: 190,
+  info: 'The node lifecycle controller. It watches node heartbeats, marks silent nodes as not ready and taints them. A related loop in the same process evicts their Pods once the toleration runs out.',
+};
+
+const nApi: DiagramNode = { ...sApi, x: 400 };
+
+const nRsc: DiagramNode = { ...sRsc, x: 670 };
+
+const nKubelet: DiagramNode = {
+  id: 'kubelet2',
+  label: 'kubelet',
+  sublabel: 'node-2',
+  kind: 'service',
+  x: 340,
+  y: 320,
+  w: 110,
+  info: 'The kubelet on node-2. Every 10 seconds by default it renews a **Lease** object in the API server. That renewal is the node’s heartbeat.',
+};
+
+const nPod = (id: string, name: string, x: number, hidden = false): DiagramNode => ({
+  id,
+  label: name,
+  sublabel: 'Pod',
+  kind: 'container',
+  x,
+  y: 320,
+  w: 100,
+  hidden,
+  info: `Pod \`notes-api-6d8f9c7b45-${name}\`, owned by the ReplicaSet.`,
+});
+
+const getRs3 = '$ kubectl get rs -n notes\nNAME                   DESIRED   CURRENT   READY   AGE\nnotes-api-6d8f9c7b45   3         3         3       2d';
+
+const deploymentYaml = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes-api
+  namespace: notes
+  labels:
+    app: notes-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: notes-api
+  template:
+    metadata:
+      labels:
+        app: notes-api
+    spec:
+      containers:
+        - name: notes-api
+          image: registry.example.com/acme/notes-api:1.4.2
+          ports:
+            - containerPort: 3000`;
+
+export default defineLesson({
+  blocks: [
+    {
+      kind: 'text',
+      text: 'The last lesson ended with a deleted Pod that nobody brought back. That is fine for an experiment, not for Acme’s notes app. Dev wants three copies of `notes-api` running at all times. If one dies, a new one should appear without anyone being paged.\n\nYou already know the pattern from [Desired State and Controllers](lesson:desired-state-and-controllers). You declare what you want, and a control loop keeps fixing the difference. This lesson covers the two objects that apply that pattern to Pods: the **ReplicaSet** and the **Deployment**. First, though, a controller needs a way to tell which Pods are "its" Pods. That is what labels do.',
+    },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Label', meaning: 'A key/value pair attached to an object, such as `app=notes-api`. You choose the keys and values.' },
+        { term: 'Selector', meaning: 'A query over labels, such as "every Pod with `app=notes-api`". It returns all objects whose labels match.' },
+        { term: 'ReplicaSet', meaning: 'An object that keeps a set number of identical Pods running. It creates Pods from a **Pod template** when there are too few and deletes some when there are too many.' },
+        { term: 'Deployment', meaning: 'The object you normally write. It manages ReplicaSets for you and adds versioned updates and rollbacks.' },
+        { term: 'Owner reference', meaning: 'A field in an object’s metadata that names the object that owns it, such as the ReplicaSet that created a Pod.' },
+      ],
+    },
+    { kind: 'heading', text: 'Labels and selectors' },
+    {
+      kind: 'text',
+      text: 'A **label** is a key/value pair in an object’s `metadata.labels`. Labels mean nothing to Kubernetes by themselves. You pick them to describe your objects, for example `app: notes-api` or `tier: backend`. One object can carry many labels, and many objects can share one.\n\nA **selector** finds objects by their labels. The simplest form is equality: `app=notes-api` matches every object with that exact label. You can combine conditions with commas, which means "and". There are also set-based forms, such as `app in (notes-api, notes-web)`.',
+    },
+    {
+      kind: 'code',
+      language: 'bash',
+      caption: 'Selectors on the command line, with -l (short for --selector).',
+      code: `$ kubectl get pods -n notes -l app=notes-api
+NAME                         READY   STATUS    RESTARTS   AGE
+notes-api-6d8f9c7b45-h7zvw   1/1     Running   0          2d
+notes-api-6d8f9c7b45-tq4nd   1/1     Running   0          2d
+notes-api-6d8f9c7b45-x2kqp   1/1     Running   0          2d
+$ kubectl get pods -n notes -l 'app in (notes-api, redis)'
+NAME                         READY   STATUS    RESTARTS   AGE
+notes-api-6d8f9c7b45-h7zvw   1/1     Running   0          2d
+notes-api-6d8f9c7b45-tq4nd   1/1     Running   0          2d
+notes-api-6d8f9c7b45-x2kqp   1/1     Running   0          2d
+redis-5c7f8d9b6-m9wsb        1/1     Running   0          9d`,
+    },
+    {
+      kind: 'text',
+      text: 'Controllers use exactly the same mechanism. A ReplicaSet does not keep a list of Pod names. Each time it checks, it asks "which Pods match my selector?" and counts them. Step through what that means.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A ReplicaSet counts the Pods its selector matches',
+        width: 800,
+        height: 420,
+        nodes: [lRs, lPod('p1', 'x2kqp', 60), lPod('p2', 'h7zvw', 160), lPod('p3', 'tq4nd', 260), lPod('p4', 'r6jcl', 360, true), lRedis],
+        edges: [
+          { id: 'rs-p1', from: 'rs', to: 'p1', dashed: true },
+          { id: 'rs-p2', from: 'rs', to: 'p2', dashed: true },
+          { id: 'rs-p3', from: 'rs', to: 'p3', dashed: true },
+          { id: 'rs-p4', from: 'rs', to: 'p4', dashed: true, hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Every Pod carries labels',
+            caption: 'Four Pods run in the `notes` namespace. Three are `notes-api` Pods with the label `app=notes-api`. One is a Redis Pod with `app=redis`. Labels are just data in each Pod’s metadata.',
+            focus: ['p1', 'p2', 'p3', 'redis'],
+            inspect: [
+              {
+                label: 'Pods with their app label',
+                content: '$ kubectl get pods -n notes -L app\nNAME                         READY   STATUS    APP\nnotes-api-6d8f9c7b45-h7zvw   1/1     Running   notes-api\nnotes-api-6d8f9c7b45-tq4nd   1/1     Running   notes-api\nnotes-api-6d8f9c7b45-x2kqp   1/1     Running   notes-api\nredis-5c7f8d9b6-m9wsb        1/1     Running   redis\n\n(RESTARTS and AGE columns trimmed)',
+              },
+            ],
+          },
+          {
+            title: 'The ReplicaSet’s selector matches three Pods',
+            caption: 'The ReplicaSet’s selector asks for `app=notes-api` and a second label, `pod-template-hash=6d8f9c7b45`. You will see where that one comes from shortly. Three Pods match. The Redis Pod does not.',
+            focus: ['rs', 'p1', 'p2', 'p3'],
+            activeEdges: ['rs-p1', 'rs-p2', 'rs-p3'],
+            inspect: [
+              {
+                label: 'ReplicaSet selector',
+                language: 'yaml',
+                content: 'selector:\n  matchLabels:\n    app: notes-api\n    pod-template-hash: 6d8f9c7b45',
+              },
+            ],
+          },
+          {
+            title: 'Desired equals actual, so nothing happens',
+            caption: 'The ReplicaSet wants 3 replicas and its selector matches 3 Pods. The difference is zero. The controller takes no action.',
+            focus: ['rs'],
+            activeEdges: ['rs-p1', 'rs-p2', 'rs-p3'],
+            nodeState: { rs: { tone: 'ok', badge: '3 of 3' } },
+          },
+          {
+            title: 'Dev changes one Pod’s label',
+            caption: 'Pod `h7zvw` is misbehaving, and Dev wants to inspect it without it serving users. Dev overwrites its `app` label. The Pod keeps running, but it no longer matches the selector.',
+            hide: ['rs-p2'],
+            focus: ['p2'],
+            activeEdges: ['rs-p1', 'rs-p3'],
+            nodeState: { p2: { tone: 'warn', badge: 'app=debug' } },
+            inspect: [
+              {
+                label: 'Relabel the Pod',
+                content: '$ kubectl label pod notes-api-6d8f9c7b45-h7zvw \\\n    app=debug --overwrite -n notes\npod/notes-api-6d8f9c7b45-h7zvw labeled',
+              },
+            ],
+          },
+          {
+            title: 'The ReplicaSet creates a replacement',
+            caption: 'Now the selector matches only 2 Pods, but 3 are wanted. The controller creates a new Pod from its template. It also removes itself as the owner of `h7zvw`, because that Pod no longer matches.',
+            show: ['p4', 'rs-p4'],
+            focus: ['rs', 'p4'],
+            activeEdges: ['rs-p1', 'rs-p3', 'rs-p4'],
+            nodeState: { rs: { tone: 'busy', badge: '2 of 3' }, p4: { tone: 'busy', badge: 'new' }, p2: { tone: 'warn', badge: 'app=debug' } },
+          },
+          {
+            title: 'The isolated Pod is yours to clean up',
+            caption: 'The ReplicaSet is back to 3 of 3. The relabeled Pod still runs, with no owner. Traffic from a Service that selects `app=notes-api` no longer reaches it ([Services](lesson:services)), so it is safe to debug. When you are done, delete it yourself. No controller will.',
+            focus: ['rs', 'p2', 'p4'],
+            activeEdges: ['rs-p1', 'rs-p3', 'rs-p4'],
+            nodeState: { rs: { tone: 'ok', badge: '3 of 3' }, p4: { tone: 'ok', badge: 'running' }, p2: { tone: 'warn', badge: 'no owner' } },
+            inspect: [{ label: 'Clean up afterward', content: '$ kubectl delete pod notes-api-6d8f9c7b45-h7zvw -n notes' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'callout',
+      tone: 'warning',
+      text: 'Selectors cut both ways. A ReplicaSet also takes over, or **adopts**, any Pod that matches its selector and has no controlling owner. If you create a bare Pod by hand with `app: notes-api` and the same hash label, the ReplicaSet adopts it. It now has one Pod too many, so it deletes one. Keep the labels of hand-made Pods distinct from those your controllers select.',
+    },
+    { kind: 'heading', text: 'ReplicaSets keep N Pods running' },
+    {
+      kind: 'text',
+      text: 'A ReplicaSet has three important fields. `replicas` is how many Pods you want. `selector` says which Pods count. `template` is a complete Pod description, used whenever a new Pod is needed. The template’s labels must match the selector, or the ReplicaSet could never count the Pods it creates.\n\nThe ReplicaSet controller runs the observe, compare, act loop you already know. It watches its ReplicaSets and their Pods. When matching Pods are fewer than `replicas`, it creates Pods from the template. When they are more, it deletes some. Pods that are already shutting down do not count.',
+    },
+    { kind: 'heading', text: 'Deployments manage ReplicaSets' },
+    {
+      kind: 'text',
+      text: 'In practice you almost never write a ReplicaSet. You write a **Deployment**, and it creates the ReplicaSet for you. The Kubernetes documentation recommends this for nearly every case. The Deployment adds what a ReplicaSet lacks: a safe way to change the Pod template and to go back to an earlier version. The next lesson is all about that.\n\nThe manifest looks almost like a ReplicaSet. Note that in `apps/v1`, you must set `spec.selector` yourself, and it cannot be changed after the Deployment is created.',
+    },
+    {
+      kind: 'code',
+      language: 'yaml',
+      caption: 'deployment.yaml: three replicas of notes-api.',
+      code: deploymentYaml,
+    },
+    {
+      kind: 'text',
+      text: 'Three objects now stand between Dev and the running containers: a Deployment, a ReplicaSet and the Pods. Two different controllers do the work. Follow what happens after `kubectl apply -f deployment.yaml`.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'From one Deployment to three Pods',
+        width: 800,
+        height: 370,
+        nodes: [oDev, oDeploy, oRs, oPod('p1', 'x2kqp', 'node-1', 80), oPod('p2', 'h7zvw', 'node-2', 190), oPod('p3', 'tq4nd', 'node-3', 300)],
+        edges: [
+          { id: 'dev-dep', from: 'dev', to: 'deploy' },
+          { id: 'dep-rs', from: 'deploy', to: 'rs', hidden: true },
+          { id: 'rs-p1', from: 'rs', to: 'p1', hidden: true },
+          { id: 'rs-p2', from: 'rs', to: 'p2', hidden: true },
+          { id: 'rs-p3', from: 'rs', to: 'p3', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Dev applies the Deployment',
+            caption: 'kubectl sends the manifest to the API server, which checks it and stores it in etcd. The **Deployment controller**, a loop inside `kube-controller-manager`, gets a watch event for the new object.',
+            focus: ['dev', 'deploy'],
+            activeEdges: ['dev-dep'],
+            packets: [{ path: ['dev', 'deploy'], label: 'apply' }],
+            inspect: [
+              {
+                label: 'Deployment (trimmed)',
+                content: 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: notes-api\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: notes-api\n  template:\n    metadata:\n      labels:\n        app: notes-api\n    spec: ...',
+              },
+            ],
+          },
+          {
+            title: 'The Deployment controller creates a ReplicaSet',
+            caption: 'It computes a hash of the Pod template, here `6d8f9c7b45`. The ReplicaSet is named after the Deployment plus that hash. The hash is also added as the `pod-template-hash` label. That keeps the ReplicaSets of one Deployment from ever counting each other’s Pods.',
+            show: ['rs', 'dep-rs'],
+            focus: ['deploy', 'rs'],
+            activeEdges: ['dep-rs'],
+            packets: [{ path: ['deploy', 'rs'], label: 'create RS', tone: 'data' }],
+            inspect: [
+              {
+                label: 'ReplicaSet (trimmed)',
+                language: 'yaml',
+                content: 'kind: ReplicaSet\nmetadata:\n  name: notes-api-6d8f9c7b45\n  ownerReferences:\n    - kind: Deployment\n      name: notes-api\n      controller: true\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: notes-api\n      pod-template-hash: 6d8f9c7b45\n  template: ...',
+              },
+            ],
+          },
+          {
+            title: 'The ReplicaSet controller creates three Pods',
+            caption: 'A different loop, the **ReplicaSet controller**, sees a ReplicaSet that wants 3 Pods and has 0. It creates 3 Pods from the template. Each name is the ReplicaSet name plus 5 random characters.',
+            show: ['p1', 'p2', 'p3', 'rs-p1', 'rs-p2', 'rs-p3'],
+            focus: ['rs', 'p1', 'p2', 'p3'],
+            activeEdges: ['rs-p1', 'rs-p2', 'rs-p3'],
+            packets: [
+              { path: ['rs', 'p1'], label: 'create Pod', tone: 'data' },
+              { path: ['rs', 'p2'], label: 'create Pod', tone: 'data' },
+              { path: ['rs', 'p3'], label: 'create Pod', tone: 'data' },
+            ],
+            nodeState: { p1: { tone: 'busy', badge: 'Pending' }, p2: { tone: 'busy', badge: 'Pending' }, p3: { tone: 'busy', badge: 'Pending' } },
+            inspect: [
+              {
+                label: 'One of the Pods (trimmed)',
+                language: 'yaml',
+                content: 'kind: Pod\nmetadata:\n  name: notes-api-6d8f9c7b45-x2kqp\n  labels:\n    app: notes-api\n    pod-template-hash: 6d8f9c7b45\n  ownerReferences:\n    - apiVersion: apps/v1\n      kind: ReplicaSet\n      name: notes-api-6d8f9c7b45\n      controller: true',
+              },
+            ],
+          },
+          {
+            title: 'The Pods are scheduled and started',
+            caption: 'From here it is the flow you already know. The scheduler binds each Pod to a node, and each node’s kubelet starts the container. The Deployment reports 3 of 3 ready.',
+            focus: ['deploy', 'rs', 'p1', 'p2', 'p3'],
+            nodeState: { p1: { tone: 'ok', badge: 'Running' }, p2: { tone: 'ok', badge: 'Running' }, p3: { tone: 'ok', badge: 'Running' }, deploy: { tone: 'ok', badge: '3/3 ready' } },
+            inspect: [
+              { label: 'ReplicaSets', content: getRs3.replace('2d', '40s') },
+              {
+                label: 'Pods',
+                content: '$ kubectl get pods -n notes\nNAME                         READY   STATUS    RESTARTS   AGE\nnotes-api-6d8f9c7b45-h7zvw   1/1     Running   0          40s\nnotes-api-6d8f9c7b45-tq4nd   1/1     Running   0          40s\nnotes-api-6d8f9c7b45-x2kqp   1/1     Running   0          40s',
+              },
+            ],
+          },
+          {
+            title: 'Owner links point upward',
+            caption: 'Each Pod names its ReplicaSet in `metadata.ownerReferences`, and the ReplicaSet names the Deployment. If you delete the Deployment, the **garbage collector** follows these links and deletes the ReplicaSet and its Pods too.',
+            focus: ['deploy', 'rs', 'p1', 'p2', 'p3'],
+            activeEdges: ['dep-rs', 'rs-p1', 'rs-p2', 'rs-p3'],
+            inspect: [
+              {
+                label: 'The ownership chain',
+                language: 'text',
+                content: 'Pod notes-api-6d8f9c7b45-x2kqp\n  owner -> ReplicaSet notes-api-6d8f9c7b45\nReplicaSet notes-api-6d8f9c7b45\n  owner -> Deployment notes-api\nDeployment notes-api\n  no owner: you manage it',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'callout',
+      tone: 'tip',
+      text: 'Manage the Deployment, never its ReplicaSets. The documentation says it plainly: "Do not manage ReplicaSets owned by a Deployment." If you edit one, the Deployment controller may undo your change on its next pass.',
+    },
+    { kind: 'heading', text: 'Self-healing, step by step' },
+    {
+      kind: 'text',
+      text: '**Self-healing** is the name for what happens when a Pod disappears and a controller replaces it, with no human involved. It is not a special feature. It is the ReplicaSet controller’s ordinary loop reacting to a change. Watch it handle a deleted Pod.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A Pod is deleted and the ReplicaSet replaces it',
+        width: 800,
+        height: 400,
+        nodes: [sDev, sApi, sRsc, sSched, sPod('p1', 'x2kqp', 75), sPod('p4', 'r6jcl', 190, true), sPod('p2', 'h7zvw', 400), sPod('p3', 'tq4nd', 660)],
+        edges: [
+          { id: 'dev-api', from: 'dev', to: 'api' },
+          { id: 'api-rsc', from: 'api', to: 'rsc', both: true },
+          { id: 'api-sched', from: 'api', to: 'sched', both: true },
+          { id: 'api-p4', from: 'api', to: 'p4', dashed: true, hidden: true },
+        ],
+        groups: [
+          { id: 'n1', label: 'node-1', x: 15, y: 245, w: 250, h: 140 },
+          { id: 'n2', label: 'node-2', x: 275, y: 245, w: 250, h: 140 },
+          { id: 'n3', label: 'node-3', x: 535, y: 245, w: 250, h: 140 },
+        ],
+        steps: [
+          {
+            title: 'Three Pods, as declared',
+            caption: 'The ReplicaSet wants 3 Pods and has 3, one on each node. The controller is idle, but its watch on Pods stays open.',
+            focus: ['rsc', 'p1', 'p2', 'p3'],
+            nodeState: { rsc: { tone: 'ok', badge: '3 of 3' } },
+            inspect: [{ label: 'ReplicaSets', content: getRs3 }],
+          },
+          {
+            title: 'Dev deletes a Pod',
+            caption: 'Dev deletes `h7zvw` to see what happens. A failed node or an eviction would start the same chain. The request goes to the API server, like every change.',
+            focus: ['dev', 'api'],
+            activeEdges: ['dev-api'],
+            packets: [{ path: ['dev', 'api'], label: 'DELETE Pod' }],
+            inspect: [{ label: 'Command', content: '$ kubectl delete pod notes-api-6d8f9c7b45-h7zvw \\\n    -n notes' }],
+          },
+          {
+            title: 'The Pod is marked for deletion',
+            caption: 'The API server does not erase the Pod at once. It sets `deletionTimestamp`, and the Pod shows as `Terminating`. The kubelet on node-2 begins stopping its container gracefully.',
+            focus: ['api', 'p2'],
+            nodeState: { p2: { tone: 'warn', badge: 'Terminating' } },
+          },
+          {
+            title: 'A watch event reaches the controller',
+            caption: 'The change to the Pod is sent to everyone watching Pods. The ReplicaSet controller receives it and sees, from the owner reference, that the Pod is one of its own.',
+            focus: ['api', 'rsc'],
+            activeEdges: ['api-rsc'],
+            packets: [{ path: ['api', 'rsc'], label: 'watch: MODIFIED', tone: 'event' }],
+            nodeState: { p2: { tone: 'warn', badge: 'Terminating' } },
+            inspect: [
+              {
+                label: 'Watch event (trimmed)',
+                content: '{ "type": "MODIFIED",\n  "object": {\n    "kind": "Pod",\n    "metadata": {\n      "name": "notes-api-6d8f9c7b45-h7zvw",\n      "deletionTimestamp": "2026-11-30T10:15:02Z",\n      "ownerReferences": [ {\n        "kind": "ReplicaSet",\n        "name": "notes-api-6d8f9c7b45" } ] } } }',
+              },
+            ],
+          },
+          {
+            title: 'Compare desired with actual',
+            caption: 'The controller counts matching Pods again. A Pod that is shutting down no longer counts, so it finds 2 where 3 are wanted. It does not wait for `h7zvw` to finish stopping.',
+            focus: ['rsc'],
+            nodeState: { rsc: { tone: 'busy', badge: 'diff: 1 missing' }, p2: { tone: 'warn', badge: 'Terminating' } },
+            inspect: [
+              {
+                label: 'The comparison',
+                language: 'text',
+                content: 'ReplicaSet notes-api-6d8f9c7b45\n  spec.replicas      3\n  matching Pods      3\n  shutting down      1   (h7zvw)\n  active Pods        2\n\n  3 - 2 = 1  ->  create 1 Pod',
+              },
+            ],
+          },
+          {
+            title: 'Create a Pod from the template',
+            caption: 'The controller sends a new Pod to the API server. It copies the template, sets the owner reference, and asks for a generated name.',
+            focus: ['rsc', 'api'],
+            activeEdges: ['api-rsc'],
+            packets: [{ path: ['rsc', 'api'], label: 'POST Pod' }],
+            nodeState: { p2: { tone: 'warn', badge: 'Terminating' } },
+            inspect: [
+              {
+                label: 'Create request (trimmed)',
+                content: 'POST /api/v1/namespaces/notes/pods\n\n{ "metadata": {\n    "generateName": "notes-api-6d8f9c7b45-",\n    "labels": { "app": "notes-api",\n      "pod-template-hash": "6d8f9c7b45" },\n    "ownerReferences": [ { "kind": "ReplicaSet",\n      "name": "notes-api-6d8f9c7b45",\n      "controller": true } ] },\n  "spec": { ...copied from the template... } }',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'The scheduler picks a node',
+            caption: 'The new Pod `r6jcl` has no node yet. The scheduler notices it and binds it to node-1, which has room. The Pod is `Pending` until it runs.',
+            show: ['p4'],
+            focus: ['sched', 'api', 'p4'],
+            activeEdges: ['api-sched'],
+            packets: [{ path: ['sched', 'api'], label: 'bind: node-1' }],
+            nodeState: { p4: { tone: 'busy', badge: 'Pending' }, p2: { tone: 'warn', badge: 'Terminating' } },
+          },
+          {
+            title: 'The kubelet starts it',
+            caption: 'The kubelet on node-1 sees a Pod bound to its node and starts the container. Meanwhile `h7zvw` has finished stopping and is gone. The ReplicaSet is back to 3 of 3.',
+            show: ['api-p4'],
+            hide: ['p2'],
+            focus: ['api', 'p4', 'rsc'],
+            activeEdges: ['api-p4'],
+            packets: [{ path: ['api', 'p4'], label: 'start Pod' }],
+            nodeState: { p4: { tone: 'ok', badge: 'Running' }, rsc: { tone: 'ok', badge: '3 of 3' } },
+            inspect: [
+              {
+                label: 'ReplicaSet events (reformatted)',
+                language: 'text',
+                content: 'Reason:   SuccessfulCreate\nFrom:     replicaset-controller\nMessage:  Created pod: notes-api-6d8f9c7b45-r6jcl',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'When a whole node fails' },
+    {
+      kind: 'text',
+      text: 'A deleted Pod triggers a watch event right away. A node that loses power cannot tell anyone anything. So Kubernetes relies on **heartbeats**. The kubelet on each node renews a small **Lease** object in the API server every 10 seconds by default. When the renewals stop, the control plane notices, and then it waits before acting. The waiting is on purpose: a short network blip should not cause a wave of replacements.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'node-2 fails',
+        width: 800,
+        height: 400,
+        nodes: [nNodeCtl, nApi, nRsc, nKubelet, nPod('p1', 'x2kqp', 140), nPod('p2', 'h7zvw', 465), nPod('p3', 'tq4nd', 600), nPod('p4', 'r6jcl', 720, true)],
+        edges: [
+          { id: 'k-api', from: 'kubelet2', to: 'api' },
+          { id: 'ncl-api', from: 'ncl', to: 'api', both: true },
+          { id: 'api-rsc', from: 'api', to: 'rsc', both: true },
+          { id: 'api-p4', from: 'api', to: 'p4', dashed: true, hidden: true },
+        ],
+        groups: [
+          { id: 'n1', label: 'node-1', x: 15, y: 245, w: 250, h: 140 },
+          { id: 'n2', label: 'node-2', x: 275, y: 245, w: 250, h: 140 },
+          { id: 'n3', label: 'node-3', x: 535, y: 245, w: 250, h: 140 },
+        ],
+        steps: [
+          {
+            title: 'Normal: node-2 sends heartbeats',
+            caption: 'Every 10 seconds, the kubelet on node-2 renews its Lease. The node controller reads those renewals and keeps the node marked `Ready`.',
+            focus: ['kubelet2', 'api', 'ncl'],
+            activeEdges: ['k-api'],
+            loop: true,
+            packets: [{ path: ['kubelet2', 'api'], label: 'renew Lease', tone: 'event' }],
+            nodeState: { kubelet2: { tone: 'ok', badge: 'Ready' } },
+          },
+          {
+            title: 'node-2 goes silent',
+            caption: 'node-2 loses power. Its Pod stops serving at once. But nothing has told the API server yet, so `kubectl get pods` still shows the Pod as `Running`.',
+            focus: ['kubelet2', 'p2'],
+            nodeState: { kubelet2: { tone: 'error', badge: 'no power' }, p2: { tone: 'error', badge: 'down' } },
+            inspect: [
+              {
+                label: 'What the API still says',
+                content: '$ kubectl get pods -n notes\nNAME                         READY   STATUS    RESTARTS   AGE\nnotes-api-6d8f9c7b45-h7zvw   1/1     Running   0          2d\nnotes-api-6d8f9c7b45-tq4nd   1/1     Running   0          2d\nnotes-api-6d8f9c7b45-x2kqp   1/1     Running   0          2d',
+              },
+            ],
+          },
+          {
+            title: 'After 50 seconds: NotReady',
+            caption: 'With no heartbeat for the node-monitor grace period, 50 seconds by default, the node controller marks node-2 `NotReady`. It also adds two **taints**, marks that say "something is wrong with this node". The `NoSchedule` one keeps new Pods off node-2.',
+            focus: ['ncl', 'api'],
+            activeEdges: ['ncl-api'],
+            packets: [{ path: ['ncl', 'api'], label: 'taint node-2' }],
+            nodeState: { kubelet2: { tone: 'error', badge: 'NotReady' } },
+            inspect: [
+              {
+                label: 'Nodes (columns trimmed)',
+                content: '$ kubectl get nodes\nNAME     STATUS     ROLES    AGE\nnode-1   Ready      <none>   40d\nnode-2   NotReady   <none>   40d\nnode-3   Ready      <none>   40d',
+              },
+              {
+                label: 'kubectl describe node node-2',
+                language: 'text',
+                content: 'Taints:  node.kubernetes.io/unreachable:NoExecute\n         node.kubernetes.io/unreachable:NoSchedule\nConditions:\n  Type    Status   Reason\n  Ready   Unknown  NodeStatusUnknown',
+              },
+            ],
+          },
+          {
+            title: 'The Pod waits 5 minutes',
+            caption: 'Every Pod gets a default **toleration** for the `NoExecute` taint, valid for 300 seconds. Until it expires, the Pod stays bound to node-2 and still counts as a replica. The ReplicaSet sees 3 Pods and does nothing. Capacity is down by one.',
+            focus: ['p2', 'rsc'],
+            nodeState: { p2: { tone: 'warn', badge: 'not ready' }, kubelet2: { tone: 'error', badge: 'NotReady' }, rsc: { badge: '3 of 3' } },
+            inspect: [
+              {
+                label: 'Added to every Pod by default',
+                language: 'yaml',
+                content: 'tolerations:\n  - key: node.kubernetes.io/unreachable\n    operator: Exists\n    effect: NoExecute\n    tolerationSeconds: 300',
+              },
+            ],
+          },
+          {
+            title: 'After 300 seconds: the Pod is evicted',
+            caption: 'The toleration runs out, so the control plane deletes the Pod through the API server. The kubelet on node-2 cannot hear about it, so the Pod object stays `Terminating` until the node returns or is removed.',
+            focus: ['ncl', 'api', 'p2'],
+            activeEdges: ['ncl-api'],
+            packets: [{ path: ['ncl', 'api'], label: 'evict Pod' }],
+            nodeState: { p2: { tone: 'warn', badge: 'Terminating' }, kubelet2: { tone: 'error', badge: 'NotReady' } },
+          },
+          {
+            title: 'The ReplicaSet controller reacts',
+            caption: 'Now the same loop as before takes over. The watch event arrives, a Pod that is shutting down no longer counts, and the controller finds 2 where 3 are wanted.',
+            focus: ['api', 'rsc'],
+            activeEdges: ['api-rsc'],
+            packets: [{ path: ['api', 'rsc'], label: 'watch event', tone: 'event' }],
+            nodeState: { rsc: { tone: 'busy', badge: 'diff: 1 missing' }, p2: { tone: 'warn', badge: 'Terminating' } },
+          },
+          {
+            title: 'A replacement is created',
+            caption: 'The controller creates a Pod from the template. The scheduler, not drawn here, binds it to node-3. It skips node-2 because of the taint.',
+            show: ['p4'],
+            focus: ['rsc', 'api', 'p4'],
+            activeEdges: ['api-rsc'],
+            packets: [{ path: ['rsc', 'api'], label: 'POST Pod' }],
+            nodeState: { p4: { tone: 'busy', badge: 'Pending' }, p2: { tone: 'warn', badge: 'Terminating' } },
+          },
+          {
+            title: 'Back to three running Pods',
+            caption: 'The kubelet on node-3 starts the new Pod. About 6 minutes after the power cut, the app is back to full capacity: 50 seconds to notice, then 300 seconds of toleration, then a normal Pod start.',
+            show: ['api-p4'],
+            focus: ['api', 'p4', 'rsc'],
+            activeEdges: ['api-p4'],
+            packets: [{ path: ['api', 'p4'], label: 'start Pod' }],
+            nodeState: { p4: { tone: 'ok', badge: 'Running' }, rsc: { tone: 'ok', badge: '3 of 3' }, p2: { tone: 'warn', badge: 'Terminating' } },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'callout',
+      tone: 'note',
+      title: 'Two consequences worth knowing',
+      text: 'First, a node failure costs minutes of reduced capacity, not seconds. That is one reason to run more than one replica, spread across nodes. You can shorten the wait with your own `tolerationSeconds`, at the risk of replacing Pods during brief network problems.\n\nSecond, a ReplicaSet guarantees **at least** N Pods, not **at most** N. If node-2 was only cut off from the network, its old Pod may still be running while the replacement starts. For a stateless API that is harmless. Workloads that must never run twice need a different controller ([StatefulSets, DaemonSets and Jobs](lesson:statefulsets-daemonsets-and-jobs)).',
+    },
+    {
+      kind: 'text',
+      text: 'In the lab below, you can delete Pods, fail nodes, drain a node (evict its Pods on purpose, as before maintenance) and remove it, and change the replica count, then watch the controllers respond.',
+    },
+    { kind: 'lab', lab: 'k8s-self-healing' },
+    { kind: 'heading', text: 'Scaling' },
+    {
+      kind: 'text',
+      text: 'To change the number of replicas, change `spec.replicas` on the Deployment. The Deployment controller passes the new number to its ReplicaSet, and the ReplicaSet controller creates or deletes Pods. Scaling does not change the Pod template, so no new ReplicaSet is made.\n\nThe quick way is `kubectl scale`:',
+    },
+    {
+      kind: 'code',
+      language: 'bash',
+      code: `$ kubectl scale deployment/notes-api --replicas=4 -n notes
+deployment.apps/notes-api scaled
+$ kubectl get deployment notes-api -n notes
+NAME        READY   UP-TO-DATE   AVAILABLE   AGE
+notes-api   4/4     4            4           2d
+$ kubectl get rs -n notes
+NAME                   DESIRED   CURRENT   READY   AGE
+notes-api-6d8f9c7b45   4         4         4       2d`,
+    },
+    {
+      kind: 'text',
+      text: '`kubectl scale` is an imperative command: it changes the live object, not your file. Your `deployment.yaml` still says `replicas: 3`. The next `kubectl apply` of that file sets it back to 3. For lasting changes, edit the file and apply it, so the file stays the source of truth. If an autoscaler manages the replica count, leave `replicas` out of the file entirely ([Autoscaling](lesson:autoscaling)).',
+    },
+    {
+      kind: 'think',
+      question: 'Dev runs `kubectl scale replicaset notes-api-6d8f9c7b45 --replicas=5`, scaling the ReplicaSet directly instead of the Deployment. What happens?',
+      answer: 'The ReplicaSet controller starts creating 2 more Pods. But the ReplicaSet is owned by the Deployment, and the Deployment still says 3. On its next pass, the Deployment controller sees that its ReplicaSet does not match and sets it back to 3. The ReplicaSet controller then deletes the 2 extra Pods. Each owner keeps correcting what it owns, so a change made one level too low is simply undone. Scale the Deployment.',
+    },
+    {
+      kind: 'table',
+      caption: 'Three objects, three jobs.',
+      columns: ['Object', 'Its job', 'Who creates it', 'You write it?'],
+      rows: [
+        ['Pod', 'Runs one or more containers on one node', 'The ReplicaSet controller', 'Rarely: only for experiments and debugging'],
+        ['ReplicaSet', 'Keeps N Pods that match its selector', 'The Deployment controller', 'Almost never'],
+        ['Deployment', 'Manages ReplicaSets: scaling, updates, rollbacks', 'You', 'Yes: this is the object you manage'],
+      ],
+    },
+  ],
+  takeaways: [
+    '**Labels** are key/value pairs on objects. **Selectors** are queries over labels. Controllers use selectors to find the Pods they count.',
+    'A **ReplicaSet** keeps the number of matching Pods equal to `replicas`, creating Pods from its template or deleting extras.',
+    'A **Deployment** creates and owns ReplicaSets, which own Pods. Owner references record this chain, and deleting the Deployment deletes everything below it.',
+    'Self-healing is just the ReplicaSet controller’s loop: a watch event, a count, and a new Pod. After a node failure it waits about 50 seconds plus 5 minutes by default before replacing Pods.',
+    'Scale by changing `replicas` on the Deployment. Prefer editing the file over `kubectl scale`, so your manifest stays true.',
+  ],
+  explainIt:
+    'I never create Pods directly. I write a Deployment with a Pod template, a selector and a replica count. The Deployment controller creates a ReplicaSet, named with a hash of the template, and the ReplicaSet controller creates Pods from the template until the number of Pods matching its selector equals the replica count. Each Pod records its ReplicaSet in ownerReferences, and the ReplicaSet records the Deployment. When a Pod is deleted, a watch event tells the ReplicaSet controller, which counts again and creates a replacement. When a node dies, Kubernetes first waits for missed heartbeats and the default 5-minute toleration, then evicts the Pods, and the same loop replaces them.',
+  references: [
+    {
+      title: 'ReplicaSet',
+      url: 'https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/',
+      source: 'Kubernetes documentation',
+      note: 'How a ReplicaSet selects, adopts and replaces Pods, including isolating a Pod by relabeling it.',
+    },
+    {
+      title: 'Deployments',
+      url: 'https://kubernetes.io/docs/concepts/workloads/controllers/deployment/',
+      source: 'Kubernetes documentation',
+      note: 'The full reference for Deployments: the pod-template-hash label, scaling and every spec field.',
+    },
+    {
+      title: 'Labels and Selectors',
+      url: 'https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/',
+      source: 'Kubernetes documentation',
+      note: 'Label syntax rules and both kinds of selectors, with kubectl examples.',
+    },
+    {
+      title: 'Owners and Dependents',
+      url: 'https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/',
+      source: 'Kubernetes documentation',
+      note: 'How ownerReferences link objects and drive cascading deletion.',
+    },
+    {
+      title: 'Taints and Tolerations',
+      url: 'https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/',
+      source: 'Kubernetes documentation',
+      note: 'The taint-based eviction behind node failures, including the default 300-second tolerations.',
+    },
+  ],
+});

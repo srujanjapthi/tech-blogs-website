@@ -127,6 +127,11 @@ export interface InspectPanel {
   label: string;
   /** Monospace content. Keep it short and realistic. */
   content: string;
+  /**
+   * Language for syntax colours (e.g. 'http', 'sql', 'yaml', 'bash', 'json', 'dockerfile').
+   * Optional: clear cases such as HTTP messages, SQL and JSON are detected automatically.
+   */
+  language?: string;
 }
 
 export interface DiagramSpec {

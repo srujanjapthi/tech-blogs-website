@@ -2,7 +2,7 @@
   max-width: 1040px;
   margin: 0 auto;
   padding: 56px 24px 0;
-  animation: enter 260ms var(--ease) both;
+  animation: enter 260ms var(--ease) backwards;
 }
 
 .hero {
@@ -260,4 +260,10 @@
     opacity: 1;
     transform: none;
   }
+}
+
+.heroTop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }

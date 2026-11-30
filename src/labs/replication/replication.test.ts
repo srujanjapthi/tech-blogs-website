@@ -232,6 +232,35 @@ describe('ReplicationModel: missions are achievable', () => {
     expect(m.missions.has('rejoin')).toBe(true);
   });
 
+  it('safe is not awarded when only async writes were at risk, even after switching mode', () => {
+    const m = model('async');
+    writeAndWaitForReply(m);
+    // Let B (but not the slower C) receive the async write, then switch mode and crash.
+    m.advance(LAG - HOP_MS + 50);
+    expect(nodeVersion(m.node('b'))).toBe(1);
+    expect(nodeVersion(m.node('c'))).toBe(0);
+    m.setMode('semi');
+    m.crashLeader();
+    finishFailover(m);
+    expect(m.failover?.lostConfirmed).toHaveLength(0);
+    expect(m.missions.has('safe')).toBe(false);
+  });
+
+  it('rejoin: a node that is already up to date says what it discarded and rejoins at once', () => {
+    const m = model();
+    writeAndWaitForReply(m);
+    m.settle();
+    writeAndWaitForReply(m);
+    m.crashLeader(); // A has v2, the followers only v1
+    finishFailover(m);
+    expect(nodeVersion(m.leader!)).toBe(1);
+    m.restart('a');
+    expect(m.node('a').rejoining).toBe(false);
+    expect(m.missions.has('rejoin')).toBe(true);
+    expect(m.narration.text).toContain('discarded 1 entry (v2: 120)');
+    expect(m.narration.text).toContain('normal follower again');
+  });
+
   it('every mission can be completed in one session', () => {
     const m = model();
     // stale

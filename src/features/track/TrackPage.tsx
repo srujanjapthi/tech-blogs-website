@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import { prefetchProps } from '@/content/prefetch';
 import { flattenLessons, getTrack, lessonKey, lessonPath } from '@/content/registry';
+import { CourseIcon } from '@/components/CourseIcon';
 import { LevelTag } from '@/components/LevelTag';
 import { useRevealChildren } from '@/lib/reveal';
 import { useProgress } from '@/features/progress/progressStore';
@@ -32,15 +33,18 @@ export function TrackPage() {
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
-        <span className={styles.eyebrow}>Course</span>
+        <div className={styles.heroTop}>
+          <CourseIcon icon={track.icon} />
+          <span className={styles.eyebrow}>Course · {track.category}</span>
+        </div>
         <h1 className={styles.title}>{track.title}</h1>
         <p className={styles.description}>{track.description}</p>
 
         {track.status === 'available' ? (
           <div className={styles.heroRow}>
             {resume && (
-              <Link to={lessonPath(track.id, resume.lesson.slug)} className={styles.primary}>
-                {completed > 0 || progress.lastVisited ? 'Continue' : 'Start the first lesson'}
+              <Link viewTransition to={lessonPath(track.id, resume.lesson.slug)} className={styles.primary}>
+                {completed > 0 || lessonKey(track.id, resume.lesson.slug) === progress.lastVisited ? 'Continue' : 'Start the first lesson'}
                 <span className={styles.resumeTitle}>{resume.lesson.title}</span>
               </Link>
             )}
@@ -88,7 +92,7 @@ export function TrackPage() {
                   const complete = progress.completed.includes(lessonKey(track.id, lesson.slug));
                   return (
                     <li key={lesson.slug}>
-                      <Link to={lessonPath(track.id, lesson.slug)} className={styles.lesson} {...prefetchProps(lesson)}>
+                      <Link viewTransition to={lessonPath(track.id, lesson.slug)} className={styles.lesson} {...prefetchProps(lesson)}>
                         <span className={styles.lessonNumber} data-complete={complete}>
                           {mi + 1}.{li + 1}
                         </span>

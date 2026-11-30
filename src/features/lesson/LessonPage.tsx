@@ -1,19 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { prefetchProps, prefetchWhenIdle } from '@/content/prefetch';
-import { getTrack, lessonKey, lessonPath, locateLesson, trackPath } from '@/content/registry';
+import { getTrack, lessonKey, lessonPath, locateLesson, resolveLessonTarget, trackPath } from '@/content/registry';
 import type { LessonContent, LessonMeta, Track } from '@/content/types';
 import { recordVisit, setLessonComplete, useProgress } from '@/features/progress/progressStore';
 import { NotFoundPage } from '@/features/misc/NotFoundPage';
 import { LevelTag } from '@/components/LevelTag';
-import { Inline, LessonLinkContext, paragraphs } from '@/lib/inline';
+import { Inline, LessonLinkComponentContext, LessonLinkContext, paragraphs } from '@/lib/inline';
+import { buildsOn, comesUpIn } from './lessonGraph';
+import { LessonPreviewLink } from './LessonPreview';
+import { BuildsOn, ComesUpNext } from './LessonConnections';
 import { BlockView } from './blocks/Blocks';
-import { CurriculumNav } from './CurriculumNav';
+import { CurriculumNav, PanelIcon } from './CurriculumNav';
+import { jumpToSection, readReadingPosition, saveReadingPosition, useSidebar } from './readingState';
+import { usePrefersReducedMotion } from '@/lib/hooks';
 import { OnThisPage } from './OnThisPage';
 import { ReadingProgress } from './ReadingProgress';
 import { SelectionMenu } from './SelectionMenu';
 import { SmoothSelection } from './SmoothSelection';
-import { CopyLessonButton } from './CopyLessonButton';
+import { LessonActions } from './LessonActions';
 import { useHighlightFromUrl } from './textHighlight';
 import { EXPLAIN_SECTION_ID, REFERENCES_SECTION_ID, TAKEAWAYS_SECTION_ID, lessonOutline, useActiveSection } from './sections';
 import { useLessonContent } from './useLessonContent';
@@ -29,11 +34,30 @@ export function LessonPage() {
   const outline = useMemo(() => (loaded.status === 'ready' ? lessonOutline(loaded.content) : null), [loaded]);
   const sectionIds = useMemo(() => outline?.sections.map((s) => s.id) ?? [], [outline]);
   const activeSection = useActiveSection(sectionIds);
+  const sidebar = useSidebar();
+  const [resizing, setResizing] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
+  const key = track && lesson ? lessonKey(track.id, lesson.slug) : null;
+
+  // Where the reader stopped last time in this lesson (unless they arrived with a link to a section).
+  const [resumeId, setResumeId] = useState<string | null>(null);
+  useEffect(() => {
+    setResumeId(key && !window.location.hash ? readReadingPosition(key) : null);
+  }, [key]);
+  const resumeSection =
+    resumeId && outline && resumeId !== outline.sections[0]?.id ? outline.sections.find((s) => s.id === resumeId) : undefined;
+
+  // Remember the section being read, and stop offering to resume once the reader gets there.
+  useEffect(() => {
+    if (!key || !activeSection) return;
+    saveReadingPosition(key, activeSection);
+    if (activeSection === resumeId) setResumeId(null);
+  }, [key, activeSection, resumeId]);
   // Opening a shared passage link scrolls to and selects that passage.
   useHighlightFromUrl(articleRef, loaded.status === 'ready', lesson?.slug ?? '');
 
   const resolveLesson = useCallback(
-    (target: string) => (track && locateLesson(track, target) ? lessonPath(track.id, target) : null),
+    (target: string) => (track ? resolveLessonTarget(track, target) : null),
     [track],
   );
 
@@ -55,19 +79,48 @@ export function LessonPage() {
   const total = track.modules.reduce((n, m) => n + m.lessons.length, 0);
 
   return (
-    <div className={styles.layout}>
+    <div
+      className={styles.layout}
+      data-collapsed={sidebar.collapsed}
+      data-resizing={resizing}
+      style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
+    >
       <ReadingProgress />
-      <CurriculumNav track={track} currentSlug={lesson.slug} />
+      {/* While the sidebar is collapsed, this stays pinned to the left edge so it can always be brought back. */}
+      {sidebar.collapsed && (
+        <button
+          type="button"
+          data-print-hide
+          className={styles.sidebarTab}
+          onClick={() => sidebar.setCollapsed(false)}
+          aria-label="Show sidebar"
+          title="Show sidebar (Ctrl+\)"
+        >
+          <PanelIcon />
+          <span className={styles.sidebarTabLabel}>Lessons</span>
+        </button>
+      )}
+      <CurriculumNav
+        track={track}
+        currentSlug={lesson.slug}
+        width={sidebar.width}
+        collapsed={sidebar.collapsed}
+        onWidthChange={sidebar.setWidth}
+        onCollapse={() => sidebar.setCollapsed(true)}
+        onResizing={setResizing}
+      />
 
       <article ref={articleRef} className={styles.article}>
         <SelectionMenu containerRef={articleRef} />
         <SmoothSelection containerRef={articleRef} />
         <header className={styles.header}>
+          <div className={styles.headerTop}>
           <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-            <Link to={trackPath(track.id)}>{track.title}</Link>
+            <Link viewTransition to={trackPath(track.id)}>{track.title}</Link>
             <span aria-hidden="true">/</span>
             <span>{location.module.title}</span>
           </nav>
+          </div>
           <h1 className={styles.title}>{lesson.title}</h1>
           <p className={styles.summary}>{lesson.summary}</p>
           <div className={styles.meta}>
@@ -76,11 +129,35 @@ export function LessonPage() {
             <span>
               Lesson {location.index + 1} of {total}
             </span>
-            {loaded.status === 'ready' && <CopyLessonButton lesson={lesson} content={loaded.content} />}
+            {loaded.status === 'ready' && key && (
+              <LessonActions
+                lesson={lesson}
+                content={loaded.content}
+                lessonKey={key}
+                activeSection={activeSection}
+                activeSectionTitle={outline?.sections.find((s) => s.id === activeSection)?.title}
+              />
+            )}
           </div>
+          {resumeSection && (
+            <button
+              type="button"
+              className={styles.resume}
+              onClick={() => {
+                jumpToSection(resumeSection.id, reducedMotion);
+                setResumeId(null);
+              }}
+            >
+              <span className={styles.resumeLabel}>Continue reading</span>
+              <span className={styles.resumeTitle}>{resumeSection.title}</span>
+              <span aria-hidden="true">↓</span>
+            </button>
+          )}
+          <BuildsOn lessons={buildsOn(track.id, lesson.slug)} currentTrackId={track.id} />
         </header>
 
         <LessonLinkContext.Provider value={resolveLesson}>
+        <LessonLinkComponentContext.Provider value={LessonPreviewLink}>
           {loaded.status === 'loading' && <LessonSkeleton />}
           {loaded.status === 'error' && (
             <div className={styles.status} role="alert">
@@ -88,12 +165,16 @@ export function LessonPage() {
             </div>
           )}
           {loaded.status === 'ready' && outline && <LessonBody content={loaded.content} headingIds={outline.headingIds} />}
+          {loaded.status === 'ready' && <ComesUpNext lessons={comesUpIn(track.id, lesson.slug)} />}
+        </LessonLinkComponentContext.Provider>
         </LessonLinkContext.Provider>
 
-        <LessonFooter track={track} lesson={lesson} previous={location.previous} next={location.next} />
+        <div data-print-hide>
+          <LessonFooter track={track} lesson={lesson} previous={location.previous} next={location.next} />
+        </div>
       </article>
 
-      <aside className={styles.rail}>
+      <aside className={styles.rail} data-print-hide>
         {outline && <OnThisPage sections={outline.sections} activeSection={activeSection} />}
       </aside>
     </div>
@@ -230,7 +311,7 @@ function LessonFooter({ track, lesson, previous, next }: LessonFooterProps) {
 
       <div className={styles.pager}>
         {previous ? (
-          <Link to={lessonPath(track.id, previous.slug)} className={styles.pagerLink} {...prefetchProps(previous)}>
+          <Link viewTransition to={lessonPath(track.id, previous.slug)} className={styles.pagerLink} {...prefetchProps(previous)}>
             <span className={styles.pagerLabel}>Previous</span>
             <span>{previous.title}</span>
           </Link>
@@ -238,7 +319,7 @@ function LessonFooter({ track, lesson, previous, next }: LessonFooterProps) {
           <span />
         )}
         {next && (
-          <Link
+          <Link viewTransition
             to={lessonPath(track.id, next.slug)}
             className={`${styles.pagerLink} ${styles.pagerNext}`}
             onClick={() => setLessonComplete(key, true)}

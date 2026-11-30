@@ -1,11 +1,16 @@
 /**
  * Pure Bloom filter model for the Bloom Filter Explorer lab.
  *
- * Hashing is deterministic: two 32-bit FNV-1a hashes with different starting
- * values (offset bases), each passed through a final bit mixer, are combined
- * with double hashing: position_i = (h1 + i * h2) mod m, for i = 0..k-1.
- * This is the standard trick (Kirsch and Mitzenmacher) that gives k hash
- * functions for the price of two.
+ * Hashing is deterministic. Hash function i (i = 0..k-1) is 32-bit FNV-1a
+ * started from its own offset basis (a per-function seed), passed through a
+ * final bit mixer, then taken mod m. So the k functions behave like the
+ * independent hash functions the false-positive formula assumes.
+ *
+ * Many libraries instead derive k positions from two hashes with
+ * (h1 + i * h2) mod m (Kirsch and Mitzenmacher). That works well for large,
+ * prime-sized arrays, but on this lab's tiny arrays (16 to 96 bits, all
+ * multiples of 8) its positions repeat and correlate often enough to push the
+ * observed false-positive rate well above (1 - e^(-kn/m))^k at k = 5.
  */
 
 export const MIN_BITS = 16;
@@ -39,8 +44,9 @@ export const RANDOM_POOL = [
 export const PROBE_WORDS: readonly string[] = Array.from({ length: 200 }, (_, i) => `~probe-${i}`);
 
 const FNV_PRIME = 16777619;
-const FNV_OFFSET_A = 0x811c9dc5;
-const FNV_OFFSET_B = 0x050c5d1f;
+const FNV_OFFSET_BASIS = 0x811c9dc5;
+/** Spreads the per-function seeds apart (the 32-bit golden ratio constant). */
+const SEED_STEP = 0x9e3779b9;
 
 function fnv1a(text: string, offsetBasis: number): number {
   let h = offsetBasis >>> 0;
@@ -62,8 +68,9 @@ function mix(h: number): number {
   return x >>> 0;
 }
 
-export function baseHashes(word: string): { h1: number; h2: number } {
-  return { h1: mix(fnv1a(word, FNV_OFFSET_A)), h2: mix(fnv1a(word, FNV_OFFSET_B)) };
+/** Hash function number `i` applied to `word`: a full 32-bit value before the mod m. */
+export function hashWord(word: string, i: number): number {
+  return mix(fnv1a(word, (FNV_OFFSET_BASIS + Math.imul(i, SEED_STEP)) >>> 0));
 }
 
 /**
@@ -71,11 +78,8 @@ export function baseHashes(word: string): { h1: number; h2: number } {
  * functions landing on the same bit); real Bloom filters allow that too.
  */
 export function positionsFor(word: string, m: number, k: number): number[] {
-  const { h1, h2 } = baseHashes(word);
-  // Keep the step between 1 and m - 1 so the k positions are not all the same bit.
-  const step = (h2 % (m - 1)) + 1;
   const out: number[] = [];
-  for (let i = 0; i < k; i++) out.push((h1 + i * step) % m);
+  for (let i = 0; i < k; i++) out.push(hashWord(word, i) % m);
   return out;
 }
 

@@ -2,6 +2,7 @@ import { estimateTextWidth, nodeRect, rectsOverlap, segmentBetween } from '@/eng
 import { resolveVisibility } from '@/engine/diagram/timeline';
 import type { DiagramSpec } from '@/engine/diagram/types';
 import { isLabId } from '@/labs/registry';
+import { HIGHLIGHTED_LANGUAGES } from '@/lib/highlight';
 import { isSafeExternalUrl } from '@/lib/inline';
 import type { Block, LessonContent, Track } from './types';
 
@@ -27,7 +28,8 @@ const MAX_CAPTION = 420;
 /** Visible length an edge needs for its arrowhead(s) to read clearly. */
 const MIN_EDGE_LENGTH = 24;
 const MAX_STEPS = 14;
-const LESSON_LINK = /\]\(lesson:([a-z0-9-]+)\)/g;
+/** `lesson:slug` (same course) or `lesson:track-id/slug` (another course). */
+const LESSON_LINK = /\]\(lesson:((?:[a-z0-9-]+\/)?[a-z0-9-]+)\)/g;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function validateDiagram(spec: DiagramSpec, where: string): string[] {
@@ -132,6 +134,7 @@ export function validateDiagram(spec: DiagramSpec, where: string): string[] {
     (step.inspect ?? []).forEach((panel, j) => {
       if (!panel.label.trim() || !panel.content.trim()) err(`${at} inspect panel ${j + 1} needs a label and content`);
       if (panel.label.length > 32) err(`${at} inspect panel label "${panel.label}" is too long (max 32 chars)`);
+      if (panel.language !== undefined && !isKnownLanguage(panel.language)) err(`${at} inspect panel "${panel.label}" uses unknown language "${panel.language}"`);
       const lines = panel.content.split('\n');
       if (lines.length > 14) err(`${at} inspect panel "${panel.label}" has ${lines.length} lines (max 14)`);
       if (lines.some((l) => l.length > 64)) err(`${at} inspect panel "${panel.label}" has a line over 64 chars`);
@@ -168,7 +171,7 @@ export function validateDiagram(spec: DiagramSpec, where: string): string[] {
 
 export interface LessonContext {
   where: string;
-  /** All lesson slugs in the same track, for checking lesson links. */
+  /** Lesson slugs in the same track, plus `track-id/slug` for every course, for checking lesson links. */
   trackSlugs: ReadonlySet<string>;
 }
 
@@ -243,6 +246,7 @@ function validateBlock(block: Block, at: string): string[] {
       break;
     case 'code':
       if (!block.code.trim()) err('is empty');
+      if (!isKnownLanguage(block.language)) err(`uses unknown language "${block.language}" (use one of: ${KNOWN_LANGUAGES.join(', ')})`);
       break;
     case 'terms':
       if (block.items.length === 0) err('has no terms');
@@ -389,4 +393,11 @@ export function validateTrack(track: Track): string[] {
     }
   }
   return issues;
+}
+
+/** Code languages: those with highlighting, plus a few shown as plain text. Lowercase only. */
+const KNOWN_LANGUAGES = [...HIGHLIGHTED_LANGUAGES, 'text', 'dns', 'html'];
+
+function isKnownLanguage(language: string): boolean {
+  return KNOWN_LANGUAGES.includes(language);
 }
