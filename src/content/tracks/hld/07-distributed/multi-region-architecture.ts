@@ -10,18 +10,18 @@ const dns: DiagramNode = {
   kind: 'dns',
   x: 120,
   y: 80,
-  info: 'An authoritative DNS service with latency-based routing and health checks. It answers each lookup with the address of the closest region that is currently healthy.',
+  info: 'An authoritative DNS service with latency-based routing and health checks. It answers each lookup with the address of the closest region that is healthy right now.',
 };
-const user: DiagramNode = { id: 'user', label: 'User', sublabel: 'in Sydney', kind: 'user', x: 120, y: 290, info: 'A user in Australia opening the app.' };
-const syd: DiagramNode = {
-  id: 'syd',
-  label: 'Sydney',
+const user: DiagramNode = { id: 'user', label: 'Kabir', sublabel: 'in Mumbai', kind: 'user', x: 120, y: 290, info: 'Kabir, opening the app on his phone in Mumbai.' };
+const mum: DiagramNode = {
+  id: 'mum',
+  label: 'Mumbai',
   sublabel: 'app + database',
   kind: 'server',
   x: 610,
   y: 100,
   w: 150,
-  info: 'A full copy of the application stack in a data center region in Sydney: load balancer, app servers and a database replica.',
+  info: 'A full copy of the application stack in a cloud region in Mumbai: load balancer, app servers and a database replica.',
 };
 const va: DiagramNode = {
   id: 'va',
@@ -31,18 +31,18 @@ const va: DiagramNode = {
   x: 610,
   y: 300,
   w: 150,
-  info: 'The same stack in a region in the eastern United States, roughly 200 ms away from Sydney for a round trip.',
+  info: 'The same stack in a region in the eastern United States, roughly 200 ms away from Mumbai for a round trip.',
 };
 const routingGroups: DiagramGroup[] = [
-  { id: 'g-syd', label: 'Region: Australia', x: 440, y: 30, w: 340, h: 140 },
+  { id: 'g-mum', label: 'Region: Mumbai', x: 440, y: 30, w: 340, h: 140 },
   { id: 'g-va', label: 'Region: US East', x: 440, y: 230, w: 340, h: 140 },
 ];
 
 // ---------- Active-passive diagram ----------
 
-const users: DiagramNode = { id: 'users', label: 'Users', kind: 'user', x: 80, y: 200, w: 110, info: 'All users, worldwide. In active-passive, they are all served by the primary region.' };
-const appA: DiagramNode = { id: 'appA', label: 'App servers', sublabel: 'stateless', kind: 'server', x: 335, y: 110, w: 150, info: 'Stateless app servers in the primary region. Easy to run anywhere: any copy can handle any request.' };
-const dbA: DiagramNode = { id: 'dbA', label: 'Primary DB', sublabel: 'takes writes', kind: 'database', x: 335, y: 300, w: 150, info: 'The only database accepting writes. It streams its changes to the standby region asynchronously.' };
+const users: DiagramNode = { id: 'users', label: 'Users', kind: 'user', x: 80, y: 200, w: 110, info: 'All users, everywhere. In active-passive, the primary region serves every one of them.' };
+const appA: DiagramNode = { id: 'appA', label: 'App servers', sublabel: 'stateless', kind: 'server', x: 335, y: 110, w: 150, info: 'Stateless app servers in the primary region. They’re easy to run anywhere, because any copy can handle any request.' };
+const dbA: DiagramNode = { id: 'dbA', label: 'Primary DB', sublabel: 'takes writes', kind: 'database', x: 335, y: 300, w: 150, info: 'The only database that accepts writes. It streams its changes to the standby region asynchronously.' };
 const appB: DiagramNode = { id: 'appB', label: 'App servers', sublabel: 'scaled down', kind: 'server', x: 655, y: 110, w: 150, info: 'App servers in the standby region. Often only a few instances run, and more are started (scaled out) during a failover.' };
 const dbB: DiagramNode = { id: 'dbB', label: 'Standby DB', sublabel: 'async replica', kind: 'database', x: 655, y: 300, w: 150, info: 'A read-only replica that receives the primary’s changes a little late. During a failover it is promoted to take writes.' };
 const apGroups: DiagramGroup[] = [
@@ -59,37 +59,56 @@ const apEdges: DiagramEdge[] = [
 
 // ---------- Active-active diagram ----------
 
-const euUser: DiagramNode = { id: 'euUser', label: 'Sam (phone)', sublabel: 'in Paris', kind: 'mobile', x: 110, y: 90, w: 150, info: 'Sam, editing their profile on a phone while in Europe.' };
-const usUser: DiagramNode = { id: 'usUser', label: 'Sam (laptop)', sublabel: 'VPN via US', kind: 'browser', x: 110, y: 300, w: 150, info: 'The same account on a laptop that uses a VPN. A VPN sends all of a device’s traffic through a server elsewhere, here in the US.' };
-const eu: DiagramNode = { id: 'eu', label: 'EU region', sublabel: 'takes writes', kind: 'database', x: 560, y: 90, w: 150, info: 'An active region: it accepts reads and writes locally and replicates its changes to the US region asynchronously.' };
-const us: DiagramNode = { id: 'us', label: 'US region', sublabel: 'takes writes', kind: 'database', x: 560, y: 300, w: 150, info: 'Another active region, also accepting writes and replicating to the EU region asynchronously.' };
+const kPhone: DiagramNode = { id: 'kPhone', label: 'Kabir (phone)', sublabel: 'in Mumbai', kind: 'mobile', x: 110, y: 90, w: 160, info: 'Kabir, editing his profile on his phone in Mumbai. His requests go to the Mumbai region.' };
+const kLaptop: DiagramNode = { id: 'kLaptop', label: 'Kabir (laptop)', sublabel: 'VPN via US', kind: 'browser', x: 110, y: 300, w: 160, info: 'The same account on Kabir’s office laptop, which uses a VPN. A VPN sends all of a device’s traffic through a server elsewhere, here in the US, so the app routes it to the US region.' };
+const mumR: DiagramNode = { id: 'mumR', label: 'Mumbai region', sublabel: 'takes writes', kind: 'database', x: 560, y: 90, w: 150, info: 'An active region: it accepts reads and writes locally and replicates its changes to the US region asynchronously.' };
+const usR: DiagramNode = { id: 'usR', label: 'US region', sublabel: 'takes writes', kind: 'database', x: 560, y: 300, w: 150, info: 'Another active region, which also accepts writes and replicates them to the Mumbai region asynchronously.' };
 const aaEdges: DiagramEdge[] = [
-  { id: 'eu-u', from: 'euUser', to: 'eu' },
-  { id: 'us-u', from: 'usUser', to: 'us' },
-  { id: 'eu-us', from: 'eu', to: 'us', both: true, dashed: true, label: 'async' },
+  { id: 'p-m', from: 'kPhone', to: 'mumR' },
+  { id: 'l-u', from: 'kLaptop', to: 'usR' },
+  { id: 'm-u', from: 'mumR', to: 'usR', both: true, dashed: true, label: 'async' },
 ];
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'So far our systems have lived in one region: one geographic area with one or a few nearby data centers. That has three limits. **Latency**: a user in Sydney talking to servers in Virginia waits roughly 200 ms for every round trip, and a page that needs several round trips feels slow. **Disaster recovery**: whole regions do go down, through power or network failures, natural disasters, or a bad configuration change rolled out everywhere at once. **Data residency**: some laws and customer contracts require certain data to stay in a particular country or region.\n\nRunning in several regions addresses all three. It also brings every hard problem from this module together, because the regions are far apart and the network between them is slow.',
+      text: 'Kabir lives in Mumbai and uses a photo app whose servers all sit in one place: a cloud region in Virginia, in the eastern US. Every tap crosses half the planet and back, roughly 200 ms per round trip. His feed needs several round trips, so it takes a second or more to appear.\n\nThen one evening a bad configuration change rolls out across that region, and it goes down. Now the app is broken for everyone, Kabir included.\n\nThat’s life in **one region**, a geographic area with one or a few nearby data centers. It has three limits. **Latency**: far-away users wait on every round trip. **Disaster recovery**: whole regions do fail, through power or network failures, natural disasters or a bad change rolled out everywhere at once. **Data residency**: some laws and customer contracts require certain data to stay in a particular country or region.\n\nRunning in several regions addresses all three. It also brings every hard problem from this module together, because the regions are far apart and the network between them is slow.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A biryani chain with kitchens in several cities',
+      text: 'A biryani brand cooks in one Mumbai kitchen. Nobody in Delhi or Bengaluru wants biryani that has crossed the country, so the brand opens kitchens there too, and each order goes to the nearest one. Every kitchen keeps a copy of the customer book, with saved addresses, and the kitchens phone each other with changes every few minutes.\n\nThen the monsoon floods the Mumbai kitchen, and its orders go to the Pune kitchen. The food takes longer, but people still eat. How bad was the night? That depends on how long Pune took to start cooking Mumbai’s orders, and on which address changes Mumbai took just before the flood without phoning them through.',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Region', meaning: 'A geographic area, like "US East" or "Australia", containing one or more data centers. Regions are far enough apart that one disaster should not take out two.' },
+        { term: 'Region', meaning: 'A geographic area, like "US East" or "Mumbai", with one or more data centers. Regions are far enough apart that one disaster shouldn’t take out two.' },
         { term: 'Failover', meaning: 'Moving traffic and write responsibility from a failed region to a healthy one.' },
         { term: 'RPO (recovery point objective)', meaning: 'How much recent data you can afford to lose in a disaster, measured in time: "at most 5 seconds of writes".' },
-        { term: 'RTO (recovery time objective)', meaning: 'How long you can afford to be down before service is restored: "back within 15 minutes".' },
+        { term: 'RTO (recovery time objective)', meaning: 'How long you can afford to be down before service is back: "back within 15 minutes".' },
         { term: 'Active-passive', meaning: 'One region serves traffic and takes writes; another stands by, ready to take over.' },
         { term: 'Active-active', meaning: 'Several regions serve traffic and accept writes at the same time.' },
+      ],
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the kitchen story has a partner in the design.',
+      columns: ['In the biryani chain', 'In a multi-region system'],
+      rows: [
+        ['A kitchen in each city', 'A region running a full copy of the app'],
+        ['Each order goes to the nearest kitchen that’s open', 'DNS sends each user to the nearest healthy region'],
+        ['Kitchens phone each other with changes every few minutes', 'Asynchronous replication between regions'],
+        ['Mumbai floods, and orders go to Pune', 'Failover'],
+        ['How long until Pune cooks Mumbai’s orders', 'Recovery time, checked against the RTO'],
+        ['Changes Mumbai took that never reached Pune', 'Lost writes, checked against the RPO'],
       ],
     },
     { kind: 'heading', text: 'Sending users to the nearest healthy region' },
     {
       kind: 'text',
-      text: 'The first job is routing. The most common tool is [DNS](lesson:ip-addresses-and-dns) with **latency-based** or **geographic** routing: the DNS service answers the same hostname with different IP addresses depending on where the request comes from, and health checks remove regions that are failing.',
+      text: 'The first job is routing: when Kabir opens the app, which region should answer? The most common tool is [DNS](lesson:ip-addresses-and-dns) with **latency-based** or **geographic** routing. The DNS service answers the same hostname with different IP addresses, depending on where the request comes from. Health checks take failing regions out of the answers.',
     },
     {
       kind: 'diagram',
@@ -97,75 +116,75 @@ export default defineLesson({
         title: 'Latency-based DNS routing with a regional failure',
         width: 800,
         height: 400,
-        nodes: [dns, user, syd, va],
+        nodes: [dns, user, mum, va],
         groups: routingGroups,
         edges: [
           { id: 'u-dns', from: 'user', to: 'dns' },
-          { id: 'u-syd', from: 'user', to: 'syd' },
+          { id: 'u-mum', from: 'user', to: 'mum' },
           { id: 'u-va', from: 'user', to: 'va' },
         ],
         steps: [
           {
             title: 'DNS keeps checking every region',
             caption: 'The DNS service sends health checks to each region every few seconds. Both regions are healthy.',
-            focus: ['dns', 'syd', 'va'],
+            focus: ['dns', 'mum', 'va'],
             loop: true,
-            nodeState: { syd: { tone: 'ok', badge: 'healthy' }, va: { tone: 'ok', badge: 'healthy' } },
+            nodeState: { mum: { tone: 'ok', badge: 'healthy' }, va: { tone: 'ok', badge: 'healthy' } },
             packets: [
-              { path: ['dns', 'syd'], label: 'health check', tone: 'event' },
+              { path: ['dns', 'mum'], label: 'health check', tone: 'event' },
               { path: ['dns', 'va'], label: 'health check', tone: 'event' },
             ],
           },
           {
-            title: 'The user looks up the hostname',
-            caption: 'A user in Sydney opens the app. Their DNS resolver asks for the address of `app.example.com`.',
+            title: 'Kabir looks up the hostname',
+            caption: 'Kabir opens the app in Mumbai. His DNS resolver asks for the address of `app.example.com`.',
             focus: ['user', 'dns'],
             activeEdges: ['u-dns'],
-            nodeState: { syd: { tone: 'ok', badge: 'healthy' }, va: { tone: 'ok', badge: 'healthy' } },
+            nodeState: { mum: { tone: 'ok', badge: 'healthy' }, va: { tone: 'ok', badge: 'healthy' } },
             packets: [{ path: ['user', 'dns'], label: 'app.example.com?' }],
           },
           {
             title: 'DNS answers with the closest healthy region',
-            caption: 'The request comes from Australia. The Sydney region is healthy and has the lowest latency for this user, so DNS returns its address with a short TTL (time to live) of 60 seconds.',
+            caption: 'The request comes from Mumbai. The Mumbai region is healthy and has the lowest latency for Kabir, so DNS returns its address with a short TTL (time to live) of 60 seconds.',
             focus: ['user', 'dns'],
             activeEdges: ['u-dns'],
-            nodeState: { syd: { tone: 'ok', badge: 'healthy' }, va: { tone: 'ok', badge: 'healthy' } },
-            packets: [{ path: ['dns', 'user'], label: 'Sydney IP, TTL 60', tone: 'response' }],
-            inspect: [{ label: 'DNS answer', content: 'app.example.com.  60  IN  A  203.0.113.10\n; 203.0.113.10 = Sydney load balancer' }],
+            nodeState: { mum: { tone: 'ok', badge: 'healthy' }, va: { tone: 'ok', badge: 'healthy' } },
+            packets: [{ path: ['dns', 'user'], label: 'Mumbai IP, TTL 60', tone: 'response' }],
+            inspect: [{ label: 'DNS answer', content: 'app.example.com.  60  IN  A  203.0.113.10\n; 203.0.113.10 = Mumbai load balancer' }],
           },
           {
-            title: 'The user is served nearby',
-            caption: 'Requests go to Sydney with round trips of around 10 ms instead of about 200 ms.',
-            focus: ['user', 'syd'],
-            activeEdges: ['u-syd'],
-            nodeState: { syd: { tone: 'ok', badge: '~10 ms RTT' }, user: { tone: 'ok', note: 'fast' } },
+            title: 'Kabir is served nearby',
+            caption: 'Requests go to Mumbai, with round trips of around 10 ms instead of about 200 ms.',
+            focus: ['user', 'mum'],
+            activeEdges: ['u-mum'],
+            nodeState: { mum: { tone: 'ok', badge: '~10 ms RTT' }, user: { tone: 'ok', note: 'fast' } },
             packets: [
-              { path: ['user', 'syd'], label: 'GET /feed' },
-              { path: ['syd', 'user'], label: '200 OK', tone: 'response', delay: 1 },
+              { path: ['user', 'mum'], label: 'GET /feed' },
+              { path: ['mum', 'user'], label: '200 OK', tone: 'response', delay: 1 },
             ],
           },
           {
-            title: 'The Sydney region fails',
-            caption: 'A major outage takes the Sydney region down. Its health checks start failing, and after a few failures in a row DNS marks it unhealthy.',
-            focus: ['dns', 'syd'],
-            nodeState: { syd: { tone: 'error', badge: 'unhealthy' }, va: { tone: 'ok', badge: 'healthy' } },
-            packets: [{ path: ['dns', 'syd'], label: 'health check', tone: 'error' }],
+            title: 'The Mumbai region fails',
+            caption: 'A major outage takes the Mumbai region down: the kitchen has flooded. Its health checks start failing, and after a few failures in a row, DNS marks it unhealthy.',
+            focus: ['dns', 'mum'],
+            nodeState: { mum: { tone: 'error', badge: 'unhealthy' }, va: { tone: 'ok', badge: 'healthy' } },
+            packets: [{ path: ['dns', 'mum'], label: 'health check', tone: 'error' }],
           },
           {
             title: 'New lookups get the next-best region',
-            caption: 'DNS stops handing out Sydney’s address. Clients that cached the old answer keep trying Sydney until their 60-second TTL expires, which is why failover by DNS is not instant and why TTLs are kept short.',
+            caption: 'DNS stops handing out Mumbai’s address. Devices that cached the old answer keep trying Mumbai until their 60-second TTL runs out. That’s why failover by DNS isn’t instant, and why TTLs are kept short.',
             focus: ['user', 'dns'],
             activeEdges: ['u-dns'],
-            nodeState: { syd: { tone: 'error', badge: 'unhealthy' }, va: { tone: 'ok', badge: 'healthy' } },
+            nodeState: { mum: { tone: 'error', badge: 'unhealthy' }, va: { tone: 'ok', badge: 'healthy' } },
             packets: [{ path: ['dns', 'user'], label: 'Virginia IP', tone: 'response' }],
             inspect: [{ label: 'DNS answer', content: 'app.example.com.  60  IN  A  198.51.100.20\n; 198.51.100.20 = Virginia load balancer' }],
           },
           {
             title: 'Slower, but working',
-            caption: 'The user is now served from Virginia. Each round trip takes about 200 ms, but the app works. The region must have enough spare capacity to absorb Sydney’s traffic.',
+            caption: 'Kabir is now served from Virginia. Each round trip takes about 200 ms, but the app works. That region must have enough spare capacity to absorb Mumbai’s traffic.',
             focus: ['user', 'va'],
             activeEdges: ['u-va'],
-            nodeState: { syd: { tone: 'error', badge: 'down' }, va: { tone: 'ok', badge: '~200 ms RTT' }, user: { tone: 'warn', note: 'slower, but up' } },
+            nodeState: { mum: { tone: 'error', badge: 'down' }, va: { tone: 'ok', badge: '~200 ms RTT' }, user: { tone: 'warn', note: 'slower, but up' } },
             packets: [
               { path: ['user', 'va'], label: 'GET /feed' },
               { path: ['va', 'user'], label: '200 OK', tone: 'response', delay: 1 },
@@ -173,6 +192,10 @@ export default defineLesson({
           },
         ],
       },
+    },
+    {
+      kind: 'text',
+      text: '**DNS failover is only as fast as the TTL on the last answer it handed out.**',
     },
     {
       kind: 'callout',
@@ -210,27 +233,27 @@ export default defineLesson({
           },
           {
             title: 'Why not replicate synchronously?',
-            caption: 'A user’s write is acknowledged as soon as the primary commits it. Waiting for the standby, a cross-region round trip of roughly 70–150 ms, would slow every write and would stop writes entirely whenever the standby region was unreachable.',
+            caption: 'A user’s write is acknowledged as soon as the primary commits it. Waiting for the standby, a cross-region round trip of roughly 70–150 ms, would slow every write. Worse, it would stop writes entirely whenever the standby region was unreachable.',
             focus: ['dbA', 'dbB'],
             activeEdges: ['dba-dbb'],
             nodeState: { dbA: { tone: 'ok', badge: 'at write 100' }, dbB: { badge: 'at write 97' } },
           },
           {
             title: 'The primary region goes down',
-            caption: 'The primary region fails. Writes #98, #99 and #100 were acknowledged to users but had not yet reached the standby.',
+            caption: 'The primary region fails. Writes #98, #99 and #100 were acknowledged to users but hadn’t reached the standby yet.',
             focus: ['appA', 'dbA'],
             nodeState: { appA: { tone: 'error', badge: 'down' }, dbA: { tone: 'error', badge: 'down' }, dbB: { badge: 'at write 97' } },
           },
           {
             title: 'Promote the standby',
-            caption: 'Monitoring detects the outage, and an operator or an automated process decides to fail over. The standby database is promoted to accept writes, and more app server instances are started in the standby region (scaled out).',
+            caption: 'Monitoring spots the outage, and an operator or an automated process decides to fail over. The standby database is promoted to accept writes, and more app server instances start in the standby region (scaled out).',
             focus: ['appB', 'dbB'],
             activeEdges: ['b-dbb'],
             nodeState: { appA: { tone: 'error', badge: 'down' }, dbA: { tone: 'error', badge: 'down' }, dbB: { tone: 'busy', badge: 'promoting' }, appB: { tone: 'busy', badge: 'scaling out' } },
           },
           {
             title: 'Traffic moves to the new primary',
-            caption: 'DNS is switched to the standby region and users start reaching it. The time from the outage to this point is the actual **recovery time**, which you compare with your RTO.',
+            caption: 'DNS is switched to the standby region, and users start reaching it. The time from the outage to this moment is the actual **recovery time**, which you compare with your RTO.',
             focus: ['users', 'appB', 'dbB'],
             show: ['u-b'],
             activeEdges: ['u-b', 'b-dbb'],
@@ -249,6 +272,10 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: 'That failover was down for about 7 minutes and lost about 0.9 s of writes. Those are the two numbers to agree on before a disaster, not during one. **RTO is how long you’re down. RPO is how much you lose.**',
+    },
+    {
       kind: 'table',
       caption: 'Common disaster-recovery strategies, from cheapest to most expensive, using the names from AWS’s disaster recovery whitepaper. Figures are typical, not guarantees.',
       columns: ['Strategy', 'What runs in the second region', 'Typical RPO', 'Typical RTO'],
@@ -262,7 +289,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Active-active: every region writes' },
     {
       kind: 'text',
-      text: 'In **active-active**, users write to their nearest region, so writes are fast everywhere and there is no standby sitting idle. The price: two regions can change the **same record** at the same time, and neither finds out until replication arrives, a fraction of a second later.',
+      text: 'In **active-active**, users write to their nearest region, so writes are fast everywhere and no standby sits idle. The price: two regions can change the **same record** at the same moment, and neither finds out until replication arrives, a fraction of a second later. Picture two kitchens both updating Kabir’s saved address at once, each sure its copy is right.',
     },
     {
       kind: 'diagram',
@@ -270,48 +297,48 @@ export default defineLesson({
         title: 'Active-active: a write conflict',
         width: 800,
         height: 380,
-        nodes: [euUser, usUser, eu, us],
+        nodes: [kPhone, kLaptop, mumR, usR],
         edges: aaEdges,
         steps: [
           {
-            title: 'A write in Europe',
-            caption: 'Sam renames their profile to "Sam" from a phone. The EU region accepts it locally and replies in a few milliseconds.',
-            focus: ['euUser', 'eu'],
-            activeEdges: ['eu-u'],
-            nodeState: { eu: { tone: 'ok', badge: 'name = "Sam"' }, us: { badge: 'name = "S."' } },
-            packets: [{ path: ['euUser', 'eu'], label: 'name = "Sam"' }],
+            title: 'A write in Mumbai',
+            caption: 'Kabir changes his display name from "K." to "Kabir" on his phone. The Mumbai region accepts it locally and replies in a few milliseconds.',
+            focus: ['kPhone', 'mumR'],
+            activeEdges: ['p-m'],
+            nodeState: { mumR: { tone: 'ok', badge: 'name = "Kabir"' }, usR: { badge: 'name = "K."' } },
+            packets: [{ path: ['kPhone', 'mumR'], label: 'name = "Kabir"' }],
           },
           {
             title: 'A concurrent write in the US',
-            caption: 'At almost the same moment, Sam’s laptop, routed to the US region, sets the name to "Samuel". The US region has not yet heard about the EU write, so it accepts this one too.',
-            focus: ['usUser', 'us'],
-            activeEdges: ['us-u'],
-            nodeState: { eu: { badge: 'name = "Sam"' }, us: { tone: 'ok', badge: 'name = "Samuel"' } },
-            packets: [{ path: ['usUser', 'us'], label: 'name = "Samuel"' }],
+            caption: 'At almost the same moment, his office laptop saves "Kabir M". It’s routed to the US region, which hasn’t heard about the Mumbai write yet, so it accepts this one too.',
+            focus: ['kLaptop', 'usR'],
+            activeEdges: ['l-u'],
+            nodeState: { mumR: { badge: 'name = "Kabir"' }, usR: { tone: 'ok', badge: 'name = "Kabir M"' } },
+            packets: [{ path: ['kLaptop', 'usR'], label: 'name = "Kabir M"' }],
           },
           {
             title: 'Replication crosses in flight',
             caption: 'Each region sends its change to the other, asynchronously.',
-            focus: ['eu', 'us'],
-            activeEdges: ['eu-us'],
-            nodeState: { eu: { badge: 'name = "Sam"' }, us: { badge: 'name = "Samuel"' } },
+            focus: ['mumR', 'usR'],
+            activeEdges: ['m-u'],
+            nodeState: { mumR: { badge: 'name = "Kabir"' }, usR: { badge: 'name = "Kabir M"' } },
             packets: [
-              { path: ['eu', 'us'], label: '"Sam"', tone: 'data' },
-              { path: ['us', 'eu'], label: '"Samuel"', tone: 'data' },
+              { path: ['mumR', 'usR'], label: '"Kabir"', tone: 'data' },
+              { path: ['usR', 'mumR'], label: '"Kabir M"', tone: 'data' },
             ],
           },
           {
             title: 'A conflict',
             caption: 'Each region now holds two concurrent values for the same field. If each simply applied the incoming change, they would swap values and disagree forever. The system needs a **conflict resolution** rule that every region applies the same way, so they converge on one value.',
-            focus: ['eu', 'us'],
-            nodeState: { eu: { tone: 'warn', badge: 'conflict' }, us: { tone: 'warn', badge: 'conflict' } },
-            inspect: [{ label: 'Conflicting versions', content: 'field: users/42.name\nEU:  "Sam"      written 10:00:00.120 (EU clock)\nUS:  "Samuel"   written 10:00:00.180 (US clock)\nneither write had seen the other' }],
+            focus: ['mumR', 'usR'],
+            nodeState: { mumR: { tone: 'warn', badge: 'conflict' }, usR: { tone: 'warn', badge: 'conflict' } },
+            inspect: [{ label: 'Conflicting versions', content: 'field: users/42.name\nMumbai: "Kabir"     written 10:00:00.120 (Mumbai clock)\nUS:     "Kabir M"   written 10:00:00.180 (US clock)\nneither write had seen the other' }],
           },
           {
             title: 'Resolve: last write wins (one option)',
-            caption: 'Both regions keep the value with the later timestamp, "Samuel". They converge, but "Sam" is silently discarded, and with skewed clocks the "later" timestamp may not be the later write.',
-            focus: ['eu', 'us'],
-            nodeState: { eu: { tone: 'ok', badge: 'name = "Samuel"' }, us: { tone: 'ok', badge: 'name = "Samuel"' }, euUser: { tone: 'warn', note: 'their edit was dropped' } },
+            caption: 'Both regions keep the value with the later timestamp, "Kabir M". They converge, but "Kabir" is silently thrown away. And if the two clocks disagree, the "later" timestamp may not belong to the later write.',
+            focus: ['mumR', 'usR'],
+            nodeState: { mumR: { tone: 'ok', badge: 'name = "Kabir M"' }, usR: { tone: 'ok', badge: 'name = "Kabir M"' }, kPhone: { tone: 'warn', note: 'his edit was dropped' } },
           },
         ],
       },
@@ -329,7 +356,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Many large systems combine these. Most data has a home region. A few types use CRDTs or last write wins where losing an update is harmless. And a small amount of truly global data, such as "is this username taken?", goes to a single region or to a database that runs [consensus](lesson:consensus-and-leader-election) across regions, accepting slower writes for that data. Databases such as Google Spanner and CockroachDB offer that option, at the cost of cross-region round trips on writes.',
+      text: 'Many large systems mix these. Most data has a home region: Kabir’s profile lives in Mumbai, and a write from his laptop is forwarded there. A few types use CRDTs or last write wins, where losing an update is harmless. And a small amount of truly global data, such as "is this username taken?", goes to a single region or to a database that runs [consensus](lesson:consensus-and-leader-election) across regions. Databases such as Google Spanner and CockroachDB offer that option, at the cost of cross-region round trips on writes.\n\n**Give most data one home. Let only data that merges safely be written everywhere.**',
     },
     {
       kind: 'callout',
@@ -341,18 +368,18 @@ export default defineLesson({
       kind: 'think',
       question: 'Your company wants an RPO of zero (never lose an acknowledged write) across regions. What does that require, and what does it cost?',
       answer:
-        'A write can only be acknowledged after it is safely stored in at least two regions, so replication on the write path must be synchronous (or use a consensus group spread across three or more regions). Every write then waits for at least one cross-region round trip, often around 70–150 ms, instead of a few milliseconds. And if the regions cannot reach each other, the system must either stop accepting writes or give up the zero-RPO promise. That is the CAP trade-off again. Many teams accept a few seconds of RPO for most data and pay for synchronous replication only where losing a write is unacceptable, such as payments.',
+        'A write can only be acknowledged after it’s safely stored in at least two regions, so replication on the write path must be synchronous (or use a consensus group spread across three or more regions). Every write then waits for at least one cross-region round trip, often around 70–150 ms, instead of a few milliseconds. And if the regions can’t reach each other, the system must either stop accepting writes or give up the zero-RPO promise. That’s the CAP trade-off again. Many teams accept a few seconds of RPO for most data, and pay for synchronous replication only where losing a write is unacceptable, such as payments.',
     },
     { kind: 'heading', text: 'Stateless is easy, data is hard' },
     {
       kind: 'text',
-      text: 'Copying [stateless](lesson:stateless-services-and-sessions) app servers to another region is mostly a deployment exercise: they hold no data, so any copy can serve any request. Caches can be rebuilt from the database. The hard part is always the data: which region owns it, how it is replicated, how conflicts are resolved, and how much can be lost in a failover. Design those decisions first, data type by data type.',
+      text: 'Copying [stateless](lesson:stateless-services-and-sessions) app servers to another region is mostly a deployment job: they hold no data, so any copy can serve any request. Caches can be rebuilt from the database. Opening a new kitchen is easy; keeping every kitchen’s customer book right is the hard part. So decide the data questions first, one kind of data at a time: which region owns it, how it’s replicated, how conflicts are resolved, and how much can be lost in a failover.',
     },
     {
       kind: 'callout',
       tone: 'warning',
-      title: 'A failover you have not tested does not work',
-      text: 'Failover paths are rarely used, so they quietly break. The standby region may lack capacity, a service may still call the failed region, or credentials may have expired. Or nobody remembers the **runbook**, the written step-by-step failover plan. Teams that rely on failover rehearse it regularly with planned drills (often called game days), measure the real RTO and RPO, and avoid any cross-region dependency in the request path.',
+      title: 'A failover you haven’t tested doesn’t work',
+      text: 'Failover paths are rarely used, so they quietly break. The standby region may lack capacity, a service may still call the failed region, or credentials may have expired. Or nobody remembers the **runbook**, the written step-by-step failover plan. Teams that rely on failover rehearse it regularly with planned drills, often called game days. They measure the real RTO and RPO, and they avoid any cross-region dependency in the request path. It’s a fire drill: the first time you try it shouldn’t be the night of the flood.',
     },
     {
       kind: 'callout',
@@ -362,14 +389,14 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    'Multi-region deployments serve global users with low latency, survive the loss of a whole region, and keep data where laws require.',
+    'Multi-region deployments serve far-away users with low latency, survive the loss of a whole region, and keep data where laws require.',
     'Latency- or geo-based DNS (or anycast) sends users to the nearest healthy region; DNS failover is limited by cached TTLs.',
     'Cross-region replication is usually **asynchronous**, so a failover can lose recent writes (**RPO**) and takes time (**RTO**).',
     '**Active-passive** is simpler; **active-active** gives fast local writes everywhere but needs a conflict strategy: last write wins, CRDTs, application merges, or a home region per record.',
-    'Stateless tiers are easy to replicate; data is the hard part. Test failover regularly or assume it will fail.',
+    'Stateless tiers are easy to copy; data is the hard part. Test failover regularly, or assume it won’t work.',
   ],
   explainIt:
-    'I would go multi-region for latency, disaster recovery or data residency. Latency-based DNS with health checks routes users to the nearest healthy region, keeping TTLs short so failover is quick. Replication between regions is usually asynchronous because a synchronous cross-region write costs around 100 ms, so in active-passive a failover can lose the last few seconds of writes, which is the RPO, and takes minutes, which is the RTO. Active-active lets every region take writes but means concurrent writes to the same record conflict, so I would give most data a home region, use CRDTs or last write wins only where that is safe, and rehearse failovers regularly.',
+    'I’d go multi-region for latency, disaster recovery or data residency. Latency-based DNS with health checks routes users to the nearest healthy region, with short TTLs so failover is quick. Replication between regions is usually asynchronous, because a synchronous cross-region write costs around 100 ms. So in active-passive, a failover can lose the last few seconds of writes, which is the RPO, and takes minutes, which is the RTO. Active-active lets every region take writes, but concurrent writes to the same record conflict. So I’d give most data a home region, use CRDTs or last write wins only where that’s safe, and rehearse failovers regularly.',
   references: [
     {
       title: 'Disaster recovery options in the cloud',

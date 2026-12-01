@@ -2,7 +2,7 @@ import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
 const eventStoreInfo =
-  'The **event store**: an append-only list of events, grouped into one **stream** per entity (here, `account-42`). Events are never updated or deleted.';
+  'The **event store**: an append-only list of events, with one **stream** per entity (here, `account-42`). Events are never updated or deleted.';
 
 // ---------- Replay diagram ----------
 
@@ -15,12 +15,12 @@ const aggregate: DiagramNode = {
   x: 560,
   y: 170,
   w: 150,
-  info: 'The current state of one account, rebuilt in memory by applying its events in order. Nothing about it is stored except the events.',
+  info: 'Asha’s account right now, rebuilt in memory from its events. Only the events are stored.',
 };
 
 // ---------- Command diagram ----------
 
-const client: DiagramNode = { id: 'client', label: 'Banking app', kind: 'mobile', x: 110, y: 170, w: 140, info: 'The customer’s app. It sends **commands** (requests to change something) and **queries** (requests to read something).' };
+const client: DiagramNode = { id: 'client', label: 'Banking app', kind: 'mobile', x: 110, y: 170, w: 140, info: 'Asha’s banking app. It sends **commands** (requests to change something) and **queries** (requests to read something).' };
 const handler: DiagramNode = {
   id: 'handler',
   label: 'Account service',
@@ -29,7 +29,7 @@ const handler: DiagramNode = {
   x: 400,
   y: 170,
   w: 160,
-  info: 'The **write model**. It handles commands: loads the account’s events, checks the business rules, and appends new events if the command is allowed.',
+  info: 'The **write model**, like the clerk at the counter. It loads the events, checks the rules, and appends a new event if the command is allowed.',
 };
 const store2: DiagramNode = { ...store, x: 690, y: 170 };
 
@@ -44,7 +44,7 @@ const projector: DiagramNode = {
   x: 410,
   y: 80,
   w: 150,
-  info: 'A **projection**: a process that reads new events in order and updates a read model. It remembers the last event it processed (its checkpoint), so it can resume after a restart.',
+  info: 'A **projection**: a process that reads new events in order and updates a read model. Its checkpoint (the last event it handled) lets it carry on after a restart.',
 };
 const readDb: DiagramNode = {
   id: 'readdb',
@@ -54,37 +54,55 @@ const readDb: DiagramNode = {
   x: 680,
   y: 190,
   w: 150,
-  info: 'A **read model**: data shaped exactly for one screen or query. It can be thrown away and rebuilt from the events at any time.',
+  info: 'A **read model**: data shaped for one screen or question. You can throw it away and rebuild it from the events at any time.',
 };
-const queryApi: DiagramNode = { id: 'api', label: 'Query API', sublabel: 'read side', kind: 'server', x: 410, y: 300, w: 140, info: 'Serves reads straight from the read model. No replaying, no business rules: just a simple lookup.' };
+const queryApi: DiagramNode = { id: 'api', label: 'Query API', sublabel: 'read side', kind: 'server', x: 410, y: 300, w: 140, info: 'Answers reads straight from the read model. No replaying and no business rules, just a simple lookup.' };
 const client3: DiagramNode = { ...client, x: 120, y: 300 };
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Most applications store **current state**. An `accounts` table has a row for account 42 with `balance = 80`, and every deposit or withdrawal overwrites that number. That works until someone asks *how* it got to 80. Was there a refund? Did a bug double-count a deposit last Tuesday? The old values are gone.\n\n**Event sourcing** stores something different: the full sequence of **events**, facts about what happened, like `MoneyDeposited` or `MoneyWithdrawn`. The current balance is not stored at all. It is calculated by replaying the events from the beginning.',
+      text: 'It’s the 1st of the month and Asha opens her banking app. Her balance says ₹800. She was sure it was more. Did a refund come in? Did a bug count a deposit twice last Tuesday? She calls the bank, and the support agent looks up account 42. It’s one row in an `accounts` table: `balance = 800`.\n\nThat’s all the agent can see. Every deposit and withdrawal overwrote the number before it, so the database knows where the balance is now, but not how it got there. Most applications work this way. They store **current state**, and each old value is gone the moment it changes.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A bank statement or an accountant’s ledger works this way. Entries are only ever added. A mistake is not erased; it is fixed with a new correcting entry. Your balance is simply the result of adding up every line.',
+      title: 'The bank passbook',
+      text: 'Think of a bank passbook. The bank never rubs out your old balance. It prints one line for every deposit and withdrawal, and only ever adds lines. A mistake isn’t erased: a correcting line goes in below it. So your balance can always be worked out again from the lines.\n\nA new passbook starts with one line, the balance brought forward, so nobody digs out the old book. And for a quick look you don’t open the passbook at all: you read the balance SMS that arrives a few seconds after each transaction.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the passbook has a partner in the design.',
+      columns: ['At the bank', 'In this lesson'],
+      rows: [
+        ['A withdrawal slip, which the clerk can refuse', 'A **command**'],
+        ['One printed line, such as "₹1,000 deposited"', 'An **event**'],
+        ['The passbook, where lines are only added', 'The **event store**, with one **stream** per account'],
+        ['Working out the balance from the lines', '**Replay**'],
+        ['The balance brought forward in a new passbook', 'A **snapshot**'],
+        ['The balance SMS, for a quick look', 'A **read model**, kept up to date by a **projection**'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'So here’s the idea: store the lines, not the total. Instead of a balance column, keep every **event**, a fact about something that happened, like `MoneyDeposited` or `MoneyWithdrawn`. The balance isn’t stored anywhere. When you need it, you work it out from the events. This idea is called **event sourcing**.',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Event', meaning: 'An immutable record of something that happened, named in the past tense: `MoneyDeposited { amount: 100 }`.' },
-        { term: 'Event store', meaning: 'An append-only database of events, grouped into **streams** (one per entity, such as `account-42`), each event with an increasing version number.' },
-        { term: 'Command', meaning: 'A request to change something, like `Withdraw 50`. Unlike an event, a command can be rejected.' },
+        { term: 'Event', meaning: 'A record of something that happened, named in the past tense, that never changes once written: `MoneyDeposited { amount: 1000 }`.' },
+        { term: 'Event store', meaning: 'An append-only database of events, grouped into **streams** (one per entity, such as `account-42`). Each event in a stream gets the next version number.' },
+        { term: 'Command', meaning: 'A request to change something, like `Withdraw 500`. Unlike an event, a command can be refused.' },
         { term: 'Replay', meaning: 'Rebuilding state by applying a stream’s events in order, starting from nothing.' },
-        { term: 'CQRS', meaning: 'Command Query Responsibility Segregation: using one model to handle writes and separate models, shaped for reading, to answer queries.' },
-        { term: 'Projection (read model)', meaning: 'A view built from events for a specific kind of query, such as "current balance of each account" or "monthly statement".' },
+        { term: 'CQRS', meaning: 'Command Query Responsibility Segregation: one model handles writes, and separate models, shaped for reading, answer queries.' },
+        { term: 'Projection (read model)', meaning: 'A view built from events for one kind of question, such as "current balance of each account" or "monthly statement".' },
       ],
     },
-    { kind: 'heading', text: 'Rebuilding state from events' },
+    { kind: 'heading', text: 'Rebuilding the balance from events' },
     {
       kind: 'text',
-      text: 'Account 42 has four events in its stream. To find its balance, the service starts with an empty account and applies each event in order.',
+      text: 'Account 42 has four events in its stream. To find the balance, the service starts with a blank account and applies each event in order.',
     },
     {
       kind: 'diagram',
@@ -97,43 +115,43 @@ export default defineLesson({
         steps: [
           {
             title: 'Load the stream',
-            caption: 'The service asks the event store for every event in stream `account-42`, in version order. The account starts empty in memory.',
+            caption: 'The service asks the event store for every event in stream `account-42`, oldest first. In memory, it starts with a blank account.',
             focus: ['store', 'agg'],
             nodeState: { store: { badge: '4 events' }, agg: { badge: 'empty' } },
-            inspect: [{ label: 'Stream account-42', content: 'v1  AccountOpened   { owner: "Asha" }\nv2  MoneyDeposited  { amount: 100 }\nv3  MoneyWithdrawn  { amount: 30 }\nv4  MoneyDeposited  { amount: 10 }' }],
+            inspect: [{ label: 'Stream account-42', content: 'v1  AccountOpened   { owner: "Asha" }\nv2  MoneyDeposited  { amount: 1000 }\nv3  MoneyWithdrawn  { amount: 300 }\nv4  MoneyDeposited  { amount: 100 }' }],
           },
           {
             title: 'Apply v1: AccountOpened',
-            caption: 'The first event creates the account with a balance of 0.',
+            caption: 'The first line of the passbook: the account is opened, with a balance of ₹0.',
             activeEdges: ['s-a'],
             packets: [{ path: ['store', 'agg'], label: 'v1 AccountOpened', tone: 'data' }],
             nodeState: { agg: { tone: 'ok', badge: 'balance 0', note: 'version 1' } },
             inspect: [{ label: 'State after v1', content: '{ "id": 42, "owner": "Asha", "balance": 0 }' }],
           },
           {
-            title: 'Apply v2: MoneyDeposited 100',
-            caption: 'A deposit of 100 raises the balance to 100.',
+            title: 'Apply v2: MoneyDeposited 1000',
+            caption: 'Asha deposits ₹1,000: ₹0 + ₹1,000 = ₹1,000.',
             activeEdges: ['s-a'],
-            packets: [{ path: ['store', 'agg'], label: 'v2 Deposited 100', tone: 'data' }],
-            nodeState: { agg: { tone: 'ok', badge: 'balance 100', note: 'version 2' } },
-            inspect: [{ label: 'State after v2', content: '{ "id": 42, "owner": "Asha", "balance": 100 }' }],
+            packets: [{ path: ['store', 'agg'], label: 'v2 Deposited 1000', tone: 'data' }],
+            nodeState: { agg: { tone: 'ok', badge: 'balance 1000', note: 'version 2' } },
+            inspect: [{ label: 'State after v2', content: '{ "id": 42, "owner": "Asha", "balance": 1000 }' }],
           },
           {
-            title: 'Apply v3: MoneyWithdrawn 30',
-            caption: 'A withdrawal of 30 brings it down to 70.',
+            title: 'Apply v3: MoneyWithdrawn 300',
+            caption: 'She withdraws ₹300: ₹1,000 − ₹300 = ₹700.',
             activeEdges: ['s-a'],
-            packets: [{ path: ['store', 'agg'], label: 'v3 Withdrawn 30', tone: 'data' }],
-            nodeState: { agg: { tone: 'ok', badge: 'balance 70', note: 'version 3' } },
-            inspect: [{ label: 'State after v3', content: '{ "id": 42, "owner": "Asha", "balance": 70 }' }],
+            packets: [{ path: ['store', 'agg'], label: 'v3 Withdrawn 300', tone: 'data' }],
+            nodeState: { agg: { tone: 'ok', badge: 'balance 700', note: 'version 3' } },
+            inspect: [{ label: 'State after v3', content: '{ "id": 42, "owner": "Asha", "balance": 700 }' }],
           },
           {
-            title: 'Apply v4: MoneyDeposited 10',
-            caption: 'A deposit of 10 gives the current balance: **80**. The number 80 was never stored anywhere; it is derived from the history.',
+            title: 'Apply v4: MoneyDeposited 100',
+            caption: 'A ₹100 deposit: ₹700 + ₹100 = **₹800**. It’s the number the support agent saw, but this time nobody stored it. It comes from the history, and the history explains it.',
             activeEdges: ['s-a'],
-            packets: [{ path: ['store', 'agg'], label: 'v4 Deposited 10', tone: 'data' }],
-            nodeState: { agg: { tone: 'ok', badge: 'balance 80', note: 'version 4 · up to date' } },
+            packets: [{ path: ['store', 'agg'], label: 'v4 Deposited 100', tone: 'data' }],
+            nodeState: { agg: { tone: 'ok', badge: 'balance 800', note: 'version 4 · up to date' } },
             inspect: [
-              { label: 'State after v4', content: '{ "id": 42, "owner": "Asha", "balance": 80 }' },
+              { label: 'State after v4', content: '{ "id": 42, "owner": "Asha", "balance": 800 }' },
               { label: 'The replay logic', content: 'function apply(state, event) {\n  switch (event.type) {\n    case "AccountOpened":  return { balance: 0 };\n    case "MoneyDeposited":\n      return { balance: state.balance + event.amount };\n    case "MoneyWithdrawn":\n      return { balance: state.balance - event.amount };\n  }\n}' },
             ],
           },
@@ -142,21 +160,25 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Keeping the history gives you things a current-state table cannot:',
+      text: 'Back to Asha’s call: now the agent can read her the lines. ₹1,000 in, ₹300 out, ₹100 in. Keeping the history gives you things a current-state table never could:',
     },
     {
       kind: 'list',
       items: [
-        '**A complete audit trail.** Every change is recorded with what happened and when, which is why the pattern is popular in finance, accounting and compliance-heavy domains.',
-        '**Time travel.** Replay only the events up to last Friday and you see the account exactly as it was then.',
-        '**Debugging.** Copy a stream into a test environment and replay it to reproduce a bug step by step.',
-        '**New views of old data.** Need a report nobody thought of a year ago? Build a new projection and replay all past events into it.',
+        '**A complete audit trail.** Every change is recorded: what happened and when. That’s why the pattern is popular in finance, accounting and other fields where auditors ask questions.',
+        '**Time travel.** Replay only the events up to last Friday, and you see the account exactly as it was then.',
+        '**Debugging.** Copy a stream into a test environment and replay it to watch a bug happen, one event at a time.',
+        '**New views of old data.** Need a report nobody thought of a year ago? Build a new projection and replay every past event into it.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**A table remembers where you are. An event stream remembers how you got there.**',
     },
     { kind: 'heading', text: 'Handling a command' },
     {
       kind: 'text',
-      text: 'Writes arrive as **commands**. The service loads the current state, decides whether the command is allowed, and if so records the outcome as a new event. Here Asha withdraws 50.',
+      text: 'How does a new line get into the passbook? At the bank, you hand the clerk a withdrawal slip. The slip is a request, not a fact: the clerk checks your balance and can refuse. Only then is a line printed.\n\nWrites work the same way. They arrive as **commands**. The service loads the account, checks the rules and, if allowed, records the outcome as a new event. Let’s follow Asha as she withdraws ₹500.',
     },
     {
       kind: 'diagram',
@@ -172,16 +194,16 @@ export default defineLesson({
         steps: [
           {
             title: 'The app sends a command',
-            caption: 'The command says what the user *wants*. It is not a fact yet: it may still be refused.',
+            caption: 'Asha taps Withdraw ₹500. The command says what she *wants*. It isn’t a fact yet, and it can still be refused.',
             focus: ['client', 'handler'],
             activeEdges: ['c-h'],
             nodeState: { client: { note: 'waiting…' } },
-            packets: [{ path: ['client', 'handler'], label: 'Withdraw 50' }],
-            inspect: [{ label: 'Command', content: 'POST /accounts/42/withdrawals\n\n{ "amount": 50, "requestId": "r-7781" }' }],
+            packets: [{ path: ['client', 'handler'], label: 'Withdraw 500' }],
+            inspect: [{ label: 'Command', content: 'POST /accounts/42/withdrawals\n\n{ "amount": 500, "requestId": "r-7781" }' }],
           },
           {
             title: 'Load the account’s events',
-            caption: 'The service reads stream `account-42`. The store returns four events; the latest is version 4.',
+            caption: 'The service reads stream `account-42`. The store returns four events, and the latest is version 4.',
             focus: ['handler', 'store'],
             activeEdges: ['h-s'],
             nodeState: { client: { note: 'waiting…' }, store: { badge: 'v4' } },
@@ -189,59 +211,67 @@ export default defineLesson({
           },
           {
             title: 'Replay and check the rules',
-            caption: 'Replaying gives a balance of 80. The rule "you cannot withdraw more than your balance" passes: 50 ≤ 80.',
+            caption: 'Replaying gives a balance of ₹800. The rule is "you can’t withdraw more than your balance", and ₹500 ≤ ₹800, so the withdrawal is allowed.',
             focus: ['handler'],
-            nodeState: { client: { note: 'waiting…' }, handler: { tone: 'busy', badge: 'balance 80', note: 'rule check: 50 ≤ 80' } },
+            nodeState: { client: { note: 'waiting…' }, handler: { tone: 'busy', badge: 'balance 800', note: 'rule check: 500 ≤ 800' } },
           },
           {
             title: 'Append the new event',
-            caption: 'The service appends `MoneyWithdrawn { amount: 50 }`, saying it expects the stream to be at version 4. If someone else appended in the meantime, the store refuses and the service reloads and checks again. This is **optimistic concurrency**, the same idea as optimistic locking with a version column in [Transactions and ACID](lesson:transactions-and-acid).',
+            caption: 'The service appends `MoneyWithdrawn { amount: 500 }` with a condition: the stream must still be at version 4. If someone else appended in the meantime, the store refuses, and the service reloads and checks again. This is **optimistic concurrency**, the same idea as optimistic locking with a version column in [Transactions and ACID](lesson:transactions-and-acid).',
             focus: ['handler', 'store'],
             activeEdges: ['h-s'],
             nodeState: { client: { note: 'waiting…' } },
             packets: [{ path: ['handler', 'store'], label: 'append v5', tone: 'data' }],
-            inspect: [{ label: 'Append request', content: 'stream:          account-42\nexpectedVersion: 4\nevent: {\n  "type": "MoneyWithdrawn",\n  "amount": 50,\n  "at": "2026-03-14T10:02:11Z",\n  "requestId": "r-7781"\n}' }],
+            inspect: [{ label: 'Append request', content: 'stream:          account-42\nexpectedVersion: 4\nevent: {\n  "type": "MoneyWithdrawn",\n  "amount": 500,\n  "at": "2026-03-14T10:02:11Z",\n  "requestId": "r-7781"\n}' }],
           },
           {
             title: 'The event is stored',
-            caption: 'The store saves it as version 5. This is the moment the withdrawal becomes a fact. The event will never change.',
+            caption: 'The store saves it as version 5. This is the moment the withdrawal becomes a fact, like a line printed in the passbook. It will never change.',
             focus: ['store'],
             nodeState: { client: { note: 'waiting…' }, store: { tone: 'ok', badge: 'v5 stored' } },
-            inspect: [{ label: 'Stream account-42', content: 'v1  AccountOpened   { owner: "Asha" }\nv2  MoneyDeposited  { amount: 100 }\nv3  MoneyWithdrawn  { amount: 30 }\nv4  MoneyDeposited  { amount: 10 }\nv5  MoneyWithdrawn  { amount: 50 }   <- new' }],
+            inspect: [{ label: 'Stream account-42', content: 'v1  AccountOpened   { owner: "Asha" }\nv2  MoneyDeposited  { amount: 1000 }\nv3  MoneyWithdrawn  { amount: 300 }\nv4  MoneyDeposited  { amount: 100 }\nv5  MoneyWithdrawn  { amount: 500 }   <- new' }],
           },
           {
             title: 'The app gets its answer',
-            caption: 'The service replies with the new balance and the new version number. The app can use the version later to know when read models have caught up.',
+            caption: 'The service replies with the new balance, ₹300, and the new version, 5. The app can use that version later to tell when the read models have caught up.',
             focus: ['client', 'handler'],
             activeEdges: ['c-h'],
             nodeState: { client: { tone: 'ok', badge: 'done' } },
-            packets: [{ path: ['handler', 'client'], label: '200, balance 30', tone: 'response' }],
-            inspect: [{ label: 'Response', content: 'HTTP/1.1 200 OK\n\n{ "balance": 30, "version": 5 }' }],
+            packets: [{ path: ['handler', 'client'], label: '200, balance 300', tone: 'response' }],
+            inspect: [{ label: 'Response', content: 'HTTP/1.1 200 OK\n\n{ "balance": 300, "version": 5 }' }],
           },
         ],
       },
     },
     {
+      kind: 'text',
+      text: 'An event store doesn’t need special software. A plain relational table will do.',
+    },
+    {
       kind: 'code',
       language: 'sql',
-      caption: 'An event store can be a plain relational table. The unique constraint is what makes optimistic concurrency work: two writers cannot both create version 5.',
-      code: "CREATE TABLE events (\n  stream_id   text        NOT NULL,\n  version     integer     NOT NULL,\n  type        text        NOT NULL,\n  data        jsonb       NOT NULL,\n  recorded_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (stream_id, version)\n);\n\n-- Append, expecting the stream to be at version 4:\nINSERT INTO events (stream_id, version, type, data)\nVALUES ('account-42', 5, 'MoneyWithdrawn', '{\"amount\": 50}');",
+      caption: 'An event store as a relational table, and the append from the diagram.',
+      code: "CREATE TABLE events (\n  stream_id   text        NOT NULL,\n  version     integer     NOT NULL,\n  type        text        NOT NULL,\n  data        jsonb       NOT NULL,\n  recorded_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (stream_id, version)\n);\n\n-- Append, expecting the stream to be at version 4:\nINSERT INTO events (stream_id, version, type, data)\nVALUES ('account-42', 5, 'MoneyWithdrawn', '{\"amount\": 500}');",
+    },
+    {
+      kind: 'text',
+      text: 'Look at the primary key, `(stream_id, version)`. If two writers both try to insert version 5 of `account-42`, the database accepts only one. That unique key is all optimistic concurrency needs.',
     },
     {
       kind: 'think',
-      question: 'Two withdrawals of 50 arrive at the same moment. Both load version 4, both see a balance of 80, both pass the rule. What stops the account going to −20?',
+      question: 'Two withdrawals of ₹500 arrive at the same moment. Both load version 4, both see a balance of ₹800, both pass the rule. What stops the account going to −₹200?',
       answer:
-        'Both try to append version 5. The first succeeds. The second violates the `(stream_id, version)` key, so the store refuses it. The second request reloads the stream (now at version 5, balance 30), checks the rule again, and this time rejects the withdrawal because 50 is more than 30. Without the expected-version check, both events would be stored.',
+        'Both try to append version 5. The first succeeds. The second breaks the `(stream_id, version)` key, so the store refuses it. That request reloads the stream (now version 5, balance ₹300), checks the rule again, and refuses the withdrawal: ₹500 is more than ₹300. Without the expected-version check, both events would be stored.',
     },
     { kind: 'heading', text: 'Snapshots: not replaying everything' },
     {
       kind: 'text',
-      text: 'An account that is ten years old might have tens of thousands of events. Replaying all of them for every command gets slow. A **snapshot** saves the computed state at some version, say "balance 1,240 at version 10,000". To load the account, the service reads the latest snapshot and replays only the events after it. Snapshots are an optimization: they can always be deleted and recomputed, because the events remain the source of truth.',
+      text: 'A ten-year-old account might have tens of thousands of events. Replaying all of them for every withdrawal gets slow. The bank’s answer is the balance brought forward, and ours is a **snapshot**: the computed state saved at some version, say "balance ₹12,400 at version 10,000". To load the account, the service reads the latest snapshot and replays only the events after it.\n\nA snapshot is only a shortcut. You can delete it and compute it again at any time, because the events are still the source of truth.',
     },
     { kind: 'heading', text: 'CQRS: separate models for writing and reading' },
     {
       kind: 'text',
-      text: 'An event store is excellent for writes and terrible for most queries. "Show all accounts with a balance under 10" would mean replaying every account. **CQRS** solves this by splitting the system in two. The **write model** handles commands, as above. One or more **read models** are built from the events by **projections**, each shaped for the queries it serves.\n\nThe catch is timing. Projections run after the event is stored, usually milliseconds later but sometimes longer, so read models are [eventually consistent](lesson:consistency-models) with the write model. Watch a query that arrives too early.',
+      text: 'The event store is great at adding events and reading one account’s stream. Now ask it "which accounts have a balance under ₹100?" It would have to replay every account in the bank, like flipping through every customer’s passbook to answer one question.\n\nSo we keep separate copies shaped for reading, the way the bank sends a balance SMS. The **write model** handles commands, as above. One or more **read models** are built from the events by **projections**, each shaped for the questions it answers. Splitting the two sides like this is called **CQRS**.\n\nThe catch is timing. A projection runs *after* the event is stored, usually milliseconds later but sometimes longer. So read models are [eventually consistent](lesson:consistency-models) with the write model: they catch up, but not instantly. Watch what happens when Asha checks her balance too soon.',
     },
     {
       kind: 'diagram',
@@ -259,13 +289,13 @@ export default defineLesson({
         steps: [
           {
             title: 'A new event has just been stored',
-            caption: 'Version 5 (`MoneyWithdrawn 50`) is in the event store. The read model was last updated at version 4, so it still says 80.',
+            caption: 'Version 5 (`MoneyWithdrawn 500`) is in the event store. The read model was last updated at version 4, so it still says ₹800.',
             focus: ['store', 'readdb'],
-            nodeState: { store: { tone: 'ok', badge: 'at v5' }, readdb: { tone: 'warn', badge: 'at v4', note: 'balance 80' }, proj: { note: 'checkpoint: v4' } },
+            nodeState: { store: { tone: 'ok', badge: 'at v5' }, readdb: { tone: 'warn', badge: 'at v4', note: 'balance 800' }, proj: { note: 'checkpoint: v4' } },
           },
           {
             title: 'A query arrives',
-            caption: 'Asha opens her balance screen right away. The app sends a query to the query API.',
+            caption: 'Asha opens her balance screen straight away. The app sends a query to the query API.',
             focus: ['client', 'api'],
             activeEdges: ['c-a'],
             nodeState: { store: { badge: 'at v5' }, readdb: { tone: 'warn', badge: 'at v4' } },
@@ -274,73 +304,77 @@ export default defineLesson({
           },
           {
             title: 'The read model answers from what it has',
-            caption: 'The query API does a simple lookup. The row still says 80, because the projection has not processed version 5 yet.',
+            caption: 'The query API does a simple lookup. The row still says ₹800, because the projection hasn’t handled version 5 yet.',
             focus: ['api', 'readdb'],
             activeEdges: ['a-r'],
-            nodeState: { store: { badge: 'at v5' }, readdb: { tone: 'warn', badge: 'at v4', note: 'balance 80' } },
-            packets: [{ path: ['readdb', 'api'], label: 'balance 80', tone: 'data' }],
-            inspect: [{ label: 'SQL on the read model', content: 'SELECT balance, version FROM balances\nWHERE account_id = 42;\n\n balance | version\n---------+--------\n      80 |       4' }],
+            nodeState: { store: { badge: 'at v5' }, readdb: { tone: 'warn', badge: 'at v4', note: 'balance 800' } },
+            packets: [{ path: ['readdb', 'api'], label: 'balance 800', tone: 'data' }],
+            inspect: [{ label: 'SQL on the read model', content: 'SELECT balance, version FROM balances\nWHERE account_id = 42;\n\n balance | version\n---------+--------\n     800 |       4' }],
           },
           {
             title: 'A stale answer',
-            caption: 'The app shows 80. Nothing is broken: the read model is simply a moment behind. This is what eventual consistency looks like to a user.',
+            caption: 'The app shows ₹800. Nothing is broken: the read model is just a moment behind, like a balance SMS that hasn’t arrived yet. This is what eventual consistency looks like to a user.',
             focus: ['api', 'client'],
             activeEdges: ['c-a'],
-            nodeState: { client: { tone: 'warn', badge: 'shows 80', note: 'stale by one event' }, readdb: { tone: 'warn', badge: 'at v4' } },
-            packets: [{ path: ['api', 'client'], label: 'balance 80', tone: 'response' }],
+            nodeState: { client: { tone: 'warn', badge: 'shows ₹800', note: 'stale by one event' }, readdb: { tone: 'warn', badge: 'at v4' } },
+            packets: [{ path: ['api', 'client'], label: 'balance 800', tone: 'response' }],
           },
           {
             title: 'The projector reads the new event',
-            caption: 'The projector, subscribed to the event store, receives every event after its checkpoint. It gets version 5.',
+            caption: 'The projector is subscribed to the event store and receives every event after its checkpoint. Now it gets version 5.',
             focus: ['store', 'proj'],
             activeEdges: ['s-p'],
             nodeState: { readdb: { tone: 'warn', badge: 'at v4' }, proj: { tone: 'busy', note: 'checkpoint: v4' } },
-            packets: [{ path: ['store', 'proj'], label: 'v5 Withdrawn 50', tone: 'event' }],
+            packets: [{ path: ['store', 'proj'], label: 'v5 Withdrawn 500', tone: 'event' }],
           },
           {
             title: 'The projector updates the read model',
-            caption: 'It subtracts 50 from the stored balance and saves its new checkpoint in the same transaction, so a crash cannot apply the event twice or skip it.',
+            caption: 'It subtracts ₹500 from the stored balance and saves its new checkpoint in the same transaction, so a crash can’t make it apply the event twice or skip it.',
             focus: ['proj', 'readdb'],
             activeEdges: ['p-r'],
-            nodeState: { readdb: { tone: 'ok', badge: 'at v5', note: 'balance 30' }, proj: { note: 'checkpoint: v5' } },
+            nodeState: { readdb: { tone: 'ok', badge: 'at v5', note: 'balance 300' }, proj: { note: 'checkpoint: v5' } },
             packets: [{ path: ['proj', 'readdb'], label: 'UPDATE', tone: 'data' }],
-            inspect: [{ label: 'Projection update', content: 'BEGIN;\nUPDATE balances\n  SET balance = balance - 50, version = 5\n  WHERE account_id = 42 AND version = 4;\nUPDATE checkpoints SET position = \'v5\'\n  WHERE projection = \'balances\';\nCOMMIT;' }],
+            inspect: [{ label: 'Projection update', content: 'BEGIN;\nUPDATE balances\n  SET balance = balance - 500, version = 5\n  WHERE account_id = 42 AND version = 4;\nUPDATE checkpoints SET position = \'v5\'\n  WHERE projection = \'balances\';\nCOMMIT;' }],
           },
           {
             title: 'The next query sees the new balance',
-            caption: 'Asha refreshes. The same simple lookup now returns 30. The read and write sides agree again, until the next event.',
+            caption: 'Asha refreshes. The same simple lookup now returns ₹300. The read and write sides agree again, until the next event.',
             focus: ['client', 'api', 'readdb'],
             activeEdges: ['c-a', 'a-r'],
-            nodeState: { readdb: { tone: 'ok', badge: 'at v5' }, client: { tone: 'ok', badge: 'shows 30' } },
+            nodeState: { readdb: { tone: 'ok', badge: 'at v5' }, client: { tone: 'ok', badge: 'shows ₹300' } },
             packets: [
               { path: ['client', 'api', 'readdb'], label: 'GET balance' },
-              { path: ['readdb', 'api', 'client'], label: 'balance 30', tone: 'response', delay: 2 },
+              { path: ['readdb', 'api', 'client'], label: 'balance 300', tone: 'response', delay: 2 },
             ],
           },
         ],
       },
     },
     {
+      kind: 'text',
+      text: '**Write once to the history. Read from copies shaped for each question, and accept that they run a moment behind.**',
+    },
+    {
       kind: 'think',
       question: 'Asha withdraws money and the app immediately shows her old balance. Users will report that as a bug. How would you avoid it without giving up CQRS?',
       answer:
-        'Give the user **read-your-own-writes**, the session guarantee from [Consistency Models](lesson:consistency-models). There are three options. Show the new balance returned by the command response instead of querying. Or have the app pass the version it got back (5), and let the query API wait briefly until the read model reaches that version. Or answer this particular user’s next read from the write model. Other users can tolerate a short delay; the person who just acted usually cannot.',
+        'Give the user **read-your-own-writes**, the session guarantee from [Consistency Models](lesson:consistency-models). Three options: show the new balance from the command response instead of querying. Or have the app pass the version it got back (5), and let the query API wait briefly until the read model reaches it. Or answer this user’s next read from the write model. Other users can live with a short delay. The person who just acted usually can’t.',
     },
     {
       kind: 'callout',
       tone: 'tip',
       title: 'Two patterns, often used together',
-      text: 'Event sourcing and CQRS are independent. You can use CQRS without events: write to a normalized SQL database and keep a denormalized copy in a [search index](lesson:search-and-inverted-indexes) or cache for reads. You can, in principle, use event sourcing without separate read models, although querying gets hard quickly. They are paired so often because events are a natural way to feed read models.',
+      text: 'Event sourcing and CQRS are separate ideas. You can use CQRS without events: write to a normalized SQL database and keep a denormalized copy in a [search index](lesson:search-and-inverted-indexes) or cache for reads. You can, in principle, use event sourcing without read models, though querying gets hard fast. They’re paired so often because events are a natural way to feed read models.',
     },
     { kind: 'heading', text: 'The hard parts' },
     {
       kind: 'list',
       items: [
-        '**Event versioning.** Events are stored forever, but their shape changes as the product evolves. Code must still understand a `MoneyDeposited` written three years ago. Common answers: add only optional fields, introduce a new event type (`MoneyDepositedV2`), or convert old events to the new shape as they are read (called **upcasting**).',
-        '**Deleting data.** Privacy laws, such as the "right to erasure" in the EU’s GDPR, can require erasing a person’s data, but events are immutable. One technique is to encrypt personal fields with a per-person key and delete the key when asked (**crypto-shredding**); another is to keep personal data outside the event store.',
+        '**Event versioning.** Events are kept forever, but their shape changes as the product grows. Code must still read a `MoneyDeposited` written three years ago. Common answers: add only optional fields, add a new event type (`MoneyDepositedV2`), or convert old events to the new shape as they are read (**upcasting**).',
+        '**Deleting data.** Privacy laws, such as the "right to erasure" in the EU’s GDPR, can require erasing a person’s data, but events never change. One fix is to encrypt personal fields with a key per person and delete the key when asked (**crypto-shredding**). Another is to keep personal data outside the event store.',
         '**Side effects during replay.** Rebuilding a projection must not send last year’s emails again. Keep side effects out of replay code.',
         '**Eventual consistency.** Every read model lags a little behind the write model, and the UI has to be designed for that.',
-        '**More moving parts.** Event store, projectors, checkpoints and several read databases are a lot to operate compared with one table.',
+        '**More moving parts.** An event store, projectors, checkpoints and several read databases are a lot to run compared with one table.',
       ],
     },
     {
@@ -348,8 +382,8 @@ export default defineLesson({
       caption: 'Use event sourcing for the parts of a system that need it, not for everything.',
       columns: ['Worth it when…', 'Overkill when…'],
       rows: [
-        ['History is part of the business: ledgers, payments, orders, inventory movements', 'The app is mostly create, read, update, delete (CRUD) forms'],
-        ['You need a reliable audit trail or to answer "what was true on date X?"', 'Nobody will ever ask how a value changed'],
+        ['History is part of the business: ledgers, payments, orders, stock movements', 'The app is mostly create, read, update, delete (CRUD) forms'],
+        ['You need a reliable audit trail, or to answer "what was true on date X?"', 'Nobody will ever ask how a value changed'],
         ['Many different read views are needed from the same data', 'One table already serves every screen'],
         ['The team is ready for eventual consistency and event versioning', 'The team is small and needs to ship simple features fast'],
       ],
@@ -357,24 +391,24 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'Event sourcing can be built on a relational table like the one above, on dedicated databases such as EventStoreDB, or with frameworks such as Axon. Many systems use the CQRS idea without calling it that: every time you keep a search index or a reporting database updated from your main database, you have a separate read model.',
+      text: 'Event sourcing can be built on a relational table like the one above, on dedicated databases such as KurrentDB (formerly EventStoreDB), or with frameworks such as Axon. Many systems use the CQRS idea without calling it that. Every time you keep a search index or a reporting database updated from your main database, you have a separate read model.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Netflix downloads',
-      text: 'In a 2017 talk, Netflix engineers described using event sourcing to track licenses for downloaded shows, with the events stored in Cassandra. Like this lesson, they used snapshots, so loading the current state did not mean replaying every event.',
+      text: 'In a 2017 talk, Netflix engineers described using event sourcing to track licenses for downloaded shows, with the events stored in Cassandra. Like this lesson, they used snapshots, so loading the current state didn’t mean replaying every event.',
     },
   ],
   takeaways: [
-    '**Event sourcing** stores every change as an immutable event; current state is derived by replaying the events in order.',
-    'It gives a full audit trail, time travel and the ability to build new views from old data. **Snapshots** keep replays fast.',
-    'Commands are validated against the current state and recorded as events; an **expected version** check prevents two writers from conflicting.',
-    '**CQRS** separates the write model from read models that projections build from events; read models are eventually consistent.',
-    'The patterns are independent but often paired. The costs are event versioning, eventual consistency and extra moving parts.',
+    '**Event sourcing** stores every change as an event, like lines in a passbook. Current state comes from replaying the events in order.',
+    'The history gives you an audit trail, time travel and new views of old data. **Snapshots** keep replays fast.',
+    'A command is checked against the current state and recorded as an event. An **expected version** check stops two writers from both succeeding.',
+    '**CQRS** splits the write model from read models built by projections. Read models run a moment behind, so give users read-your-own-writes.',
+    'The two patterns are separate but often paired. They cost event versioning, eventual consistency and more moving parts.',
   ],
   explainIt:
-    'With event sourcing I store what happened, like deposits and withdrawals, instead of overwriting a balance, and I get the current state by replaying the events, using snapshots when streams get long. A command loads the account, checks the rules, and appends a new event with an expected version, so concurrent writers cannot both succeed. With CQRS, projections read those events and maintain read models shaped for each query, which are eventually consistent, so I design the UI for a short delay and give users read-your-own-writes. I would use it where history matters, like ledgers or orders, and avoid it for simple CRUD.',
+    'With event sourcing I store what happened, like deposits and withdrawals, instead of overwriting a balance. I get the current state by replaying the events, with snapshots when streams get long. A command loads the account, checks the rules, and appends an event with an expected version, so two concurrent writers can’t both succeed. With CQRS, projections turn those events into read models shaped for each query. They’re eventually consistent, so I design the UI for a short delay and give users read-your-own-writes. I’d use it where history matters, like ledgers or orders, not for simple CRUD.',
   references: [
     {
       title: 'Event Sourcing',

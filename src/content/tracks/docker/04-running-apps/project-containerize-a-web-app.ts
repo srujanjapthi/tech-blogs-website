@@ -409,12 +409,16 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'This project puts the whole Docker course together. You will take Acme’s notes app from a folder of source code to a running, healthy, three-container app: the `notes-api` service, PostgreSQL 17 and Redis 7. Then you will ship the API image to a registry so any server can run the exact same build.\n\nOne thing has changed since the earlier lessons. notes-api has moved from plain JavaScript (`server.js` and `src/*.js`) to TypeScript, a typed form of JavaScript. Node.js runs JavaScript, so `npm run build` now compiles `src/*.ts` into plain JavaScript in `dist/`, and the app starts with `node dist/server.js`. That adds a compile step to the build, and the Dockerfile gets a separate build stage for the compiler.\n\nMost decisions below come from an earlier lesson, linked where it first matters. The goal is not only a working setup, but one you can explain line by line.',
+      text: 'It’s Monday, just after lunch, and Acme’s team lead has two requests for Maya. Neha joins the team tomorrow, and she should be able to run the notes app with one command. And the next release must be the exact image that was tested, not something rebuilt on a server.\n\nSo this afternoon, Maya takes notes-api from a folder of source code to a running, healthy, three-container app: the API, PostgreSQL 17 and Redis 7. Then she ships the API image to a registry. Nearly every step uses something from an earlier lesson, linked where it first matters. The goal isn’t only a setup that works. It’s one she can explain line by line.\n\nOne thing has changed since the earlier lessons. notes-api has moved from plain JavaScript (`server.js` and `src/*.js`) to TypeScript, a typed form of JavaScript. Node.js runs JavaScript, so `npm run build` compiles `src/*.ts` into plain JavaScript in `dist/`, and the app starts with `node dist/server.js`. That adds a compile step, and the Dockerfile gets a separate build stage for the compiler.',
     },
-    { kind: 'heading', text: 'Requirements' },
+    { kind: 'heading', text: 'What “done” means' },
+    {
+      kind: 'text',
+      text: 'Before she touches a Dockerfile, Maya writes down what “done” means. If every row is true by evening, the afternoon worked.',
+    },
     {
       kind: 'table',
-      caption: 'What "done" means for this project. Running across many machines is out of scope; that is the Kubernetes course.',
+      caption: 'Running across many machines is out of scope; that’s the Kubernetes course.',
       columns: ['Type', 'Requirement'],
       rows: [
         ['Functional', 'A new teammate can clone the repository and start the whole app with **one command**.'],
@@ -424,7 +428,7 @@ export default defineLesson({
         ['Security', 'No password in the image, in Git or in environment variables. The API runs as a non-root user with a read-only root filesystem and no capabilities.'],
         ['Exposure', 'Only the API is published, and only on `127.0.0.1`. The database and cache are reachable only inside the project network.'],
         ['Image', 'Small and repeatable: a multi-stage build, production dependencies only, a lockfile-based install.'],
-        ['Release', 'Every release image is scanned for known vulnerabilities before it is pushed, and servers run it by digest.'],
+        ['Release', 'Every release image is scanned for known vulnerabilities before it’s pushed, and servers run it by digest.'],
       ],
     },
     { kind: 'heading', text: 'The project layout' },
@@ -434,25 +438,30 @@ export default defineLesson({
       caption: 'The files in the repository. The secrets folder exists only on machines that run the app.',
       code: layout,
     },
+    { kind: 'heading', text: 'First, an app that behaves in a container' },
     {
       kind: 'text',
-      text: 'Before writing any Docker files, make sure the app itself behaves well in a container. Three habits matter. Read settings from the environment, and read the password from a file. Listen on `0.0.0.0`, not `127.0.0.1`, because inside a container `127.0.0.1` is the container’s own loopback. And exit cleanly on `SIGTERM`, the signal `docker stop` sends first ([container lifecycle](lesson:container-lifecycle)).',
+      text: 'Before writing any Docker files, Maya checks that the app itself behaves well in a container. Three habits matter. Read settings from the environment, and the password from a file. Listen on `0.0.0.0`, not `127.0.0.1`, because inside a container `127.0.0.1` is the container’s own loopback. And exit cleanly on `SIGTERM`, the signal `docker stop` sends first ([container lifecycle](lesson:container-lifecycle)).',
     },
     {
       kind: 'code',
       language: 'ts',
-      caption: 'src/config.ts: settings come from the environment, the password from a mounted file. A missing setting stops the app at startup with a clear message.',
+      caption: 'src/config.ts: settings from the environment, the password from a mounted file.',
       code: configTs,
     },
     {
+      kind: 'text',
+      text: 'Notice `required`. A missing setting stops the app at startup with a clear message, instead of failing on the first request an hour later. The password comes from whatever file `DB_PASSWORD_FILE` names, so it never sits in the environment.',
+    },
+    {
       kind: 'code',
       language: 'ts',
-      caption: 'src/server.ts (the routes live in routes.js and are not shown).',
+      caption: 'src/server.ts (the routes live in routes.js and aren’t shown).',
       code: serverTs,
     },
     {
       kind: 'text',
-      text: 'The `/healthz` route answers `200 OK` whenever the HTTP server can answer at all. It does not check the database. Docker needs a command to run for its healthcheck, and the slim Node.js image has no `curl`. So the project includes a tiny script that calls the route with Node’s built-in `fetch`.',
+      text: 'The other two habits are right there: `listen` on `0.0.0.0`, and a `SIGTERM` handler that stops taking new connections and then exits.\n\nOne more piece. The `/healthz` route answers `200 OK` whenever the HTTP server can answer at all; it doesn’t check the database. Docker needs a command to run for its healthcheck, and the slim Node.js image has no `curl`. So the project includes a tiny script that calls the route with Node’s built-in `fetch`.',
     },
     {
       kind: 'code',
@@ -460,10 +469,14 @@ export default defineLesson({
       caption: 'src/healthcheck.ts, compiled to dist/healthcheck.js.',
       code: healthcheckTs,
     },
+    {
+      kind: 'text',
+      text: '**A container-friendly app takes its settings from outside, listens on every interface and leaves when asked.**',
+    },
     { kind: 'heading', text: 'Step 1: .dockerignore' },
     {
       kind: 'text',
-      text: 'The build context is everything in the folder that Docker sends to the builder. Keep it small and safe with a [.dockerignore](lesson:build-cache-and-layer-order) file. Excluding `node_modules` and `dist` means the image always gets dependencies and compiled code built inside it, for Linux, never copied from a laptop. Excluding `secrets` and `.env` means a careless `COPY . .` can never put a password in a layer.',
+      text: 'Around two, Maya starts on the Docker files. The build context is everything in the folder that Docker sends to the builder, and a [.dockerignore](lesson:build-cache-and-layer-order) file keeps it small and safe. Excluding `node_modules` and `dist` means the image always gets dependencies and compiled code built inside it, for Linux, never copied from a laptop. Excluding `secrets` and `.env` means a careless `COPY . .` can never put a password in a layer.',
     },
     {
       kind: 'code',
@@ -473,6 +486,10 @@ export default defineLesson({
     },
     { kind: 'heading', text: 'Step 2: the Dockerfile' },
     {
+      kind: 'text',
+      text: 'Now the image itself. Read it once from top to bottom; the notes after it explain each choice.',
+    },
+    {
       kind: 'code',
       language: 'dockerfile',
       caption: 'Dockerfile: three stages, and only the last one is shipped.',
@@ -481,15 +498,23 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Three stages** ([multi-stage builds](lesson:multi-stage-builds)). `build` has dev dependencies and the TypeScript compiler. `deps` installs production dependencies only. The final stage copies just `node_modules` from `deps` and `dist` from `build`. The compiler never reaches the shipped image.',
+        '**Three stages** ([multi-stage builds](lesson:multi-stage-builds)). `build` has dev dependencies and the TypeScript compiler. `deps` installs production dependencies only. The final stage copies just `node_modules` from `deps` and `dist` from `build`, so the compiler never reaches the shipped image.',
         '**Lockfile first, source later** ([build cache](lesson:build-cache-and-layer-order)). Changing a `.ts` file reruns only `COPY src` and `npm run build`. The slow `npm ci` stays cached until `package-lock.json` changes. The cache mount keeps npm’s download cache between builds without storing it in a layer.',
         '**`npm ci`** installs exactly what the lockfile lists, so every build gets the same dependency versions.',
-        '**Files belong to root, the process does not.** `COPY` creates files owned by root. `USER node` switches to the image’s built-in user (UID 1000), which can read the code but cannot change it ([container security](lesson:container-security)).',
+        '**Files belong to root, the process doesn’t.** `COPY` creates files owned by root. `USER node` switches to the image’s built-in user (UID 1000), which can read the code but can’t change it ([container security](lesson:container-security)).',
         '**`HEALTHCHECK` travels with the image.** Anyone who runs it, with or without Compose, gets the same health signal. `--start-period=10s` gives the app time to connect before failures count.',
         '**Exec-form `CMD`** runs `node` directly, so `SIGTERM` reaches the app instead of a shell or `npm` in between. Compose’s `init: true` adds a tiny init process as PID 1 that forwards signals and reaps child processes.',
       ],
     },
+    {
+      kind: 'text',
+      text: '**Build with everything, ship with almost nothing.**',
+    },
     { kind: 'heading', text: 'Step 3: compose.yaml' },
+    {
+      kind: 'text',
+      text: 'Next, one file that starts all three services in the right order.',
+    },
     {
       kind: 'code',
       language: 'yaml',
@@ -506,12 +531,16 @@ export default defineLesson({
         '`name: notes` fixes the project name, so resource names stay the same whatever folder the repository is cloned into.',
         '`build` plus `image` on `api`: Compose builds from the Dockerfile and tags the result with the registry name. That name is what `docker compose push` uploads later.',
         'The `api` service gets the hardening from the security lesson: `read_only` with a `tmpfs` at `/tmp`, `cap_drop: [ALL]` and `no-new-privileges`. The official `postgres` and `redis` images start as root and then switch to their own users, so they keep their default settings.',
-        'The `db` healthcheck uses `-h 127.0.0.1` to test over TCP. During its first start, Postgres runs a temporary server that only accepts local socket connections, and that server must not count as ready.',
-        '`restart: unless-stopped` restarts a container that exits, until you stop it yourself. It reacts to the process **exiting**, not to an `unhealthy` status: plain Docker reports health but does not act on it.',
+        'The `db` healthcheck uses `-h 127.0.0.1` to test over TCP. During its first start, Postgres runs a temporary server that only accepts local socket connections, and that server mustn’t count as ready.',
+        '`restart: unless-stopped` restarts a container that exits, until you stop it yourself. It reacts to the process **exiting**, not to an `unhealthy` status: plain Docker reports health but doesn’t act on it.',
         'Redis gets `--save 60 1`: write a snapshot to `/data` every 60 seconds if at least one key changed. The cache can be rebuilt from Postgres, so losing a minute of it is fine.',
       ],
     },
     { kind: 'heading', text: 'Step 4: first run' },
+    {
+      kind: 'text',
+      text: 'A little after three, Maya runs everything for the first time, exactly the way Neha will tomorrow.',
+    },
     {
       kind: 'code',
       language: 'bash',
@@ -556,7 +585,7 @@ export default defineLesson({
           },
           {
             title: 'Build the API image',
-            caption: 'BuildKit runs the three stages. `build` and `deps` are independent, so it can run them in parallel. The final stage is tagged with the `image:` name from the Compose file.',
+            caption: 'BuildKit runs the three stages. `build` and `deps` don’t depend on each other, so it can run them in parallel. The final stage is tagged with the `image:` name from the Compose file.',
             focus: ['compose', 'build'],
             activeEdges: ['c-b'],
             nodeState: { build: { tone: 'busy', badge: 'building' } },
@@ -605,7 +634,7 @@ export default defineLesson({
           },
           {
             title: 'Postgres initializes its empty volume',
-            caption: 'The volume is empty, so the entrypoint script reads the password from `POSTGRES_PASSWORD_FILE` and creates the `notes` user and database. This happens only on a first start with an empty data directory.',
+            caption: 'The volume is empty, so the entrypoint script reads the password from `POSTGRES_PASSWORD_FILE` and creates the `notes` user and database. This happens only on a first start with an empty data directory. Remember that; it matters in an hour.',
             focus: ['db', 'vol'],
             activeEdges: ['d-v'],
             nodeState: { db: { tone: 'busy', badge: 'initializing' }, cache: { tone: 'ok', badge: 'healthy' } },
@@ -664,7 +693,7 @@ export default defineLesson({
           },
           {
             title: 'The app is ready',
-            caption: 'Three healthy containers, one private network, two volumes and one secret, and only the API is published, on `127.0.0.1:8080`.',
+            caption: 'Three healthy containers, one private network, two volumes and one secret. Only the API is published, on `127.0.0.1:8080`.',
             focus: ['api', 'db', 'cache', 'vol', 'secret'],
             activeEdges: ['a-d', 'a-r', 'd-v'],
             nodeState: { db: { tone: 'ok', badge: 'healthy' }, cache: { tone: 'ok', badge: 'healthy' }, api: { tone: 'ok', badge: 'healthy' } },
@@ -686,12 +715,12 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'Should `/healthz` also check the database, so that `api` turns `unhealthy` when Postgres is down for a minute?',
-      answer: 'It depends on who reads the signal. For `depends_on` and for a human running `docker compose ps`, "the API cannot reach its database" is useful information. But a health signal that also covers dependencies can mislead an orchestrator: restarting the API would not fix Postgres. Plain Docker does not restart unhealthy containers, so here the cost would be low. Kubernetes separates the two questions into **liveness** (restart me) and **readiness** (send me traffic), and a database check belongs only in readiness. That is why `/healthz` stays a simple "the process answers" check. See [probes and pod health](lesson:kubernetes/probes-and-pod-health).',
+      answer: 'It depends on who reads the signal. For `depends_on` and for a person running `docker compose ps`, "the API can’t reach its database" is useful to know. But a health signal that also covers dependencies can mislead an orchestrator: restarting the API wouldn’t fix Postgres. Plain Docker doesn’t restart unhealthy containers, so here the cost would be low. Kubernetes splits the two questions into **liveness** (restart me) and **readiness** (send me traffic), and a database check belongs only in readiness. That’s why `/healthz` stays a simple "the process answers" check. See [probes and pod health](lesson:kubernetes/probes-and-pod-health).',
     },
     { kind: 'heading', text: 'Following one request' },
     {
       kind: 'text',
-      text: 'With the app up, step through a `GET /notes` request from the host. The API caches the note list in Redis under the key `notes:all` for 30 seconds, and `POST /notes` deletes that key so the next read is fresh.',
+      text: 'Everything shows healthy. Right after adding "Buy milk", Maya follows one `GET /notes` request all the way through. The API caches the note list in Redis under the key `notes:all` for 30 seconds, and `POST /notes` deletes that key so the next read is fresh.',
     },
     {
       kind: 'diagram',
@@ -731,7 +760,7 @@ export default defineLesson({
           },
           {
             title: 'The API receives the request',
-            caption: 'From the app’s point of view this is an ordinary HTTP request on port 3000. The route handler first asks the cache.',
+            caption: 'To the app, this is an ordinary HTTP request on port 3000. The route handler asks the cache first.',
             focus: ['api'],
             nodeState: { api: { tone: 'busy', badge: 'handling' } },
             inspect: [{ label: 'HTTP request', content: lines('GET /notes HTTP/1.1', 'Host: 127.0.0.1:8080', 'User-Agent: curl/8.11.1', 'Accept: */*') }],
@@ -746,7 +775,7 @@ export default defineLesson({
           },
           {
             title: 'Cache miss',
-            caption: 'A note was added a moment ago, and `POST /notes` deleted the key. Redis has nothing to return.',
+            caption: 'The `POST /notes` for "Buy milk" a moment ago deleted the key. Redis has nothing to return.',
             focus: ['api', 'cache'],
             activeEdges: ['a-r'],
             nodeState: { cache: { tone: 'warn', badge: 'miss' } },
@@ -774,8 +803,8 @@ export default defineLesson({
                   ' id |    title     |       created_at',
                   '----+--------------+------------------------',
                   '  3 | Buy milk     | 2026-11-30 09:41:07+00',
-                  '  2 | Call dentist | 2026-11-29 18:02:55+00',
-                  '  1 | Hello        | 2026-11-29 17:58:12+00',
+                  '  2 | Call dentist | 2026-11-30 09:39:55+00',
+                  '  1 | Hello        | 2026-11-30 09:36:12+00',
                 ),
               },
             ],
@@ -790,7 +819,7 @@ export default defineLesson({
           },
           {
             title: 'The response goes back',
-            caption: 'The reply leaves port 3000 and Docker’s forwarding rule maps it back to `127.0.0.1:8080`, so `curl` sees an answer from the address it called.',
+            caption: 'The reply leaves port 3000, and Docker’s forwarding rule maps it back to `127.0.0.1:8080`, so `curl` sees an answer from the address it called.',
             focus: ['curl', 'port', 'api'],
             activeEdges: ['p-a', 'c-p'],
             nodeState: { curl: { tone: 'ok', badge: '200 OK' } },
@@ -810,7 +839,7 @@ export default defineLesson({
           },
           {
             title: 'The next request is a cache hit',
-            caption: 'A second `GET /notes` within 30 seconds finds `notes:all` in Redis. The database is not touched at all.',
+            caption: 'A second `GET /notes` within 30 seconds finds `notes:all` in Redis. The database isn’t touched at all.',
             focus: ['api', 'cache'],
             activeEdges: ['a-r'],
             nodeState: { cache: { tone: 'ok', badge: 'hit' }, db: { note: 'not involved' } },
@@ -822,10 +851,14 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**From outside, the app is one address: `127.0.0.1:8080`. Inside, three containers find each other by name.**',
+    },
     { kind: 'heading', text: 'Debugging' },
     {
       kind: 'text',
-      text: 'Something will go wrong eventually. Work from the outside in: the state of each container, then its logs, then what it sees inside, then its health and resource use. Here is a real kind of failure, end to end. Maya changed the password in `secrets/db_password.txt`, then ran `docker compose down` and `docker compose up -d`.',
+      text: 'Around four, Maya makes a classic mistake. While asking a question in the team chat, she pastes the contents of `secrets/db_password.txt` by accident. A leaked password must be changed, so she generates a new one with the same `openssl` command, runs `docker compose down`, then `docker compose up -d`. The API never comes back.\n\nThe way to debug is from the outside in: the state of each container, then its logs, then what it sees inside, then its health.',
     },
     {
       kind: 'code',
@@ -835,7 +868,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The cause: the `postgres` image uses `POSTGRES_PASSWORD_FILE` only when it **initializes an empty data directory**. The volume already held a database, so Postgres kept the old password, while the API read the new one. Two ways out. Change the password inside Postgres with `ALTER USER notes PASSWORD \'...\'` through `psql`, which keeps the data. Or, on a development machine only, run `docker compose down -v` and start over with an empty volume.',
+      text: '**What just happened.** Step 1 shows the API stuck in a restart loop while the database looks fine. Step 2 gives the reason in one line. Steps 3 and 4 show the database side is healthy and has its secret file. So the trouble is the password itself.\n\nRemember the first run: the `postgres` image uses `POSTGRES_PASSWORD_FILE` only when it **initializes an empty data directory**. `down` kept the volume, so Postgres kept the old password, while the API read the new one. There are two ways out. Change the password inside Postgres with `ALTER USER notes PASSWORD \'...\'` through `psql`, which keeps the data. Or, on a development machine only, run `docker compose down -v` and start over with an empty volume.',
     },
     {
       kind: 'code',
@@ -854,18 +887,45 @@ export default defineLesson({
         ['`Bind for 127.0.0.1:8080 failed: port is already allocated`', '`docker ps` and other running Compose projects', 'Another container or program already uses host port 8080'],
         ['`EROFS: read-only file system` in the API log', 'The path in the error', 'The app writes outside `/tmp`; add a `tmpfs` or a volume for that path, or stop writing there'],
         ['`password authentication failed for user "notes"`', '`docker compose logs api`, then `psql`', 'The secret changed after the volume was initialized'],
-        ['A container is slow or killed', '`docker stats`, `docker compose ps -a` (exit code 137 means it was killed, often for memory)', 'A memory limit that is too low, or a leak'],
+        ['A container is slow or killed', '`docker stats`, `docker compose ps -a` (exit code 137 means it was killed, often for memory)', 'A memory limit that’s too low, or a leak'],
       ],
     },
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'A read-only root filesystem does not block `docker compose exec`. You can still open a shell with `docker compose exec api sh` to look around. You just cannot change files outside `/tmp`, which is the point.',
+      text: 'A read-only root filesystem doesn’t block `docker compose exec`. You can still open a shell with `docker compose exec api sh` to look around. You just can’t change files outside `/tmp`, which is the point.',
+    },
+    {
+      kind: 'text',
+      text: '**Debug from the outside in: state, then logs, then inside, then health.**',
     },
     { kind: 'heading', text: 'Shipping the image' },
     {
       kind: 'text',
-      text: 'Running on a laptop is half the job. A server should run the **same** image, not rebuild it from source. So the image goes through a short pipeline: build, scan, push, then deploy by digest ([tags and registries](lesson:tags-and-registries)).',
+      text: 'By five, everything works on Maya’s laptop. That’s half the job. The release server should run the **same** image, not rebuild it from source.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'One central kitchen',
+      text: 'Think of a biryani chain with forty outlets. If every outlet cooked from the recipe card on its own, the biryani in Pune would never quite match the one in Kochi. So the chain cooks in one central kitchen. Each batch is checked before it leaves, sealed, and stamped with a batch number. The outlets only heat and serve. If a batch turns out bad, the chain recalls it by its number and sends out the previous one.',
+    },
+    {
+      kind: 'table',
+      caption: 'The central kitchen, mapped to the release pipeline.',
+      columns: ['In the biryani chain', 'For the notes API'],
+      rows: [
+        ['The recipe card', 'The Dockerfile'],
+        ['Cooking once in the central kitchen', 'Building the image once, on a build machine'],
+        ['The check before a batch leaves', 'The vulnerability scan before the push'],
+        ['A sealed packet with a batch number', 'An image in the registry, named by its digest'],
+        ['Outlets heat and serve, never cook', 'Servers pull by digest, never build from source'],
+        ['Recalling a bad batch by its number', 'Rolling back to the previous digest'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'So the image goes through a short pipeline: build, scan, push, then deploy by digest ([tags and registries](lesson:tags-and-registries)).',
     },
     {
       kind: 'diagram',
@@ -898,7 +958,7 @@ export default defineLesson({
           },
           {
             title: 'A finding stops the pipeline',
-            caption: 'This time one package has a critical CVE. The report names the package, the installed version and the version that fixes it. The image is not pushed.',
+            caption: 'This time one package has a critical CVE. The report names the package, the installed version and the version that fixes it. The image isn’t pushed.',
             focus: ['ci', 'scan'],
             activeEdges: ['ci-scan'],
             nodeState: { scan: { tone: 'error', badge: '1 critical' }, ci: { tone: 'error', badge: 'job failed' } },
@@ -916,7 +976,7 @@ export default defineLesson({
           },
           {
             title: 'Push to the registry',
-            caption: 'Only layers the registry does not have yet are uploaded. The registry answers with the image’s **digest**, a SHA-256 hash of its manifest that identifies these exact bytes.',
+            caption: 'Only layers the registry doesn’t have yet are uploaded. The registry answers with the image’s **digest**, a SHA-256 hash of its manifest that identifies these exact bytes: the batch number.',
             focus: ['ci', 'reg'],
             activeEdges: ['ci-reg'],
             packets: [{ path: ['ci', 'reg'], label: 'push 1.4.2', tone: 'data' }],
@@ -936,7 +996,7 @@ export default defineLesson({
           },
           {
             title: 'The server pulls by digest',
-            caption: 'The server’s Compose file names the image by digest, not just by tag. A tag can be moved later; a digest cannot. A signing step with Cosign or Notation would sit between push and deploy.',
+            caption: 'The server’s Compose file names the image by digest, not just by tag. A tag can be moved later; a digest can’t. A signing step with Cosign or Notation would sit between push and deploy.',
             focus: ['reg', 'server'],
             activeEdges: ['reg-srv'],
             packets: [{ path: ['reg', 'server'], label: 'layers', tone: 'data' }],
@@ -965,8 +1025,12 @@ export default defineLesson({
     },
     {
       kind: 'think',
-      question: 'Why does the server not just clone the repository and run `docker compose up --build` itself?',
-      answer: 'Because then production would run an image nobody tested or scanned. A build on the server can produce different bytes: a newer base image, a different npm mirror, a missing file. Building once and promoting the same image, identified by digest, means the thing you tested is the thing you run. It also keeps compilers, source code and build secrets off production machines, and makes a rollback as simple as pointing back to the previous digest.',
+      question: 'Why doesn’t the server just clone the repository and run `docker compose up --build` itself?',
+      answer: 'Because then production would run an image nobody tested or scanned: an outlet cooking its own biryani. A build on the server can produce different bytes: a newer base image, a different npm mirror, a missing file. Building once and promoting the same image, identified by digest, means the thing you tested is the thing you run. It also keeps compilers, source code and build secrets off production machines, and makes a rollback as simple as pointing back to the previous digest.',
+    },
+    {
+      kind: 'text',
+      text: 'It’s a quarter to six. Every row in Maya’s list is true, and tomorrow Neha needs exactly one command.\n\n**Build once, check once, and run those exact bytes everywhere.**',
     },
     { kind: 'heading', text: 'Command cheat sheet' },
     {
@@ -998,10 +1062,10 @@ export default defineLesson({
       rows: [
         ['Base image', '`node:22-slim`', 'Distroless or Alpine', 'Slim keeps glibc and a shell for debugging. Distroless has a smaller attack surface but no shell; Alpine uses musl, which some native modules handle differently.'],
         ['Secrets', 'Compose file secrets', 'Environment variables or `.env`', 'Not visible in `docker inspect` or crash logs. The file still sits in plain text on the host, so production often uses a secret manager instead.'],
-        ['Database', 'Postgres in Compose', 'A managed database service', 'Simple and identical on every laptop. For production, a managed service handles backups, failover and upgrades, which a single container does not.'],
+        ['Database', 'Postgres in Compose', 'A managed database service', 'Simple and identical on every laptop. For production, a managed service handles backups, failover and upgrades, which a single container doesn’t.'],
         ['Healthcheck', 'In the Dockerfile', 'Only in compose.yaml', 'Travels with the image to every runtime. The check is then the same everywhere, which suits a stable endpoint like `/healthz`.'],
         ['Published port', '`127.0.0.1:8080`', 'All interfaces', 'Nothing else on the network can reach the API. Real traffic needs a reverse proxy in front, which is where TLS belongs anyway.'],
-        ['Hardening', 'Full hardening for `api` only', 'Harden every service', 'The official database and cache images need root at startup. Your own image is the one you control and the one most likely to have an app bug.'],
+        ['Hardening', 'Full hardening for `api` only', 'Harden every service', 'The official database and cache images need root at startup. Your own image is the one you control, and the one most likely to have an app bug.'],
         ['Image reference on servers', 'Digest', 'Tag only', 'Repeatable and tamper-evident. Every update means a deliberate digest change, which is extra work without automation.'],
       ],
     },

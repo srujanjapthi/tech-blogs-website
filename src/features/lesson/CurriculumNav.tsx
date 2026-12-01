@@ -20,8 +20,6 @@ interface CurriculumNavProps {
   /** Collapsed, but shown for a moment over the page (hovering the "show sidebar" button). */
   peek: boolean;
   onPeekHover: (inside: boolean) => void;
-  /** Turns a peek into an open sidebar. */
-  onPin: () => void;
 }
 
 /**
@@ -38,9 +36,13 @@ export function CurriculumNav({
   onResizing,
   peek,
   onPeekHover,
-  onPin,
 }: CurriculumNavProps) {
   const progress = useProgress();
+  const courseTotal = track.modules.reduce((n, m) => n + m.lessons.length, 0);
+  const courseDone = track.modules.reduce(
+    (n, m) => n + m.lessons.filter((l) => progress.completed.includes(lessonKey(track.id, l.slug))).length,
+    0,
+  );
   const location = useLocation();
   const currentModule = track.modules.find((m) => m.lessons.some((l) => l.slug === currentSlug))?.id;
   const [openModules, setOpenModules] = useState<ReadonlySet<string>>(() => new Set(currentModule ? [currentModule] : []));
@@ -193,6 +195,7 @@ export function CurriculumNav({
         <Link viewTransition to={trackPath(track.id)} className={styles.headTitle}>
           {track.title}
         </Link>
+        <CourseRing done={courseDone} total={courseTotal} />
         <span className={styles.headActions}>
         <button
           type="button"
@@ -203,11 +206,8 @@ export function CurriculumNav({
         >
           <ExpandAllIcon open={allOpen} />
         </button>
-        {peek ? (
-          <button type="button" className={styles.collapse} onClick={onPin} aria-label="Keep the sidebar open" title="Keep the sidebar open (Ctrl+\)">
-            <PinIcon />
-          </button>
-        ) : (
+        {/* While peeking, the "Pin sidebar" button floats above the panel (see LessonPage), so no second pin here. */}
+        {!peek && (
           <button type="button" className={styles.collapse} onClick={onCollapse} aria-label="Hide sidebar" title="Hide sidebar (Ctrl+\)">
             <PanelIcon />
           </button>
@@ -255,8 +255,9 @@ export function CurriculumNav({
               >
                 <span className={styles.moduleNumber}>{String(mi + 1).padStart(2, '0')}</span>
                 <span className={styles.moduleTitle}>{module.title}</span>
-                <span className={styles.moduleCount}>
+                <span className={styles.moduleCount} data-started={done > 0} data-finished={done === module.lessons.length}>
                   {done}/{module.lessons.length}
+                  {done === module.lessons.length && <span aria-hidden="true"> ✓</span>}
                 </span>
               </button>
               {/* Always rendered so open/close can animate; `inert` hides closed lists from keyboard and screen readers. */}
@@ -277,9 +278,17 @@ export function CurriculumNav({
                           aria-current={current ? 'page' : undefined}
                           {...prefetchProps(lesson)}
                         >
-                          <span className={styles.lessonNumber}>
-                            {mi + 1}.{li + 1}
-                          </span>
+                          {complete ? (
+                            <span className={styles.doneBadge} aria-hidden="true">
+                              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M3.5 8.5l3 3 6-7" />
+                              </svg>
+                            </span>
+                          ) : (
+                            <span className={styles.lessonNumber}>
+                              {mi + 1}.{li + 1}
+                            </span>
+                          )}
                           <span>{lesson.title}</span>
                           {complete && <span className="visually-hidden">(completed)</span>}
                         </Link>
@@ -348,7 +357,7 @@ function ExpandAllIcon({ open }: { open: boolean }) {
 }
 
 /** A pin: keep the peeking sidebar open. */
-function PinIcon() {
+export function PinIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M9.5 2.5l4 4-2 1-2.5 2.5.5 2.5-1 1-6-6 1-1 2.5.5L8.5 4.5z" />
@@ -364,5 +373,38 @@ export function PanelIcon() {
       <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
       <path d="M6 2.75v10.5" />
     </svg>
+  );
+}
+
+const RING_RADIUS = 9;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/** Course progress beside the course title: a small ring that fills in green, with the percentage. */
+function CourseRing({ done, total }: { done: number; total: number }) {
+  if (total === 0) return null;
+  const share = done / total;
+  const pct = done === total ? 100 : Math.floor(share * 100);
+  return (
+    <span
+      className={styles.courseRing}
+      data-started={done > 0}
+      role="img"
+      aria-label={`${done} of ${total} lessons finished, ${pct}%`}
+      title={`${done} of ${total} lessons finished`}
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <circle className={styles.courseRingTrack} cx="12" cy="12" r={RING_RADIUS} />
+        <circle
+          className={styles.courseRingFill}
+          cx="12"
+          cy="12"
+          r={RING_RADIUS}
+          style={{ strokeDasharray: RING_LENGTH, strokeDashoffset: RING_LENGTH * (1 - share) }}
+        />
+      </svg>
+      <span className={styles.courseRingPct} aria-hidden="true">
+        {pct}%
+      </span>
+    </span>
   );
 }

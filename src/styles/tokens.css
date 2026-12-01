@@ -46,17 +46,21 @@
   --grid-dot: #d9d3c6;
   --selection: rgb(209 122 34 / 0.24);
 
-  /* Syntax highlighting: muted, warm hues that sit on the code surface. */
-  --code-comment: #8b8578;
-  --code-keyword: #a1401f;
-  --code-string: #44702f;
-  --code-number: #8f5b00;
-  --code-function: #1f6b73;
-  --code-property: #6e4794;
-  --code-variable: #a2456a;
-  --code-attribute: #5c6b1f;
-  --code-meta: #6b665c;
-  --code-punctuation: #8b8578;
+  /* Syntax highlighting: the GitHub light palette, which most developers already read fluently. */
+  --code-bg: #fbfaf8;
+  --code-header: #f3f1ec;
+  --code-gutter: #aaa499;
+  --code-comment: #6e7781;
+  --code-keyword: #cf222e;
+  --code-string: #0a3069;
+  --code-number: #0550ae;
+  --code-function: #8250df;
+  --code-type: #953800;
+  --code-property: #0550ae;
+  --code-variable: #0550ae;
+  --code-attribute: #116329;
+  --code-meta: #6e7781;
+  --code-punctuation: #57606a;
   --scrollbar-thumb: #d3ccbf;
   --scrollbar-thumb-hover: #b3ab9c;
 
@@ -111,16 +115,33 @@
     --grid-dot: #2b2f35;
     --selection: rgb(233 162 78 / 0.3);
 
-    --code-comment: #8d8a82;
-    --code-keyword: #e9967a;
-    --code-string: #a9cc8c;
-    --code-number: #e3b866;
-    --code-function: #7cc4c8;
-    --code-property: #c5a6e3;
-    --code-variable: #e79ab8;
-    --code-attribute: #c2cf8a;
-    --code-meta: #b5b0a6;
-    --code-punctuation: #8d8a82;
+    --code-bg: #17191c;
+
+    --code-header: #1e2024;
+
+    --code-gutter: #565b63;
+
+    --code-comment: #8b949e;
+
+    --code-keyword: #ff7b72;
+
+    --code-string: #a5d6ff;
+
+    --code-number: #79c0ff;
+
+    --code-function: #d2a8ff;
+
+    --code-type: #ffa657;
+
+    --code-property: #79c0ff;
+
+    --code-variable: #79c0ff;
+
+    --code-attribute: #7ee787;
+
+    --code-meta: #8b949e;
+
+    --code-punctuation: #8b949e;
     --scrollbar-thumb: #33383f;
     --scrollbar-thumb-hover: #4a515a;
     --cat-1: #e08a62;
@@ -160,16 +181,33 @@
   --grid-dot: #2b2f35;
   --selection: rgb(233 162 78 / 0.3);
 
-  --code-comment: #8d8a82;
-  --code-keyword: #e9967a;
-  --code-string: #a9cc8c;
-  --code-number: #e3b866;
-  --code-function: #7cc4c8;
-  --code-property: #c5a6e3;
-  --code-variable: #e79ab8;
-  --code-attribute: #c2cf8a;
-  --code-meta: #b5b0a6;
-  --code-punctuation: #8d8a82;
+  --code-bg: #17191c;
+
+  --code-header: #1e2024;
+
+  --code-gutter: #565b63;
+
+  --code-comment: #8b949e;
+
+  --code-keyword: #ff7b72;
+
+  --code-string: #a5d6ff;
+
+  --code-number: #79c0ff;
+
+  --code-function: #d2a8ff;
+
+  --code-type: #ffa657;
+
+  --code-property: #79c0ff;
+
+  --code-variable: #79c0ff;
+
+  --code-attribute: #7ee787;
+
+  --code-meta: #8b949e;
+
+  --code-punctuation: #8b949e;
   --scrollbar-thumb: #33383f;
   --scrollbar-thumb-hover: #4a515a;
   --cat-1: #e08a62;

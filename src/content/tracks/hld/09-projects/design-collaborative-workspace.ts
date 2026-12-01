@@ -166,48 +166,48 @@ const archEdges: DiagramEdge[] = [
 // Real-time and offline diagram nodes
 // ---------------------------------------------------------------------------
 
-const alice: DiagramNode = {
-  id: 'alice',
-  label: 'Alice',
+const priya: DiagramNode = {
+  id: 'priya',
+  label: 'Priya',
   sublabel: 'browser',
   kind: 'browser',
   x: 85,
   y: 100,
   w: 120,
-  info: 'Alice has page `p_42` open. Her client holds a local copy of the page and applies her edits to it immediately.',
+  info: 'Priya has page `p_42` open. Her client holds a local copy of the page and applies her edits to it immediately.',
 };
 
-const bob: DiagramNode = {
-  id: 'bob',
-  label: 'Bob',
+const ravi: DiagramNode = {
+  id: 'ravi',
+  label: 'Ravi',
   sublabel: 'browser',
   kind: 'browser',
   x: 85,
   y: 330,
   w: 120,
-  info: 'Bob has the same page open on another device. His WebSocket happens to be connected to a different collaboration server.',
+  info: 'Ravi has the same page open on another device. His WebSocket happens to be connected to a different collaboration server.',
 };
 
 const c1: DiagramNode = {
   id: 'c1',
   label: 'Collab server 1',
-  sublabel: 'Alice’s socket',
+  sublabel: 'Priya’s socket',
   kind: 'service',
   x: 320,
   y: 100,
   w: 164,
-  info: 'The collaboration server holding Alice’s WebSocket. Any server can accept edits for any page; the op log decides the order.',
+  info: 'The collaboration server holding Priya’s WebSocket. Any server can accept edits for any page; the op log decides the order.',
 };
 
 const c2: DiagramNode = {
   id: 'c2',
   label: 'Collab server 2',
-  sublabel: 'Bob’s socket',
+  sublabel: 'Ravi’s socket',
   kind: 'service',
   x: 320,
   y: 330,
   w: 164,
-  info: 'The collaboration server holding Bob’s WebSocket. It subscribed to the channel `page:p_42` when Bob opened the page.',
+  info: 'The collaboration server holding Ravi’s WebSocket. It subscribed to the channel `page:p_42` when Ravi opened the page.',
 };
 
 const ps: DiagramNode = {
@@ -244,8 +244,8 @@ const blocks: DiagramNode = {
 };
 
 const rtEdges: DiagramEdge[] = [
-  { id: 'a-c1', from: 'alice', to: 'c1', label: 'WebSocket', both: true },
-  { id: 'b-c2', from: 'bob', to: 'c2', label: 'WebSocket', both: true },
+  { id: 'a-c1', from: 'priya', to: 'c1', label: 'WebSocket', both: true },
+  { id: 'b-c2', from: 'ravi', to: 'c2', label: 'WebSocket', both: true },
   { id: 'c1-ps', from: 'c1', to: 'ps', both: true },
   { id: 'ps-c2', from: 'ps', to: 'c2', both: true },
   { id: 'c1-log', from: 'c1', to: 'log' },
@@ -257,12 +257,35 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A block-based workspace lets a team write documents, plans and wikis together. Every page is made of **blocks**: a paragraph, a heading, a to-do item, an image, or another page nested inside. Several people can edit the same page at once and see each other’s cursors move. Pages can be shared with the whole workspace, a group or a single guest, and everything is searchable.\n\nThe features sound familiar, but three of them are hard at scale. The first is merging simultaneous edits so everyone ends up with the same document (the problem from [OT and CRDTs](lesson:real-time-collaboration-crdts)). The second is enforcing permissions that are inherited through a tree of pages. The third is letting people keep working offline. We will design it with the [nine-step framework](lesson:system-design-framework).',
+      text: 'It’s Monday morning, and Priya’s team is planning the quarter on a shared page called "Q3 roadmap". Priya is typing at the end of one line. At the same moment Ravi, on a train to Pune, edits the start of the same line. Rohan drops in a screenshot. Nobody presses Save, nobody waits for anyone, and every screen ends up showing the same page.\n\nThat page is made of **blocks**: a paragraph, a heading, a to-do item, an image, or another page nested inside. Pages can be shared with the whole workspace, a group or a single guest, and everything is searchable.\n\nThree things here are hard at scale. Merging simultaneous edits so everyone ends up with the same page (the problem from [OT and CRDTs](lesson:real-time-collaboration-crdts)). Enforcing permissions that are inherited through a tree of pages. And letting people keep working offline, like Ravi when his train enters a tunnel. Let’s design it with the [nine-step framework](lesson:system-design-framework).',
     },
     {
       kind: 'callout',
       tone: 'note',
-      text: 'This is a design *in the style of* Notion-like workspace tools, built from the concepts in this course. It does not describe how any particular product is implemented.',
+      text: 'This is a design *in the style of* Notion-like workspace tools, built from the concepts in this course. It doesn’t describe how any particular product is built.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A shared notebook in a study group',
+      text: 'Picture a group study session the night before an exam. Everyone has their own copy of the same notes, and everyone writes at once. You write your change in your own copy first, then call it out. Kabir keeps the master copy: he gives each change the next number, writes it in his list, and the others copy it into their notes.\n\nWhat if two friends change the same line at the same moment? Each one shifts the other’s change so it lands in the right spot, and the pages still agree. What if Ravi steps out to buy snacks? When he’s back, he asks Kabir, "What did I miss after change 1290?" and copies only those.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the study group has a partner in the design.',
+      columns: ['In the study group', 'In the workspace'],
+      rows: [
+        ['Your own copy of the notes', 'The copy of the page kept by each browser or app'],
+        ['Writing in your copy before calling it out', 'Applying an op locally before the server confirms it'],
+        ['Kabir’s numbered list of changes', 'The op log, with one version number per change'],
+        ['Calling out a change so everyone copies it', 'Broadcasting the committed op through pub/sub'],
+        ['Shifting a friend’s change past your own', 'OT or a CRDT merging concurrent edits'],
+        ['"What did I miss after 1290?"', 'A reconnecting client syncing from its last version'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**Everyone writes in their own copy. One numbered list keeps all the copies the same.**',
     },
     {
       kind: 'terms',
@@ -319,22 +342,22 @@ Connections  20% × 5M = 1M open WebSockets at peak`,
     },
     {
       kind: 'text',
-      text: 'DAU means daily active users ([estimation](lesson:back-of-the-envelope)). An op batch is the group of keystrokes a client sends in one message. What the numbers tell us:',
+      text: 'DAU means daily active users ([estimation](lesson:back-of-the-envelope)). An op batch is the group of keystrokes a client sends in one message. Here’s what the numbers tell us:',
     },
     {
       kind: 'list',
       items: [
-        '**35,000 edits per second at peak** is too many for one database, but edits naturally split by workspace, so [sharding](lesson:sharding) by workspace spreads them evenly across many shards.',
-        '**One million open connections** need a dedicated fleet. If one server holds about 50,000 connections (an assumption; it depends on memory and message rates, so measure it), that is 20 servers plus headroom for failures and deploys.',
-        '**The op log grows by 200 GB a day.** It must be compacted. Every so often the page is saved as one snapshot, and the older ops it already includes are deleted. Otherwise the log fills storage and pages load slowly.',
-        '**Uploads dominate raw storage** at hundreds of terabytes a year, which is a job for [object storage](lesson:object-storage), not the database.',
+        '**35,000 edits per second at peak** is too many for one database. But edits split naturally by workspace, so [sharding](lesson:sharding) by workspace spreads them evenly across many shards.',
+        '**One million open connections** need their own fleet. If one server holds about 50,000 connections (an assumption that depends on memory and message rates, so measure it), that’s 20 servers, plus headroom for failures and deploys.',
+        '**The op log grows by 200 GB a day.** It has to be compacted. Every so often, the page is saved as one snapshot, and the older ops it already includes are deleted. Otherwise the log fills storage and pages load slowly.',
+        '**Uploads dominate raw storage** at hundreds of terabytes a year. That’s a job for [object storage](lesson:object-storage), not the database.',
         '**Page loads are modest** (about 5,000 per second at peak) and repetitive, so a cache of page snapshots helps a lot.',
       ],
     },
     { kind: 'heading', text: 'API' },
     {
       kind: 'text',
-      text: 'Most operations are ordinary authenticated HTTP calls ([REST](lesson:apis-rest-graphql-grpc)). Editing uses a WebSocket, because edits flow in both directions continuously and a new HTTP request per keystroke batch would add overhead and latency ([real-time communication](lesson:real-time-communication)).',
+      text: 'Most operations are ordinary logged-in HTTP calls ([REST](lesson:apis-rest-graphql-grpc)). Editing uses a WebSocket, because edits flow both ways all the time, and a new HTTP request for every batch of keystrokes would add overhead and delay ([real-time communication](lesson:real-time-communication)).',
     },
     {
       kind: 'table',
@@ -378,7 +401,7 @@ Connections  20% × 5M = 1M open WebSockets at peak`,
 { "type": "ack", "clientSeq": 57, "version": 1288 }
 
 // server → everyone else on the page
-{ "type": "ops", "pageId": "p_42", "version": 1288, "authorId": "u_alice",
+{ "type": "ops", "pageId": "p_42", "version": 1288, "authorId": "u_priya",
   "ops": [{ "op": "insertText", "blockId": "b_7", "pos": 17, "text": " by Q3" }] }`,
     },
     { kind: 'heading', text: 'Data model' },
@@ -428,7 +451,7 @@ CREATE TABLE comments (
     },
     {
       kind: 'text',
-      text: '**Why store blocks individually** rather than one document per page? Because almost every operation touches one block: editing a paragraph, ticking a to-do, moving a block to another page, commenting on a block. With one row per block, those are small updates; two people editing different paragraphs never touch the same row; and a block can move to another page by updating its `parent_id` and `page_id` (plus `page_id` on any blocks nested inside it). The cost is that a page is now many rows, which makes loading it the thing to optimize.\n\nWhen Alice ticks the to-do "Ship offline mode", one small row changes. When she drags it into the sub-page "Launch plan", the same row gets a new `parent_id` and `page_id`, and nothing else on either page is rewritten.\n\n**Ordering.** Each block’s position among its siblings is a `sort_key` string. Plain numbers 1, 2, 3 would not work well: inserting at the top would mean renumbering every block below. Sort keys always leave room in between. Say Alice drags a new to-do between "Goals" (key `a0`) and "Ship offline mode" (key `a1`).\n\nHer client picks a key that sorts between them, such as `a0V`. Keys are compared character by character, so `a0` comes before `a0V`, and `a0V` comes before `a1`. Only the new row is written, and no siblings are renumbered. This is called **fractional indexing**, because it is like picking a fraction between two others.\n\nTwo people inserting at the same spot at once may pick the same key. Ties are broken by block id, so every client shows the same order. Figma described the same idea in a [2017 post](https://www.figma.com/blog/realtime-editing-of-ordered-sequences/): each object has a fraction between 0 and 1, and a new object between two others gets the average of theirs.',
+      text: '**Why one row per block**, and not one document per page? Because almost every action touches a single block. You edit a paragraph, tick a to-do, move a block to another page, or comment on one. With a row per block, each of those is a small update. Two people editing different paragraphs never touch the same row. And a block moves to another page by updating its `parent_id` and `page_id` (plus `page_id` on any blocks nested inside it). The cost is that a page is now many rows, so loading a page is the thing to optimize.\n\nWhen Priya edits the line "Ship offline mode", one small row changes. When she drags it into the sub-page "Launch plan", the same row gets a new `parent_id` and `page_id`. Nothing else on either page is rewritten.\n\n**Ordering.** Each block’s position among its siblings is a `sort_key` string. Why not plain numbers 1, 2, 3? Inserting at the top would mean renumbering every block below. Sort keys always leave room in between. Say Priya drags a new to-do between "Goals" (key `a0`) and "Ship offline mode" (key `a1`).\n\nHer client picks a key that sorts between them, such as `a0V`. Keys are compared character by character, so `a0` comes before `a0V`, and `a0V` comes before `a1`. Only the new row is written, and no siblings are renumbered. This is called **fractional indexing**, because it’s like picking a fraction between two others.\n\nTwo people inserting at the same spot at once may pick the same key. Ties are broken by block id, so every client shows the same order. Figma described the same idea in a [2017 post](https://www.figma.com/blog/realtime-editing-of-ordered-sequences/): each object has a fraction between 0 and 1, and a new object between two others gets the average of theirs.',
     },
     {
       kind: 'callout',
@@ -438,7 +461,7 @@ CREATE TABLE comments (
     },
     {
       kind: 'text',
-      text: '**Loading a page efficiently.** When someone opens `p_42`, the API service does five things:',
+      text: '**Loading a page quickly.** When someone opens `p_42`, the API service does five things:',
     },
     {
       kind: 'list',
@@ -450,6 +473,10 @@ CREATE TABLE comments (
         '**Build the tree** in the API service by grouping rows by `parent_id` and sorting siblings by `sort_key`, then store the result in the cache.',
         '**Return it with its version number.** The client then opens the WebSocket with `since=1287`, so it receives every op committed after the snapshot it loaded and misses nothing in between.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Store small rows, load them with one query, and cache the assembled page.**',
     },
     { kind: 'heading', text: 'Architecture, built up step by step' },
     {
@@ -493,7 +520,7 @@ CREATE TABLE comments (
           {
             title: 'Add collaboration servers',
             caption:
-              'Real-time editing needs a connection that stays open in both directions. WebSockets go to a separate fleet of collaboration servers, so long-lived connections do not tie up the stateless API servers and the two can scale independently.',
+              'Real-time editing needs a connection that stays open in both directions. WebSockets go to a separate fleet of collaboration servers, so long-lived connections don’t tie up the stateless API servers, and each fleet can grow on its own.',
             show: ['collab'],
             focus: ['gateway', 'collab', 'blockdb'],
             activeEdges: ['gw-collab', 'collab-db'],
@@ -501,7 +528,7 @@ CREATE TABLE comments (
           {
             title: 'Add an op log',
             caption:
-              'Every edit becomes a numbered op in a per-page log. The log decides the order of concurrent edits, lets a reconnecting client fetch exactly what it missed, and powers history and snapshots.',
+              'Every edit becomes a numbered op in a per-page log: Kabir’s list from the study group. The log decides the order of concurrent edits, lets a reconnecting client fetch exactly what it missed, and powers history and snapshots.',
             show: ['oplog'],
             focus: ['collab', 'oplog'],
             activeEdges: ['collab-oplog'],
@@ -509,7 +536,7 @@ CREATE TABLE comments (
           {
             title: 'Add pub/sub between servers',
             caption:
-              'Alice and Bob may be connected to different collaboration servers. Each server subscribes to a channel for every page its clients have open, so an edit committed on one server reaches the others in milliseconds.',
+              'Priya and Ravi may be connected to different collaboration servers. Each server subscribes to a channel for every page its clients have open, so an edit committed on one server reaches the others in milliseconds.',
             show: ['pubsub'],
             focus: ['collab', 'pubsub'],
             activeEdges: ['collab-ps'],
@@ -541,7 +568,7 @@ CREATE TABLE comments (
           {
             title: 'Add object storage for uploads',
             caption:
-              'A 2 MB image does not belong in the block database. When Ben drops a screenshot into a page, his client asks the API for a pre-signed URL and uploads straight to object storage, so large files never pass through our servers. The image block itself only stores the file’s id.',
+              'A 2 MB image doesn’t belong in the block database. When Rohan drops a screenshot into a page, his client asks the API for a pre-signed URL and uploads straight to object storage, so large files never pass through our servers. The image block itself only stores the file’s id.',
             show: ['storage'],
             focus: ['clients', 'storage'],
             activeEdges: ['c-st'],
@@ -557,7 +584,7 @@ CREATE TABLE comments (
           {
             title: 'The complete design',
             caption:
-              'Two paths share one source of truth. The HTTP path (API service, cache) loads pages, comments, sharing and search. The real-time path (collaboration servers, op log, pub/sub) carries edits. Search, uploads and other background work hang off the side, so they cannot slow editing down.',
+              'Two paths share one source of truth. The HTTP path (API service, cache) loads pages, comments, sharing and search. The real-time path (collaboration servers, op log, pub/sub) carries edits. Search, uploads and other background work hang off the side, so they can’t slow editing down.',
           },
         ],
       },
@@ -565,7 +592,7 @@ CREATE TABLE comments (
     { kind: 'heading', text: 'Key flow 1: a real-time edit' },
     {
       kind: 'text',
-      text: 'Alice and Bob both have the page "Q3 roadmap" (`p_42`) open at version 1287. Alice types " by Q3" at the end of the block "Ship offline mode". At the same moment, Bob types "Goal: " at the start of the same block. Step through how both edits reach everyone and the page converges.',
+      text: 'Priya and Ravi both have the page "Q3 roadmap" (`p_42`) open at version 1287. Priya types " by Q3" at the end of the block "Ship offline mode". At the same moment, Ravi types "Goal: " at the start of the same block. Let’s follow Priya’s edit from her keyboard to Ravi’s screen, and see how both edits end up on both screens.',
     },
     {
       kind: 'diagram',
@@ -573,15 +600,15 @@ CREATE TABLE comments (
         title: 'One edit, from keystroke to every screen',
         width: 800,
         height: 420,
-        nodes: [alice, bob, c1, c2, ps, log, blocks],
+        nodes: [priya, ravi, c1, c2, ps, log, blocks],
         edges: rtEdges.filter((e) => e.id !== 'c2-log'),
         steps: [
           {
-            title: 'Alice’s client applies the edit locally',
+            title: 'Priya’s client applies the edit locally',
             caption:
-              'The edit appears on Alice’s screen immediately: her client applies the op to its local copy without waiting for the server. The op is marked **pending** until the server confirms it.',
-            focus: ['alice'],
-            nodeState: { alice: { tone: 'busy', badge: '1 pending' } },
+              'The edit appears on Priya’s screen immediately: her client applies the op to its local copy without waiting for the server. The op is marked **pending** until the server confirms it.',
+            focus: ['priya'],
+            nodeState: { priya: { tone: 'busy', badge: '1 pending' } },
             inspect: [
               {
                 label: 'Local op (applied instantly)',
@@ -599,9 +626,9 @@ CREATE TABLE comments (
             title: 'The op travels over the WebSocket',
             caption:
               'The client sends the op batch to Collab server 1, stating which version it was based on. Keystrokes typed within a short window travel together in one batch.',
-            focus: ['alice', 'c1'],
+            focus: ['priya', 'c1'],
             activeEdges: ['a-c1'],
-            packets: [{ path: ['alice', 'c1'], label: 'ops @1287' }],
+            packets: [{ path: ['priya', 'c1'], label: 'ops @1287' }],
             inspect: [
               {
                 label: 'WebSocket message',
@@ -618,14 +645,14 @@ CREATE TABLE comments (
           {
             title: 'Check permission and order the op',
             caption:
-              'The server confirms Alice may edit this page (a cached decision) and that the op is valid. Her op is based on 1287, the latest version, so it becomes 1288 unchanged. Had another op already taken 1288, the server would first adjust hers against it (see below).',
+              'The server confirms Priya may edit this page (a cached decision) and that the op is valid. Her op is based on 1287, the latest version, so it becomes 1288 unchanged. Had another op already taken 1288, the server would first adjust hers against it (see below).',
             focus: ['c1'],
             nodeState: { c1: { tone: 'busy', badge: 'next: 1288' } },
             inspect: [
               {
                 label: 'Server checks',
                 content: lines(
-                  'permission   u_alice on p_42 → edit (cached)',
+                  'permission   u_priya on p_42 → edit (cached)',
                   'valid        block b_7 exists, pos 17 ≤ length 17',
                   'base vs head 1287 == 1287 → no adjustment needed',
                   'assign       version 1288',
@@ -650,7 +677,7 @@ CREATE TABLE comments (
                   'BEGIN;',
                   'INSERT INTO page_ops (page_id, seq, client_id,',
                   '                      client_seq, author_id, ops)',
-                  "VALUES ('p_42', 1288, 'c_9', 57, 'u_alice', '[…]');",
+                  "VALUES ('p_42', 1288, 'c_9', 57, 'u_priya', '[…]');",
                   'UPDATE blocks',
                   "   SET props = jsonb_set(props, '{text}',",
                   `         '"Ship offline mode by Q3"'),`,
@@ -662,12 +689,12 @@ CREATE TABLE comments (
             ],
           },
           {
-            title: 'Acknowledge Alice',
-            caption: 'Only after the commit does the server acknowledge. Alice’s client marks the op as confirmed: it is now durable and has a place in the page’s history.',
-            focus: ['alice', 'c1'],
+            title: 'Acknowledge Priya',
+            caption: 'Only after the commit does the server acknowledge. Priya’s client marks the op as confirmed: it is now durable and has a place in the page’s history.',
+            focus: ['priya', 'c1'],
             activeEdges: ['a-c1'],
-            nodeState: { alice: { tone: 'ok', badge: 'version 1288' }, log: { tone: 'ok', badge: '1288' } },
-            packets: [{ path: ['c1', 'alice'], label: 'ack 1288', tone: 'response' }],
+            nodeState: { priya: { tone: 'ok', badge: 'version 1288' }, log: { tone: 'ok', badge: '1288' } },
+            packets: [{ path: ['c1', 'priya'], label: 'ack 1288', tone: 'response' }],
             inspect: [{ label: 'WebSocket message', content: '{ "type": "ack", "clientSeq": 57, "version": 1288 }' }],
           },
           {
@@ -681,7 +708,7 @@ CREATE TABLE comments (
                 label: 'Pub/sub publish',
                 content: lines(
                   'PUBLISH page:p_42',
-                  '  {"version":1288,"author":"u_alice",',
+                  '  {"version":1288,"author":"u_priya",',
                   '   "ops":[{"op":"insertText","blockId":"b_7",',
                   '           "pos":17,"text":" by Q3"}]}',
                 ),
@@ -691,35 +718,35 @@ CREATE TABLE comments (
           {
             title: 'Pub/sub delivers to Collab server 2',
             caption:
-              'Collab server 2 subscribed to `page:p_42` when Bob opened the page, so it receives the message. Pub/sub does not store messages: if server 2 had missed it, it would notice the gap in version numbers and read the op log.',
+              'Collab server 2 subscribed to `page:p_42` when Ravi opened the page, so it receives the message. Pub/sub does not store messages: if server 2 had missed it, it would notice the gap in version numbers and read the op log.',
             focus: ['ps', 'c2'],
             activeEdges: ['ps-c2'],
             packets: [{ path: ['ps', 'c2'], label: 'op 1288', tone: 'event' }],
           },
           {
-            title: 'Forward to Bob',
-            caption: 'Collab server 2 sends the op to Bob over his WebSocket, along with its version number.',
-            focus: ['c2', 'bob'],
+            title: 'Forward to Ravi',
+            caption: 'Collab server 2 sends the op to Ravi over his WebSocket, along with its version number.',
+            focus: ['c2', 'ravi'],
             activeEdges: ['b-c2'],
-            packets: [{ path: ['c2', 'bob'], label: 'op 1288', tone: 'event' }],
+            packets: [{ path: ['c2', 'ravi'], label: 'op 1288', tone: 'event' }],
           },
           {
-            title: 'Bob’s client merges and converges',
+            title: 'Ravi’s client merges and converges',
             caption:
-              'Bob has his own pending edit, "Goal: " at the start of the block. His client adjusts Alice’s op to account for it: her position 17 becomes 23. When Bob’s op reaches the server it becomes 1289, and Alice applies it at position 0. Both screens now show the same text.',
-            focus: ['bob', 'alice'],
-            nodeState: { bob: { tone: 'ok', badge: 'converged' }, alice: { tone: 'ok', badge: 'converged' } },
+              'Ravi has his own pending edit, "Goal: " at the start of the block. His client adjusts Priya’s op to account for it: her position 17 becomes 23. When Ravi’s op reaches the server it becomes 1289, and Priya applies it at position 0. Both screens now show the same text.',
+            focus: ['ravi', 'priya'],
+            nodeState: { ravi: { tone: 'ok', badge: 'converged' }, priya: { tone: 'ok', badge: 'converged' } },
             inspect: [
               {
-                label: 'Merging on Bob’s client',
+                label: 'Merging on Ravi’s client',
                 content: lines(
-                  'Bob’s pending op (base 1287):',
+                  'Ravi’s pending op (base 1287):',
                   '  insertText(b_7, pos 0, "Goal: ")',
-                  'Incoming op 1288 from Alice:',
+                  'Incoming op 1288 from Priya:',
                   '  insertText(b_7, pos 17, " by Q3")',
-                  '  shifted past Bob’s 6 characters → pos 23',
+                  '  shifted past Ravi’s 6 characters → pos 23',
                   '',
-                  'Server commits Bob’s op as 1289 (pos 0, no shift)',
+                  'Server commits Ravi’s op as 1289 (pos 0, no shift)',
                   '',
                   'Both screens: "Goal: Ship offline mode by Q3"',
                 ),
@@ -731,7 +758,7 @@ CREATE TABLE comments (
     },
     {
       kind: 'text',
-      text: 'The "adjusting" in the last steps is the job of [operational transformation (OT) or a CRDT](lesson:real-time-collaboration-crdts). With **OT**, an op based on an old version is transformed against the ops committed since, as Bob’s client did with Alice’s insert. With a **CRDT**, every character carries a unique identity, so concurrent inserts merge to the same result in any order without transformation. Either way, the op log’s version numbers give every op a single agreed position, which makes catch-up, history and snapshots simple.\n\nIn this design, text inside a block is merged character by character with OT or a CRDT. Simpler properties use the server’s order: if two people change the same checkbox or move the same block, the op with the higher version number wins (last writer wins). That is a deliberate choice: merging two checkbox values has no sensible meaning.\n\nA central server makes this simpler. Figma wrote in [October 2019](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) that it chose not to use OT; because its server decides the order of changes, it built a simpler system inspired by CRDTs. The op log plays that role in this design.',
+      text: 'That "adjusting" is the friend in the study group shifting your change past their own. It’s the job of [operational transformation (OT) or a CRDT](lesson:real-time-collaboration-crdts). With **OT**, an op written against an old version is transformed against the ops committed since, just as Ravi’s client shifted Priya’s insert. With a **CRDT**, every character carries a unique identity, so concurrent inserts merge to the same result in any order, with no transformation. Either way, the op log’s version numbers give every op one agreed position. That makes catch-up, history and snapshots simple.\n\nIn this design, text inside a block is merged character by character with OT or a CRDT. Simpler properties use the server’s order. If two people change the same checkbox or move the same block, the op with the higher version number wins (last writer wins). That’s a deliberate choice: there’s no sensible way to merge two checkbox values.\n\nA central server makes all this simpler. Figma wrote in [October 2019](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) that it chose not to use OT; because its server decides the order of changes, it built a simpler system inspired by CRDTs. In this design, the op log plays that role.\n\n**Merge text character by character. For everything else, the higher version number wins.**',
     },
     {
       kind: 'callout',
@@ -741,41 +768,45 @@ CREATE TABLE comments (
     },
     {
       kind: 'think',
-      question: 'Why does Alice’s client apply her edit before the server confirms it? What happens if the server rejects it?',
+      question: 'Why does Priya’s client apply her edit before the server confirms it? What happens if the server rejects it?',
       answer:
-        'Waiting for a round trip on every keystroke would make typing feel sluggish, especially on a slow network: 150 ms of delay per character is very noticeable. So the client applies edits optimistically and keeps them in a pending list. Rejections are rare (for example, Alice lost edit access a moment ago). When one happens, the client rolls back the pending op, or rebuilds the page from the last confirmed version, and tells Alice why.',
+        'Waiting for a round trip on every keystroke would make typing feel sluggish, especially on a slow network: 150 ms of delay per character is very noticeable. So the client applies edits optimistically and keeps them in a pending list, like writing in your own copy before calling the change out. Rejections are rare (say, Priya lost edit access a moment ago). When one happens, the client rolls back the pending op, or rebuilds the page from the last confirmed version, and tells Priya why.',
     },
     { kind: 'heading', text: 'Presence and cursors' },
     {
       kind: 'text',
-      text: 'Avatars at the top of the page and colored cursors are **presence**. Presence is ephemeral: if a cursor update is lost, the next one replaces it a moment later. So it takes a cheaper path than edits. Clients send cursor updates over the same WebSocket, throttled to a few per second. Servers forward them through the page’s pub/sub channel but never write them to the op log or the database. Each entry expires if no heartbeat arrives for about 30 seconds, so a closed laptop does not leave a ghost cursor behind.',
+      text: 'The avatars at the top of the page and the colored cursors are **presence**. Presence is short-lived: if a cursor update is lost, the next one replaces it a moment later. So it takes a cheaper path than edits. Clients send cursor updates over the same WebSocket, a few per second at most. Servers forward them through the page’s pub/sub channel but never write them to the op log or the database. Each entry expires if no heartbeat arrives for about 30 seconds, so a closed laptop doesn’t leave a ghost cursor behind.\n\n**Edits go in the log. Cursors never do.**',
     },
     {
       kind: 'code',
       language: 'json',
-      code: `{ "type": "presence", "pageId": "p_42", "userId": "u_bob",
+      code: `{ "type": "presence", "pageId": "p_42", "userId": "u_ravi",
   "cursor": { "blockId": "b_7", "pos": 6 }, "ts": 1795945267312 }`,
     },
     { kind: 'heading', text: 'Key flow 2: offline edits and reconnect' },
     {
+      kind: 'text',
+      text: 'Now Ravi steps out of the study group for real. Later that morning his train enters a tunnel while he’s still editing the roadmap. He ticks a to-do and starts typing in another block.',
+    },
+    {
       kind: 'diagram',
       diagram: {
-        title: 'Bob edits offline, then reconnects',
+        title: 'Ravi edits offline, then reconnects',
         width: 800,
         height: 420,
-        nodes: [alice, bob, c1, c2, ps, log],
+        nodes: [priya, ravi, c1, c2, ps, log],
         edges: rtEdges.filter((e) => e.id !== 'c1-blocks'),
         steps: [
           {
-            title: 'Bob loses his connection',
+            title: 'Ravi loses his connection',
             caption:
-              'Bob’s train enters a tunnel at version 1290. His client keeps working: each edit is applied locally and queued as a pending op, saved in the browser’s local database (IndexedDB) so it survives a closed tab.',
+              'Ravi’s train enters a tunnel at version 1290. His client keeps working: each edit is applied locally and queued as a pending op, saved in the browser’s local database (IndexedDB) so it survives a closed tab.',
             hide: ['b-c2'],
-            focus: ['bob'],
-            nodeState: { bob: { tone: 'warn', badge: 'offline', note: '2 pending ops, based on 1290' } },
+            focus: ['ravi'],
+            nodeState: { ravi: { tone: 'warn', badge: 'offline', note: '2 pending ops, based on 1290' } },
             inspect: [
               {
-                label: 'Bob’s local queue',
+                label: 'Ravi’s local queue',
                 content: lines(
                   'lastConfirmedVersion: 1290',
                   'pending:',
@@ -787,22 +818,22 @@ CREATE TABLE comments (
           },
           {
             title: 'The page moves on without him',
-            caption: 'Alice keeps editing. Her ops are committed as versions 1291 to 1295 as usual. Bob’s server has nobody to forward them to.',
-            focus: ['alice', 'c1', 'log'],
+            caption: 'Priya keeps editing. Her ops are committed as versions 1291 to 1295 as usual. Ravi’s server has nobody to forward them to.',
+            focus: ['priya', 'c1', 'log'],
             activeEdges: ['a-c1', 'c1-log'],
-            nodeState: { log: { badge: 'head 1295' }, bob: { tone: 'warn', badge: 'offline' } },
+            nodeState: { log: { badge: 'head 1295' }, ravi: { tone: 'warn', badge: 'offline' } },
             packets: [
-              { path: ['alice', 'c1'], label: 'ops' },
+              { path: ['priya', 'c1'], label: 'ops' },
               { path: ['c1', 'log'], label: '1291–1295', tone: 'data', delay: 1 },
             ],
           },
           {
-            title: 'Bob reconnects',
-            caption: 'The connection comes back (possibly to a different server). The client says which version it last confirmed and resends its pending ops, still based on 1290.',
+            title: 'Ravi reconnects',
+            caption: 'The connection comes back (possibly to a different server). The client says which version it last confirmed and sends its pending ops again, still based on 1290. It’s the question from the study group: what did I miss after 1290?',
             show: ['b-c2'],
-            focus: ['bob', 'c2'],
+            focus: ['ravi', 'c2'],
             activeEdges: ['b-c2'],
-            packets: [{ path: ['bob', 'c2'], label: 'sync since 1290' }],
+            packets: [{ path: ['ravi', 'c2'], label: 'sync since 1290' }],
             inspect: [
               {
                 label: 'Reconnect message',
@@ -819,14 +850,14 @@ CREATE TABLE comments (
           {
             title: 'Check access again',
             caption:
-              'Permissions may have changed while Bob was away. The server re-checks before accepting anything. If his access had been revoked, it would reject the pending ops, and his client would keep a local copy so his work is not silently thrown away.',
+              'Permissions may have changed while Ravi was away. The server re-checks before accepting anything. If his access had been revoked, it would reject the pending ops, and his client would keep a local copy so his work isn’t silently thrown away.',
             focus: ['c2'],
             nodeState: { c2: { tone: 'busy', badge: 'checking' } },
-            inspect: [{ label: 'Permission check', content: 'u_bob on p_42 → edit   (fresh check, not cached)' }],
+            inspect: [{ label: 'Permission check', content: 'u_ravi on p_42 → edit   (fresh check, not cached)' }],
           },
           {
-            title: 'Read what Bob missed',
-            caption: 'The server reads every op after 1290 from the op log. This is a range scan on the primary key, so it is fast even for a busy page.',
+            title: 'Read what Ravi missed',
+            caption: 'The server reads every op after 1290 from the op log. This is a range scan on the primary key, so it’s fast even for a busy page.',
             focus: ['c2', 'log'],
             activeEdges: ['c2-log'],
             packets: [
@@ -848,29 +879,29 @@ CREATE TABLE comments (
             ],
           },
           {
-            title: 'Merge and commit Bob’s ops',
+            title: 'Merge and commit Ravi’s ops',
             caption:
-              'Bob’s two ops are adjusted against 1291–1295 (with OT) or merged directly (with a CRDT), then committed as 1296 and 1297. If a resend arrives twice, the unique `(client_id, client_seq)` key turns the duplicate into a no-op.',
+              'Ravi’s two ops are adjusted against 1291–1295 (with OT) or merged directly (with a CRDT), then committed as 1296 and 1297. If a resend arrives twice, the unique `(client_id, client_seq)` key turns the duplicate into a no-op.',
             focus: ['c2', 'log'],
             activeEdges: ['c2-log'],
             nodeState: { log: { tone: 'ok', badge: 'head 1297' } },
             packets: [{ path: ['c2', 'log'], label: 'INSERT 1296–1297', tone: 'data' }],
           },
           {
-            title: 'Bob catches up',
-            caption: 'The server sends Bob the five ops he missed and acknowledges his two. His client applies them, and his copy now matches version 1297.',
-            focus: ['c2', 'bob'],
+            title: 'Ravi catches up',
+            caption: 'The server sends Ravi the five ops he missed and acknowledges his two. His client applies them, and his copy now matches version 1297.',
+            focus: ['c2', 'ravi'],
             activeEdges: ['b-c2'],
-            nodeState: { bob: { tone: 'ok', badge: 'version 1297' } },
-            packets: [{ path: ['c2', 'bob'], label: '1291–1295 + acks', tone: 'response' }],
+            nodeState: { ravi: { tone: 'ok', badge: 'version 1297' } },
+            packets: [{ path: ['c2', 'ravi'], label: '1291–1295 + acks', tone: 'response' }],
           },
           {
-            title: 'Alice receives Bob’s offline work',
-            caption: 'Ops 1296 and 1297 travel to Alice by the usual route: pub/sub to her server, then over her WebSocket. Both copies are identical again.',
-            focus: ['c2', 'ps', 'c1', 'alice'],
+            title: 'Priya receives Ravi’s offline work',
+            caption: 'Ops 1296 and 1297 travel to Priya by the usual route: pub/sub to her server, then over her WebSocket. Both copies are identical again.',
+            focus: ['c2', 'ps', 'c1', 'priya'],
             activeEdges: ['ps-c2', 'c1-ps', 'a-c1'],
-            nodeState: { alice: { tone: 'ok', badge: 'version 1297' }, bob: { tone: 'ok', badge: 'version 1297' } },
-            packets: [{ path: ['c2', 'ps', 'c1', 'alice'], label: 'ops 1296–1297', tone: 'event' }],
+            nodeState: { priya: { tone: 'ok', badge: 'version 1297' }, ravi: { tone: 'ok', badge: 'version 1297' } },
+            packets: [{ path: ['c2', 'ps', 'c1', 'priya'], label: 'ops 1296–1297', tone: 'event' }],
           },
         ],
       },
@@ -890,12 +921,12 @@ CREATE TABLE comments (
     { kind: 'heading', text: 'Permissions on every read and write' },
     {
       kind: 'text',
-      text: 'Access is checked at every entry point: loading a page, opening a WebSocket, every op batch, comments, file downloads, and every search result ([authorization](lesson:authentication-and-authorization)). Grants are stored on pages and **inherited** by everything beneath them: share "Q3 roadmap" with the engineering group and they can also open "Launch plan" inside it. A sub-page can be marked to stop inheriting, which is how one page in a shared area is made private.\n\nEach grant names a **principal**: who the permission is for. It can be one user (`user:u_17`), a group (`group:g_3`), the whole workspace (`workspace:w_1`) or anyone with the link (`link`).\n\nTo check access, the server walks from the page up through its ancestors. Page trees are rarely more than a few dozen levels deep. On the way, it collects the grants that match the user, their groups and their workspace. It stops at any page that does not inherit. Then it takes the most generous role it found.',
+      text: 'Access is checked at every entry point: loading a page, opening a WebSocket, every op batch, comments, file downloads, and every search result ([authorization](lesson:authentication-and-authorization)). Grants are stored on pages and **inherited** by everything beneath them. Share "Q3 roadmap" with the engineering group, and they can also open "Launch plan" inside it. A sub-page can be marked to stop inheriting. That’s how one page in a shared area is made private.\n\nEach grant names a **principal**: who the permission is for. It can be one user (`user:u_17`), a group (`group:g_3`), the whole workspace (`workspace:w_1`) or anyone with the link (`link`).\n\nTo check access, the server walks from the page up through its ancestors. Page trees are rarely more than a few dozen levels deep. On the way, it collects the grants that match the user, their groups and their workspace. It stops at any page that doesn’t inherit. Then it takes the most generous role it found.',
     },
     {
       kind: 'code',
       language: 'sql',
-      caption: 'Does Bob have access to p_88? `WITH RECURSIVE` repeats the second SELECT, climbing one level per round, until it reaches the root. Then the grants are joined. The result is cached per (user, page).',
+      caption: 'Does Ravi have access to p_88? `WITH RECURSIVE` repeats the second SELECT, climbing one level per round, until it reaches the root. Then the grants are joined. The result is cached per (user, page).',
       code: `WITH RECURSIVE ancestors (id, parent_id, depth) AS (
   SELECT id, parent_id, 0 FROM blocks WHERE id = 'p_88'
   UNION ALL
@@ -905,24 +936,24 @@ CREATE TABLE comments (
 SELECT a.depth, p.resource_id, p.principal, p.role
 FROM ancestors a
 JOIN permissions p ON p.resource_id = a.id
-WHERE p.principal IN ('user:u_bob', 'group:g_eng', 'workspace:w_1')
+WHERE p.principal IN ('user:u_ravi', 'group:g_eng', 'workspace:w_1')
 ORDER BY a.depth;
--- depth 1 | p_42 | group:g_eng | edit   → Bob can edit p_88`,
+-- depth 1 | p_42 | group:g_eng | edit   → Ravi can edit p_88`,
     },
     {
       kind: 'text',
-      text: 'Checks happen constantly, so their results are cached per (user, page) for a short time. When a grant changes, the API publishes a permission-change event: caches drop the affected entries, and collaboration servers re-check the users connected to affected pages and close the WebSocket of anyone who lost access. That is how revocation takes effect within seconds rather than when a cache entry happens to expire.\n\nAn alternative is to store each page’s full ancestor path on the row, which makes a check a single lookup. The cost appears when a page moves: every page beneath it needs a new path, which for a large subtree is a big, risky write. Walking parent pointers and caching the result keeps moves cheap.',
+      text: 'Checks happen constantly, so their results are cached per (user, page) for a short time. When a grant changes, the API publishes a permission-change event: caches drop the affected entries, and collaboration servers re-check the users connected to affected pages and close the WebSocket of anyone who lost access. That’s how revocation takes effect within seconds, rather than whenever a cache entry happens to expire.\n\nAn alternative is to store each page’s full ancestor path on the row, which makes a check a single lookup. The cost shows up when a page moves: every page beneath it needs a new path, and for a large subtree that’s a big, risky write. Walking parent pointers and caching the result keeps moves cheap.\n\n**Grants flow down the tree. Checks walk up it, and the answer is cached.**',
     },
     {
       kind: 'think',
-      question: 'The search index returns the 20 best matches for "salary". How do you make sure none of them are pages the user cannot see?',
+      question: 'The search index returns the 20 best matches for "salary". How do you make sure none of them are pages the user can’t see?',
       answer:
         'Filter in two layers. First, the indexer stores each page together with the list of principals allowed to see it (`user:…`, `group:…`, `workspace:…`), and every query filters on the caller’s principals, so the index itself only returns candidates the user should be able to see. Second, because that list can be a few seconds stale after a permission change, the API re-checks each of the 20 results with the authoritative permission check before returning them and drops any that fail. The first layer keeps queries efficient; the second guarantees nothing leaks.',
     },
     { kind: 'heading', text: 'Deep dives' },
     {
       kind: 'text',
-      text: '**Large pages.** A page with 20,000 blocks should not have to arrive all at once. The API returns the first screenful of top-level blocks plus a cursor, and the client loads the rest as the user scrolls, rendering only the blocks on screen (virtualized rendering). Nested pages are never loaded until opened. Each op batch has a size limit, so pasting a huge document becomes many batches rather than one giant message.\n\n**Search freshness.** Re-indexing a page on every keystroke would waste most of the indexer’s work. Instead, the indexer debounces: it waits until a page has had no edits for a few seconds (and never longer than about a minute on a busy page), then re-indexes it once. The lag between the newest change and the indexer’s position is a metric with an alert, because a stuck indexer is otherwise invisible. When a permission changes on a page, every page beneath it needs its allowed-principals list updated; a background job re-indexes the subtree, and the API’s re-check covers the gap until it finishes.\n\n**Undo.** In a shared document, undo must not revert other people’s work. Each client keeps its own undo stack of the **inverse** of its own ops. Undoing creates a new op (for example "delete the 6 characters I inserted") that is adjusted against everything committed since, exactly like a late-arriving edit, and then committed normally. Undo is therefore a new forward edit, not a rewind of the log. "Restore a previous version of this page" is a different feature built on snapshots.',
+      text: '**Large pages.** A page with 20,000 blocks shouldn’t have to arrive all at once. The API returns the first screenful of top-level blocks plus a cursor, and the client loads the rest as the user scrolls, rendering only the blocks on screen (virtualized rendering). Nested pages are never loaded until opened. Each op batch has a size limit, so pasting a huge document becomes many batches rather than one giant message.\n\n**Search freshness.** Re-indexing a page on every keystroke would waste most of the indexer’s work. Instead, the indexer debounces: it waits until a page has had no edits for a few seconds (and never longer than about a minute on a busy page), then re-indexes it once. The lag between the newest change and the indexer’s position is a metric with an alert, because a stuck indexer is otherwise invisible. When a permission changes on a page, every page beneath it needs its allowed-principals list updated; a background job re-indexes the subtree, and the API’s re-check covers the gap until it finishes.\n\n**Undo.** In a shared document, undo must not revert other people’s work. Each client keeps its own undo stack of the **inverse** of its own ops. Undoing creates a new op (for example "delete the 6 characters I inserted") that is adjusted against everything committed since, exactly like a late-arriving edit, and then committed normally. Undo is therefore a new forward edit, not a rewind of the log. "Restore a previous version of this page" is a different feature built on snapshots.',
     },
     { kind: 'heading', text: 'Bottlenecks and optimizations' },
     {
@@ -933,7 +964,7 @@ ORDER BY a.depth;
         '**Shard by workspace.** A page, its blocks, its op log and its permissions all live on one shard, so a page load is one query and an edit is one local transaction. The weakness is a very large workspace becoming a hot shard ([hot spots](lesson:sharding)); such workspaces get dedicated shards. Guests from other workspaces need no cross-shard joins, because sharing is just a permission row on the page’s own shard.',
         '**Cache by version.** Cache keys include the page version (`page:p_42:v1297`), so an edit never needs to invalidate a cache entry: the next load simply asks for the new version.',
         '**Fan-out for popular pages.** A company-wide announcement might have 5,000 people viewing it while two people edit. Servers batch outgoing ops to viewers (for example, every 100 ms) instead of sending one message per op per viewer.',
-        '**Connection draining on deploys.** Restarting a collaboration server disconnects thousands of clients at once. Drain servers one at a time: stop sending them new connections and let clients move off ([deployment strategies](lesson:deployment-strategies)). Clients reconnect with randomized backoff ([retries and backoff](lesson:timeouts-retries-and-backoff)), so reconnections do not arrive as one spike.',
+        '**Connection draining on deploys.** Restarting a collaboration server disconnects thousands of clients at once. Drain servers one at a time: stop sending them new connections and let clients move off ([deployment strategies](lesson:deployment-strategies)). Clients reconnect with randomized backoff ([retries and backoff](lesson:timeouts-retries-and-backoff)), so reconnections don’t arrive as one spike.',
       ],
     },
     { kind: 'heading', text: 'Trade-offs' },
@@ -951,12 +982,12 @@ ORDER BY a.depth;
     },
   ],
   takeaways: [
-    'Store each block as its own row with a parent id and a sort key; load a page with one indexed query on one shard, and cache the assembled page by version.',
-    'Edits are small ops applied locally first, sent over a WebSocket, ordered by a per-page op log, persisted, then broadcast to other servers through pub/sub.',
-    'OT or a CRDT merges concurrent text edits; simple properties use last-writer-wins by version number.',
-    'Offline clients queue ops locally and, on reconnect, fetch missed ops from the log and merge their own; duplicate resends are dropped by a unique client sequence.',
-    'Check permissions on every read, write and search result; inherited grants are found by walking up the page tree, cached, and invalidated by events.',
-    'Snapshots plus op log compaction, op batching and sharding by workspace keep the system fast as it grows.',
+    'Store each block as its own row with a parent id and a sort key. A page loads with one indexed query on one shard, and the assembled page is cached by version.',
+    'Edits are small ops: applied locally first, sent over a WebSocket, numbered by a per-page op log, saved, then broadcast to other servers through pub/sub.',
+    'OT or a CRDT merges concurrent text edits. Simple properties use last-writer-wins by version number.',
+    'Offline clients queue ops locally. On reconnect they fetch missed ops from the log and merge their own, and a unique client sequence drops duplicate resends.',
+    'Check permissions on every read, write and search result. Inherited grants are found by walking up the page tree, cached, and invalidated by events.',
+    'Snapshots with op log compaction, op batching and sharding by workspace keep the system fast as it grows.',
   ],
   references: [
     {

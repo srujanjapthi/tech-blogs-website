@@ -52,6 +52,8 @@ const ICONS: Record<NodeKind, string[]> = {
   container: ['M3.5 9.5h17v10h-17z', 'M3.5 9.5l2-5h13l2 5', 'M8 13v3', 'M12 13v3', 'M16 13v3'],
   file: ['M6 3.5h8l4 4v13H6z', 'M14 3.5v4h4', 'M9 12.5h6', 'M9 16h6'],
   clock: ['M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z', 'M12 7.5V12l3 2'],
+  class: ['M4.5 4.5h15v15h-15z', 'M4.5 9h15', 'M4.5 14h15'],
+  object: ['M4.5 6.5h15v11h-15z', 'M8 12h8'],
   generic: ['M5 5h14v14H5z'],
 };
 

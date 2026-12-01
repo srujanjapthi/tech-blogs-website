@@ -22,7 +22,7 @@ const aApi: DiagramNode = {
   x: 140,
   y: 290,
   w: 170,
-  info: 'The API. It is the only part of the app that should ever connect to Postgres, on port 5432.',
+  info: 'The API. It’s the only part of the app that should ever connect to Postgres, on port 5432.',
 };
 
 const aPg: DiagramNode = {
@@ -33,7 +33,7 @@ const aPg: DiagramNode = {
   x: 440,
   y: 190,
   w: 170,
-  info: 'PostgreSQL, listening on port 5432. The goal of this diagram: only notes-api may connect to it.',
+  info: 'PostgreSQL, listening on port 5432. The goal: only notes-api may connect to it, like a lift lobby only Tower B’s residents may enter.',
 };
 
 const aDns: DiagramNode = {
@@ -68,7 +68,7 @@ const bApiServer: DiagramNode = {
   x: 360,
   y: 80,
   w: 170,
-  info: 'The kube-apiserver stores the policy. Kubernetes itself does nothing else with it: enforcement is entirely up to the network plugin.',
+  info: 'The kube-apiserver stores the policy, like a rule pinned on the notice board. Kubernetes itself does nothing else with it: enforcement is entirely up to the network plugin.',
 };
 
 const bAgent: DiagramNode = {
@@ -90,7 +90,7 @@ const bFilter: DiagramNode = {
   x: 630,
   y: 250,
   w: 190,
-  info: 'Packet filtering in node-2’s kernel, in front of the Postgres Pod’s interface. Depending on the plugin it uses iptables, nftables or eBPF programs.',
+  info: 'Packet filtering in node-2’s kernel, in front of the Postgres Pod’s interface: the guard at the lobby door. Depending on the plugin, it uses iptables, nftables or eBPF programs.',
 };
 
 const bPg: DiagramNode = {
@@ -216,18 +216,32 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'You saw in [The Kubernetes networking model](lesson:kubernetes-networking-model) that every Pod can reach every other Pod. That makes things easy to wire up. It is also a security problem. Right now any Pod in the cluster, in any namespace, can open a connection to Acme’s Postgres database. If an attacker breaks into one small, forgotten service, they can try to reach everything else from there.\n\nA **NetworkPolicy** is a firewall rule for Pods. It says which traffic a group of Pods may receive and send, and everything else to or from those Pods is blocked. This lesson builds the policies that let only `notes-api` reach Postgres, including the DNS rule that almost everyone forgets the first time.',
+      text: 'During a security review, someone asks Dev a simple question: "Which Pods can connect to your Postgres database?" Dev starts a throwaway Pod in an old `demo` namespace that nobody has touched in months, and points it at Postgres on port 5432. The connection opens.\n\nThat’s the flip side of [the Kubernetes networking model](lesson:kubernetes-networking-model). Every Pod can reach every other Pod, which makes wiring easy. It also means that if an attacker breaks into one small, forgotten service, they can try everything else from there, the database included.\n\nA **NetworkPolicy** is a firewall rule for Pods. It says which traffic a group of Pods may receive and send, and everything else to or from those Pods is blocked. Let’s build the policies that let only `notes-api` reach Postgres, including the DNS rule almost everyone forgets the first time.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of an office where every door is unlocked. A NetworkPolicy works like a guest list at a door. The moment a door has a guest list, only people on the list get in. Doors without a list stay open. There are no "keep out" lists, only lists of who is allowed.',
+      title: 'Tower B’s lift lobby',
+      text: 'In a big housing society, anyone inside the compound can walk into any tower. Then Tower B’s association pins up a rule: only residents of Tower B may enter Tower B’s lift lobby. From that moment, the guard at that lobby lets in only the people the rule names. Towers without a rule stay open.\n\nNotice how such rules work. There are no "keep out" lists, only lists of who may come in. Pin up a second rule, "and the plumber on Tuesdays", and it adds to the first instead of replacing it. And a rule on the notice board does nothing unless a guard at the lobby applies it.',
+    },
+    {
+      kind: 'table',
+      caption: 'The society and the cluster, part by part.',
+      columns: ['In the society', 'In the cluster'],
+      rows: [
+        ['A tower’s lift lobby', 'The Pods a policy selects'],
+        ['"Only residents of Tower B"', 'An allowed source, such as Pods labelled `app: notes-api`'],
+        ['A lobby with at least one rule', 'An isolated Pod: only allowed traffic gets in'],
+        ['A rule about where residents may go', 'An egress policy'],
+        ['A second rule adds names', 'Policies are additive'],
+        ['The guard who applies the rules', 'The network plugin, enforcing policies on each node'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'NetworkPolicy', meaning: 'A Kubernetes object that selects Pods and lists the traffic allowed to and from them.' },
-        { term: 'Ingress and egress', meaning: 'In a NetworkPolicy, ingress is traffic coming into a Pod and egress is traffic leaving it. This is unrelated to the Ingress object from the previous lesson.' },
+        { term: 'Ingress and egress', meaning: 'In a NetworkPolicy, ingress is traffic coming into a Pod and egress is traffic leaving it. This has nothing to do with the Ingress object from the previous lesson.' },
         { term: 'Isolated Pod', meaning: 'A Pod selected by at least one policy for a direction. In that direction, it accepts only what some policy allows.' },
         { term: 'Default deny', meaning: 'A policy that selects every Pod in a namespace and allows nothing, so every connection must be allowed explicitly.' },
         { term: 'Selector', meaning: 'A label match that picks Pods (`podSelector`) or namespaces (`namespaceSelector`). `ipBlock` picks IP ranges instead.' },
@@ -236,18 +250,18 @@ export default defineLesson({
     { kind: 'heading', text: 'The rules in brief' },
     {
       kind: 'text',
-      text: 'By default a Pod is **non-isolated**: all incoming and outgoing connections are allowed. Once any NetworkPolicy selects a Pod for ingress, that Pod becomes isolated for ingress. It then accepts only the connections some policy allows. Egress works the same way, separately.\n\nThree more rules explain almost every surprise. First, policies only ever add permissions. They "do not conflict; they are additive", so the order does not matter and the result is the union of every policy that selects the Pod. Second, a connection between two Pods needs both sides: the egress policy on the source and the ingress policy on the destination must allow it. Third, replies to an allowed connection are allowed automatically. You never write rules for return traffic.',
+      text: 'By default a Pod is **non-isolated**: every incoming and outgoing connection is allowed. Once any NetworkPolicy selects a Pod for ingress, that Pod becomes isolated for ingress, and it accepts only the connections some policy allows. Egress works the same way, separately.\n\nThree more rules explain almost every surprise. First, policies only ever add permissions. They "do not conflict; they are additive", so their order doesn’t matter, and the result is the union of every policy that selects the Pod. Second, a connection between two Pods needs both sides: the egress policy on the source and the ingress policy on the destination must allow it. Third, replies to an allowed connection are allowed automatically, so you never write rules for return traffic.\n\n**A selected Pod accepts only what some policy allows, and each new policy can only allow more.**',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Policies need a plugin that enforces them',
-      text: 'Kubernetes stores NetworkPolicy objects, but the network plugin enforces them. The docs warn: "Creating a NetworkPolicy resource without a controller that implements it will have no effect." Calico and Cilium enforce policies. Flannel on its own does not, although it can be paired with a policy engine. On a managed cluster, check that policy enforcement is turned on. Otherwise your policies are silently ignored.',
+      text: 'Kubernetes stores NetworkPolicy objects, but the network plugin enforces them. The docs warn: "Creating a NetworkPolicy resource without a controller that implements it will have no effect." Calico and Cilium enforce policies. Flannel on its own doesn’t, although it can be paired with a policy engine. On a managed cluster, check that policy enforcement is turned on. Otherwise your policies are rules on a notice board with no guard: silently ignored.',
     },
     { kind: 'heading', text: 'Anatomy of a policy' },
     {
       kind: 'text',
-      text: 'A policy has three parts. `podSelector` picks the Pods it applies to, in the policy’s own namespace; an empty selector, `{}`, means all of them. `policyTypes` says whether it covers ingress, egress or both. Then `ingress` rules list allowed sources (`from`) and `egress` rules list allowed destinations (`to`), each with optional ports.\n\nThis policy protects Postgres. It selects Pods labelled `app: postgres` and allows incoming connections only from Pods labelled `app: notes-api`, only on TCP port 5432.',
+      text: 'A policy has three parts. `podSelector` picks the Pods it applies to, in the policy’s own namespace; an empty selector, `{}`, means all of them. `policyTypes` says whether it covers ingress, egress or both. Then `ingress` rules list allowed sources (`from`), and `egress` rules list allowed destinations (`to`), each with optional ports.\n\nHere’s the rule for Postgres’s lift lobby. It selects Pods labelled `app: postgres` and allows incoming connections only from Pods labelled `app: notes-api`, only on TCP port 5432.',
     },
     {
       kind: 'code',
@@ -268,12 +282,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Namespaces are selected by label. Conveniently, the control plane sets an immutable label `kubernetes.io/metadata.name` on every namespace, set to its name. So `kubernetes.io/metadata.name: kube-system` always means "the `kube-system` namespace".',
+      text: 'Namespaces are selected by label. Conveniently, the control plane sets an immutable label, `kubernetes.io/metadata.name`, on every namespace, with the namespace’s name as its value. So `kubernetes.io/metadata.name: kube-system` always means "the `kube-system` namespace".',
     },
     { kind: 'heading', text: 'Locking down the notes namespace, step by step' },
     {
       kind: 'text',
-      text: 'The safe pattern is **default deny**: first block everything in the namespace, then allow each connection the app really needs. You end up with an exact list of who talks to whom.\n\nFollow Dev doing this for the `notes` namespace. Watch especially what happens to DNS. Connecting to `postgres` by name starts with a DNS query to CoreDNS. That query is egress traffic like any other.',
+      text: 'The safe pattern is **default deny**: first block everything in the namespace, then allow each connection the app really needs. You end up with an exact list of who talks to whom.\n\nLet’s watch Dev do this for the `notes` namespace, and keep an eye on DNS. Connecting to `postgres` by name starts with a DNS query to CoreDNS, and that query is egress traffic like any other.',
     },
     {
       kind: 'diagram',
@@ -311,7 +325,7 @@ export default defineLesson({
           },
           {
             title: 'notes-api breaks at the very first step',
-            caption: 'notes-api tries to connect to `postgres`. Before it can, it must look the name up, and the DNS query to CoreDNS is egress. It is dropped. Most plugins drop blocked packets silently, so the app sees a timeout, not a clear refusal.',
+            caption: 'notes-api tries to connect to `postgres`. Before it can, it must look the name up, and the DNS query to CoreDNS is egress. It’s dropped. Most plugins drop blocked packets silently, so the app sees a timeout, not a clear refusal.',
             focus: ['api', 'dns'],
             activeEdges: ['a-d'],
             nodeState: { api: { tone: 'error', badge: 'DNS timeout' } },
@@ -320,7 +334,7 @@ export default defineLesson({
           },
           {
             title: 'Allow Postgres to accept notes-api',
-            caption: 'Dev adds an ingress policy on Postgres: TCP 5432, only from Pods labelled `app: notes-api`. This covers the receiving side of the connection.',
+            caption: 'Dev adds an ingress policy on Postgres: TCP 5432, only from Pods labelled `app: notes-api`. That covers the receiving side of the connection.',
             focus: ['api', 'pg'],
             activeEdges: ['a-p'],
             nodeState: { pg: { tone: 'ok', badge: 'in: notes-api' } },
@@ -336,7 +350,7 @@ export default defineLesson({
           },
           {
             title: 'Still broken: DNS is still blocked',
-            caption: 'Dev restarts the test and gets the same error. Both Postgres policies are correct, but the name lookup still never leaves the Pod. Nothing allows egress to CoreDNS on port 53. This is the classic default-deny gotcha.',
+            caption: 'Dev runs the test again and gets the same error. Both Postgres policies are correct, but the name lookup still never leaves the Pod, because nothing allows egress to CoreDNS on port 53. This is the classic default-deny gotcha.',
             focus: ['api', 'dns'],
             activeEdges: ['a-d'],
             nodeState: { api: { tone: 'error', badge: 'DNS timeout' } },
@@ -384,7 +398,7 @@ export default defineLesson({
           },
           {
             title: 'Remember the traffic you do want',
-            caption: 'Default deny also blocks notes-web calling notes-api, and the Gateway proxy reaching both. Each wanted path needs its own allow rule, shown below. List them all before applying a default deny to a live namespace.',
+            caption: 'Default deny also blocks notes-web calling notes-api, and the Gateway proxy reaching both. Each wanted path needs its own allow rule. List them all before you apply a default deny to a live namespace.',
             focus: ['web', 'api'],
             activeEdges: ['w-a'],
             nodeState: { api: { tone: 'warn', badge: 'needs a rule' } },
@@ -396,22 +410,22 @@ export default defineLesson({
     {
       kind: 'code',
       language: 'yaml',
-      caption: 'The four policies from the diagram, complete. Apply them in this order on a live namespace, or apply the allow rules first so nothing breaks in between.',
+      caption: 'The four policies from the diagram, complete. On a live namespace, apply the allow rules before the default deny, so nothing breaks in between.',
       code: `${defaultDenyYaml}\n---\n${postgresYaml}\n---\n${apiEgressYaml}\n---\n${dnsYaml}`,
     },
     {
       kind: 'text',
-      text: 'The allow-dns policy assumes the CoreDNS Pods carry the label `k8s-app: kube-dns`, which most clusters use for compatibility with the older kube-dns. Check yours with `kubectl get pods -n kube-system --show-labels`. Allow TCP as well as UDP on port 53: DNS switches to TCP for large answers.',
+      text: 'The allow-dns policy assumes the CoreDNS Pods carry the label `k8s-app: kube-dns`, which most clusters keep for compatibility with the older kube-dns. Check yours with `kubectl get pods -n kube-system --show-labels`. Allow TCP as well as UDP on port 53, because DNS switches to TCP for large answers.\n\n**A default deny blocks DNS too. Allow port 53, or nothing can even look up a name.**',
     },
     {
       kind: 'think',
       question: 'Postgres has an ingress policy that allows only notes-api. Later, someone adds a second policy on Postgres that allows ingress from the `monitoring` namespace. Does the second policy weaken or override the first?',
-      answer: 'Neither. Policies are additive. Postgres now accepts connections allowed by either policy: from notes-api, or from Pods in `monitoring`. Nothing else is affected, and the order in which they were created does not matter. This is why NetworkPolicy has no "deny" rules. A Pod is closed in a direction as soon as any policy selects it, and every policy can only open more. To shrink access, you must find and change the policies that allow too much.',
+      answer: 'Neither. Policies are additive. Postgres now accepts connections allowed by either policy: from notes-api, or from Pods in `monitoring`. Nothing else is affected, and the order in which they were created doesn’t matter. That’s why NetworkPolicy has no "deny" rules. A Pod is closed in a direction as soon as any policy selects it, and every policy can only open more. To shrink access, you have to find and change the policies that allow too much.',
     },
     { kind: 'heading', text: 'Allowing the traffic you do want' },
     {
       kind: 'text',
-      text: 'After a default deny, notes-api must accept requests from notes-web, and from the Gateway proxy you set up in the previous lesson. The proxy runs in the `infra` namespace. Its Pod labels depend on your Gateway implementation; here they are `app: gateway-proxy`. notes-web also needs egress to notes-api, and the proxy needs egress if its own namespace has a default deny.\n\nThe policy below also shows the most common YAML mistake in NetworkPolicies. Inside `from`, each item that starts with a dash is a separate allowed source. A `namespaceSelector` and a `podSelector` in the same item must both match. Put a dash in front of the `podSelector` and they become two separate sources.',
+      text: 'After a default deny, notes-api must accept requests from notes-web, and from the Gateway proxy set up in the previous lesson. The proxy runs in the `infra` namespace. Its Pod labels depend on your Gateway implementation; here they’re `app: gateway-proxy`. notes-web also needs egress to notes-api, and the proxy needs egress if its own namespace has a default deny.\n\nThe policy below also shows the most common YAML mistake in NetworkPolicies. Inside `from`, each item that starts with a dash is a separate allowed source. A `namespaceSelector` and a `podSelector` in the same item must both match. Put a dash in front of the `podSelector`, and they become two separate sources.',
     },
     {
       kind: 'code',
@@ -452,7 +466,7 @@ spec:
     { kind: 'heading', text: 'Inside the plugin: how a policy is enforced' },
     {
       kind: 'text',
-      text: 'NetworkPolicies are written with labels, but packets carry IP addresses. The plugin’s agent on each node bridges the two. It watches policies, Pods and namespaces, works out which Pod IPs each selector currently matches, and programs packet filters in the kernel next to each selected Pod. Ingress rules are checked on the destination’s node and egress rules on the source’s node.\n\nThe diagram follows the `postgres-allow-api` policy on node-2. The filter rules are simplified; each plugin has its own format.',
+      text: 'Policies are written with labels, but packets carry only IP addresses. Something has to translate. The plugin’s agent on each node does it: it watches policies, Pods and namespaces, works out which Pod IPs each selector matches right now, and programs packet filters in the kernel next to each selected Pod. Ingress rules are checked on the destination’s node, and egress rules on the source’s node.\n\nLet’s follow `postgres-allow-api` on node-2. The filter rules are simplified; each plugin has its own format.',
     },
     {
       kind: 'diagram',
@@ -466,14 +480,14 @@ spec:
           { id: 'as-ag', from: 'apiserver', to: 'agent' },
           { id: 'ag-f', from: 'agent', to: 'filter' },
           { id: 'f-pg', from: 'filter', to: 'pg' },
-          { id: 'api-f', from: 'api', to: 'filter', curve: -40 },
+          { id: 'api-f', from: 'api', to: 'filter', curve: -140 },
           { id: 'web-f', from: 'web', to: 'filter' },
           { id: 'new-f', from: 'newapi', to: 'filter', hidden: true },
         ],
         steps: [
           {
             title: 'Dev applies the policy',
-            caption: 'The API server validates and stores `postgres-allow-api`. Kubernetes does nothing else with it. No packet is affected yet.',
+            caption: 'The API server checks and stores `postgres-allow-api`. Kubernetes does nothing else with it. No packet is affected yet.',
             focus: ['dev', 'apiserver'],
             activeEdges: ['d-as'],
             packets: [{ path: ['dev', 'apiserver'], label: 'NetworkPolicy' }],
@@ -504,7 +518,7 @@ spec:
           },
           {
             title: 'A packet from notes-api passes',
-            caption: 'A new connection from `10.244.1.12` to port 5432 matches rule 2, so it reaches Postgres. Its replies match rule 1 on the way back through the connection tracker.',
+            caption: 'A new connection from `10.244.1.12` to port 5432 matches rule 2, so it reaches Postgres. On the way back, its replies match rule 1, thanks to the connection tracker.',
             focus: ['api', 'filter', 'pg'],
             activeEdges: ['api-f', 'f-pg'],
             nodeState: { pg: { tone: 'ok', badge: 'accepted' } },
@@ -512,7 +526,7 @@ spec:
           },
           {
             title: 'A packet from notes-web is dropped',
-            caption: '`10.244.1.21` is not in the allowed set, so the packet falls through to rule 3 and is dropped. notes-web never gets an answer and eventually times out.',
+            caption: '`10.244.1.21` isn’t in the allowed set, so the packet falls through to rule 3 and is dropped. notes-web never gets an answer and eventually times out.',
             focus: ['web', 'filter'],
             activeEdges: ['web-f'],
             nodeState: { filter: { tone: 'error', badge: 'drop' } },
@@ -550,24 +564,28 @@ $ kubectl describe networkpolicy postgres-allow-api -n notes
 $ kubectl run nettest -n notes --rm -it --restart=Never \\
     --image=busybox:1.37 -- nc -zv -w 3 postgres 5432`,
     },
+    {
+      kind: 'text',
+      text: '`<none>` under `POD-SELECTOR` means an empty selector: that policy applies to every Pod in the namespace. The throwaway Pod can still look up `postgres`, thanks to allow-dns, but its connection should go nowhere. If `nc` connects instead, check that your plugin enforces policies at all.',
+    },
     { kind: 'heading', text: 'What NetworkPolicy does not do' },
     {
       kind: 'list',
       items: [
         '**No deny rules.** You can only allow. Blocking happens because a selected Pod accepts nothing else.',
         '**No logging.** The API has no way to log allowed or blocked connections. Some plugins offer it as their own feature.',
-        '**No Services or host names.** Rules select Pods, namespaces or IP ranges. You cannot name a Service, or a domain such as `api.stripe.com`.',
+        '**No Services or host names.** Rules select Pods, namespaces or IP ranges. You can’t name a Service, or a domain such as `api.stripe.com`.',
         '**No cluster-wide defaults.** A policy lives in one namespace. A default deny must be created in each namespace, often by automation.',
         '**Layers 3 and 4 only.** Rules match addresses, protocols and ports, not HTTP paths or methods.',
       ],
     },
     {
       kind: 'text',
-      text: 'Plugins fill these gaps with their own objects. Calico and Cilium both have policy types with cluster-wide scope and extra matching. Cilium, for example, can enforce rules at layer 7, such as HTTP paths. Those objects only work with that plugin, while a plain NetworkPolicy works with any plugin that enforces the standard API.',
+      text: 'Plugins fill these gaps with their own objects. Calico and Cilium both have policy types with cluster-wide scope and extra matching. Cilium, for example, can enforce rules at layer 7, such as HTTP paths. Those objects only work with that plugin, while a plain NetworkPolicy works with any plugin that enforces the standard API.\n\n**A NetworkPolicy decides which Pods may talk to which, on which ports. What they say to each other is out of its reach.**',
     },
   ],
   takeaways: [
-    'Without policies every Pod accepts and sends any traffic; a NetworkPolicy selects Pods by label and allows only the traffic it lists.',
+    'Without policies, every Pod accepts and sends any traffic; a NetworkPolicy selects Pods by label and allows only the traffic it lists.',
     'Policies only add permissions: once any policy selects a Pod for a direction, that Pod accepts just the union of what the policies allow.',
     'A connection needs both sides: egress allowed on the source and ingress allowed on the destination. Replies are allowed automatically.',
     'Start with a default deny per namespace, then allow each needed path, and always allow DNS egress to CoreDNS on UDP and TCP port 53.',

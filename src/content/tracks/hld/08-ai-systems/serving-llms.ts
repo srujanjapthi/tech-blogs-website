@@ -4,12 +4,21 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'From the outside, a chat assistant looks like an ordinary API. You send a **prompt** and get text back. The prompt is the text you give the model, such as "Explain caching in one sentence", plus any instructions the app adds. Inside, the answer comes from a **large language model (LLM)**. Running one is unlike running ordinary application code.\n\nA **model**, in this sense, is a program that learned its behavior from examples instead of being written by hand. Picture one enormous formula with billions of adjustable numbers in it. These numbers are called **parameters** or **weights**. **Training** is a separate job, done once and ahead of time on huge amounts of text. During training, those numbers are nudged again and again until the formula is very good at one task: given some text, predict what comes next.\n\nChat models get extra training on example conversations, but they still work by predicting the next piece of text. This lesson is about **serving**, also called **inference**. Serving means running the finished formula, with its numbers now fixed, for every user request.\n\nRunning that formula takes a vast amount of simple arithmetic, so it runs on **GPUs** (graphics processing units). A GPU is a chip with thousands of small cores that all do arithmetic at the same time. GPUs were first built to compute the colors of millions of pixels at once. The model writes its reply **one small piece at a time**. Each request holds expensive GPU memory for as long as it runs, and a busy service has thousands running at once.\n\nSo serving these models is a systems problem. You have to fit models and conversations into GPU memory, keep expensive hardware busy, stream text to users as it is produced, and control cost. This lesson walks through it step by step.',
+      text: 'It’s 9 pm, and Meera types a question into a chat assistant: "Explain caching in one sentence." For a moment, nothing happens. Then the answer starts to appear a few words at a time, as if someone on the other side were typing it.\n\nTwo things are worth noticing. There’s a pause before the first word, and then the words trickle in at a steady pace. A normal web page doesn’t behave like this. If that pause stretched to ten seconds, Meera would close the tab. And at this very moment, thousands of other people are waiting on the same hardware for their own answers.',
+    },
+    {
+      kind: 'text',
+      text: 'Meera’s question, plus any instructions the app adds in front of it, is the **prompt**. The reply comes from a **large language model (LLM)**. A **model**, in this sense, is a program that learned its behavior from examples instead of being written by hand. Picture one enormous formula with billions of adjustable numbers in it. Those numbers are called **parameters** or **weights**.\n\nYou’ve met a tiny cousin of this formula above your phone keyboard. Type "See you" and it offers "tomorrow". An LLM does the same job, guessing the next piece of text, with a far larger model. It repeats the guess hundreds of times in a row to write a whole answer.\n\n**Training** is how those numbers get set. It’s a separate job, done once and ahead of time on huge amounts of text. The numbers are nudged again and again until the formula is very good at one task: given some text, predict what comes next. Chat models get extra training on example conversations, but they still work by predicting the next piece of text.\n\nRunning the finished formula, with its numbers now fixed, for every request like Meera’s is called **serving**, or **inference**.',
+    },
+    {
+      kind: 'text',
+      text: 'That formula takes a vast amount of simple arithmetic, so it runs on **GPUs** (graphics processing units). A GPU is a chip with thousands of small cores that all do arithmetic at the same time. GPUs were first built to compute the colors of millions of pixels at once.\n\nThe model writes its reply **one small piece at a time**, and each request holds expensive GPU memory for as long as it runs. A busy service has thousands running at once. So serving an LLM is a systems problem: fit models and conversations into GPU memory, keep costly hardware busy, stream text to people as it’s produced, and control cost. **The pause and the trickle Meera saw are the two halves of that problem.**',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of the word suggestions above your phone keyboard. Type "See you" and it offers "tomorrow". An LLM does the same job, guessing the next piece of text, but with a far larger model. It repeats the guess hundreds of times in a row to write a whole answer. The analogy stops there: a keyboard’s model is small enough to run on a phone, while a large LLM needs data-center GPUs.',
+      title: 'A busy dosa counter',
+      text: 'Picture the dosa counter at a busy tiffin place on a Sunday morning. Kabir hands over a slip for his family: five masala dosas. The cook reads the whole slip in one go before he starts. That takes a moment, so Kabir waits a little before anything comes out.\n\nThen the dosas arrive, one per round. The cook pins Kabir’s slip on the rail above the tawa and ticks off each dosa as it goes out, so he never has to ask what was ordered. The rail has only so many hooks, though. When every hook holds a slip, new customers wait in line.\n\nThe tawa is big, so the cook works on several orders together. Each round, every order on the tawa gets one more dosa. A crowded round takes a little longer, but far more dosas come off the tawa every minute. The moment an order is finished, its slip comes down and the next customer’s slip goes up.\n\nOne difference to keep in mind: Kabir’s third dosa doesn’t depend on his second. In a model, every new piece of text depends on all the pieces before it.',
     },
     {
       kind: 'terms',
@@ -18,18 +27,18 @@ export default defineLesson({
         { term: 'Autoregressive', meaning: 'Generating output one token at a time, where each new token depends on all the tokens before it.' },
         { term: 'Prefill', meaning: 'The first phase of a request: the model processes the whole prompt in one parallel pass.' },
         { term: 'Decode', meaning: 'The second phase: the model produces the output one token per step.' },
-        { term: 'KV cache', meaning: 'Saved in-between results for every token so far: the **keys** and **values** each token produces in the model’s attention step (explained below). Saving them means each decode step does not recompute them.' },
+        { term: 'KV cache', meaning: 'Saved in-between results for every token so far: the **keys** and **values** each token produces in the model’s attention step (explained below). Saving them means each decode step doesn’t recompute them.' },
         { term: 'TTFT', meaning: '**Time to first token**: how long the user waits before the first piece of the answer appears.' },
       ],
     },
     { kind: 'heading', text: 'From prompt to tokens to text' },
     {
       kind: 'text',
-      text: 'A model never sees letters. A **tokenizer** splits the prompt into tokens and maps each one to an integer ID. The model then predicts the next token, over and over. Its **vocabulary** is the fixed list of all tokens it knows, usually tens of thousands or more. At each step, the model gives a probability for every token in its vocabulary. One token is chosen and added to the end of the input for the next step.\n\nFor example, after "The capital of France is", the token " Paris" gets a very high probability. This continues until the model produces a special end-of-sequence token or reaches a length limit.',
+      text: 'A model never sees letters. First, a **tokenizer** splits the prompt into tokens and maps each one to an integer ID. With a typical tokenizer, Meera’s question becomes six tokens. The model then predicts the next token, over and over.\n\nIts **vocabulary** is the fixed list of every token it knows, usually tens of thousands or more. At each step, the model gives a probability to every token in that vocabulary. One token is chosen and added to the end of the input for the next step. After "The capital of France is", the token " Paris" gets a very high probability. This goes on until the model produces a special end-of-sequence token or reaches a length limit.\n\n**A model never sees words. It sees numbers, and it guesses one more.**',
     },
     {
       kind: 'text',
-      text: 'You need one more piece of the inside, because it explains where GPU memory goes. The model is a stack of **layers**, dozens of them in a large model. Each token enters as a list of numbers, and every layer refines those numbers a little. Inside each layer, an **attention** step lets every token look back at the tokens before it and pull in what is relevant. In "The cat sat down because it was tired", attention is how "it" picks up information from "cat".\n\nTo make that lookup possible, every token produces two lists of numbers at every layer. The **key** is roughly a label saying what this token offers. The **value** is the information it hands over if it turns out to be relevant. A new token compares itself with the keys of all earlier tokens and takes a weighted mix of their values. It is like scanning the labels on folders and reading most from the ones that match.\n\nHere is the fact that matters for serving. An earlier token’s keys and values never change once computed, so they can be saved and reused instead of recomputed. That saved store is the **KV cache**.\n\nThe prediction loop has two very different phases. Step through one request on a single GPU and watch the KV cache grow.',
+      text: 'One more piece of the inside explains where GPU memory goes. The model is a stack of **layers**, dozens of them in a large model. Each token enters as a list of numbers, and every layer refines those numbers a little. Inside each layer, an **attention** step lets every token look back at the tokens before it and pull in what’s relevant. In "The cat sat down because it was tired", attention is how "it" picks up information from "cat".\n\nTo make that lookup possible, every token produces two lists of numbers at every layer. The **key** is roughly a label saying what this token offers. The **value** is the information it hands over if it turns out to be relevant. A new token compares itself with the keys of all earlier tokens and takes a weighted mix of their values. It’s like scanning the labels on folders and reading most from the ones that match.\n\nNow the fact that matters for serving. Once an earlier token’s keys and values are computed, they never change. So they can be saved and reused instead of recomputed. That saved store is the **KV cache**, the slip pinned above the tawa. **Work that never changes only needs doing once.**\n\nThe prediction loop has two very different phases. Here’s Meera’s question on a single GPU, with the KV cache growing as the answer is written.',
     },
     {
       kind: 'diagram',
@@ -45,7 +54,7 @@ export default defineLesson({
             kind: 'file',
             x: 90,
             y: 130,
-            info: 'The text the user sent, plus any instructions the application adds in front of it.',
+            info: 'The text Meera sent, plus any instructions the app adds in front of it.',
           },
           {
             id: 'tok',
@@ -85,7 +94,7 @@ export default defineLesson({
             x: 710,
             y: 130,
             w: 140,
-            info: 'Generated tokens, turned back into text and sent to the user as they appear.',
+            info: 'Generated tokens, turned back into text and sent to Meera as they appear.',
           },
         ],
         edges: [
@@ -97,7 +106,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The prompt arrives',
-            caption: 'The user asks: "Explain caching in one sentence." So far it is just text.',
+            caption: 'Meera asks: "Explain caching in one sentence." So far it’s just text.',
             focus: ['prompt'],
             inspect: [{ label: 'Prompt', content: 'Explain caching in one sentence.' }],
           },
@@ -114,7 +123,7 @@ export default defineLesson({
           },
           {
             title: 'Prefill: the whole prompt in one pass',
-            caption: 'The model processes all 6 prompt tokens **in parallel**, in a single pass through its layers. Along the way it computes a key and a value for every token at every layer. It stores them in the **KV cache**.',
+            caption: 'The model processes all 6 prompt tokens **in parallel**, in a single pass through its layers: the cook reading the whole slip. Along the way it computes a key and a value for every token at every layer, and stores them in the **KV cache**.',
             focus: ['tok', 'model', 'kv'],
             activeEdges: ['t-m', 'm-kv'],
             nodeState: { model: { tone: 'busy', badge: 'prefill' }, kv: { badge: '6 tokens' } },
@@ -125,7 +134,7 @@ export default defineLesson({
           },
           {
             title: 'The first token is chosen',
-            caption: 'The pass ends with a probability for every possible next token. One is picked. The server can always take the most likely one (called greedy). Or it can pick at random, weighted by the probabilities, with a **temperature** setting that controls how adventurous the choice is. The first token goes to the user. The time until now is the **TTFT**.',
+            caption: 'The pass ends with a probability for every possible next token, and one is picked. The server can always take the most likely one (called greedy). Or it can pick at random, weighted by the probabilities, with a **temperature** setting that controls how adventurous the choice is. The first token goes to Meera. The time until now is the **TTFT**: her pause.',
             focus: ['model', 'out'],
             activeEdges: ['m-o'],
             nodeState: { kv: { badge: '6 tokens' }, out: { tone: 'ok', badge: 'first token' } },
@@ -146,7 +155,7 @@ export default defineLesson({
           },
           {
             title: 'Decode step 2, and so on',
-            caption: 'Same again: one token in, one token out, and the cache grows by one token. Each step must wait for the previous one, because it needs that token as input. That is why output arrives at a steady rate of so many tokens per second.',
+            caption: 'Same again: one token in, one token out, and the cache grows by one token. Each step must wait for the previous one, because it needs that token as input. That’s the steady trickle Meera sees: so many tokens per second.',
             focus: ['model', 'kv', 'out'],
             activeEdges: ['m-kv', 'm-o'],
             nodeState: { model: { tone: 'busy', badge: 'decode' }, kv: { badge: '8 tokens' } },
@@ -158,7 +167,7 @@ export default defineLesson({
           },
           {
             title: 'Stop and free the memory',
-            caption: 'After about 20 tokens the model emits the end-of-sequence token. Generation stops, and the request’s KV cache is freed so another request can use that GPU memory.',
+            caption: 'After about 20 tokens the model emits the end-of-sequence token. Generation stops, and the request’s KV cache is freed so another request can use that GPU memory. The slip comes off the rail.',
             focus: ['model', 'kv', 'out'],
             nodeState: { kv: { tone: 'ok', badge: 'freed' }, out: { tone: 'ok', badge: 'done' } },
             inspect: [{ label: 'Final output', content: 'Caching stores copies of frequently used data\nin fast storage so later requests are served\nwithout redoing slow work.' }],
@@ -168,7 +177,7 @@ export default defineLesson({
     },
     {
       kind: 'table',
-      caption: 'The two phases behave very differently, which shapes almost every serving decision.',
+      caption: 'The two phases behave very differently, and that shapes almost every serving decision.',
       columns: ['', 'Prefill', 'Decode'],
       rows: [
         ['Work per step', 'All prompt tokens at once, in parallel', 'One new token per request'],
@@ -177,10 +186,14 @@ export default defineLesson({
         ['Grows with', 'Prompt length', 'Output length'],
       ],
     },
+    {
+      kind: 'text',
+      text: '**Prefill decides how long you wait. Decode decides how fast you read.**',
+    },
     { kind: 'heading', text: 'Why GPUs, and why memory is the constraint' },
     {
       kind: 'text',
-      text: 'Running a model is mostly **matrix multiplication**. That means multiplying large grids of numbers (the weights) by the lists of numbers that represent tokens. For one token, that is billions of multiply-and-add operations. Most of them do not depend on each other, which is exactly the kind of work a GPU does thousands at a time. A GPU also has its own very fast memory on the same board. It is separate from the server’s main memory and much smaller.\n\nEvery decode step has to read the model’s weights from that GPU memory. For a standard **dense** model, that means all of them. Some models, called mixture-of-experts models, use only part of their weights for each token. Two things compete for GPU memory: the weights themselves, and the KV caches of every request in progress.\n\n**Weights.** Memory ≈ parameters × bytes per parameter. A 7-billion-parameter model stored in 16-bit numbers (2 bytes each) needs about 14 GB. A 70-billion-parameter model needs about 140 GB. That is more than one GPU holds: a data-center GPU has tens of gigabytes, and 80 GB is a common size. So the model is split across several GPUs that work together. **Quantization** means storing weights in 8 or 4 bits instead. It shrinks them, at some risk to quality.\n\n**KV cache.** Its size depends on the model’s shape, the number of tokens, and the number of requests in flight. The shape part needs one more idea. Attention in each layer is split into several **heads** that run side by side, so each can focus on different relationships between tokens. Each head has its own key and value per token. The **head size** is how many numbers each of those keys and values holds.',
+      text: 'Running a model is mostly **matrix multiplication**: multiplying large grids of numbers (the weights) by the lists of numbers that stand for tokens. For one token, that’s billions of multiply-and-add operations. Most of them don’t depend on each other, which is exactly the kind of work a GPU does thousands at a time. A GPU also has its own very fast memory on the same board. It’s separate from the server’s main memory, and much smaller.\n\nEvery decode step has to read the model’s weights from that memory. For a standard **dense** model, that means all of them. Some models, called mixture-of-experts models, use only part of their weights for each token. Either way, two things compete for GPU memory: the weights themselves, and the KV cache of every request in progress.\n\n**Weights.** Memory ≈ parameters × bytes per parameter. A 7-billion-parameter model stored in 16-bit numbers (2 bytes each) needs about 14 GB. A 70-billion-parameter model needs about 140 GB. That’s more than one GPU holds: a data-center GPU has tens of gigabytes, and 80 GB is a common size. So the model is split across several GPUs that work together. **Quantization** stores weights in 8 or 4 bits instead, which shrinks them at some risk to quality.\n\n**KV cache.** Its size depends on the model’s shape, the number of tokens, and the number of requests in flight. The shape part needs one more idea. Attention in each layer is split into several **heads** that run side by side, so each can focus on different relationships between tokens. Each head has its own key and value per token. The **head size** is how many numbers each of those keys and values holds.',
     },
     {
       kind: 'code',
@@ -190,7 +203,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'So the KV cache, not the model, often decides how many requests a GPU can serve at once. Long conversations and many users at once both eat into the same memory. Serving software works hard to waste none of it.\n\nThe simple approach reserves one large unbroken region per request, sized for the longest reply it might produce. Much of that space can sit unused. Some open-source servers, such as vLLM, do it differently. They hand out KV cache memory in small fixed-size blocks as the request grows. An operating system does the same for programs: it hands out memory in small fixed-size **pages**, so that no program needs one big unbroken region.',
+      text: 'Look at the last line. Twenty conversations need three times as much memory as the model itself. So the KV cache, not the model, often decides how many requests a GPU can serve at once. Long conversations and many users both eat into the same memory. At the counter, that’s the rail running out of hooks while the tawa still has room.\n\nThe simple approach reserves one large unbroken region per request, sized for the longest reply it might produce. Much of that space sits unused. Some open-source servers, such as vLLM, do it differently: they hand out KV cache memory in small fixed-size blocks as the request grows. An operating system does the same for programs. It hands out memory in small fixed-size **pages**, so no program needs one big unbroken region.',
     },
     {
       kind: 'callout',
@@ -202,12 +215,12 @@ export default defineLesson({
       kind: 'think',
       question: 'Why not skip the KV cache and recompute every token’s keys and values at each step? It would save a lot of memory.',
       answer:
-        'Because each decode step would redo the work for the entire sequence so far. Producing the 500th token would mean reprocessing all previous tokens again. The total work for a long answer would grow at least with the **square** of its length. The KV cache trades memory for compute: each step only processes the one new token. GPU time is the expensive resource, so that trade is almost always worth it. That is exactly why memory becomes the constraint.',
+        'Because each decode step would redo the work for the entire sequence so far. Producing the 500th token would mean reprocessing every token before it, and the total work for a long answer would grow at least with the **square** of its length. It’s the cook asking Kabir to read out his whole order again before every dosa.\n\nThe KV cache trades memory for compute: each step only processes the one new token. GPU time is the expensive resource, so that trade is almost always worth it. That’s exactly why memory becomes the constraint.',
     },
     { kind: 'heading', text: 'Batching: keeping the GPU busy' },
     {
       kind: 'text',
-      text: 'A single decode step for a single request barely uses the GPU’s arithmetic power. Most of the time goes into reading the weights from memory. But if 32 requests take their decode step **together**, that one read of the weights serves all 32. Each step becomes only a little slower, while total output goes up many times. This is **batching**.\n\nThe simple version is **static batching**. It starts a group of requests together and waits until all of them finish. Requests finish at very different times, so slots sit empty while the longest one completes. **Continuous batching** fixes this by changing the batch after every step. It is also called in-flight or iteration-level batching.',
+      text: 'Here’s a surprise. A single decode step for a single request barely uses the GPU’s arithmetic power. Most of the time goes into reading the weights from memory. But if 32 requests take their decode step **together**, that one read of the weights serves all 32. Each step gets only a little slower, while total output goes up many times. This is **batching**: the big tawa, where every order gets one more dosa per round.\n\nThe simple version is **static batching**. It starts a group of requests together and waits until all of them finish before taking new ones. Requests finish at very different times, so slots sit empty while the longest one completes. That’s the cook refusing new slips until every order on the tawa is done. **Continuous batching** fixes this by changing the batch after every step. It’s also called in-flight or iteration-level batching.',
     },
     {
       kind: 'diagram',
@@ -224,7 +237,7 @@ export default defineLesson({
             x: 100,
             y: 180,
             w: 150,
-            info: 'Requests that have arrived but have no room on the GPU yet, usually because there is not enough free KV cache memory.',
+            info: 'Requests that have arrived but have no room on the GPU yet, usually because there isn’t enough free KV cache memory.',
           },
           { id: 's1', label: 'Slot 1', sublabel: 'in the batch', kind: 'llm', x: 400, y: 70, w: 150, info: 'One request’s place in the running batch. Each step, every slot produces one token.' },
           { id: 's2', label: 'Slot 2', sublabel: 'in the batch', kind: 'llm', x: 400, y: 180, w: 150, info: 'Another request in the same batch, sharing the same pass over the weights.' },
@@ -242,7 +255,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Three requests are decoding',
-            caption: 'Requests A, B and C share the GPU. A is almost done, B and C have a long way to go. Request D has arrived and is waiting for room.',
+            caption: 'Requests A, B and C share the GPU. A is almost done; B and C have a long way to go. Request D has arrived and is waiting for room.',
             focus: ['queue', 's1', 's2', 's3'],
             nodeState: {
               s1: { badge: 'A · 2 to go' },
@@ -270,7 +283,7 @@ export default defineLesson({
           },
           {
             title: 'A finishes; its slot is free',
-            caption: 'A emits its end-of-sequence token and leaves, freeing its KV cache. With **static** batching, slot 1 would now sit idle until B finishes, 39 steps from now. D would keep waiting.',
+            caption: 'A emits its end-of-sequence token and leaves, freeing its KV cache. With **static** batching, slot 1 would now sit idle until B finishes, 39 steps from now, and D would keep waiting.',
             focus: ['s1', 'users'],
             activeEdges: ['1-u'],
             nodeState: {
@@ -295,7 +308,7 @@ export default defineLesson({
           },
           {
             title: 'The batch stays full',
-            caption: 'The next decode step produces tokens for D, B and C. No slot was wasted, D did not wait for B, and the GPU produced more tokens per second overall.',
+            caption: 'The next decode step produces tokens for D, B and C. No slot was wasted, D didn’t wait for B, and the GPU produced more tokens per second overall.',
             focus: ['s1', 's2', 's3', 'users'],
             activeEdges: ['1-u', '2-u', '3-u'],
             nodeState: {
@@ -314,15 +327,33 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Batching is a trade-off, not free speed. A bigger batch means more total tokens per second. But each step takes a little longer, so each user sees text arrive more slowly. And the batch can only grow until the KV caches fill GPU memory.',
+      text: 'Batching is a trade-off, not free speed. A bigger batch means more total tokens per second. But each step takes a little longer, so each person sees text arrive a little more slowly. And the batch can only grow until the KV caches fill GPU memory. **A fuller tawa makes more dosas per minute, and each order waits a little longer for its next one.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Where continuous batching came from',
-      text: 'Continuous batching was introduced as **iteration-level scheduling** in the [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) (Yu et al., OSDI 2022). Orca’s scheduler does not run a batch until every request finishes. It runs one iteration, meaning one step of the model, and can change the batch before the next one. On the 175-billion-parameter GPT-3 model, the authors reported 36.9× higher throughput than NVIDIA FasterTransformer at the same latency. Open-source servers have adopted the idea. vLLM, for example, lists continuous batching among its core features.',
+      text: 'Continuous batching was introduced as **iteration-level scheduling** in the [Orca paper](https://www.usenix.org/conference/osdi22/presentation/yu) (Yu et al., OSDI 2022). Orca’s scheduler doesn’t run a batch until every request finishes. It runs one iteration, meaning one step of the model, and can change the batch before the next one. On the 175-billion-parameter GPT-3 model, the authors reported 36.9× higher throughput than NVIDIA FasterTransformer at the same latency. Open-source servers have adopted the idea. vLLM, for example, lists continuous batching among its core features.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the dosa counter has a partner on the GPU server.',
+      columns: ['At the dosa counter', 'On the GPU server'],
+      rows: [
+        ['Reading the whole slip in one go', 'Prefill: the whole prompt in one parallel pass'],
+        ['The wait before the first dosa', 'Time to first token (TTFT)'],
+        ['One more dosa per order, each round', 'Decode: one more token per request, each step'],
+        ['The slip on the rail, ticked as dosas go out', 'The KV cache, growing by one token per step'],
+        ['Only so many hooks on the rail', 'GPU memory limits how many requests run at once'],
+        ['Several orders on one big tawa', 'Batching: one read of the weights serves the whole batch'],
+        ['The next slip goes up the moment an order is done', 'Continuous batching'],
+      ],
     },
     { kind: 'heading', text: 'The numbers that matter' },
+    {
+      kind: 'text',
+      text: 'Four numbers describe how a model server performs. The first three are what each user feels. The last one is what the bill depends on.',
+    },
     {
       kind: 'table',
       columns: ['Metric', 'What it measures', 'Mostly driven by'],
@@ -342,7 +373,7 @@ export default defineLesson({
     { kind: 'heading', text: 'A request end to end, streamed' },
     {
       kind: 'text',
-      text: 'A full answer can take many seconds to generate. So instead of making the user wait, the server **streams** each token to the client as soon as it is produced. Server-sent events (SSE), from [Real-Time Communication](lesson:real-time-communication), suit this well. SSE is one HTTP response that stays open and delivers a series of small events. Here is the whole path.',
+      text: 'A full answer can take many seconds to generate. So instead of making Meera wait for all of it, the server **streams** each token to her app the moment it exists. Server-sent events (SSE), from [Real-Time Communication](lesson:real-time-communication), suit this well. SSE is one HTTP response that stays open and delivers a series of small events. Here’s the whole path, from her app to a GPU and back.',
     },
     {
       kind: 'diagram',
@@ -360,7 +391,7 @@ export default defineLesson({
             x: 80,
             y: 200,
             w: 110,
-            info: 'The app the user types into. It sends the conversation and renders tokens as they stream in.',
+            info: 'The app Meera types into. It sends the conversation and shows tokens as they stream in.',
           },
           {
             id: 'gw',
@@ -412,7 +443,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The client sends the conversation',
-            caption: 'The client sends the conversation so far and asks for a streamed reply. The model keeps no memory between requests. So in this common design, the client sends the whole conversation every time.',
+            caption: 'Meera’s app sends the conversation so far and asks for a streamed reply. The model keeps no memory between requests, so in this common design the app sends the whole conversation every time.',
             focus: ['client', 'gw'],
             activeEdges: ['c-g'],
             packets: [{ path: ['client', 'gw'], label: 'POST /v1/chat' }],
@@ -432,7 +463,7 @@ export default defineLesson({
           },
           {
             title: 'The scheduler picks a worker',
-            caption: 'Worker 2 is nearly out of KV cache memory, so the scheduler sends the request to worker 1, which has room. If no worker had room, the request would wait in a queue. The user would feel that as a longer TTFT.',
+            caption: 'Worker 2 is nearly out of KV cache memory, so the scheduler sends the request to worker 1, which has room. If no worker had room, the request would wait in a queue, and Meera would feel that as a longer TTFT.',
             focus: ['gw', 'sched', 'w1', 'w2'],
             activeEdges: ['g-s', 's-w1'],
             nodeState: { w1: { tone: 'ok', badge: 'KV 61%' }, w2: { tone: 'warn', badge: 'KV 96%' }, client: { note: 'waiting…' } },
@@ -446,7 +477,7 @@ export default defineLesson({
           },
           {
             title: 'The first token streams back',
-            caption: 'The first token travels back along the same path as an SSE event, and the client shows it right away. Everything up to this moment is the TTFT the user feels.',
+            caption: 'The first token travels back along the same path as an SSE event, and the app shows it right away. Everything up to this moment is the TTFT Meera feels.',
             focus: ['client', 'gw', 'sched', 'w1'],
             activeEdges: ['s-w1', 'g-s', 'c-g'],
             nodeState: { w1: { tone: 'busy', badge: 'decode', note: 'KV: 1,200 tokens' }, client: { tone: 'ok', badge: 'first token' } },
@@ -455,7 +486,7 @@ export default defineLesson({
           },
           {
             title: 'The decode loop streams the rest',
-            caption: 'Each decode step produces one more token, which is sent the moment it exists. The KV cache grows by one token per step. The user reads the answer while it is still being written.',
+            caption: 'Each decode step produces one more token, which is sent the moment it exists. The KV cache grows by one token per step. Meera reads the answer while it’s still being written.',
             focus: ['client', 'gw', 'sched', 'w1'],
             activeEdges: ['s-w1', 'g-s', 'c-g'],
             loop: true,
@@ -482,12 +513,12 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'note',
-      text: 'Every provider defines its own request and event formats. The ones above are illustrative. The overall shape is common, though: check who is asking, pick a replica, prefill, stream decode tokens, and finish with a usage report.',
+      text: 'Every provider defines its own request and event formats, and the ones above are illustrative. The overall shape is common, though: check who is asking, pick a replica, prefill, stream decode tokens, and finish with a usage report. **With streaming, the wait people feel is the time to the first word, not the last.**',
     },
     { kind: 'heading', text: 'Context windows' },
     {
       kind: 'text',
-      text: 'Every model has a **context window**. It is the maximum number of tokens the model can handle in one request, counting the prompt and the generated output together. It is set by how the model was built and trained. It ranges from a few thousand tokens in older or smaller models to hundreds of thousands or more in recent large ones.\n\nEven within the limit, long contexts are expensive. Prefill time grows with prompt length, and the attention part grows faster than that. Every token is compared with every earlier token, so doubling the prompt roughly quadruples the attention work. The KV cache also grows with every token.\n\nSo applications with long conversations must decide what to send. They can drop the oldest turns, replace them with a summary, or retrieve only the relevant pieces of large documents. Take a support chatbot 60 messages into a conversation. It might send its instructions, a short summary of the first 50 messages, and the last 10 word for word. It might also send the three help-center articles that match the latest question.',
+      text: 'Every model has a **context window**: the maximum number of tokens it can handle in one request, counting the prompt and the generated output together. It’s set by how the model was built and trained. It ranges from a few thousand tokens in older or smaller models to hundreds of thousands or more in recent large ones.\n\nEven within the limit, long contexts are expensive. Prefill time grows with prompt length, and the attention part grows faster than that. Every token is compared with every earlier token, so doubling the prompt roughly quadruples the attention work. The KV cache also grows with every token.\n\nSo apps with long conversations must decide what to send. They can drop the oldest turns, replace them with a summary, or retrieve only the relevant pieces of large documents. Take a support chatbot 60 messages into a conversation. It might send its instructions, a short summary of the first 50 messages, and the last 10 word for word, plus the three help-center articles that match the latest question. **Every token you send costs prefill time, and memory for as long as the request runs.**',
     },
     { kind: 'heading', text: 'What drives cost' },
     {
@@ -495,14 +526,14 @@ export default defineLesson({
       items: [
         '**Input tokens** are processed in parallel during prefill, so each one is relatively cheap.',
         '**Output tokens** each need their own decode step, done one after another. Many API providers charge noticeably more per output token than per input token.',
-        '**Long contexts** occupy KV cache memory for the whole request, so fewer requests fit on a GPU and each costs more.',
+        '**Long contexts** hold KV cache memory for the whole request, so fewer requests fit on a GPU and each costs more.',
         '**Idle GPUs** cost the same as busy ones. Batching, good scheduling and right-sized fleets decide the cost per token. Scaling is slow, because a new replica must load tens of gigabytes of weights before it can serve.',
       ],
     },
     { kind: 'heading', text: 'Prompt caching: reuse the shared prefix' },
     {
       kind: 'text',
-      text: 'Many requests start with exactly the same tokens. One example is the **system prompt**: instructions the application places before every conversation. It might say "You are Acme’s support assistant. Answer only from the help-center articles provided." Another is tool definitions. These describe functions the model may ask the app to run (covered in [AI Agents and Tool Execution](lesson:ai-agents-and-tool-execution)). Requests may also share the same long document, and in a chat, the whole conversation up to the latest message. Prefilling those tokens again for every request is wasted work.\n\nThe fix is **prompt caching**, also called prefix caching. A prompt’s prefix is its opening run of tokens. With prompt caching, the server keeps the KV cache of that prefix after a request ends. When a new request begins with the same tokens, it reuses that cache and only prefills what is new. TTFT drops and less GPU time is used. Open-source servers such as vLLM support it. Some API providers offer it directly and charge less for cached input tokens.',
+      text: 'Many requests start with exactly the same tokens. One example is the **system prompt**: instructions the app places before every conversation, such as "You are Acme’s support assistant. Answer only from the help-center articles provided." Another is tool definitions, which describe functions the model may ask the app to run (covered in [AI Agents and Tool Execution](lesson:ai-agents-and-tool-execution)). Requests may also share the same long document, and in a chat, the whole conversation up to the latest message. Prefilling those tokens again for every request is wasted work.\n\nThe fix is **prompt caching**, also called prefix caching. A prompt’s prefix is its opening run of tokens. With prompt caching, the server keeps the KV cache of that prefix after a request ends. When a new request begins with the same tokens, it reuses that cache and only prefills what’s new. TTFT drops and less GPU time is used. Open-source servers such as vLLM support it. Some API providers offer it directly and charge less for cached input tokens.',
     },
     {
       kind: 'code',
@@ -513,24 +544,24 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'Cached prefixes live in GPU memory, or in slower memory nearby. Like any cache, they are evicted when space runs out. Sending requests that share a prefix to the same replica raises the hit rate. That is why some schedulers look at the prompt prefix when choosing a worker.',
+      text: 'Cached prefixes live in GPU memory, or in slower memory nearby. Like any cache, they’re evicted when space runs out. Sending requests that share a prefix to the same replica raises the hit rate, which is why some schedulers look at the prompt prefix when choosing a worker. **Put what never changes at the front, so it can be prefilled once and reused.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Prompt caching in provider APIs',
-      text: 'This is how their documentation described it in November 2026. Anthropic’s [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) covers the prompt prefix up to a point the developer marks. The prefix follows a fixed order: tool definitions, then the system prompt, then messages. A cached prefix lives for 5 minutes by default, refreshed each time it is used, with a 1-hour option at extra cost. Reading from the cache is billed at 0.1× the normal input-token price for most models (less on some newer models). Writing a 5-minute entry is billed at 1.25×.\n\nOpenAI’s [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) says caching is on by default for supported models. Reuse requires the entire prefix to match. The guide advises putting stable instructions and shared reference material first.',
+      text: 'This is how their documentation described it in November 2026. Anthropic’s [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) covers the prompt prefix up to a point the developer marks. The prefix follows a fixed order: tool definitions, then the system prompt, then messages. A cached prefix lives for 5 minutes by default, refreshed each time it’s used, with a 1-hour option at extra cost. Reading from the cache is billed at 0.1× the normal input-token price for most models (less on some newer models). Writing a 5-minute entry is billed at 1.25×.\n\nOpenAI’s [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) says caching is on by default for supported models. Reuse requires the entire prefix to match. The guide advises putting stable instructions and shared reference material first.',
     },
   ],
   takeaways: [
     'Models read and write **tokens** and generate output **one token at a time**, each depending on all previous tokens.',
     '**Prefill** processes the prompt in parallel and sets the time to first token; **decode** produces one token per step and sets the streaming speed.',
-    'GPU memory is the key constraint. It must hold the **weights** and the **KV cache** of every request in flight. The KV cache grows with context length and with the number of requests at once.',
+    'GPU memory is the key constraint. It must hold the **weights** and the **KV cache** of every request in flight, and the KV cache grows with context length and with the number of requests at once.',
     '**Continuous batching** adds and removes requests after every step, keeping the GPU full. Bigger batches raise throughput but slow each user a little.',
-    'Tokens are **streamed** to clients (often with SSE) as they are produced. Output tokens cost more than input tokens, and **prompt caching** avoids re-prefilling shared prefixes.',
+    'Tokens are **streamed** to clients (often with SSE) as they’re produced. Output tokens cost more than input tokens, and **prompt caching** avoids prefilling shared prefixes again.',
   ],
   explainIt:
-    'An LLM request has two phases. Prefill runs the whole prompt through the model in one parallel pass and fills the KV cache; this sets the time to first token. Then decode generates one token per step, reusing the cached keys and values, and streams each token to the client over server-sent events. GPU memory is the bottleneck, because it holds the weights plus a KV cache for every active request. So we use continuous batching to keep the batch full, a scheduler that sends requests to replicas with free memory, and prompt caching so shared prefixes are not prefilled again. I would track time to first token, time per output token and throughput, and remember that output tokens are the expensive part.',
+    'An LLM request has two phases. Prefill runs the whole prompt through the model in one parallel pass and fills the KV cache; this sets the time to first token. Then decode generates one token per step, reusing the cached keys and values, and streams each token to the client over server-sent events. GPU memory is the bottleneck, because it holds the weights plus a KV cache for every active request. So we use continuous batching to keep the batch full, a scheduler that sends requests to replicas with free memory, and prompt caching so shared prefixes aren’t prefilled again. I’d track time to first token, time per output token and throughput, and remember that output tokens are the expensive part.',
   references: [
     {
       title: 'Orca: A Distributed Serving System for Transformer-Based Generative Models',

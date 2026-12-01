@@ -35,7 +35,7 @@ const store: DiagramNode = {
   x: 370,
   y: 265,
   w: 170,
-  info: 'The images already on your machine. Docker always looks here first and downloads only what is missing.',
+  info: 'The images already on your machine. Docker always looks here first and downloads only what’s missing.',
 };
 
 const hub: DiagramNode = {
@@ -46,7 +46,7 @@ const hub: DiagramNode = {
   x: 670,
   y: 150,
   w: 170,
-  info: 'Docker’s public **registry**: a server that stores images so anyone can download them. Docker uses it when an image name does not include another registry.',
+  info: 'Docker’s public **registry**: a server that stores images so anyone can download them. Docker uses it whenever an image name doesn’t name another registry.',
 };
 
 /* ------------------------------------------------------------------ */
@@ -81,36 +81,50 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'So far we have used two words loosely: **image** and **container**. They are the two words you will use most with Docker, and people often mix them up. They are different things, in the same way that a recipe is different from a meal cooked from it.\n\nThis lesson makes both precise. It also shows where images come from, and what happens to files a container writes.',
+      text: 'Neha joins Maya’s team on Monday. Maya sends her one line to get started: “Pull the notes-api image and run a container from it.” Neha does, and it works. Then she asks the question almost everyone asks in their first week: “Wait. What’s the difference between an image and a container?”\n\nThey’re the two words you’ll use most with Docker, and mixing them up causes real surprises: fixes that vanish, and files that disappear. By the end of this lesson you’ll know exactly what each one is, where images come from, and what happens to a file a container writes.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of a printed form under a clear plastic sheet. The form is the image: nobody writes on it, and it never changes. Each person gets their own copy with a fresh plastic sheet on top, and writes on the sheet. That person’s copy is a container. Throw the sheet away and their writing is gone, but the form underneath is untouched.',
+      title: 'A cookie cutter and its cookies',
+      text: 'Think of a cookie cutter. It has one fixed shape, and nobody changes it while baking. Press it into the dough and you get a cookie. Press it ten times and you get ten cookies, all the same shape. Ice one cookie, and the other nine stay plain. Eat the iced one, and the icing is gone, but the cutter is exactly as it was. Want a star instead of a circle? You need a new cutter.\n\nThe image is the cutter. Each container is a cookie.',
+    },
+    {
+      kind: 'table',
+      caption: 'The cutter and the cookies, next to Docker.',
+      columns: ['In the kitchen', 'In Docker'],
+      rows: [
+        ['The cutter, with its one fixed shape', 'An **image**: read-only files plus settings'],
+        ['Pressing the cutter into dough', '`docker run`, which creates a **container**'],
+        ['Ten cookies from one cutter', 'Many containers from one image'],
+        ['Icing on one cookie', 'File changes in that one container'],
+        ['Eating the cookie: the icing goes, the cutter stays', 'Removing a container: its changes go, the image stays'],
+        ['A new shape needs a new cutter', 'Any change to the app needs a new image'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Image', meaning: 'A read-only template for a container: the files an app needs plus settings such as the command to run.' },
         { term: 'Layer', meaning: 'One set of file changes inside an image: files added, changed or removed. An image is a stack of layers.' },
-        { term: 'Container', meaning: 'A running instance of an image. It is the image’s files plus a writable layer of its own, with a process running inside.' },
-        { term: 'Writable layer', meaning: 'A thin, initially empty layer on top of the image, where all of one container’s file changes go.' },
+        { term: 'Container', meaning: 'A running instance of an image. It’s the image’s files plus a writable layer of its own, with a process running inside.' },
+        { term: 'Writable layer', meaning: 'A thin layer on top of the image, empty at first, where all of one container’s file changes go.' },
         { term: 'Registry', meaning: 'A server that stores images so other machines can download them. Docker Hub is the default one.' },
       ],
     },
-    { kind: 'heading', text: 'An image: a read-only template' },
+    { kind: 'heading', text: 'An image: the cutter' },
     {
       kind: 'text',
-      text: 'An image holds everything a container needs to start. That is a set of files, the **filesystem**, and a few settings. For notes-api, the files are Debian’s system libraries, Node.js 22, the npm packages and the app code. The settings include the command to run, `node server.js`, and the working folder.\n\nAn image has no kernel, as you saw in the [last lesson](lesson:containers-vs-virtual-machines). And an image is **read-only**. Once built, it never changes. To change anything, even one line of code, you build a new image.',
+      text: 'An image holds everything a container needs to start: a set of files, called the **filesystem**, and a few settings. For notes-api, the files are Debian’s system libraries, Node.js 22, the npm packages and the app code. The settings include the command to run, `node server.js`, and the working folder.\n\nAn image has no kernel, as you saw in the [last lesson](lesson:containers-vs-virtual-machines). And an image is **read-only**: once it’s built, it never changes. To change anything, even one line of code, you build a new image. New shape, new cutter.',
     },
     {
       kind: 'text',
-      text: 'Inside, an image is a stack of **layers**. Each layer records one set of file changes. A base layer might hold Debian’s files, the next adds Node.js, the next the npm packages, and the top one the app code. Stacked together, they look like one complete filesystem.\n\nLayers are shared. Two images built on the same base store that base layer only once, and download it only once. [Image Layers and Storage](lesson:image-layers-and-storage) shows how stacking works on disk.',
+      text: 'Inside, an image is a stack of **layers**, and each layer records one set of file changes. For notes-api, a base layer holds Debian’s files, the next adds Node.js, the next the npm packages, and the top one the app code. Stacked together, they look like one complete filesystem.\n\nLayers are shared. Two images built on the same base store that base layer only once, and download it only once. [Image Layers and Storage](lesson:image-layers-and-storage) shows how the stacking works on disk.\n\n**An image is a frozen stack of files, plus a note that says what to run.**',
     },
     { kind: 'heading', text: 'Where images come from: registries' },
     {
       kind: 'text',
-      text: 'You can build images yourself, which module 3 teaches. Most images start from a ready-made one that you download from a **registry**. **Docker Hub** is Docker’s public registry and the default. It hosts official images for common software, such as Node.js, PostgreSQL, Redis and nginx. nginx is a popular web server: a program that serves web pages over HTTP.\n\nA registry is organized into **repositories**. A repository holds the versions of one image, such as `redis`. Each version has a **tag**, a short name such as `7` or `latest`. Downloading an image is called a **pull**.',
+      text: 'You can build images yourself, and [Writing a Dockerfile](lesson:writing-a-dockerfile) shows how. But most images start from a ready-made one that you download from a **registry**. **Docker Hub** is Docker’s public registry and the default. It hosts official images for common software, such as Node.js, PostgreSQL, Redis and nginx. (nginx is a popular web server: a program that serves web pages over HTTP.)\n\nA registry is organized into **repositories**. A repository holds the versions of one image, such as `redis`. Each version has a **tag**, a short name such as `7` or `latest`. Downloading an image is called a **pull**.',
     },
     {
       kind: 'table',
@@ -130,10 +144,18 @@ export default defineLesson({
       code: 'redis:7          ->  docker.io/library/redis:7\nnginx            ->  docker.io/library/nginx:latest\nregistry.example.com/acme/notes-api:1.4.2   (nothing to fill in)',
     },
     {
+      kind: 'text',
+      text: 'So when you type `redis:7`, Docker hears “Docker Hub, the official `redis` repository, tag `7`”. Acme’s image already names everything, so Docker has nothing to fill in.',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
       title: '`latest` is just a name',
-      text: '`latest` is the tag Docker uses when you do not give one. It does not mean "newest". It points to whatever image the publisher last tagged `latest`, which can change at any time. For anything that matters, use a specific tag such as `redis:7`. [Tags and Registries](lesson:tags-and-registries) explains why even that can move, and how to pin an exact image.',
+      text: '`latest` is the tag Docker uses when you don’t give one. It doesn’t mean “newest”. It points to whatever image the publisher last tagged `latest`, which can change at any time. For anything that matters, use a specific tag such as `redis:7`. [Tags and Registries](lesson:tags-and-registries) explains why even that can move, and how to pin an exact image.',
+    },
+    {
+      kind: 'text',
+      text: 'Now let’s watch Docker pull `redis:7` onto a machine that has never seen it.',
     },
     {
       kind: 'diagram',
@@ -165,7 +187,7 @@ export default defineLesson({
           },
           {
             title: 'Docker checks the local images',
-            caption: 'Docker looks at the images already on your disk. This machine has never had `redis:7`, so it must download it.',
+            caption: 'Docker looks at the images already on your disk first. This machine has never had `redis:7`, so it has to download it.',
             focus: ['docker', 'store'],
             activeEdges: ['d-s'],
             nodeState: { store: { tone: 'warn', badge: 'not found' } },
@@ -198,7 +220,7 @@ export default defineLesson({
           },
           {
             title: 'The layers download',
-            caption: 'Docker downloads each layer it does not have and checks it against its digest. If a layer were already on disk, for example from another image with the same base, Docker would print "Already exists" and skip it.',
+            caption: 'Docker downloads each layer it doesn’t have and checks it against its digest. If a layer were already on disk, say from another image with the same base, Docker would print “Already exists” and skip it.',
             focus: ['docker', 'hub'],
             activeEdges: ['d-h'],
             nodeState: { docker: { tone: 'busy', badge: 'downloading' } },
@@ -212,7 +234,7 @@ export default defineLesson({
           },
           {
             title: 'The image is stored and ready',
-            caption: 'Docker unpacks the layers onto your disk. The image is now local, so running it will not download anything. Nothing is running yet: an image on disk is just files.',
+            caption: 'Docker unpacks the layers onto your disk. The image is now local, so running it won’t download anything. Nothing is running yet, though: an image on disk is just files. A cutter in the drawer, no cookies.',
             focus: ['docker', 'store'],
             activeEdges: ['d-s'],
             nodeState: { store: { tone: 'ok', badge: 'redis:7' } },
@@ -227,10 +249,10 @@ export default defineLesson({
         ],
       },
     },
-    { kind: 'heading', text: 'A container: an image plus a writable layer' },
+    { kind: 'heading', text: 'A container: the image plus a writable layer' },
     {
       kind: 'text',
-      text: 'When you run an image, Docker creates a **container**. It stacks the image’s read-only layers, adds one thin, empty **writable layer** on top, and starts the image’s command as a process. To the process, it all looks like one normal filesystem.\n\nAny file the process creates or changes goes into the writable layer. The image underneath stays untouched. That is how many containers can run from one image at the same time: they share the image’s layers and each has its own writable layer.\n\nThe next diagram uses one more command. `docker exec` runs an extra command inside a container that is already running.',
+      text: 'When you run an image, Docker creates a **container**. It stacks the image’s read-only layers, adds one thin, empty **writable layer** on top, and starts the image’s command as a process. To the process, it all looks like one normal filesystem.\n\nAny file the process creates or changes goes into the writable layer, and the image underneath stays untouched. That’s the icing on one cookie.\n\nHere the cookies mislead in one way. Each cookie has its own dough, but containers don’t copy the image. They all read the same image files on disk, and each adds only its own thin writable layer. That’s why many containers can run from one image at once, and why each one starts so quickly.\n\nThe next diagram uses one more command: `docker exec` runs an extra command inside a container that’s already running.',
     },
     {
       kind: 'diagram',
@@ -239,7 +261,7 @@ export default defineLesson({
         width: 800,
         height: 420,
         nodes: [
-          layer('l3', 'Start-up scripts', 'docker-entrypoint.sh', 70, 'The top layers: small scripts that prepare nginx’s configuration before it starts. The command to run, `nginx -g "daemon off;"`, is not a file in a layer. It is one of the settings stored with the image.'),
+          layer('l3', 'Start-up scripts', 'docker-entrypoint.sh', 70, 'The top layers: small scripts that prepare nginx’s configuration before it starts. The command to run, `nginx -g "daemon off;"`, isn’t a file in a layer. It’s one of the settings stored with the image.'),
           layer('l2', 'nginx', 'the web server program', 130, 'The layer that installs the nginx program and its own libraries.'),
           layer('l1', 'Debian files', 'base: system libraries', 190, 'The base layer: the files of a minimal Debian system, such as the shell and the C library. No kernel.'),
           web('w1', 'web1', 150, true),
@@ -255,12 +277,12 @@ export default defineLesson({
         steps: [
           {
             title: 'One image, a stack of layers',
-            caption: 'The `nginx` image is a stack of read-only layers. Simplified: the real image has several more small layers. Nothing is running, and these files cannot be changed.',
+            caption: 'The `nginx` image is a stack of read-only layers. Simplified: the real image has several more small layers. Nothing is running, and these files can’t be changed.',
             focus: ['l1', 'l2', 'l3'],
           },
           {
             title: 'Run it: the first container',
-            caption: '`docker run` creates a container named `web1`. Docker adds an empty writable layer on top of the image’s layers and starts nginx inside. Docker prints the new container’s ID.',
+            caption: '`docker run` creates a container named `web1`. Docker adds an empty writable layer on top of the image’s layers, starts nginx inside, and prints the new container’s ID.',
             show: ['w1', 'w1-l'],
             focus: ['w1', 'l1', 'l2', 'l3'],
             activeEdges: ['w1-l'],
@@ -274,7 +296,7 @@ export default defineLesson({
           },
           {
             title: 'Two more containers, no copies',
-            caption: 'Run the same image twice more. Docker does not copy the image. All three containers read the same layers on disk, and each gets its own empty writable layer. Each starts in about a second.',
+            caption: 'Run the same image twice more. Docker doesn’t copy the image: all three containers read the same layers on disk, and each gets its own empty writable layer. Each starts in about a second.',
             show: ['w2', 'w3', 'w2-l', 'w3-l'],
             focus: ['w1', 'w2', 'w3', 'l1'],
             activeEdges: ['w1-l', 'w2-l', 'w3-l'],
@@ -288,7 +310,7 @@ export default defineLesson({
           },
           {
             title: 'web1 writes a file',
-            caption: 'A command inside `web1` creates a file. The image is read-only, so the new file goes into web1’s writable layer.',
+            caption: 'A command inside `web1` creates a file. The image is read-only, so the new file lands in web1’s writable layer: icing on one cookie.',
             focus: ['w1'],
             nodeState: { w1: { tone: 'busy', badge: '1 new file', note: '/tmp/note.txt' } },
             inspect: [
@@ -299,8 +321,8 @@ export default defineLesson({
             ],
           },
           {
-            title: 'web2 does not see it',
-            caption: 'In web2, the file does not exist. Each container’s writable layer is private, and the shared image did not change.',
+            title: 'web2 doesn’t see it',
+            caption: 'In web2, the file doesn’t exist. Each container’s writable layer is private, and the shared image didn’t change.',
             focus: ['w1', 'w2'],
             nodeState: { w1: { badge: '1 new file', note: '/tmp/note.txt' }, w2: { tone: 'warn', badge: 'no such file' } },
             inspect: [
@@ -312,14 +334,14 @@ export default defineLesson({
           },
           {
             title: 'Remove web1',
-            caption: 'Removing a container deletes its writable layer, and `note.txt` with it. The image is still there, unchanged. (`-f` kills the running container first.)',
+            caption: 'Removing a container deletes its writable layer, and `note.txt` goes with it. The image is still there, unchanged. (`-f` kills the running container first.)',
             hide: ['w1', 'w1-l'],
             focus: ['w2', 'w3', 'l1', 'l2', 'l3'],
             inspect: [{ label: 'Terminal', content: '$ docker rm -f web1\nweb1' }],
           },
           {
             title: 'A new web1 starts clean',
-            caption: 'A new container from the same image starts with an empty writable layer again. The note is gone for good. Data worth keeping must live outside the writable layer, which [Volumes and Data](lesson:volumes-and-data) covers.',
+            caption: 'A new container from the same image starts with an empty writable layer again, so the note is gone for good. Data worth keeping must live outside the writable layer, which [Volumes and Data](lesson:volumes-and-data) covers.',
             show: ['w1', 'w1-l'],
             focus: ['w1', 'l1'],
             activeEdges: ['w1-l'],
@@ -333,6 +355,10 @@ export default defineLesson({
           },
         ],
       },
+    },
+    {
+      kind: 'text',
+      text: '**Containers come and go. The image stays exactly as it was built.**',
     },
     {
       kind: 'table',
@@ -350,23 +376,23 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'Three containers run from the same notes-api image. Each one saves uploaded files to `/app/uploads`. Can one container see the files uploaded to another?',
-      answer: 'No. Each container writes into its own writable layer, so each has its own private `/app/uploads`. A user who uploads through one container will not find the file when the next request lands on another. And each container’s uploads disappear when that container is removed. Shared, lasting data belongs outside the containers: in a database, in object storage, or in a volume ([Volumes and Data](lesson:volumes-and-data)).',
+      answer: 'No. Each container writes into its own writable layer, so each has its own private `/app/uploads`. A user who uploads through one container won’t find the file when the next request lands on another. And each container’s uploads disappear when that container is removed. Shared, lasting data belongs outside the containers: in a database, in object storage, or in a volume ([Volumes and Data](lesson:volumes-and-data)).',
     },
     {
       kind: 'think',
-      question: 'A teammate says: "I fixed the bug inside the running container, so the image is fixed now." Is that right?',
-      answer: 'No. The change went into that one container’s writable layer. The image is read-only and did not change, so every new container from it still has the bug. When this container is removed, the fix disappears too. The fix belongs in the code, followed by building a new image.',
+      question: 'A teammate says: “I fixed the bug inside the running container, so the image is fixed now.” Is that right?',
+      answer: 'No. The change went into that one container’s writable layer. The image is read-only and didn’t change, so every new container from it still has the bug. When this container is removed, the fix disappears too. Trimming one cookie with a knife doesn’t reshape the cutter. The fix belongs in the code, followed by building a new image.',
     },
   ],
   takeaways: [
-    'An **image** is a read-only template: a stack of **layers** of files plus settings such as the command to run. It never changes after it is built.',
-    'A **container** is an instance of an image: the image’s layers, plus its own **writable layer**, plus a running process.',
-    'Many containers can run from one image. They share its layers and each writes only to its own writable layer.',
-    'Removing a container deletes its writable layer and everything written there. The image is unaffected.',
-    'Images are stored in a **registry**, such as Docker Hub, organized into repositories and named with **tags**. Downloading one is a **pull**.',
+    'An **image** is the cutter: a read-only stack of **layers** of files, plus settings such as the command to run. It never changes after it’s built.',
+    'A **container** is a cookie: the image’s layers, plus its own **writable layer**, plus a running process.',
+    'Many containers can run from one image. They share its layers, and each writes only to its own writable layer.',
+    'Removing a container deletes its writable layer and everything written there. The image is untouched.',
+    'Images live in a **registry**, such as Docker Hub, organized into repositories and named with **tags**. Downloading one is a **pull**.',
   ],
   explainIt:
-    'An image is a read-only template for a container: the app’s files, made of stacked layers, plus settings such as the start command. A container is a running instance of an image. Docker adds a thin writable layer on top of the image’s layers and starts the process. Many containers can share one image, and each writes only to its own layer, which is deleted when the container is removed. Images live in registries like Docker Hub and are named repository:tag, such as redis:7.',
+    'An image is a read-only template for a container: the app’s files, made of stacked layers, plus settings such as the start command. A container is a running instance of an image, the way a cookie comes from a cutter. Docker adds a thin writable layer on top of the image’s layers and starts the process. Many containers can share one image, and each writes only to its own layer, which is deleted when the container is removed. Images live in registries like Docker Hub and are named repository:tag, such as redis:7.',
   references: [
     {
       title: 'What is a container?',

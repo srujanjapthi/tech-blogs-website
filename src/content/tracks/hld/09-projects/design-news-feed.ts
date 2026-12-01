@@ -37,7 +37,7 @@ const graph: DiagramNode = {
   x: 725,
   y: 50,
   w: 140,
-  info: 'Stores follow relationships in both directions: "whom does Bob follow?" and "who follows Alice?". Fan-out workers read the second list in pages of a few thousand ids.',
+  info: 'Stores follows in both directions: "whom does Ravi follow?" and "who follows Priya?". Fan-out workers read the second list in pages of a few thousand ids.',
 };
 
 const clients: DiagramNode = {
@@ -70,7 +70,7 @@ const postSvc: DiagramNode = {
   x: 400,
   y: 160,
   w: 140,
-  info: 'Stateless service that validates and stores new posts, then announces them on the queue. It does not wait for followers’ feeds to be updated.',
+  info: 'A stateless service that checks and stores new posts, then announces them on the queue. It doesn’t wait for followers’ feeds to be updated.',
 };
 
 const queue: DiagramNode = {
@@ -81,7 +81,7 @@ const queue: DiagramNode = {
   x: 580,
   y: 160,
   w: 120,
-  info: 'A durable [message queue](lesson:message-queues) of "post created" events. It absorbs bursts: if a million people post during a big game, the events wait here instead of overloading the workers.',
+  info: 'A durable [message queue](lesson:message-queues) of "post created" events. It absorbs bursts: if a million people post during a big match, the events wait here instead of overloading the workers.',
 };
 
 const workers: DiagramNode = {
@@ -92,7 +92,7 @@ const workers: DiagramNode = {
   x: 735,
   y: 160,
   w: 110,
-  info: 'Read "post created" events, look up the author’s followers, and add the post id to each follower’s feed list. More workers can be added when the queue backs up.',
+  info: 'The newspaper agents. They read "post created" events, look up the author’s followers, and add the post id to each follower’s feed list. More workers can be started when the queue backs up.',
 };
 
 const postsDb: DiagramNode = {
@@ -103,7 +103,7 @@ const postsDb: DiagramNode = {
   x: 580,
   y: 280,
   w: 120,
-  info: 'The source of truth for posts. [Sharded](lesson:sharding) by author id, so "Alice’s latest posts" is a query on one shard.',
+  info: 'The source of truth for posts. [Sharded](lesson:sharding) by author id, so "Priya’s latest posts" is a query on one shard.',
 };
 
 const feedSvc: DiagramNode = {
@@ -125,7 +125,7 @@ const feedCache: DiagramNode = {
   x: 735,
   y: 390,
   w: 124,
-  info: 'One list per active user holding the ids of the newest 500 posts from people they follow. Only ids are stored, which keeps it small.',
+  info: 'One list per active user, holding the ids of the newest 500 posts from people they follow: the bundle waiting at each door. Only ids are stored, which keeps it small.',
 };
 
 const postCache: DiagramNode = {
@@ -147,7 +147,7 @@ const counters: DiagramNode = {
   x: 400,
   y: 490,
   w: 120,
-  info: 'In-memory like and comment counts per post. They are updated in batches, so a viral post does not cause one write per tap.',
+  info: 'In-memory like and comment counts per post. They’re updated in batches, so a viral post doesn’t cause one write per tap.',
 };
 
 const archEdges: DiagramEdge[] = [
@@ -172,15 +172,15 @@ const archEdges: DiagramEdge[] = [
 // Fan-out on write (push) diagram
 // ---------------------------------------------------------------------------
 
-const alice: DiagramNode = {
-  id: 'alice',
-  label: 'Alice',
+const priya: DiagramNode = {
+  id: 'priya',
+  label: 'Priya',
   sublabel: 'posts',
   kind: 'mobile',
   x: 60,
   y: 80,
   w: 100,
-  info: 'Alice has 300 followers. She is about to post a photo caption.',
+  info: 'Priya has 300 followers. She’s about to post her sunrise photo.',
 };
 
 const pushPost: DiagramNode = { ...postSvc, x: 230, y: 80 };
@@ -190,27 +190,27 @@ const pushWorker: DiagramNode = { ...workers, label: 'Fan-out', sublabel: 'worke
 const pushGraph: DiagramNode = { ...graph, x: 630, y: 210 };
 const pushFeedCache: DiagramNode = { ...feedCache, x: 420, y: 330, w: 130 };
 
-const bob: DiagramNode = {
-  id: 'bob',
-  label: 'Bob',
+const ravi: DiagramNode = {
+  id: 'ravi',
+  label: 'Ravi',
   sublabel: 'follower',
   kind: 'mobile',
   x: 60,
   y: 330,
   w: 100,
-  info: 'Bob follows Alice and 199 other accounts. He opens the app a few minutes after Alice posts.',
+  info: 'Ravi follows Priya and 199 other accounts. He opens the app a few minutes after Priya posts.',
 };
 
 const pushFeed: DiagramNode = { ...feedSvc, x: 230, y: 330 };
 
 const pushEdges: DiagramEdge[] = [
-  { id: 'a-post', from: 'alice', to: 'post' },
+  { id: 'p-post', from: 'priya', to: 'post' },
   { id: 'post-db', from: 'post', to: 'postsdb' },
   { id: 'post-q', from: 'post', to: 'queue' },
   { id: 'q-w', from: 'queue', to: 'workers' },
   { id: 'w-graph', from: 'workers', to: 'graph' },
   { id: 'w-fc', from: 'workers', to: 'feedcache' },
-  { id: 'b-feed', from: 'bob', to: 'feed' },
+  { id: 'r-feed', from: 'ravi', to: 'feed' },
   { id: 'feed-fc', from: 'feed', to: 'feedcache' },
 ];
 
@@ -218,7 +218,7 @@ const pushEdges: DiagramEdge[] = [
 // Fan-out on read (pull) diagram
 // ---------------------------------------------------------------------------
 
-const pullBob: DiagramNode = { ...bob, x: 60, y: 170 };
+const pullRavi: DiagramNode = { ...ravi, x: 60, y: 170 };
 const pullFeed: DiagramNode = { ...feedSvc, x: 250, y: 170 };
 const pullGraph: DiagramNode = { ...graph, x: 540, y: 60, w: 150 };
 
@@ -241,11 +241,11 @@ const shard2: DiagramNode = {
   x: 540,
   y: 280,
   w: 150,
-  info: 'Another shard. Bob follows authors spread across every shard, so his feed needs an answer from each of them.',
+  info: 'Another shard. Ravi follows authors spread across every shard, so his feed needs an answer from each of them.',
 };
 
 const pullEdges: DiagramEdge[] = [
-  { id: 'b-feed', from: 'bob', to: 'feed' },
+  { id: 'r-feed', from: 'ravi', to: 'feed' },
   { id: 'feed-graph', from: 'feed', to: 'graph' },
   { id: 'feed-s1', from: 'feed', to: 'shard1' },
   { id: 'feed-s2', from: 'feed', to: 'shard2' },
@@ -255,7 +255,7 @@ const pullEdges: DiagramEdge[] = [
 // Hybrid read + hydration diagram
 // ---------------------------------------------------------------------------
 
-const hyBob: DiagramNode = { ...bob, x: 60, y: 220 };
+const hyRavi: DiagramNode = { ...ravi, x: 60, y: 220 };
 const hyFeed: DiagramNode = { ...feedSvc, x: 250, y: 220 };
 const hyFeedCache: DiagramNode = { ...feedCache, x: 560, y: 50, w: 150 };
 const hyGraph: DiagramNode = { ...graph, x: 560, y: 135, w: 150 };
@@ -268,14 +268,14 @@ const celebPosts: DiagramNode = {
   x: 560,
   y: 220,
   w: 150,
-  info: 'For each account with a huge following, a short list of its newest post ids. Readers pull from it at read time instead of the author pushing to millions of feeds.',
+  info: 'For each account with a huge following, a short list of its newest post ids: the stack at the society gate. Readers pull from it at read time instead of the author pushing to millions of feeds.',
 };
 
 const hyPostCache: DiagramNode = { ...postCache, x: 560, y: 305, w: 150 };
 const hyCounters: DiagramNode = { ...counters, x: 560, y: 390, w: 150 };
 
 const hyEdges: DiagramEdge[] = [
-  { id: 'b-feed', from: 'bob', to: 'feed' },
+  { id: 'r-feed', from: 'ravi', to: 'feed' },
   { id: 'feed-fc', from: 'feed', to: 'feedcache' },
   { id: 'feed-graph', from: 'feed', to: 'graph' },
   { id: 'feed-celeb', from: 'feed', to: 'celeb' },
@@ -287,15 +287,15 @@ const hyEdges: DiagramEdge[] = [
 // Likes diagram
 // ---------------------------------------------------------------------------
 
-const carol: DiagramNode = {
-  id: 'carol',
-  label: 'Carol',
+const meera: DiagramNode = {
+  id: 'meera',
+  label: 'Meera',
   sublabel: 'taps like',
   kind: 'mobile',
   x: 60,
   y: 170,
   w: 110,
-  info: 'Carol likes a post that is going viral. Thousands of other people are tapping like on the same post every second.',
+  info: 'Meera likes a post that’s going viral. Thousands of other people are tapping like on the same post every second.',
 };
 
 const likeSvc: DiagramNode = {
@@ -306,7 +306,7 @@ const likeSvc: DiagramNode = {
   x: 230,
   y: 170,
   w: 140,
-  info: 'Records likes and unlikes. It writes the like itself synchronously and leaves the counting to an asynchronous aggregator.',
+  info: 'Records likes and unlikes. It writes the like itself right away and leaves the counting to an aggregator that works in the background.',
 };
 
 const likesDb: DiagramNode = {
@@ -345,7 +345,7 @@ const aggregator: DiagramNode = {
 const likeCounters: DiagramNode = { ...counters, x: 650, y: 70, w: 130 };
 
 const likeEdges: DiagramEdge[] = [
-  { id: 'c-like', from: 'carol', to: 'likesvc' },
+  { id: 'm-like', from: 'meera', to: 'likesvc' },
   { id: 'like-db', from: 'likesvc', to: 'likesdb' },
   { id: 'like-ev', from: 'likesvc', to: 'events' },
   { id: 'ev-agg', from: 'events', to: 'agg' },
@@ -356,12 +356,33 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A news feed is the home screen of a social app. You follow people, they post, and their posts appear in a scrolling list, newest or most interesting first. Each post shows its text, a photo, and how many likes and comments it has.\n\nThe features are simple. The hard part is one number: every post must appear in the feeds of everyone who follows its author. Most authors have a few hundred followers, but some have tens of millions. We will design it with the [nine-step framework](lesson:system-design-framework). Most of the lesson is about one decision: build each feed when a post is written, or when the feed is read?',
+      text: 'Priya drove up to Nandi Hills before dawn to catch the sunrise. On the way back she posts the photo: "Sunrise from Nandi Hills". A few minutes later Ravi, still in bed in Bengaluru, opens the app. Her photo is at the top of his feed, above a cousin’s wedding album and the morning’s cricket score. He taps the heart and keeps scrolling.\n\nThat list is a **news feed**, the home screen of a social app. You follow people, they post, and their posts appear in one scrolling list, newest or most interesting first. Each post shows its text, photos, and counts of likes and comments.\n\nThe features are simple. The hard part is one number: every post must reach the feed of everyone who follows its author. Priya has 300 followers, but some accounts have tens of millions. We’ll design it with the [nine-step framework](lesson:system-design-framework), and most of the lesson is about one decision. Do you build each feed when a post is written, or when the feed is read?',
     },
     {
       kind: 'callout',
       tone: 'note',
-      text: 'This is a design *in the style of* the home timelines of large social apps, built from the concepts in this course. It does not describe how any particular product is implemented. Where a company has published details, the lesson says so and links to the source.',
+      text: 'This is a design *in the style of* the home timelines of large social apps, built from the concepts in this course. It doesn’t describe how any particular product is built. Where a company has published details, the lesson says so and links to the source.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'The newspaper agent before dawn',
+      text: 'Long before Ravi wakes up, the newspaper agent near his building sits on the pavement with bundles from four publishers. He sorts them house by house: flat 302 takes an English daily and a Kannada daily, flat 405 takes a business paper. When Ravi opens his door, his papers are already there. All the work happened before anyone asked.\n\nNow picture a town with no agent. Every reader walks to each publisher’s office in the morning, collects one copy from each, and sorts them at home. Nothing is wasted on people who stay in bed, but every reader’s morning gets slower with every paper they take.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the newspaper round has a partner in the design.',
+      columns: ['The newspaper round', 'The news feed'],
+      rows: [
+        ['Publishers', 'People who post'],
+        ['The agent sorting bundles house by house before dawn', 'Fan-out workers adding each new post’s id to every follower’s feed list'],
+        ['Papers waiting at Ravi’s door', 'Ravi’s precomputed feed in a cache: one read when he opens the app'],
+        ['Each reader collecting from every publisher', 'Building the feed at read time: fetch everyone’s latest posts and merge them'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'The first way is called **fan-out on write**, and the second **fan-out on read**. **Either you pay once when a post is written, or you pay every time a feed is read.**',
     },
     {
       kind: 'terms',
@@ -393,14 +414,14 @@ export default defineLesson({
     },
     {
       kind: 'think',
-      question: 'Why can a news feed accept eventual consistency, when a bank balance cannot?',
+      question: 'Why can a news feed accept eventual consistency, when a bank balance can’t?',
       answer:
-        'Nobody can tell whether a post reached their feed in 2 seconds or 5, and nobody acts on an exact like count. A slightly stale feed costs nothing. In exchange, the system can copy data into caches and precomputed feeds that update in the background, which is exactly what makes reads fast. A bank balance is different: a stale value can let someone spend money twice.',
+        'Nobody can tell whether Priya’s photo reached their feed in 2 seconds or 5, and nobody acts on an exact like count. A slightly stale feed costs nothing. In exchange, the system can copy data into caches and precomputed feeds that update in the background, and that’s exactly what makes reads fast. A bank balance is different: a stale value can let someone spend the same money twice.',
     },
     { kind: 'heading', text: 'Estimates' },
     {
       kind: 'text',
-      text: 'The numbers below are assumptions chosen for this exercise, not facts about any real service. The method is from [back-of-the-envelope estimation](lesson:back-of-the-envelope). DAU means daily active users.',
+      text: 'These numbers are assumptions for this exercise, not facts about any real service. The method is from [back-of-the-envelope estimation](lesson:back-of-the-envelope). DAU means daily active users.',
     },
     {
       kind: 'code',
@@ -437,15 +458,15 @@ Likes        200M × 20 = 4B per day ≈ 46,000/s, peak ≈ 140,000/s`,
       items: [
         '**Reads beat writes 100 to 1** (23,000 feed loads against 230 posts per second). That points toward doing extra work at write time if it makes reads cheap.',
         '**Building feeds on read is expensive**: 4.6 million author lookups per second on average. **Building them on write** costs 46,000 cache inserts per second, which a cache cluster handles easily.',
-        '**The feed cache is a few terabytes.** It must be [sharded](lesson:sharding) across dozens of cache nodes. It should only hold feeds for users who are actually active.',
-        '**Photos dominate storage and bandwidth**: hundreds of terabytes a year, gigabytes per second out. That is a job for [object storage](lesson:object-storage) and a [CDN](lesson:content-delivery-networks), never the app servers.',
+        '**The feed cache is a few terabytes.** It must be [sharded](lesson:sharding) across dozens of cache nodes, and it should only hold feeds for users who are actually active.',
+        '**Photos dominate storage and bandwidth**: hundreds of terabytes a year, gigabytes per second going out. That’s a job for [object storage](lesson:object-storage) and a [CDN](lesson:content-delivery-networks), never the app servers.',
         '**Likes arrive as fast as fan-out inserts**, and they pile onto popular posts. Counting them needs its own design.',
       ],
     },
     { kind: 'heading', text: 'API' },
     {
       kind: 'text',
-      text: 'The API is a handful of authenticated REST calls ([APIs](lesson:apis-rest-graphql-grpc)). The feed uses **cursor pagination**: each page returns an opaque cursor that marks where it ended, and the next request sends it back. Offset pagination ("skip 20, take 20") breaks here. New posts keep arriving at the top, so the second page would repeat posts the user has already seen.',
+      text: 'The API is a handful of authenticated REST calls ([APIs](lesson:apis-rest-graphql-grpc)). The feed uses **cursor pagination**: each page returns an opaque cursor that marks where it ended, and the next request sends it back. Why not offset pagination ("skip 20, take 20")? New posts keep arriving at the top, so the second page would repeat posts Ravi has already seen.',
     },
     {
       kind: 'table',
@@ -467,12 +488,12 @@ Host: api.feed.example
 Authorization: Bearer <token>
 Content-Type: application/json
 
-{ "text": "Sunrise from the ridge", "mediaIds": ["m_77"] }
+{ "text": "Sunrise from Nandi Hills", "mediaIds": ["m_77"] }
 
 HTTP/1.1 201 Created
 Content-Type: application/json
 
-{ "id": "p_9001", "authorId": "u_alice",
+{ "id": "p_9001", "authorId": "u_priya",
   "createdAt": "2026-11-30T07:12:03Z" }`,
     },
     {
@@ -488,14 +509,18 @@ Content-Type: application/json
 
 {
   "items": [
-    { "id": "p_9001", "author": { "id": "u_alice", "name": "Alice" },
-      "text": "Sunrise from the ridge",
+    { "id": "p_9001", "author": { "id": "u_priya", "name": "Priya" },
+      "text": "Sunrise from Nandi Hills",
       "media": [{ "url": "https://media.feed.example/m_77_1080.jpg" }],
       "likes": 42, "comments": 3, "likedByMe": false },
     ...
   ],
   "nextCursor": "eyJ0cyI6MTc5NjAxMTIwMDAwMH0"
 }`,
+    },
+    {
+      kind: 'text',
+      text: 'Notice what Ravi’s app gets back: whole posts with names, photo links and counts, ready to draw. The server did the work of turning ids into posts. That step is **hydration**, and we’ll build it shortly.',
     },
     { kind: 'heading', text: 'Data model' },
     {
@@ -509,11 +534,11 @@ Content-Type: application/json
 );
 
 -- Stored twice, once per direction, each sharded by its first column.
-CREATE TABLE following (            -- "whom does Bob follow?"
+CREATE TABLE following (            -- "whom does Ravi follow?"
   follower_id  BIGINT, followee_id BIGINT, created_at TIMESTAMPTZ,
   PRIMARY KEY (follower_id, followee_id)
 );
-CREATE TABLE followers (            -- "who follows Alice?"
+CREATE TABLE followers (            -- "who follows Priya?"
   followee_id  BIGINT, follower_id BIGINT, created_at TIMESTAMPTZ,
   PRIMARY KEY (followee_id, follower_id)
 );
@@ -535,23 +560,23 @@ CREATE TABLE likes (                -- one row per like
     },
     {
       kind: 'text',
-      text: '**Why store follows twice?** The two questions have different shard keys. "Whom does Bob follow?" should touch one shard, keyed by Bob. "Who follows Alice?" should also touch one shard, keyed by Alice. One table cannot be sharded both ways, so each follow writes two rows ([denormalization](lesson:choosing-a-database)). The cost is keeping both copies in step, which an event-driven background job can repair if one write fails.\n\n**Time-ordered post ids.** Post ids are generated so that newer posts get larger ids, for example Snowflake-style ids that start with a timestamp ([unique ID generation](lesson:unique-id-generation)). Sorting by id then means sorting by time, and an id doubles as a cursor position.\n\n**Feed entries** are not rows. Each active user has a list in the feed cache holding the ids of the newest 500 posts from people they follow. If the cache loses a user’s list, it can always be rebuilt from `following` and `posts`.',
+      text: '**Why store follows twice?** The two questions have different shard keys. "Whom does Ravi follow?" should touch one shard, keyed by Ravi. "Who follows Priya?" should also touch one shard, keyed by Priya. One table can’t be sharded both ways, so each follow writes two rows ([denormalization](lesson:choosing-a-database)). The cost is keeping both copies in step, which a background job driven by events can repair if one write fails.\n\n**Time-ordered post ids.** Post ids are generated so that newer posts get larger ids, for example Snowflake-style ids that start with a timestamp ([unique ID generation](lesson:unique-id-generation)). Sorting by id then means sorting by time, and an id doubles as a cursor position.\n\n**Feed entries** aren’t rows. Each active user has a list in the feed cache holding the ids of the newest 500 posts from people they follow. If the cache loses a user’s list, it can always be rebuilt from `following` and `posts`.',
     },
     {
       kind: 'code',
       language: 'text',
       caption: 'A feed entry in the cache. A sorted set keeps its members ordered by a number called the score; here the score is the post’s creation time in milliseconds.',
-      code: `feed:u_bob   (sorted set, newest 500 entries)
+      code: `feed:u_ravi   (sorted set, newest 500 entries)
   score            member
-  1796022723000    p_9001     ← Alice, 07:12:03
-  1796022101000    p_8990     ← Dan, 07:01:41
-  1796019877000    p_8954     ← Erin, 06:24:37
+  1796022723000    p_9001     ← Priya, 07:12:03
+  1796022101000    p_8990     ← Imran, 07:01:41
+  1796019877000    p_8954     ← Lakshmi, 06:24:37
   ...`,
     },
     { kind: 'heading', text: 'The core decision: when to build each feed' },
     {
       kind: 'text',
-      text: 'There are two ways to get Alice’s post into Bob’s feed. **Fan-out on write** does the work when Alice posts: a background worker adds her post id to the feed list of each of her followers. **Fan-out on read** does the work when Bob opens the app: the feed service fetches the latest posts of everyone Bob follows and merges them. Step through both, then compare.',
+      text: 'There are two ways to get Priya’s post into Ravi’s feed. **Fan-out on write** does the work when Priya posts: a background worker adds her post id to the feed list of each of her followers, like the agent sorting before dawn. **Fan-out on read** does the work when Ravi opens the app: the feed service fetches the latest posts of everyone Ravi follows and merges them, like a reader doing the rounds of every publisher. Here are both, followed by a side-by-side comparison.',
     },
     {
       kind: 'diagram',
@@ -559,20 +584,20 @@ CREATE TABLE likes (                -- one row per like
         title: 'Fan-out on write: push the post into every follower’s feed',
         width: 800,
         height: 400,
-        nodes: [alice, pushPost, pushDb, pushQueue, pushWorker, pushGraph, bob, pushFeed, pushFeedCache],
+        nodes: [priya, pushPost, pushDb, pushQueue, pushWorker, pushGraph, ravi, pushFeed, pushFeedCache],
         edges: pushEdges,
         steps: [
           {
-            title: 'Alice creates a post',
-            caption: 'Alice’s app sends the post to the post service. Her photo is already in object storage, so the request is small.',
-            focus: ['alice', 'post'],
-            activeEdges: ['a-post'],
-            packets: [{ path: ['alice', 'post'], label: 'POST /v1/posts' }],
-            inspect: [{ label: 'Request body', content: '{ "text": "Sunrise from the ridge", "mediaIds": ["m_77"] }' }],
+            title: 'Priya creates a post',
+            caption: 'Priya’s app sends the post to the post service. Her photo is already in object storage, so the request is small.',
+            focus: ['priya', 'post'],
+            activeEdges: ['p-post'],
+            packets: [{ path: ['priya', 'post'], label: 'POST /v1/posts' }],
+            inspect: [{ label: 'Request body', content: '{ "text": "Sunrise from Nandi Hills", "mediaIds": ["m_77"] }' }],
           },
           {
             title: 'Store the post once',
-            caption: 'The post service writes one row to Alice’s shard of the posts DB. This row is the source of truth; everything else holds only its id.',
+            caption: 'The post service writes one row to Priya’s shard of the posts DB. This row is the source of truth. Everything else holds only its id.',
             focus: ['post', 'postsdb'],
             activeEdges: ['post-db'],
             packets: [{ path: ['post', 'postsdb'], label: 'INSERT', tone: 'data' }],
@@ -582,7 +607,7 @@ CREATE TABLE likes (                -- one row per like
                 content: lines(
                   'INSERT INTO posts (id, author_id, text,',
                   '                   media_keys, created_at)',
-                  "VALUES (9001, 42, 'Sunrise from the ridge',",
+                  "VALUES (9001, 42, 'Sunrise from Nandi Hills',",
                   "        '{media/m_77}', now());",
                 ),
               },
@@ -590,7 +615,7 @@ CREATE TABLE likes (                -- one row per like
           },
           {
             title: 'Announce the new post',
-            caption: 'The service publishes a small "post created" event to the queue. It does not wait for any follower’s feed to change.',
+            caption: 'The service publishes a small "post created" event to the queue. It doesn’t wait for any follower’s feed to change.',
             focus: ['post', 'queue'],
             activeEdges: ['post-q'],
             packets: [{ path: ['post', 'queue'], label: 'post created', tone: 'event' }],
@@ -599,30 +624,30 @@ CREATE TABLE likes (                -- one row per like
                 label: 'Event',
                 content: lines(
                   '{ "type": "post_created", "postId": "p_9001",',
-                  '  "authorId": "u_alice",',
+                  '  "authorId": "u_priya",',
                   '  "createdAtMs": 1796022723000 }',
                 ),
               },
             ],
           },
           {
-            title: 'Alice gets her answer',
-            caption: 'Alice sees `201 Created` within milliseconds. Her own app shows the post at the top of her feed right away, so she reads her own write.',
-            focus: ['alice', 'post'],
-            activeEdges: ['a-post'],
-            nodeState: { alice: { tone: 'ok', badge: '201 Created' } },
-            packets: [{ path: ['post', 'alice'], label: '201 Created', tone: 'response' }],
+            title: 'Priya gets her answer',
+            caption: 'Priya sees `201 Created` within milliseconds. Her own app shows the post at the top of her feed right away, so she reads her own write.',
+            focus: ['priya', 'post'],
+            activeEdges: ['p-post'],
+            nodeState: { priya: { tone: 'ok', badge: '201 Created' } },
+            packets: [{ path: ['post', 'priya'], label: '201 Created', tone: 'response' }],
           },
           {
             title: 'A worker picks up the event',
-            caption: 'A fan-out worker takes the event from the queue. If the worker crashes halfway, the event is redelivered, so the work must be safe to repeat ([idempotency](lesson:delivery-guarantees-and-idempotency)).',
+            caption: 'A fan-out worker takes the event from the queue. If the worker crashes halfway, the event is delivered again, so the work must be safe to repeat ([idempotency](lesson:delivery-guarantees-and-idempotency)).',
             focus: ['queue', 'workers'],
             activeEdges: ['q-w'],
             packets: [{ path: ['queue', 'workers'], label: 'p_9001', tone: 'event' }],
           },
           {
-            title: 'Look up Alice’s followers',
-            caption: 'The worker reads Alice’s followers from the social graph, a page of a few thousand ids at a time. Alice has 300, so one page is enough.',
+            title: 'Look up Priya’s followers',
+            caption: 'The worker reads Priya’s followers from the social graph, a page of a few thousand ids at a time. Priya has 300, so one page is enough.',
             focus: ['workers', 'graph'],
             activeEdges: ['w-graph'],
             packets: [
@@ -634,18 +659,18 @@ CREATE TABLE likes (                -- one row per like
                 label: 'SQL',
                 content: lines(
                   'SELECT follower_id FROM followers',
-                  'WHERE followee_id = 42   -- 42 is u_alice',
+                  'WHERE followee_id = 42   -- 42 is u_priya',
                   'ORDER BY follower_id',
                   'LIMIT 5000;',
                   '',
-                  '→ 300 rows: u_bob, u_dan, u_erin, ...',
+                  '→ 300 rows: u_ravi, u_imran, u_lakshmi, ...',
                 ),
               },
             ],
           },
           {
             title: 'Push the id into 300 feeds',
-            caption: 'For each follower, the worker adds `p_9001` to their feed list and trims it to 500 entries. Commands are sent in batches. Adding the same id twice is harmless, which makes retries safe.',
+            caption: 'For each follower, the worker adds `p_9001` to their feed list and trims it to 500 entries. Commands go out in batches. Adding the same id twice is harmless, which makes retries safe.',
             focus: ['workers', 'feedcache'],
             activeEdges: ['w-fc'],
             nodeState: { feedcache: { tone: 'busy', badge: '300 inserts' } },
@@ -654,8 +679,8 @@ CREATE TABLE likes (                -- one row per like
               {
                 label: 'Cache commands, per follower',
                 content: lines(
-                  'ZADD feed:u_bob 1796022723000 p_9001',
-                  'ZREMRANGEBYRANK feed:u_bob 0 -501',
+                  'ZADD feed:u_ravi 1796022723000 p_9001',
+                  'ZREMRANGEBYRANK feed:u_ravi 0 -501',
                   '',
                   'The second command removes everything except',
                   'the 500 entries with the highest scores.',
@@ -664,15 +689,15 @@ CREATE TABLE likes (                -- one row per like
             ],
           },
           {
-            title: 'Bob opens the app',
-            caption: 'Minutes later Bob asks for his feed. The feed service already has it: Alice’s post is waiting at the top of his list.',
-            focus: ['bob', 'feed'],
-            activeEdges: ['b-feed'],
-            packets: [{ path: ['bob', 'feed'], label: 'GET /v1/feed' }],
+            title: 'Ravi opens the app',
+            caption: 'Minutes later Ravi asks for his feed. The feed service already has it: Priya’s post is waiting at the top of his list, like the paper at his door.',
+            focus: ['ravi', 'feed'],
+            activeEdges: ['r-feed'],
+            packets: [{ path: ['ravi', 'feed'], label: 'GET /v1/feed' }],
           },
           {
             title: 'One read builds the page',
-            caption: 'One range read returns Bob’s 20 newest post ids. No database query and no merging: all the expensive work happened when Alice posted.',
+            caption: 'One range read returns Ravi’s 20 newest post ids. No database query and no merging: all the expensive work happened when Priya posted.',
             focus: ['feed', 'feedcache'],
             activeEdges: ['feed-fc'],
             nodeState: { feedcache: { tone: 'ok', badge: '1 read' } },
@@ -684,7 +709,7 @@ CREATE TABLE likes (                -- one row per like
               {
                 label: 'Cache command',
                 content: lines(
-                  'ZREVRANGE feed:u_bob 0 19 WITHSCORES',
+                  'ZREVRANGE feed:u_ravi 0 19 WITHSCORES',
                   '→ p_9001 1796022723000',
                   '  p_8990 1796022101000',
                   '  ... 18 more',
@@ -698,38 +723,38 @@ CREATE TABLE likes (                -- one row per like
     {
       kind: 'diagram',
       diagram: {
-        title: 'Fan-out on read: build the feed when Bob asks for it',
+        title: 'Fan-out on read: build the feed when Ravi asks for it',
         width: 800,
         height: 340,
-        nodes: [pullBob, pullFeed, pullGraph, shard1, shard2],
+        nodes: [pullRavi, pullFeed, pullGraph, shard1, shard2],
         edges: pullEdges,
         steps: [
           {
             title: 'Posting is just one insert',
-            caption: 'With fan-out on read, Alice’s post is one row in her shard and nothing more. No queue, no workers, no feed lists. The cost moves to the moment someone reads.',
+            caption: 'With fan-out on read, Priya’s post is one row in her shard and nothing more. No queue, no workers, no feed lists. The cost moves to the moment someone reads.',
             focus: ['shard1'],
             nodeState: { shard1: { badge: 'p_9001 stored' } },
           },
           {
-            title: 'Bob opens the app',
-            caption: 'Bob asks for his feed. Nothing has been prepared for him, so the feed service must assemble it now.',
-            focus: ['bob', 'feed'],
-            activeEdges: ['b-feed'],
-            packets: [{ path: ['bob', 'feed'], label: 'GET /v1/feed' }],
+            title: 'Ravi opens the app',
+            caption: 'Ravi asks for his feed. Nothing has been prepared for him, so the feed service must put it together now.',
+            focus: ['ravi', 'feed'],
+            activeEdges: ['r-feed'],
+            packets: [{ path: ['ravi', 'feed'], label: 'GET /v1/feed' }],
           },
           {
-            title: 'Whom does Bob follow?',
-            caption: 'The feed service asks the social graph for Bob’s followees. This is one query on Bob’s shard of the `following` table.',
+            title: 'Whom does Ravi follow?',
+            caption: 'The feed service asks the social graph for the accounts Ravi follows. It’s one query on Ravi’s shard of the `following` table.',
             focus: ['feed', 'graph'],
             activeEdges: ['feed-graph'],
             packets: [
-              { path: ['feed', 'graph'], label: 'following of bob' },
+              { path: ['feed', 'graph'], label: 'following of ravi' },
               { path: ['graph', 'feed'], label: '200 ids', tone: 'data', delay: 1 },
             ],
           },
           {
             title: 'Ask every shard at once',
-            caption: 'Bob’s 200 followees live on many shards. The feed service sends each shard one query for the newest posts of the followees it holds, all in parallel. This pattern is called **scatter-gather**.',
+            caption: 'Those 200 accounts live on many shards. The feed service sends each shard one query for the newest posts of the accounts it holds, all in parallel. This pattern is called **scatter-gather**.',
             focus: ['feed', 'shard1', 'shard2'],
             activeEdges: ['feed-s1', 'feed-s2'],
             packets: [
@@ -752,7 +777,7 @@ CREATE TABLE likes (                -- one row per like
           },
           {
             title: 'The shards answer',
-            caption: 'Each shard returns up to 20 recent posts. The page cannot be built until the slowest shard answers, so the feed is only as fast as the worst shard ([tail latency](lesson:latency-and-throughput)).',
+            caption: 'Each shard returns up to 20 recent posts. The page can’t be built until the slowest shard answers, so the feed is only as fast as the worst shard ([tail latency](lesson:latency-and-throughput)).',
             focus: ['feed', 'shard1', 'shard2'],
             activeEdges: ['feed-s1', 'feed-s2'],
             nodeState: { shard2: { tone: 'warn', badge: 'slowest: 80 ms' } },
@@ -780,12 +805,12 @@ CREATE TABLE likes (                -- one row per like
             ],
           },
           {
-            title: 'Respond to Bob',
-            caption: 'Bob gets the same page as with fan-out on write. It always reflects the latest posts, but every single feed load paid for a graph query plus one query per shard.',
-            focus: ['bob', 'feed'],
-            activeEdges: ['b-feed'],
-            nodeState: { bob: { tone: 'ok', badge: '200 OK' } },
-            packets: [{ path: ['feed', 'bob'], label: '20 posts', tone: 'response' }],
+            title: 'Respond to Ravi',
+            caption: 'Ravi gets the same page as with fan-out on write, and it always reflects the latest posts. But every single feed load paid for a graph query plus one query per shard.',
+            focus: ['ravi', 'feed'],
+            activeEdges: ['r-feed'],
+            nodeState: { ravi: { tone: 'ok', badge: '200 OK' } },
+            packets: [{ path: ['feed', 'ravi'], label: '20 posts', tone: 'response' }],
           },
         ],
       },
@@ -814,49 +839,49 @@ CREATE TABLE likes (                -- one row per like
     { kind: 'heading', text: 'The celebrity problem and the hybrid approach' },
     {
       kind: 'text',
-      text: 'The fix is to use both strategies, chosen per author. Most accounts are **pushed**: their posts are fanned out on write as above. Accounts above a threshold, say 100,000 followers (an assumption to tune by measurement), are **pulled**: their posts are not fanned out at all. Instead, each big account keeps a short list of its newest post ids in a cache. When Bob opens his feed, the feed service reads his precomputed list and merges in the recent posts of the few big accounts he follows.\n\nThis works because of an asymmetry. A big account has millions of followers, but each user follows only a handful of big accounts. Pulling 3 extra lists per feed load is cheap. Pushing to 50 million feeds per post is not. The `follower_count` column decides which path a post takes.',
+      text: 'The fix is to use both strategies, chosen per author. Most accounts are **pushed**: their posts are fanned out on write, as above. Accounts above a threshold, say 100,000 followers (an assumption to tune by measurement), are **pulled**: their posts aren’t fanned out at all. Instead, each big account keeps a short list of its newest post ids in a cache. When Ravi opens his feed, the feed service reads his precomputed list and merges in the recent posts of the few big accounts he follows.\n\nThe newspaper agent has the same trick. For the one paper nearly every flat takes, he doesn’t sort at all. He leaves a stack at the society gate, and residents pick up a copy on their way out.\n\nThis works because of an imbalance. A big account has millions of followers, but each user follows only a handful of big accounts. Pulling 3 extra lists per feed load is cheap. Pushing to 50 million feeds per post isn’t. The `follower_count` column decides which path a post takes.',
     },
     {
       kind: 'diagram',
       diagram: {
-        title: 'Loading Bob’s feed with the hybrid approach',
+        title: 'Loading Ravi’s feed with the hybrid approach',
         width: 800,
         height: 440,
-        nodes: [hyBob, hyFeed, hyFeedCache, hyGraph, celebPosts, hyPostCache, hyCounters],
+        nodes: [hyRavi, hyFeed, hyFeedCache, hyGraph, celebPosts, hyPostCache, hyCounters],
         edges: hyEdges,
         steps: [
           {
-            title: 'Bob asks for his feed',
-            caption: 'Bob follows 200 accounts. Three of them have millions of followers, so their posts were never pushed into his list.',
-            focus: ['bob', 'feed'],
-            activeEdges: ['b-feed'],
-            packets: [{ path: ['bob', 'feed'], label: 'GET /v1/feed' }],
+            title: 'Ravi asks for his feed',
+            caption: 'Ravi follows 200 accounts. Three of them have millions of followers, so their posts were never pushed into his list.',
+            focus: ['ravi', 'feed'],
+            activeEdges: ['r-feed'],
+            packets: [{ path: ['ravi', 'feed'], label: 'GET /v1/feed' }],
           },
           {
             title: 'Read the pushed part',
-            caption: 'The feed service reads Bob’s precomputed list. It fetches more than one page, here 100 ids, so that ranking has candidates to choose from.',
+            caption: 'The feed service reads Ravi’s precomputed list. It fetches more than one page, here 100 ids, so that ranking has candidates to choose from.',
             focus: ['feed', 'feedcache'],
             activeEdges: ['feed-fc'],
             packets: [
               { path: ['feed', 'feedcache'], label: 'ZREVRANGE' },
               { path: ['feedcache', 'feed'], label: '100 ids', tone: 'data', delay: 1 },
             ],
-            inspect: [{ label: 'Cache command', content: 'ZREVRANGE feed:u_bob 0 99 WITHSCORES' }],
+            inspect: [{ label: 'Cache command', content: 'ZREVRANGE feed:u_ravi 0 99 WITHSCORES' }],
           },
           {
-            title: 'Which big accounts does Bob follow?',
-            caption: 'The social graph keeps a small, separate list of the big accounts each user follows. For Bob it holds three ids, and it is cached because it rarely changes.',
+            title: 'Which big accounts does Ravi follow?',
+            caption: 'The social graph keeps a small, separate list of the big accounts each user follows. For Ravi it holds three ids, and it’s cached because it rarely changes.',
             focus: ['feed', 'graph'],
             activeEdges: ['feed-graph'],
             packets: [
               { path: ['feed', 'graph'], label: 'big followees' },
               { path: ['graph', 'feed'], label: '3 ids', tone: 'data', delay: 1 },
             ],
-            inspect: [{ label: 'Result', content: 'big_followees:u_bob → [u_star1, u_star2, u_team9]' }],
+            inspect: [{ label: 'Result', content: 'big_followees:u_ravi → [u_star1, u_star2, u_team9]' }],
           },
           {
             title: 'Pull their recent posts',
-            caption: 'For each big account, the service reads its list of recent post ids. Millions of readers share these three small lists, so they are always hot in the cache.',
+            caption: 'For each big account, the service reads its list of recent post ids: the stack at the gate. Millions of readers share these three small lists, so they’re always hot in the cache.',
             focus: ['feed', 'celeb'],
             activeEdges: ['feed-celeb'],
             packets: [
@@ -884,8 +909,8 @@ CREATE TABLE likes (                -- one row per like
                 label: 'Merged candidates',
                 content: lines(
                   'p_9120  u_star1   07:20:11   pulled',
-                  'p_9001  u_alice   07:12:03   pushed',
-                  'p_8990  u_dan     07:01:41   pushed',
+                  'p_9001  u_priya   07:12:03   pushed',
+                  'p_8990  u_imran   07:01:41   pushed',
                   'p_8977  u_team9   06:58:30   pulled',
                   '... 126 more',
                 ),
@@ -907,8 +932,8 @@ CREATE TABLE likes (                -- one row per like
                 content: lines(
                   'MGET post:p_9120 post:p_9001 post:p_8990 ...',
                   '',
-                  'post:p_9001 → { "author": "u_alice",',
-                  '  "text": "Sunrise from the ridge",',
+                  'post:p_9001 → { "author": "u_priya",',
+                  '  "text": "Sunrise from Nandi Hills",',
                   '  "media": ["media/m_77"] }',
                 ),
               },
@@ -927,11 +952,11 @@ CREATE TABLE likes (                -- one row per like
           },
           {
             title: 'Filter and respond',
-            caption: 'Before responding, the service drops posts that were deleted or come from accounts Bob blocked or unfollowed. Then it returns the page with a cursor for the next one.',
-            focus: ['bob', 'feed'],
-            activeEdges: ['b-feed'],
-            nodeState: { bob: { tone: 'ok', badge: '200 OK' } },
-            packets: [{ path: ['feed', 'bob'], label: '20 posts + cursor', tone: 'response' }],
+            caption: 'Before responding, the service drops posts that were deleted or come from accounts Ravi blocked or unfollowed. Then it returns the page with a cursor for the next one.',
+            focus: ['ravi', 'feed'],
+            activeEdges: ['r-feed'],
+            nodeState: { ravi: { tone: 'ok', badge: '200 OK' } },
+            packets: [{ path: ['feed', 'ravi'], label: '20 posts + cursor', tone: 'response' }],
           },
         ],
       },
@@ -944,14 +969,14 @@ CREATE TABLE likes (                -- one row per like
     },
     {
       kind: 'think',
-      question: 'Bob follows a big account and also follows Alice. Alice crosses 100,000 followers and becomes "pulled". What must happen to the posts already pushed into feeds?',
+      question: 'Months later, Priya’s photos take off and she crosses 100,000 followers, so she becomes "pulled". What must happen to the posts already pushed into her followers’ feeds?',
       answer:
-        'Nothing urgent. Her old posts are already in her followers’ lists and stay valid. From now on her new posts go to her recent-posts list instead of being fanned out, and readers pull them. The only risk is a duplicate if a post exists in both places, so the merge step removes duplicate ids. Switching back and forth near the threshold would be wasteful, so use a margin. For example, switch to pull above 100,000 followers and back to push only below 80,000.',
+        'Nothing urgent. Her old posts are already in her followers’ lists and stay valid. From now on her new posts go to her recent-posts list instead of being fanned out, and readers pull them. The only risk is a duplicate if a post sits in both places, so the merge step removes duplicate ids. Switching back and forth near the threshold would be wasteful, so use a margin. For example, switch to pull above 100,000 followers and back to push only below 80,000.',
     },
     { kind: 'heading', text: 'Architecture, built up step by step' },
     {
       kind: 'text',
-      text: 'Now we assemble the whole system, starting with the smallest design that works and adding one component at a time. Each addition is driven by a requirement or an estimate from above.',
+      text: 'Now we put the whole system together, starting with the smallest design that works and adding one component at a time. Each addition is driven by a requirement or an estimate from above.',
     },
     {
       kind: 'diagram',
@@ -978,7 +1003,7 @@ CREATE TABLE likes (                -- one row per like
         steps: [
           {
             title: 'Start with posts in a database',
-            caption: 'Clients reach a post service through the gateway, and posts land in the posts DB. Posting works. A feed could be built by querying followees’ posts on every read, but at 4.6 million lookups per second that does not scale.',
+            caption: 'Clients reach a post service through the gateway, and posts land in the posts DB. Posting works. A feed could be built by querying followees’ posts on every read, but at 4.6 million lookups per second that doesn’t scale.',
             focus: ['clients', 'gateway', 'post', 'postsdb'],
             activeEdges: ['c-gw', 'gw-post', 'post-db'],
           },
@@ -991,7 +1016,7 @@ CREATE TABLE likes (                -- one row per like
           },
           {
             title: 'Add fan-out workers',
-            caption: 'Workers consume the events at their own pace. During a burst the queue grows and more workers can be started ([competing consumers](lesson:message-queues)).',
+            caption: 'Workers take events at their own pace. During a burst the queue grows and more workers can be started ([competing consumers](lesson:message-queues)).',
             show: ['workers'],
             focus: ['queue', 'workers'],
             activeEdges: ['q-w'],
@@ -1026,7 +1051,7 @@ CREATE TABLE likes (                -- one row per like
           },
           {
             title: 'Add counters',
-            caption: 'Like counts change all the time while post text almost never does. Keeping counts in their own store means a like never invalidates the cached post.',
+            caption: 'Like counts change all the time, while post text almost never does. Keeping counts in their own store means a like never invalidates the cached post.',
             show: ['counters'],
             focus: ['feed', 'counters'],
             activeEdges: ['feed-cnt'],
@@ -1058,16 +1083,16 @@ CREATE TABLE likes (                -- one row per like
       items: [
         '**Store ids, not posts.** A feed entry is a post id and a timestamp. If feeds held full posts, an edit would have to rewrite millions of copies, and memory would grow from 4 TB to hundreds. With ids, an edit changes one post cache entry and every feed shows it.',
         '**Keep the top N.** Nobody scrolls through 10,000 posts. Each list is trimmed to the newest 500. Someone who scrolls past that falls back to a slower pull from the database for older pages.',
-        '**Only for active users.** Many followers do not open the app in a given month. Workers skip followers who have not been active for, say, 30 days, and their lists expire with a [TTL](lesson:caching-fundamentals). That saves both memory and fan-out work.',
-        '**Rebuild on return.** When an inactive user comes back, their list is missing. The feed service builds it once with fan-out on read, stores it, and from then on the workers keep it updated. The first load is slower, and that is the only cost.',
-        '**Replicas for availability.** The feed cache is on the critical read path, so each shard has a replica. Losing a node without a replica would not lose data, since everything can be rebuilt, but rebuilding millions of feeds at once would overload the database.',
+        '**Only for active users.** Many followers don’t open the app in a given month. Workers skip followers who haven’t been active for, say, 30 days, and their lists expire with a [TTL](lesson:caching-fundamentals). That saves both memory and fan-out work, like an agent who stops sorting for a flat that’s been locked for a month.',
+        '**Rebuild on return.** When an inactive user comes back, their list is missing. The feed service builds it once with fan-out on read, stores it, and from then on the workers keep it updated. The first load is slower, and that’s the only cost.',
+        '**Replicas for availability.** The feed cache is on the critical read path, so each shard has a replica. Losing a node without a replica wouldn’t lose data, since everything can be rebuilt, but rebuilding millions of feeds at once would overload the database.',
       ],
     },
     {
       kind: 'think',
-      question: 'Alice deletes a post that has already been pushed into 300 feeds. Do the workers have to remove it from all 300 lists?',
+      question: 'Priya deletes a post that has already been pushed into 300 feeds. Do the workers have to remove it from all 300 lists?',
       answer:
-        'No. The post row gets `deleted_at` set, and its post cache entry is deleted. Hydration then finds the post marked deleted, and the feed service filters it out of every page. The stale id stays in the lists until it is trimmed away by newer posts, which costs a few bytes. The same read-time filter handles unfollows and blocks. Cleaning up eagerly is possible as a background job, but correctness never depends on it.',
+        'No. The post row gets `deleted_at` set, and its post cache entry is deleted. Hydration then finds the post marked deleted, and the feed service filters it out of every page. The stale id stays in the lists until newer posts push it out, which costs a few bytes. The same read-time filter handles unfollows and blocks. Cleaning up eagerly is possible as a background job, but correctness never depends on it.',
     },
     { kind: 'heading', text: 'Counting likes at scale' },
     {
@@ -1080,20 +1105,20 @@ CREATE TABLE likes (                -- one row per like
         title: 'One like, recorded now and counted in a batch',
         width: 800,
         height: 340,
-        nodes: [carol, likeSvc, likesDb, likeEvents, aggregator, likeCounters],
+        nodes: [meera, likeSvc, likesDb, likeEvents, aggregator, likeCounters],
         edges: likeEdges,
         steps: [
           {
-            title: 'Carol taps like',
-            caption: 'Her app fills in the heart and adds one to the count on screen immediately, then sends the request. It does not wait for the server to redraw.',
-            focus: ['carol', 'likesvc'],
-            activeEdges: ['c-like'],
-            packets: [{ path: ['carol', 'likesvc'], label: 'PUT …/likes/me' }],
+            title: 'Meera taps like',
+            caption: 'Her app fills in the heart and adds one to the count on screen immediately, then sends the request. It doesn’t wait for the server before redrawing.',
+            focus: ['meera', 'likesvc'],
+            activeEdges: ['m-like'],
+            packets: [{ path: ['meera', 'likesvc'], label: 'PUT …/likes/me' }],
             inspect: [{ label: 'HTTP request', content: 'PUT /v1/posts/p_9120/likes/me HTTP/1.1' }],
           },
           {
             title: 'Record the like itself',
-            caption: 'The like service inserts one row. If Carol’s app retries after a timeout, the primary key turns the duplicate into a no-op, so a like is never counted twice.',
+            caption: 'The like service inserts one row. If Meera’s app retries after a timeout, the primary key turns the duplicate into a no-op, so a like is never counted twice.',
             focus: ['likesvc', 'likesdb'],
             activeEdges: ['like-db'],
             packets: [{ path: ['likesvc', 'likesdb'], label: 'INSERT', tone: 'data' }],
@@ -1111,16 +1136,16 @@ CREATE TABLE likes (                -- one row per like
             ],
           },
           {
-            title: 'Answer Carol',
-            caption: 'The like is durable, so the service answers `204 No Content`. The counter has not changed yet, and Carol cannot tell: her app already shows the new number.',
-            focus: ['carol', 'likesvc'],
-            activeEdges: ['c-like'],
-            nodeState: { carol: { tone: 'ok', badge: '204' } },
-            packets: [{ path: ['likesvc', 'carol'], label: '204 No Content', tone: 'response' }],
+            title: 'Answer Meera',
+            caption: 'The like is stored safely, so the service answers `204 No Content`. The counter hasn’t changed yet, and Meera can’t tell: her app already shows the new number.',
+            focus: ['meera', 'likesvc'],
+            activeEdges: ['m-like'],
+            nodeState: { meera: { tone: 'ok', badge: '204' } },
+            packets: [{ path: ['likesvc', 'meera'], label: '204 No Content', tone: 'response' }],
           },
           {
             title: 'Publish a like event',
-            caption: 'Only a new like produces an event; the duplicate from a retry did not. The event goes to a stream partitioned by post id.',
+            caption: 'Only a new like produces an event; the duplicate from a retry didn’t. The event goes to a stream partitioned by post id.',
             focus: ['likesvc', 'events'],
             activeEdges: ['like-ev'],
             packets: [{ path: ['likesvc', 'events'], label: 'liked p_9120', tone: 'event' }],
@@ -1166,12 +1191,12 @@ CREATE TABLE likes (                -- one row per like
     },
     {
       kind: 'text',
-      text: 'The counters are a derived copy. The likes table is the truth: if a counter is lost or drifts, a background job recounts it with `SELECT count(*) FROM likes WHERE post_id = 9120` and writes the result back. Counts are also saved to the database every few minutes, so a cold cache does not mean counting millions of rows at once. Delivery from the stream is [at least once](lesson:delivery-guarantees-and-idempotency), so after a crash a batch may be applied twice. The periodic recount corrects that small drift, which is acceptable for a number nobody needs to be exact.\n\nIf even one counter key gets too hot, split it into several keys, such as `likes:p_9120:0` to `likes:p_9120:15`. Writers pick one at random, and readers add up all 16. This is a standard fix for [hot keys](lesson:cache-invalidation-and-eviction).',
+      text: 'The counters are a derived copy, and the likes table is the truth. If a counter is lost or drifts, a background job recounts it with `SELECT count(*) FROM likes WHERE post_id = 9120` and writes the result back. Counts are also saved to the database every few minutes, so a cold cache doesn’t mean counting millions of rows at once. Delivery from the stream is [at least once](lesson:delivery-guarantees-and-idempotency), so after a crash a batch may be applied twice. The regular recount fixes that small drift, which is fine for a number nobody needs to be exact.\n\nIf even one counter key gets too hot, split it into several keys, such as `likes:p_9120:0` to `likes:p_9120:15`. Writers pick one at random, and readers add up all 16. This is a standard fix for [hot keys](lesson:cache-invalidation-and-eviction).',
     },
     { kind: 'heading', text: 'Ranking, kept simple' },
     {
       kind: 'text',
-      text: 'A newest-first feed is easy to explain, but many apps rank the feed by how likely you are to care about each post. Ranking fits naturally on top of the design so far, in two stages. **Candidate generation** gathers a few hundred posts that could be shown: Bob’s pushed list plus the pulled posts. **Scoring** gives each candidate a number, and the page shows the highest scores. A last pass applies rules, such as never showing three posts in a row from the same author.',
+      text: 'A newest-first feed is easy to explain, but many apps rank the feed by how likely you are to care about each post. Ranking fits on top of the design so far, in two stages. **Candidate generation** gathers a few hundred posts that could be shown: Ravi’s pushed list plus the pulled posts. **Scoring** gives each candidate a number, and the page shows the highest scores. A last pass applies rules, such as never showing three posts in a row from the same author.',
     },
     {
       kind: 'code',
@@ -1191,7 +1216,7 @@ CREATE TABLE likes (                -- one row per like
     },
     {
       kind: 'text',
-      text: '**Affinity** measures how often Bob interacts with this author, from 0 to 1. The logarithm grows slowly: 10 likes count about 1, and 1,000 likes count about 3. So a viral post gets a boost but cannot bury everything from close friends. In the example, the friend’s post wins even though the other post has 5,000 times as many likes.\n\nScoring needs features such as affinity and counts for every candidate. Scoring 130 candidates is cheap; scoring thousands with a heavy model is not. That is why real systems use a cheap first pass to cut the candidate list down before a more expensive model runs.',
+      text: '**Affinity** measures how often Ravi interacts with this author, from 0 to 1. The logarithm grows slowly: 10 likes count about 1, and 1,000 likes count about 3. So a viral post gets a boost but can’t bury everything from close friends. In the example, the friend’s post wins even though the other post has 5,000 times as many likes.\n\nScoring needs features such as affinity and counts for every candidate. Scoring 130 candidates is cheap; scoring thousands with a heavy model isn’t. That’s why real systems use a cheap first pass to cut the candidate list down before a more expensive model runs.',
     },
     {
       kind: 'callout',
@@ -1203,12 +1228,12 @@ CREATE TABLE likes (                -- one row per like
     {
       kind: 'list',
       items: [
-        '**Fan-out lag.** The queue’s backlog, and the age of its oldest event, are the key metrics. Workers handle followers who are online right now first, and big bursts get more workers. If lag grows anyway, posts reach feeds late, but nothing is lost.',
+        '**Fan-out lag.** The queue’s backlog, and the age of its oldest event, are the numbers to watch. Workers handle followers who are online right now first, and big bursts get more workers. If lag grows anyway, posts reach feeds late, but nothing is lost.',
         '**Hot posts in the post cache.** A post from a big account is hydrated by millions of readers, so one cache key gets hammered. Keep a small in-process cache of the hottest posts on each feed server for a few seconds ([hot keys](lesson:cache-invalidation-and-eviction)).',
         '**Login storms.** After an outage, millions of users return at once with expired feed lists, and rebuilding them all hits the database. Rebuild lazily with a cap on concurrent rebuilds, and serve a shorter, pulled feed while waiting ([load shedding](lesson:circuit-breakers-and-bulkheads)).',
-        '**The social graph.** Paging through 50 million followers is slow, which is one more reason big accounts are pulled. Follower lists are cached, and the `follower_count` column is updated asynchronously.',
+        '**The social graph.** Paging through 50 million followers is slow, which is one more reason big accounts are pulled. Follower lists are cached, and the `follower_count` column is updated in the background.',
         '**Posts DB hot spots.** Sharding by author puts each big account on a single shard, and that shard gets the most read traffic ([hot spots](lesson:sharding)). The recent-posts cache absorbs those reads, so the shard rarely sees them.',
-        '**Global users.** Feed caches and post caches can be replicated to several regions, so reads stay local ([multi-region](lesson:multi-region-architecture)). Fan-out runs in the region that owns the author’s data, and the cache updates follow.',
+        '**Global users.** Feed caches and post caches can be copied to several regions, so reads stay local ([multi-region](lesson:multi-region-architecture)). Fan-out runs in the region that owns the author’s data, and the cache updates follow.',
       ],
     },
     { kind: 'heading', text: 'Trade-offs' },
@@ -1221,16 +1246,16 @@ CREATE TABLE likes (                -- one row per like
         ['Feed size', 'Newest 500 ids, active users only', 'Every post forever', 'Bounded memory. Deep scrolling and returning users fall back to slower pulls.'],
         ['Deletes and unfollows', 'Filter at read time', 'Remove from every feed', 'Always correct and cheap to write. Costs a little filtering work on every page.'],
         ['Like counts', 'Batched, eventually consistent counters', 'Increment a row per like', 'No hot rows. Counts lag by about a second and may drift slightly until recounted.'],
-        ['Pagination', 'Cursor', 'Offset', 'Stable pages while new posts arrive. Clients cannot jump to page 50.'],
+        ['Pagination', 'Cursor', 'Offset', 'Stable pages while new posts arrive. Clients can’t jump to page 50.'],
       ],
     },
   ],
   takeaways: [
-    'A feed is read about 100 times for every post, so do work at write time that makes reads cheap: push post ids into precomputed per-user lists.',
+    'A feed is read about 100 times for every post, so do the work at write time, like the agent sorting papers before dawn: push post ids into precomputed per-user lists.',
     'Fan-out on write gives fast, predictable reads but costs one insert per follower. Fan-out on read is cheap to write but expensive and slow to read.',
-    'The celebrity problem breaks pure push. The hybrid pushes posts from normal accounts and pulls posts from huge accounts at read time, then merges.',
-    'Feed caches hold only the newest few hundred post ids per active user; hydration turns ids into posts, and deletes are filtered at read time.',
-    'Record each like once as a row, and count likes in batches so a viral post does not create a hot row.',
+    'The celebrity problem breaks pure push. The hybrid pushes posts from normal accounts, pulls posts from huge accounts at read time, and merges the two.',
+    'Feed caches hold only the newest few hundred post ids per active user. Hydration turns ids into posts, and deletes are filtered at read time.',
+    'Record each like once as a row, and count likes in batches, so a viral post doesn’t create a hot row.',
     'Media goes straight to object storage with pre-signed URLs and reaches readers through a CDN.',
   ],
   references: [
@@ -1260,5 +1285,5 @@ CREATE TABLE likes (                -- one row per like
     },
   ],
   explainIt:
-    'Reads outnumber posts about 100 to 1, so I precompute feeds. When someone posts, the post service stores it once and publishes an event. Fan-out workers look up the author’s followers and push the post id into each active follower’s feed list in a sharded cache, trimmed to the newest 500. Accounts with huge followings are the exception: their posts are pulled at read time and merged in, so one post never means millions of inserts. Reading a feed is then a cache read, an optional ranking pass, and hydration of ids into posts and counts from two more caches. Deletes and unfollows are filtered at read time, like counts are aggregated in batches, and media goes through object storage and a CDN.',
+    'Reads outnumber posts about 100 to 1, so I precompute feeds. When someone posts, the post service stores it once and publishes an event. Fan-out workers look up the author’s followers and push the post id into each active follower’s feed list in a sharded cache, trimmed to the newest 500. Accounts with huge followings are the exception: their posts are pulled at read time and merged in, so one post never means millions of inserts. Reading a feed is then a cache read, an optional ranking pass, and hydration of ids into posts and counts from two more caches. Deletes and unfollows are filtered at read time, like counts are added up in batches, and media goes through object storage and a CDN.',
 });

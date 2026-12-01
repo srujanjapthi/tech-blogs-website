@@ -33,7 +33,7 @@ const aNode = (id: string, y: number): DiagramNode => ({
   x: 630,
   y,
   w: 170,
-  info: `${id}: a worker machine with 4 virtual CPUs and 16 GiB of memory. After reserving room for the operating system, the kubelet and eviction, 3920m CPU and about 14.3 GiB are allocatable to Pods.`,
+  info: `${id}: a worker machine with 4 virtual CPUs and 16 GiB of memory. After room is set aside for the operating system, the kubelet and eviction, 3920m CPU and about 14.3 GiB are allocatable to Pods.`,
 });
 
 /* ---------- Diagram B: limits enforced on the node ---------- */
@@ -45,7 +45,7 @@ const bKubelet: DiagramNode = {
   kind: 'service',
   x: 100,
   y: 90,
-  info: 'Starts containers through the container runtime and passes along each container’s requests and limits. It also restarts containers that exit, according to the Pod’s `restartPolicy`.',
+  info: 'Starts containers through the container runtime and passes along each container’s requests and limits. It also restarts containers that exit, as the Pod’s `restartPolicy` says.',
 };
 
 const bRuntime: DiagramNode = {
@@ -78,7 +78,7 @@ const bCtr: DiagramNode = {
   x: 630,
   y: 280,
   w: 170,
-  info: 'The `notes-api` container with requests of 250m CPU and 256Mi memory, and limits of 500m CPU and 512Mi memory.',
+  info: 'The `notes-api` container, with requests of 250m CPU and 256Mi memory, and limits of 500m CPU and 512Mi memory.',
 };
 
 /* ---------- Diagram C: eviction under memory pressure ---------- */
@@ -102,7 +102,7 @@ const cReindex: DiagramNode = {
   x: 570,
   y: 80,
   w: 170,
-  info: 'A nightly search reindex Job’s Pod. Nobody set any requests or limits for it, so it is BestEffort. Right now it uses about 3 GiB.',
+  info: 'The Pod of the nightly search reindex Job. Nobody set any requests or limits for it, so it’s BestEffort. Right now it uses about 3 GiB.',
 };
 
 const cApi: DiagramNode = {
@@ -113,7 +113,7 @@ const cApi: DiagramNode = {
   x: 570,
   y: 200,
   w: 170,
-  info: 'A `notes-api` Pod with a 256Mi memory request and a 512Mi limit, so it is Burstable. It currently uses 400Mi, more than its request.',
+  info: 'A `notes-api` Pod with a 256Mi memory request and a 512Mi limit, so it’s Burstable. It currently uses 400Mi, more than its request.',
 };
 
 const cPg: DiagramNode = {
@@ -124,7 +124,7 @@ const cPg: DiagramNode = {
   x: 570,
   y: 320,
   w: 170,
-  info: 'The Postgres Pod, with requests equal to limits (1 CPU, 4Gi) for its only container, so it is Guaranteed. It uses 3.2 GiB, less than its request.',
+  info: 'The Postgres Pod, with requests equal to limits (1 CPU, 4Gi) for its only container, so it’s Guaranteed. It uses 3.2 GiB, less than its request.',
 };
 
 const POD = 'notes-api-7d9c5b6f4-x2kqp';
@@ -133,7 +133,13 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Every night at 2 a.m., Acme’s search reindex Job starts on the same node as two `notes-api` Pods. It grabs memory as fast as it can. The API slows down, and one night the whole node runs out of memory.\n\nTwo things went wrong. The scheduler had no idea how much CPU or memory these Pods need, so it could not place them sensibly. And nothing stopped one Pod from taking resources the others needed. **Requests** fix the first problem and **limits** fix the second.',
+      text: 'It’s 2:05 a.m., and Ravi is finishing a report before a morning deadline. He saves a note in the Acme app, and the spinner turns for eight seconds. On the server side, Acme’s nightly search reindex Job has just started on node-2, next to two `notes-api` Pods. It grabs memory as fast as it can. Soon the node is nearly out of memory, and Pods start getting thrown off it.\n\nTwo things went wrong. The scheduler had no idea how much CPU or memory these Pods need, so it couldn’t place them sensibly. And nothing stopped one Pod from taking what the others needed. **Requests** fix the first problem. **Limits** fix the second.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A table for four, and two extra chairs',
+      text: 'You book a table for four at a busy restaurant on a Saturday night. The restaurant keeps four seats for you, and once every seat is promised it stops taking bookings, even if half the guests haven’t arrived yet. On the night, six of you turn up. If chairs are free, the manager lets you squeeze in two more. But never a seventh: six is the most that table ever gets.\n\nA **request** is the booking: what Kubernetes keeps aside for a container. A **limit** is the most chairs you’ll ever get: a hard cap enforced on the node.',
     },
     {
       kind: 'terms',
@@ -141,14 +147,14 @@ export default defineLesson({
         { term: 'Request', meaning: 'The amount of CPU or memory a container asks to have reserved. The scheduler only places a Pod on a node with that much room left.' },
         { term: 'Limit', meaning: 'The most CPU or memory a container may use. The Linux kernel enforces it on the node.' },
         { term: 'Millicore', meaning: 'One thousandth of a CPU, written `m`. `250m` is a quarter of a CPU, and `1000m` equals `1`.' },
-        { term: 'Allocatable', meaning: 'The part of a node’s CPU and memory that Pods may use: its capacity minus what is reserved for the system and for eviction.' },
+        { term: 'Allocatable', meaning: 'The part of a node’s CPU and memory that Pods may use: its capacity minus what is set aside for the system and for eviction.' },
         { term: 'QoS class', meaning: 'Quality of Service class. Kubernetes labels each Pod Guaranteed, Burstable or BestEffort based on its requests and limits. It mostly matters when a node runs out of memory.' },
       ],
     },
     { kind: 'heading', text: 'Requests and limits in a manifest' },
     {
       kind: 'text',
-      text: 'Requests and limits are set per container, under `resources`. Here is the container section of the `notes-api` Deployment.',
+      text: 'Requests and limits are set per container, under `resources`. Here’s the container section of the `notes-api` Deployment.',
     },
     {
       kind: 'code',
@@ -166,6 +172,10 @@ export default defineLesson({
         memory: 512Mi`,
     },
     {
+      kind: 'text',
+      text: 'Read it as a booking: keep a quarter of a CPU and 256 MiB for this container, and never let it use more than half a CPU and 512 MiB. The gap between the two numbers is the extra chairs: room to grow into when the node has some to spare. A few rules about the units:',
+    },
+    {
       kind: 'list',
       items: [
         '**CPU** is measured in CPU units. One unit is one physical core or one virtual core, depending on the machine. `0.5` and `500m` mean the same. The smallest step is `1m`.',
@@ -174,10 +184,27 @@ export default defineLesson({
         'A Pod’s total request is roughly the sum of its containers’ requests. Init containers are counted differently, because they run before the others.',
       ],
     },
+    {
+      kind: 'table',
+      caption: 'The restaurant and the cluster, part by part.',
+      columns: ['At the restaurant', 'In Kubernetes'],
+      rows: [
+        ['Booking a table for four', 'A request: CPU and memory kept aside for a container'],
+        ['No more bookings once every seat is promised', 'The scheduler skips a node once requests fill its allocatable room'],
+        ['A booked table that sits half empty still counts', 'The scheduler counts requests, not real usage'],
+        ['Two extra chairs, if they’re free', 'Using more than the request, up to the limit'],
+        ['Never a seventh chair', 'The limit, enforced by the Linux kernel'],
+        ['On a packed night, groups past their booking are asked to leave first', 'Eviction: Pods using more than their request go first'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**The request is what you’re promised. The limit is the most you’ll ever get.**',
+    },
     { kind: 'heading', text: 'Requests decide where a Pod fits' },
     {
       kind: 'text',
-      text: 'A node cannot give all of its memory to Pods. The operating system, the kubelet and the container runtime need some too, and the kubelet keeps a small buffer for eviction. What is left is the node’s **allocatable** amount. `kubectl describe node` shows both numbers, plus how much of it the Pods there have already requested.',
+      text: 'A node can’t give all of its memory to Pods. The operating system, the kubelet and the container runtime need some too, and the kubelet keeps a small buffer for eviction. What’s left is the node’s **allocatable** amount. `kubectl describe node` shows both numbers, plus how much of it the Pods there have already requested.',
     },
     {
       kind: 'code',
@@ -203,7 +230,7 @@ Allocated resources:
     },
     {
       kind: 'text',
-      text: 'The scheduler never places Pods whose requests add up to more than a node’s allocatable amount. It looks only at requests, not at what Pods are using right now. Step through how it places one new Pod.',
+      text: 'Read the last block like the restaurant’s booking register. The Pods on node-1 have requested 3800m of its 3920m allocatable CPU, so 96% of it is promised. Their limits add up to 5200m, or 132%. That’s allowed, because limits are only ceilings: not every group grabs its extra chairs at the same moment.\n\nThe scheduler never places Pods whose requests add up to more than a node’s allocatable amount. It looks only at requests, not at what Pods are using right now. Here’s how it places one new Pod.',
     },
     {
       kind: 'diagram',
@@ -221,7 +248,7 @@ Allocated resources:
         steps: [
           {
             title: 'A new Pod needs a node',
-            caption: 'The Deployment creates a new `notes-api` Pod. The scheduler picks it up because it has no node yet.',
+            caption: 'The Deployment creates a new `notes-api` Pod. It has no node yet, so the scheduler picks it up.',
             focus: ['pod', 'sched'],
             activeEdges: ['p-s'],
             packets: [{ path: ['pod', 'sched'], label: 'Pending Pod' }],
@@ -236,7 +263,7 @@ Allocated resources:
           },
           {
             title: 'node-1 is full on paper',
-            caption: 'Pods on node-1 already request 3800m CPU, leaving 120m. The new Pod needs 250m, so node-1 is filtered out. Its CPU is mostly idle right now, but that does not matter: requests are reservations.',
+            caption: 'Pods on node-1 already request 3800m CPU, leaving 120m. The new Pod needs 250m, so node-1 is filtered out. Its CPU is mostly idle right now, but that doesn’t matter: the table is booked, even if nobody is sitting at it.',
             focus: ['sched', 'node-1'],
             activeEdges: ['s-n1'],
             nodeState: { 'node-1': { tone: 'error', badge: '120m free', note: 'real CPU use: 15%' } },
@@ -259,7 +286,7 @@ Allocated resources:
           },
           {
             title: 'A Pod that fits nowhere',
-            caption: 'Now a Pod requesting 3 CPUs arrives. No node has 3 CPUs unrequested, so it stays `Pending` and the scheduler records an event. It stays there until room appears, for example when a new node joins.',
+            caption: 'Now a Pod requesting 3 CPUs arrives. No node has 3 CPUs unrequested, so it stays `Pending` and the scheduler records an event. It waits there until room appears, for example when a new node joins.',
             focus: ['pod', 'sched', 'node-1', 'node-2', 'node-3'],
             activeEdges: ['p-s'],
             nodeState: {
@@ -277,12 +304,16 @@ Allocated resources:
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'A Pod with no requests counts as zero when the scheduler checks whether it fits. The scheduler will happily pack many such Pods onto one node, and they then fight over its real CPU and memory. Set requests on every container you run in production.',
+      text: 'A Pod with no requests counts as zero when the scheduler checks whether it fits. The scheduler will happily pack many such Pods onto one node, and they then fight over its real CPU and memory. That’s exactly what the reindex Job did. Set requests on every container you run in production.',
+    },
+    {
+      kind: 'text',
+      text: '**The scheduler counts bookings, not the people actually at the table.**',
     },
     { kind: 'heading', text: 'Limits are enforced by the kernel' },
     {
       kind: 'text',
-      text: 'Requests are about planning. Limits are about enforcement on the node. The kubelet hands both to the container runtime, which writes them into the container’s cgroup. From then on the Linux kernel does the policing, and it treats CPU and memory very differently.\n\nCPU can be taken away for a moment and given back, so a container over its CPU limit is **throttled**: paused until the next time slice. Memory cannot be taken back without losing data, so a container over its memory limit is **OOM-killed**. OOM stands for out of memory.',
+      text: 'Requests are about planning. Limits are about what happens on the node, second by second. The kubelet hands both numbers to the container runtime, which writes them into the container’s cgroup. From then on the Linux kernel does the policing, and it treats CPU and memory very differently.\n\nCPU time can be paused and handed back a moment later, so a container over its CPU limit is **throttled**: paused until the next time slice. Memory can’t be taken back without losing data, so a container over its memory limit is **OOM-killed**. OOM stands for out of memory.',
     },
     {
       kind: 'diagram',
@@ -326,14 +357,14 @@ Allocated resources:
           },
           {
             title: 'Memory climbs toward the limit',
-            caption: 'A new export feature has a memory leak. Memory use creeps up toward 512Mi. Unlike CPU, the kernel cannot pause its way out of this.',
+            caption: 'A new export feature has a memory leak. Memory use creeps up toward 512Mi. Unlike CPU, this isn’t something the kernel can pause its way out of.',
             focus: ['ctr'],
             nodeState: { ctr: { tone: 'warn', badge: '498Mi / 512Mi' } },
             inspect: [{ label: 'kubectl top', content: `$ kubectl top pod ${POD} -n notes\nNAME                        CPU(cores)   MEMORY(bytes)\n${POD}   480m         498Mi` }],
           },
           {
             title: 'The kernel OOM-kills the process',
-            caption: 'The process asks for more memory than `memory.max` allows. The kernel first tries to reclaim memory, such as file cache. When it cannot, its OOM killer kills the process with SIGKILL. There is no warning and no graceful shutdown.',
+            caption: 'The process asks for more memory than `memory.max` allows. The kernel first tries to reclaim memory, such as file cache. When it can’t, its OOM killer kills the process with SIGKILL. There’s no warning and no graceful shutdown.',
             focus: ['kernel', 'ctr'],
             activeEdges: ['kn-c'],
             nodeState: { ctr: { tone: 'error', badge: 'OOMKilled' } },
@@ -342,14 +373,14 @@ Allocated resources:
           },
           {
             title: 'The runtime reports the exit',
-            caption: 'The runtime sees the process die with exit code 137. That is 128 plus signal 9, SIGKILL (see [Container Lifecycle](lesson:docker/container-lifecycle)). It reports the reason `OOMKilled` to the kubelet.',
+            caption: 'The runtime sees the process die with exit code 137. That’s 128 plus signal 9, SIGKILL (see [Container Lifecycle](lesson:docker/container-lifecycle)). It reports the reason `OOMKilled` to the kubelet.',
             focus: ['ctr', 'runtime', 'kubelet'],
             activeEdges: ['r-c', 'k-r'],
             packets: [{ path: ['ctr', 'runtime', 'kubelet'], label: 'exit 137', tone: 'error' }],
           },
           {
             title: 'The kubelet restarts the container',
-            caption: 'The Pod’s `restartPolicy` is `Always`, so the kubelet starts a fresh container in the same Pod, on the same node. The Pod is not rescheduled. `describe` shows what happened last time.',
+            caption: 'The Pod’s `restartPolicy` is `Always`, so the kubelet starts a fresh container in the same Pod, on the same node. The Pod isn’t rescheduled. `describe` shows what happened last time.',
             focus: ['kubelet', 'runtime', 'ctr'],
             activeEdges: ['k-r', 'r-c'],
             nodeState: { ctr: { tone: 'ok', badge: 'restarted' } },
@@ -378,17 +409,17 @@ Allocated resources:
     },
     {
       kind: 'think',
-      question: 'A team sees `notes-api` response times jump during traffic peaks, but no restarts and no errors. CPU usage graphs show the Pods sitting at exactly 500m. What is happening?',
+      question: 'A team sees `notes-api` response times jump during traffic peaks, but no restarts and no errors. CPU graphs show the Pods sitting at exactly 500m. What’s happening?',
       answer: 'The containers are hitting their 500m CPU limit and being throttled. Usage flat at the limit is the giveaway. The kernel pauses them for part of every 100 ms period, so requests queue up. Throttling never kills or restarts anything, which is why there are no restarts. Options: raise or remove the CPU limit, add replicas, or make the code use less CPU.',
     },
     {
       kind: 'text',
-      text: 'Should every container have a CPU limit? Teams disagree. A CPU limit applies even when the node has idle CPU, so it can slow down a container for no good reason. Without one, a busy container can use spare CPU, and requests still share CPU fairly when the node is busy. Many teams set CPU requests on every container and CPU limits only where they need a hard cap. Memory is different. A container without a memory limit can push the whole node out of memory, so set one.',
+      text: 'So should every container have a CPU limit? Teams disagree. A CPU limit applies even when the node has idle CPU, so it can slow a container down for no good reason. Without one, a busy container can use spare CPU, and requests still share CPU fairly when the node is busy. Many teams set CPU requests on every container and CPU limits only where they need a hard cap. Memory is different. A container without a memory limit can push the whole node out of memory, so set one.\n\n**Over the CPU limit, you wait. Over the memory limit, you’re gone.**',
     },
     { kind: 'heading', text: 'Quality of Service classes' },
     {
       kind: 'text',
-      text: 'From the requests and limits of all its containers, Kubernetes gives each Pod a QoS class. You do not set it directly. It is decided when the Pod is created and never changes during the Pod’s life.',
+      text: 'From the requests and limits of all its containers, Kubernetes gives each Pod a QoS class. You don’t set it directly. It’s decided when the Pod is created and never changes during the Pod’s life.',
     },
     {
       kind: 'table',
@@ -405,10 +436,14 @@ Allocated resources:
       code: `$ kubectl get pod postgres-0 -n notes -o jsonpath='{.status.qosClass}'
 Guaranteed`,
     },
+    {
+      kind: 'text',
+      text: 'In restaurant terms: Guaranteed booked exactly the chairs it will use, Burstable booked some and may squeeze in more, and BestEffort walked in without a booking.',
+    },
     { kind: 'heading', text: 'When a node runs out of memory' },
     {
       kind: 'text',
-      text: 'Limits protect Pods from each other. But limits can add up to more than the node has, because Burstable and BestEffort Pods may use more than they requested. When the node itself runs low on memory, the kubelet steps in and **evicts** Pods: it stops them and marks them `Failed` to free memory. Back to the night of the reindex Job.',
+      text: 'Limits protect Pods from each other. But limits can add up to more than the node has, because Burstable and BestEffort Pods may use more than they requested. It’s the packed Saturday night: too many groups pulled up extra chairs at once. When the node itself runs low on memory, the kubelet steps in and **evicts** Pods: it stops them and marks them `Failed` to free memory. Back to the night of the reindex Job.',
     },
     {
       kind: 'diagram',
@@ -449,7 +484,7 @@ Guaranteed`,
           },
           {
             title: 'The BestEffort Pod is evicted',
-            caption: 'The kubelet kills the reindex Pod at once. For a hard threshold there is no grace period, and PodDisruptionBudgets are not respected. The Pod’s phase becomes `Failed` with reason `Evicted`.',
+            caption: 'The kubelet kills the reindex Pod at once. For a hard threshold there’s no grace period, and PodDisruptionBudgets aren’t respected. The Pod’s phase becomes `Failed` with reason `Evicted`.',
             focus: ['kubelet', 'reindex'],
             activeEdges: ['k-r'],
             nodeState: { reindex: { tone: 'error', badge: 'Evicted' } },
@@ -473,31 +508,35 @@ Guaranteed`,
       },
     },
     {
+      kind: 'text',
+      text: '**On a packed night, groups past their booking leave first. Groups within it leave last.**',
+    },
+    {
       kind: 'think',
-      question: 'Postgres is the one Pod Acme cannot afford to lose. Using what you now know, how should Dev set its resources, and what does that protect against?',
-      answer: 'Give its container CPU and memory requests equal to its limits, sized to what Postgres really needs, so the Pod is Guaranteed. Its usage then always stays within its request, so node-pressure eviction picks it last, and the kernel’s OOM killer is least likely to choose it. It does not protect Postgres from its own limit: if it grows past its memory limit, it is still OOM-killed. A higher Pod priority is another lever (see [Scheduling in Depth](lesson:scheduling-in-depth)).',
+      question: 'Postgres is the one Pod Acme can’t afford to lose. With what you now know, how should Dev set its resources, and what does that protect against?',
+      answer: 'Give its container CPU and memory requests equal to its limits, sized to what Postgres really needs, so the Pod is Guaranteed. Its usage then always stays within its request, so node-pressure eviction picks it last, and the kernel’s OOM killer is least likely to choose it. It doesn’t protect Postgres from its own limit: if it grows past its memory limit, it’s still OOM-killed. A higher Pod priority is another lever (see [Scheduling in Depth](lesson:scheduling-in-depth)).',
     },
     { kind: 'heading', text: 'Choosing good values' },
     {
       kind: 'list',
       items: [
         '**Measure first.** `kubectl top pods` shows current CPU and memory use, if the metrics-server add-on is installed (see [Debugging and Observability](lesson:debugging-and-observability)). Look at usage over days, including peaks.',
-        '**Requests near typical use.** Too low and nodes get overpacked. Too high and you pay for reserved capacity nobody uses.',
-        '**Memory limit with headroom.** Above normal peak usage, so a busy hour does not trigger OOM kills. Setting it equal to the request is the most predictable choice.',
+        '**Requests near typical use.** Too low and nodes get overpacked. Too high and you pay for reserved room nobody uses.',
+        '**Memory limit with headroom.** Above normal peak usage, so a busy hour doesn’t trigger OOM kills. Setting it equal to the request is the most predictable choice.',
         '**Namespace guardrails.** A **LimitRange** fills in default requests and limits for containers that set none. A **ResourceQuota** caps the total a namespace may request.',
         '**Let tools help.** The Vertical Pod Autoscaler can recommend or set requests from real usage (see [Autoscaling](lesson:autoscaling)). In-place resize, stable since Kubernetes 1.35, also lets you change a running container’s CPU and memory without recreating the Pod.',
       ],
     },
   ],
   takeaways: [
-    '**Requests** are reservations: the scheduler places a Pod only on a node whose allocatable CPU and memory, minus existing requests, can hold it. Real usage is not considered.',
-    '**Limits** are enforced by the Linux kernel through cgroups. Over the CPU limit, a container is throttled. Over the memory limit, it is OOM-killed with exit code 137 and restarted.',
+    '**Requests** are bookings: the scheduler places a Pod only on a node whose allocatable CPU and memory, minus existing requests, can hold it. Real usage isn’t considered.',
+    '**Limits** are enforced by the Linux kernel through cgroups. Over the CPU limit, a container is throttled. Over the memory limit, it’s OOM-killed with exit code 137 and restarted.',
     'CPU is written in millicores (`250m`) and memory in bytes with suffixes (`256Mi`). Mind the case: `m` on memory means millibytes.',
     'Requests and limits give each Pod a QoS class: Guaranteed, Burstable or BestEffort.',
     'Under node memory pressure, the kubelet evicts Pods using more than their requests first. Guaranteed Pods within their requests go last.',
   ],
   explainIt:
-    'Each container declares requests and limits for CPU and memory. The scheduler uses requests as reservations, and only places a Pod on a node with enough allocatable capacity left. The kernel enforces limits through cgroups: a container over its CPU limit is throttled and gets slower, while one over its memory limit is OOM-killed with exit code 137 and restarted. From those numbers each Pod gets a QoS class. When a node runs low on memory, the kubelet evicts Pods that use more than they requested first, so critical Pods like the database get requests equal to limits.',
+    'Each container declares requests and limits for CPU and memory. The scheduler treats requests as reservations, and only places a Pod on a node with enough allocatable capacity left. The kernel enforces limits through cgroups: a container over its CPU limit is throttled and gets slower, while one over its memory limit is OOM-killed with exit code 137 and restarted. From those numbers each Pod gets a QoS class. When a node runs low on memory, the kubelet evicts Pods that use more than they requested first, so critical Pods like the database get requests equal to limits.',
   references: [
     {
       title: 'Resource Management for Pods and Containers',

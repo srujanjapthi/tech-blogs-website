@@ -50,7 +50,7 @@ const cli: DiagramNode = {
   x: 100,
   y: 100,
   w: 150,
-  info: 'Maya’s terminal. The `docker build` command is a front end called **Buildx**. It reads her options, sends a build request to the builder and prints the progress. It does not run the build steps itself.',
+  info: 'Maya’s terminal. `docker build` is a front end called **Buildx**. It reads her options, sends a build request to the builder and prints the progress. It doesn’t run any build step itself.',
 };
 
 const context: DiagramNode = {
@@ -61,7 +61,7 @@ const context: DiagramNode = {
   x: 100,
   y: 300,
   w: 180,
-  info: 'The **build context**: the folder named at the end of `docker build`, here `.` (the current folder). `COPY` can only copy files from inside it. It holds the Dockerfile, `package.json`, `package-lock.json`, `server.js` and `src/`.',
+  info: 'The **build context**: the folder named at the end of `docker build`, here `.` (the current folder). It’s the shelf the recipe cooks from: `COPY` can only take files from here. It holds the Dockerfile, `package.json`, `package-lock.json`, `server.js` and `src/`.',
 };
 
 const buildkit: DiagramNode = {
@@ -72,7 +72,7 @@ const buildkit: DiagramNode = {
   x: 400,
   y: 200,
   w: 150,
-  info: '**BuildKit** is the builder that comes with Docker Engine. It reads the Dockerfile, works out the steps, runs them and stores the results as layers. It also keeps the build cache, covered in the next lesson.',
+  info: '**BuildKit** is the builder that comes with Docker Engine. It reads the Dockerfile, works out the steps, runs them and stores the results as layers. It also keeps the build cache, which gets the whole next lesson.',
 };
 
 const hub: DiagramNode = {
@@ -83,7 +83,7 @@ const hub: DiagramNode = {
   x: 690,
   y: 90,
   w: 150,
-  info: 'Docker’s public registry. It stores the official `node` images. BuildKit downloads the base image from here the first time, then reuses the local copy.',
+  info: 'Docker’s public registry, home of the official `node` images. BuildKit downloads the base image from here the first time, then reuses the local copy.',
 };
 
 const store: DiagramNode = {
@@ -94,7 +94,7 @@ const store: DiagramNode = {
   x: 690,
   y: 310,
   w: 150,
-  info: 'Where Docker Engine keeps images on this machine. `docker images` lists what is here, and `docker run` starts containers from it.',
+  info: 'Where Docker Engine keeps images on this machine. `docker images` lists what’s here, and `docker run` starts containers from it.',
 };
 
 const flowEdges: DiagramEdge[] = [
@@ -120,7 +120,7 @@ const lBase: DiagramNode = {
   w: LAYER_W,
   h: LAYER_H,
   hidden: true,
-  info: 'The layers of the base image: a trimmed-down Debian 12 ("bookworm") plus Node.js 22 and npm. Your image reuses them as they are. They are not copied or changed.',
+  info: 'The layers of the base image: a trimmed-down Debian 12 ("bookworm") plus Node.js 22 and npm. Your image reuses them exactly as they are. Nothing is copied or changed.',
 };
 
 const lWorkdir: DiagramNode = {
@@ -133,7 +133,7 @@ const lWorkdir: DiagramNode = {
   w: LAYER_W,
   h: LAYER_H,
   hidden: true,
-  info: 'A tiny change: the empty folder `/app`. From now on, relative paths such as `./` mean `/app`.',
+  info: 'A tiny change: the empty folder `/app`. From here on, relative paths such as `./` mean `/app`.',
 };
 
 const lPkg: DiagramNode = {
@@ -146,7 +146,7 @@ const lPkg: DiagramNode = {
   w: LAYER_W,
   h: LAYER_H,
   hidden: true,
-  info: 'A layer with two files: the list of dependencies and the lock file that pins their exact versions.',
+  info: 'A layer with two files: the list of dependencies, and the lock file that pins their exact versions.',
 };
 
 const lDeps: DiagramNode = {
@@ -159,7 +159,7 @@ const lDeps: DiagramNode = {
   w: LAYER_W,
   h: LAYER_H,
   hidden: true,
-  info: 'Everything `npm ci` wrote to disk: the `node_modules` folder with `pg` and the packages it depends on.',
+  info: 'Everything `npm ci` wrote to disk: the `node_modules` folder, with `pg` and the packages it depends on.',
 };
 
 const lSrc: DiagramNode = {
@@ -172,7 +172,7 @@ const lSrc: DiagramNode = {
   w: LAYER_W,
   h: LAYER_H,
   hidden: true,
-  info: 'The application code from the build context. It is the top layer because it was added last.',
+  info: 'The application code from the build context. It sits on top because it was added last.',
 };
 
 const config: DiagramNode = {
@@ -184,7 +184,7 @@ const config: DiagramNode = {
   y: 248,
   w: 200,
   hidden: true,
-  info: 'A small JSON document stored with the image. It holds settings such as environment variables, the user, the working folder, documented ports and the start command. Docker reads it when it creates a container.',
+  info: 'A small JSON document stored with the image. It holds settings such as environment variables, the user, the working folder, documented ports and the start command. Docker reads it every time it creates a container.',
 };
 
 const configJson = lines(
@@ -224,28 +224,41 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'So far you have run images that other people built, such as `node` and `postgres`. Acme’s `notes-api` has no ready-made image. Maya has to build one herself, and she wants anyone on the team to get exactly the same result.\n\nTyping commands by hand is not repeatable. The answer is a **Dockerfile**: a plain text file with the steps that turn the project folder into an image. Docker follows the steps in order and saves the result. This lesson writes notes-api’s Dockerfile one line at a time and shows what each line produces.',
+      text: 'So far you’ve run images that other people built, like `node` and `postgres`. Acme’s `notes-api` has no ready-made image, so Maya has to build one herself.\n\nShe knows the steps, and she could write them in a note for the team. But notes drift. Neha, who joined last week, follows the note and skips a line. The CI server follows last month’s copy. Soon three machines build three slightly different images, and nobody can say which one is right.\n\nMaya needs the steps to live next to the code, in a form a machine follows exactly, every time. That’s a **Dockerfile**: a plain text file that Docker reads from top to bottom to turn the project folder into an image. Let’s write notes-api’s Dockerfile and watch what each line produces.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A Dockerfile is like a recipe card. It names a starting point ("start from this base"), lists steps in order ("add these files, run this command") and ends with how to serve the dish ("start the app like this"). Anyone with the same card and the same ingredients gets the same dish.',
+      title: 'A recipe card',
+      text: 'Think of a recipe card for onion uttapam. It starts from something ready-made: a bowl of dosa batter. Then the steps, in order: bring onions and green chillies from the shelf, chop them, mix them in. It ends with how to serve it: hot, with chutney.\n\nYou read the card top to bottom, and you can’t chop onions you haven’t taken off the shelf yet. Anyone with the same card and the same ingredients gets the same uttapam.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the recipe card has a partner in a Dockerfile.',
+      columns: ['On the recipe card', 'In a Dockerfile'],
+      rows: [
+        ['Start from ready-made batter', '`FROM node:22-slim`: start from an image someone else built'],
+        ['The shelf you take ingredients from', 'The **build context**: the project folder'],
+        ['Bring onions from the shelf', '`COPY`: bring files from the build context into the image'],
+        ['Chop them and mix them in', '`RUN npm ci`: do some work and keep what it leaves behind'],
+        ['Serve hot, with chutney', '`CMD ["node", "server.js"]`: how to start the app'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Dockerfile', meaning: 'A text file of **instructions**, one per line, that describes how to build an image. By default Docker looks for a file named `Dockerfile` in the build context.' },
-        { term: 'Instruction', meaning: 'One line of a Dockerfile, written as a keyword plus arguments, such as `COPY . .` or `RUN npm ci`. Keywords are written in capitals by convention.' },
+        { term: 'Instruction', meaning: 'One line of a Dockerfile: a keyword plus arguments, such as `COPY . .` or `RUN npm ci`. Capital keywords are a convention, not a rule.' },
         { term: 'Base image', meaning: 'The image your build starts from, named by `FROM`. Your image adds its own layers on top of the base image’s layers.' },
         { term: 'Build context', meaning: 'The set of files a build is allowed to use, usually a folder. `COPY` can only copy files from the build context.' },
-        { term: 'Builder', meaning: 'The program that runs the build. With Docker it is **BuildKit**, which ships with Docker Engine and Docker Desktop.' },
-        { term: 'Image config', meaning: 'Settings stored with the image, such as environment variables, the user and the start command. They are not files in a layer.' },
+        { term: 'Builder', meaning: 'The program that runs the build. With Docker it’s **BuildKit**, which ships with Docker Engine and Docker Desktop.' },
+        { term: 'Image config', meaning: 'Settings stored with the image, such as environment variables, the user and the start command. They aren’t files in a layer.' },
       ],
     },
     { kind: 'heading', text: 'notes-api’s Dockerfile' },
     {
       kind: 'text',
-      text: 'Here is the whole file. It sits in the root of the project folder, next to `package.json`. Lines that start with `#` are comments. A comment must be on its own line: Docker does not support a `#` comment at the end of an instruction.',
+      text: 'Here’s the whole file. It sits in the root of the project folder, next to `package.json`. Lines that start with `#` are comments, and each comment needs a line of its own: Docker treats a `#` later in a line as part of the instruction.',
     },
     {
       kind: 'code',
@@ -260,13 +273,17 @@ export default defineLesson({
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The first build, trimmed. Each numbered line is one Dockerfile step. ENV, USER, EXPOSE and CMD have no line of their own because they do not run anything.',
+      caption: 'The first build, trimmed.',
       code: buildOutput,
+    },
+    {
+      kind: 'text',
+      text: '**What just happened.** Docker worked through the file in 14.6 seconds. The numbered lines, `[1/5]` to `[5/5]`, are the steps that did real work, and `npm ci` was the slow one at 3.9 seconds. Now count: the file has nine instructions, but only five got a number. `ENV`, `USER`, `EXPOSE` and `CMD` don’t run anything. They only change the image’s settings, so there’s nothing to show.\n\n**A Dockerfile is a recipe that a machine follows the same way every time.**',
     },
     { kind: 'heading', text: 'What happens when you run docker build' },
     {
       kind: 'text',
-      text: '[Docker Architecture](lesson:docker-architecture) named BuildKit as the part of Docker that builds images. Here is how the pieces work together. The `docker` command is only the client: it sends a request and shows progress. BuildKit does the work and asks the client for files when it needs them. Step through one build.',
+      text: 'So who actually did the work? [Docker Architecture](lesson:docker-architecture) named BuildKit as the part of Docker that builds images. The `docker` command you type is only the client: it sends a request and shows the progress. BuildKit does the work, and asks the client for files only when it needs them. Here’s Maya’s first build, one hop at a time.',
     },
     {
       kind: 'diagram',
@@ -279,13 +296,13 @@ export default defineLesson({
         steps: [
           {
             title: 'Maya runs docker build',
-            caption: 'Maya is in the notes-api folder. `-t notes-api:1.4.2` names the result. The `.` at the end makes the current folder the build context.',
+            caption: 'Maya opens a terminal in the notes-api folder. `-t notes-api:1.4.2` names the result, and the `.` at the end makes the current folder the build context.',
             focus: ['cli'],
             inspect: [{ label: 'Terminal', content: '$ cd ~/code/notes-api\n$ docker build -t notes-api:1.4.2 .' }],
           },
           {
             title: 'The CLI sends a build request',
-            caption: 'Buildx, the client behind `docker build`, sends BuildKit the Dockerfile and the build options. It does not send the whole folder up front.',
+            caption: 'Buildx, the client behind `docker build`, sends BuildKit the Dockerfile and the build options. Notice what it doesn’t send: the whole project folder.',
             focus: ['cli', 'buildkit'],
             activeEdges: ['cli-bk'],
             packets: [{ path: ['cli', 'buildkit'], label: 'Dockerfile' }],
@@ -304,7 +321,7 @@ export default defineLesson({
           },
           {
             title: 'The base layers download',
-            caption: 'BuildKit downloads the base image’s layers, but only the ones this machine does not have yet. On the next build this step takes no time at all.',
+            caption: 'BuildKit downloads the base image’s layers, but only the ones this machine doesn’t have yet. On the next build there’s nothing to download.',
             focus: ['buildkit', 'hub'],
             activeEdges: ['hub-bk'],
             nodeState: { buildkit: { tone: 'busy', badge: '[1/5] FROM' } },
@@ -312,7 +329,7 @@ export default defineLesson({
           },
           {
             title: 'BuildKit asks for the files it needs',
-            caption: 'The `COPY` lines need files from the build context, so BuildKit asks the client for them. The client reads them from the folder and sends them. Files listed in `.dockerignore` are never sent; the next lesson covers that file.',
+            caption: 'The `COPY` lines need files from the project, so BuildKit asks the client for them. The client reads them from the folder and sends them over. Files listed in `.dockerignore` are never sent; the next lesson covers that file.',
             focus: ['context', 'cli', 'buildkit'],
             activeEdges: ['ctx-cli', 'cli-bk'],
             packets: [{ path: ['context', 'cli', 'buildkit'], label: 'project files', tone: 'data' }],
@@ -320,14 +337,14 @@ export default defineLesson({
           },
           {
             title: 'BuildKit runs the steps in order',
-            caption: 'A `RUN` command runs inside a temporary container built from the layers so far. Whatever it writes to disk is saved as a new layer, and the temporary container is thrown away. `COPY` adds files as a layer directly.',
+            caption: 'A `RUN` command runs inside a temporary container made from the layers so far. Whatever it writes to disk is saved as a new layer, and the temporary container is thrown away. `COPY` needs no container: it adds its files as a layer directly.',
             focus: ['buildkit'],
             nodeState: { buildkit: { tone: 'busy', badge: '[4/5] RUN' } },
             inspect: [{ label: 'Build output', language: 'text', content: '=> [2/5] WORKDIR /app                     0.2s\n=> [3/5] COPY package.json package-lock…  0.0s\n=> [4/5] RUN npm ci --omit=dev            3.9s\n=> [5/5] COPY . .                         0.1s' }],
           },
           {
             title: 'The image is saved and named',
-            caption: 'BuildKit writes the image’s config and its list of layers, then names it `notes-api:1.4.2` in the local image store. Nothing was uploaded anywhere. Sharing it through a registry comes in [Tags, Digests and Registries](lesson:tags-and-registries).',
+            caption: 'BuildKit writes the image’s config and its list of layers, then names it `notes-api:1.4.2` in the local image store. Nothing was uploaded anywhere: the image lives only on Maya’s laptop. Sharing it through a registry comes in [Tags, Digests and Registries](lesson:tags-and-registries).',
             focus: ['buildkit', 'store'],
             activeEdges: ['bk-store'],
             nodeState: { store: { tone: 'ok', badge: 'notes-api:1.4.2' } },
@@ -340,13 +357,17 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'note',
-      title: 'Why the client only sends what is needed',
-      text: 'Older versions of Docker used a different builder that copied the entire build context to the daemon before the first step. BuildKit instead requests local files only when a step needs them. On repeat builds it transfers only files that changed.',
+      title: 'Why the client sends so little',
+      text: 'Older versions of Docker used a different builder. It copied the entire build context to the daemon before the first step, even files no step used. BuildKit asks for local files only when a step needs them, and on repeat builds it sends only the files that changed.',
+    },
+    {
+      kind: 'text',
+      text: '**Your terminal only asks. BuildKit does the building.**',
     },
     { kind: 'heading', text: 'Instruction by instruction' },
     {
       kind: 'text',
-      text: 'An image is a stack of read-only layers plus a config document, as you saw in [Image Layers and Storage](lesson:image-layers-and-storage). Each instruction either adds a layer of files or changes a setting in the config. Watch the image take shape, one instruction per step.',
+      text: 'Now let’s zoom in on what each line adds. Remember from [Image Layers and Storage](lesson:image-layers-and-storage) that an image is a stack of read-only layers plus a small config document. Every instruction does one of two things: it adds a layer of files, or it changes a setting in the config. Watch notes-api’s image take shape, one instruction at a time.',
     },
     {
       kind: 'diagram',
@@ -358,21 +379,21 @@ export default defineLesson({
         steps: [
           {
             title: 'FROM node:22-slim',
-            caption: '`FROM` picks the base image. Every Dockerfile starts with it. notes-api’s image starts as exactly the layers of `node:22-slim`: Debian’s files, Node.js 22 and npm.',
+            caption: '`FROM` picks the base image, the ready-made batter. Every Dockerfile starts with it. notes-api’s image begins as exactly the layers of `node:22-slim`: Debian’s files, Node.js 22 and npm.',
             show: ['base'],
             focus: ['base'],
             inspect: [{ label: 'Instruction', language: 'dockerfile', content: 'FROM node:22-slim' }],
           },
           {
             title: 'WORKDIR /app',
-            caption: '`WORKDIR` sets the folder that later instructions and the container start in. It creates the folder if it does not exist, which adds a tiny layer.',
+            caption: '`WORKDIR` sets the folder that later instructions, and later the container, start in. If the folder doesn’t exist, it creates it, which adds a tiny layer.',
             show: ['workdir'],
             focus: ['workdir'],
             inspect: [{ label: 'Instruction', language: 'dockerfile', content: 'WORKDIR /app' }],
           },
           {
             title: 'ENV NODE_ENV=production',
-            caption: '`ENV` sets an environment variable. It goes into the image config, not into a layer. It applies to later `RUN` steps and to every container started from the image.',
+            caption: '`ENV` sets an environment variable. It goes into the image config, not into a layer. Later `RUN` steps see it, and so does every container started from the image.',
             show: ['config'],
             focus: ['config'],
             nodeState: { config: { badge: '+ Env' } },
@@ -387,7 +408,7 @@ export default defineLesson({
           },
           {
             title: 'RUN npm ci --omit=dev',
-            caption: '`RUN` executes a command at build time. `npm ci` installs exactly what the lock file lists, and `--omit=dev` skips packages only needed for development. The new `node_modules` folder becomes a layer.',
+            caption: '`RUN` runs a command at build time. `npm ci` installs exactly what the lock file lists, and `--omit=dev` skips packages that are only needed during development. The new `node_modules` folder becomes a layer.',
             show: ['deps'],
             focus: ['deps'],
             nodeState: { deps: { tone: 'busy', badge: 'npm ci' } },
@@ -398,28 +419,28 @@ export default defineLesson({
           },
           {
             title: 'COPY . .',
-            caption: 'Copy the rest of the build context into `/app`: `server.js`, `src/` and so on. This is the code that changes most often, so it goes last. [The next lesson](lesson:build-cache-and-layer-order) explains why that order matters.',
+            caption: 'Now the rest of the build context goes into `/app`: `server.js`, `src/` and so on. This is the code that changes most often, so it goes last. [The next lesson](lesson:build-cache-and-layer-order) shows how much time that order saves.',
             show: ['src'],
             focus: ['src'],
             inspect: [{ label: 'Instruction', language: 'dockerfile', content: 'COPY . .' }],
           },
           {
             title: 'USER node',
-            caption: 'Containers run as `root` unless the image says otherwise. The official `node` image includes a user named `node` (user ID 1000). `USER node` makes the app run as that user. [Container Security](lesson:container-security) explains why this matters.',
+            caption: 'Containers run as `root` unless the image says otherwise. The official `node` image comes with a user named `node` (user ID 1000), and `USER node` makes the app run as that user. [Container Security](lesson:container-security) explains why this matters.',
             focus: ['config'],
             nodeState: { config: { badge: '+ User' } },
             inspect: [{ label: 'Instruction', language: 'dockerfile', content: 'USER node' }],
           },
           {
             title: 'EXPOSE 3000',
-            caption: '`EXPOSE` records that the app listens on port 3000. It is documentation only: it does not publish the port. You still need `-p` on `docker run`, as in [Your First Container](lesson:your-first-container).',
+            caption: '`EXPOSE` notes that the app listens on port 3000. It’s documentation only: it doesn’t publish the port. You still need `-p` on `docker run`, as in [Your First Container](lesson:your-first-container).',
             focus: ['config'],
             nodeState: { config: { badge: '+ ExposedPorts' } },
             inspect: [{ label: 'Instruction', language: 'dockerfile', content: 'EXPOSE 3000' }],
           },
           {
             title: 'CMD ["node", "server.js"]',
-            caption: '`CMD` sets the default start command. The image is done: five groups of layers and one config. `Entrypoint` came from the base image: a small script that ends by running your `CMD`.',
+            caption: '`CMD` sets the default start command: the "serve hot" line. The image is done, with five groups of layers and one config. The `Entrypoint` came from the base image: a small script that ends by running your `CMD`.',
             focus: ['base', 'workdir', 'pkg', 'deps', 'src', 'config'],
             nodeState: { config: { tone: 'ok', badge: '+ Cmd' } },
             inspect: [{ label: 'docker image inspect, .Config', language: 'json', content: configJson }],
@@ -429,7 +450,7 @@ export default defineLesson({
     },
     {
       kind: 'table',
-      caption: 'The instructions in this lesson. Only the ones that change files add a layer.',
+      caption: 'The instructions you’ll use most. Only the ones that change files add a layer.',
       columns: ['Instruction', 'What it does', 'Adds files?'],
       rows: [
         ['`FROM image`', 'Picks the base image. Must come first (only `ARG` and comments may appear before it).', 'Reuses the base image’s layers'],
@@ -437,25 +458,29 @@ export default defineLesson({
         ['`COPY src dest`', 'Copies files from the build context into the image.', 'Yes'],
         ['`RUN command`', 'Runs a command at build time, in a temporary container.', 'Yes: whatever the command wrote'],
         ['`ENV KEY=value`', 'Sets an environment variable for later steps and for containers.', 'No, config only'],
-        ['`ARG NAME=default`', 'Declares a build-time variable you can set with `--build-arg`.', 'No, and it is not kept in the image config'],
+        ['`ARG NAME=default`', 'Declares a build-time variable you can set with `--build-arg`.', 'No, and it isn’t kept in the image config'],
         ['`USER name`', 'Sets the user for later `RUN` steps and for the container.', 'No, config only'],
         ['`EXPOSE port`', 'Documents the port the app listens on.', 'No, config only'],
         ['`CMD` / `ENTRYPOINT`', 'Set the command a container runs when it starts.', 'No, config only'],
       ],
     },
     {
+      kind: 'text',
+      text: '**Lines that change files add layers. Lines that change settings only touch the config.**',
+    },
+    {
       kind: 'think',
       question: 'Maya moves `RUN npm ci --omit=dev` above the `COPY package.json package-lock.json ./` line. What happens when she builds?',
-      answer: 'The build fails at the `RUN` step. Each step only sees the layers built before it. At that point `/app` is empty, so there is no `package-lock.json`, and `npm ci` refuses to run without a lock file. A Dockerfile is not a list of facts about the image: it is a sequence, and order matters.',
+      answer: 'The build fails at the `RUN` step. Each step only sees what the steps above it made. At that point `/app` is still empty, so there’s no `package-lock.json`, and `npm ci` refuses to run without a lock file. It’s the recipe card that says "chop the onions" before anyone has taken them off the shelf. A Dockerfile isn’t a list of facts about the image: it’s a sequence, and order matters.',
     },
     { kind: 'heading', text: 'CMD, ENTRYPOINT, and the two ways to write them' },
     {
       kind: 'text',
-      text: '`CMD`, `ENTRYPOINT` and `RUN` can each be written in two forms.\n\nThe **exec form** is a JSON array: `CMD ["node", "server.js"]`. Docker starts `node` directly with `server.js` as its argument. The quotes must be double quotes, because it is JSON.\n\nThe **shell form** is plain text: `CMD node server.js`. Docker wraps it in a shell, so on Linux it really runs `/bin/sh -c "node server.js"`. That gives you shell features such as `$VARIABLE` expansion and `&&`. It also means the shell, not your app, may be the container’s main process.',
+      text: 'Here’s a trap that’s easy to fall into. These two lines look almost the same: `CMD ["node", "server.js"]` and `CMD node server.js`. Both start the app. Only the first is sure to let the app hear `docker stop`. The difference is that `CMD`, `ENTRYPOINT` and `RUN` can each be written in two forms.\n\nThe **exec form** is a JSON array: `CMD ["node", "server.js"]`. Docker starts `node` directly, with `server.js` as its argument. The quotes must be double quotes, because it’s JSON.\n\nThe **shell form** is plain text: `CMD node server.js`. Docker wraps it in a shell, so on Linux it really runs `/bin/sh -c "node server.js"`. That gives you shell features such as `$VARIABLE` expansion and `&&`. It also means the shell, not your app, may become the container’s main process.',
     },
     {
       kind: 'text',
-      text: 'The main process matters because of how stopping works. As [The Container Lifecycle](lesson:container-lifecycle) showed, `docker stop` sends `SIGTERM` to the process with PID 1. If the app never receives it, Docker waits 10 seconds and then kills it. Docker’s reference warns that a shell-form `ENTRYPOINT` "does not pass signals". The safe habit is simple: use the exec form for `CMD` and `ENTRYPOINT`. Shell form is fine for `RUN`.',
+      text: 'Why does the main process matter? Because of how stopping works. As [The Container Lifecycle](lesson:container-lifecycle) showed, `docker stop` sends `SIGTERM` to the process with PID 1. If the app never receives it, Docker waits 10 seconds and then kills it. Docker’s reference warns that a shell-form `ENTRYPOINT` "does not pass signals". So the safe habit is simple: use the exec form for `CMD` and `ENTRYPOINT`. Shell form is fine for `RUN`, where nobody needs to send a signal.\n\n**Brackets on `CMD` and `ENTRYPOINT`, so the stop signal reaches your app.**',
     },
     {
       kind: 'code',
@@ -469,7 +494,7 @@ CMD node server.js`,
     },
     {
       kind: 'text',
-      text: '`CMD` and `ENTRYPOINT` work together. `ENTRYPOINT` is the program the container always runs. `CMD` is the default arguments, and anything you type after the image name in `docker run` replaces `CMD`. If a Dockerfile has several `CMD` lines, only the last one counts.',
+      text: '`CMD` and `ENTRYPOINT` work as a pair. `ENTRYPOINT` is the program the container always runs. `CMD` is the default arguments, and anything you type after the image name in `docker run` replaces `CMD`. If a Dockerfile has several `CMD` lines, only the last one counts.',
     },
     {
       kind: 'table',
@@ -485,12 +510,12 @@ CMD node server.js`,
       kind: 'callout',
       tone: 'note',
       title: 'The entrypoint inside the node image',
-      text: 'The official `node` image sets `ENTRYPOINT ["docker-entrypoint.sh"]`. The script checks whether your first argument is a command. If it is not, for example `server.js`, it puts `node` in front. Then it uses `exec` to replace itself with your command, so `node` still ends up as PID 1. That is why `CMD ["node", "server.js"]` works as you would expect.',
+      text: 'The official `node` image sets `ENTRYPOINT ["docker-entrypoint.sh"]`. The script checks whether your first argument is a command. If it isn’t, for example `server.js`, it puts `node` in front. Then it uses `exec` to replace itself with your command, so `node` still ends up as PID 1. That’s why `CMD ["node", "server.js"]` works the way you’d expect.',
     },
     { kind: 'heading', text: 'ARG and ENV' },
     {
       kind: 'text',
-      text: 'Both set variables, but they live at different times.\n\n`ENV` is for the running app. Its value is stored in the image config, so every container sees it.\n\n`ARG` is for the build only. You can override it with `docker build --build-arg NAME=value`. Its value is not stored as an environment variable in the image. An `ARG` declared before `FROM` can be used in the `FROM` line itself, which is handy for choosing a version.',
+      text: 'Both set variables, but they live at different times. Think of the recipe card again. Some notes are only for the cook, like "two chillies, or one if it’s for the kids". Others travel with the dish, like a "very spicy" sticker on the box.\n\n`ENV` travels with the dish. Its value is stored in the image config, so every container sees it.\n\n`ARG` is for the cook. It exists only during the build, and you can set it with `docker build --build-arg NAME=value`. Its value isn’t stored as an environment variable in the image. An `ARG` declared before `FROM` can even be used in the `FROM` line itself, which is handy for choosing a version.',
     },
     {
       kind: 'code',
@@ -504,6 +529,10 @@ ENV NODE_ENV=production
 # ...the rest is unchanged`,
     },
     {
+      kind: 'text',
+      text: 'Without `--build-arg`, the build starts from `node:22-slim` as before. With `--build-arg NODE_MAJOR=24`, the same file starts from `node:24-slim`.\n\n**`ARG` is for the build. `ENV` travels with the image.**',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
       text: 'Never pass a password or token with `ARG` or `ENV`. Docker’s reference says build arguments are visible in `docker history`, and `ENV` values are stored in the image config for anyone to read. [Configuration and Secrets](lesson:configuration-and-secrets) shows the safe ways.',
@@ -512,7 +541,7 @@ ENV NODE_ENV=production
       kind: 'callout',
       tone: 'tip',
       title: 'The syntax line',
-      text: 'Many Dockerfiles start with the comment `# syntax=docker/dockerfile:1`. It is a parser directive, not an ordinary comment. It tells BuildKit to fetch the latest stable 1.x version of the Dockerfile syntax before building, so newer features work even with an older Docker. It must be at the very top of the file. The later lessons in this module use it.',
+      text: 'Many Dockerfiles start with the comment `# syntax=docker/dockerfile:1`. It isn’t an ordinary comment but a parser directive. It tells BuildKit to fetch the latest stable 1.x version of the Dockerfile syntax before building, so newer features work even with an older Docker. It must be the very first line of the file, and you’ll see it at the top of the Dockerfiles in the next lessons.',
     },
     { kind: 'heading', text: 'Run what you built' },
     {
@@ -531,16 +560,20 @@ $ docker exec notes-api whoami
 node`,
     },
     {
+      kind: 'text',
+      text: '**What just happened.** `docker run -d` started a container in the background and printed its ID. `curl` reached the app through the published port and got `{"status":"ok"}` back. And `whoami` inside the container answered `node`, not `root`: the `USER node` line did its job.',
+    },
+    {
       kind: 'think',
       question: 'The Dockerfile says `EXPOSE 3000`. Maya runs `docker run -d notes-api:1.4.2` with no `-p` flag. Can she reach the app at `http://localhost:3000`?',
-      answer: 'No. `EXPOSE` only records the port in the image config, as documentation for whoever runs the image. The container still listens on port 3000 inside its own network namespace, but nothing on the host forwards traffic to it. She needs `-p 3000:3000` (or `-P`, which publishes every exposed port on random host ports).',
+      answer: 'No. `EXPOSE` only records the port in the image config, as a note for whoever runs the image. The container still listens on port 3000 inside its own network namespace, but nothing on the host forwards traffic to it. She needs `-p 3000:3000` (or `-P`, which publishes every exposed port on random host ports).',
     },
   ],
   takeaways: [
-    'A **Dockerfile** is an ordered list of instructions. Docker runs them top to bottom, and each step only sees what earlier steps produced.',
+    'A **Dockerfile** is a recipe Docker follows top to bottom. Each step only sees what earlier steps produced, so order matters.',
     '`docker build -t name:tag .` sends a request to **BuildKit**. The final `.` is the **build context**, the only place `COPY` can read files from.',
     '`RUN`, `COPY` and a `WORKDIR` that creates a folder add **layers**. `ENV`, `USER`, `EXPOSE`, `CMD` and `ENTRYPOINT` only change the **image config**.',
-    '`EXPOSE` documents a port; it does not publish it. `ARG` is for build time; `ENV` is kept for containers.',
+    '`EXPOSE` documents a port; it doesn’t publish it. `ARG` is for build time; `ENV` stays with the image.',
     'Write `CMD` and `ENTRYPOINT` in **exec form** (`["node", "server.js"]`) so your app is PID 1 and receives `SIGTERM`.',
   ],
   explainIt:

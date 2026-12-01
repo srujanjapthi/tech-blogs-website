@@ -25,10 +25,29 @@ export type Block =
   | { kind: 'callout'; tone: CalloutTone; title?: string; text: string }
   | { kind: 'list'; items: string[]; ordered?: boolean }
   | { kind: 'table'; columns: string[]; rows: string[][]; caption?: string }
-  | { kind: 'code'; language: string; code: string; caption?: string }
+  | {
+      kind: 'code';
+      language: string;
+      code: string;
+      caption?: string;
+      /** File name shown in the block's header, e.g. "ParkingLot.java". */
+      filename?: string;
+      /**
+       * The same code in other languages. The reader switches with tabs, and the
+       * choice applies to every block on the site (Low-Level Design shows Java
+       * first, with TypeScript as the alternative).
+       */
+      alternatives?: CodeVariant[];
+    }
   | { kind: 'terms'; items: { term: string; meaning: string }[] }
   /** A question to pause and think about, with an answer revealed on request. */
   | { kind: 'think'; question: string; answer: string };
+
+export interface CodeVariant {
+  language: string;
+  code: string;
+  filename?: string;
+}
 
 export interface LessonContent {
   blocks: Block[];

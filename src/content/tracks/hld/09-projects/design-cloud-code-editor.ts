@@ -13,7 +13,7 @@ const browser: DiagramNode = {
   x: 60,
   y: 230,
   w: 110,
-  info: 'The whole editor UI runs here: text buffers, rendering, syntax highlighting, the file tree. Typing never waits for the network; only file access, terminals and language features go to the workspace.',
+  info: 'The keyboard and screen in front of the developer. The whole editor runs here: text buffers, rendering, syntax highlighting, the file tree. Typing never waits for the network. Only file access, terminals and language features travel to the workspace.',
 };
 
 const gateway: DiagramNode = {
@@ -24,7 +24,7 @@ const gateway: DiagramNode = {
   x: 225,
   y: 230,
   w: 134,
-  info: 'Authenticates every request and WebSocket, checks that the user may access the workspace, and routes traffic to the right host. It also serves port previews. See [Reverse Proxies and API Gateways](lesson:reverse-proxies-and-api-gateways).',
+  info: 'The front door for every request and WebSocket. It checks who the user is and whether they may open this workspace, then routes the traffic to the right host. It also serves port previews. See [Reverse Proxies and API Gateways](lesson:reverse-proxies-and-api-gateways).',
 };
 
 const orch: DiagramNode = {
@@ -35,7 +35,7 @@ const orch: DiagramNode = {
   x: 560,
   y: 55,
   w: 150,
-  info: 'Decides where each workspace runs, starts and stops it, tracks its state, and enforces idle timeouts. It is the **control plane**: it sets things up but is not in the path of keystrokes.',
+  info: 'The lab assistant. It decides where each workspace runs, starts and stops it, tracks its state and closes idle ones. It’s the **control plane**: it sets things up, but no keystroke ever passes through it.',
 };
 
 const wsdb: DiagramNode = {
@@ -46,7 +46,7 @@ const wsdb: DiagramNode = {
   x: 360,
   y: 55,
   w: 150,
-  info: 'Workspaces, hosts, snapshots and prebuilds: who owns what, where it runs, and which snapshot restores it.',
+  info: 'The sign-in register at the front of the lab: which workspaces exist, who owns each one, which host it runs on, and which snapshot brings it back. It also tracks hosts and prebuilds.',
 };
 
 const git: DiagramNode = {
@@ -57,7 +57,7 @@ const git: DiagramNode = {
   x: 740,
   y: 55,
   w: 110,
-  info: 'Where the code lives (a GitHub-like service). The workspace clones from it and pushes back to it with a short-lived token scoped to that repository.',
+  info: 'Where the code lives (a GitHub-like service). The workspace clones from it and pushes back to it with a short-lived token that works for that one repository only.',
 };
 
 const hostd: DiagramNode = {
@@ -68,7 +68,7 @@ const hostd: DiagramNode = {
   x: 545,
   y: 160,
   w: 132,
-  info: 'One per machine. It receives commands from the orchestrator, pulls images, restores snapshots, starts and stops sandboxes, and reports the host’s free capacity.',
+  info: 'One per machine, like a helper at each row of the lab. It takes commands from the orchestrator, pulls images, restores snapshots, starts and stops sandboxes, and reports how much room the host has left.',
 };
 
 const agent: DiagramNode = {
@@ -79,7 +79,7 @@ const agent: DiagramNode = {
   x: 555,
   y: 265,
   w: 120,
-  info: 'A server process inside each workspace sandbox (a container or microVM). The editor connects to it over one WebSocket, and it exposes the file system, terminals, language servers and the extension host.',
+  info: 'A server process inside each workspace sandbox (a container or microVM). The editor talks to it over one WebSocket, and it serves everything else: the file system, terminals, language servers and the extension host.',
 };
 
 const volume: DiagramNode = {
@@ -90,7 +90,7 @@ const volume: DiagramNode = {
   x: 555,
   y: 380,
   w: 130,
-  info: 'The workspace’s disk: the cloned repo, installed dependencies, build output. It outlives the sandbox and is snapshotted when the workspace stops.',
+  info: 'The workspace’s disk, like a student’s personal drive: the cloned repo, installed dependencies, build output. It outlives the sandbox, and it’s snapshotted when the workspace stops.',
 };
 
 const lsp: DiagramNode = {
@@ -101,7 +101,7 @@ const lsp: DiagramNode = {
   x: 727,
   y: 205,
   w: 132,
-  info: 'A language server: a process that understands one language and answers questions like "what can come after `cart.`?" using the Language Server Protocol. It runs next to the files so it can read the whole project.',
+  info: 'A language server: a process that understands one language and answers questions like "what can come after `cart.`?" using the Language Server Protocol. It runs next to the files, so it can read the whole project.',
 };
 
 const pty: DiagramNode = {
@@ -112,7 +112,7 @@ const pty: DiagramNode = {
   x: 727,
   y: 300,
   w: 132,
-  info: 'A shell attached to a pseudo-terminal (PTY), so programs behave as if a real terminal were connected. Keystrokes and output travel over the editor’s WebSocket.',
+  info: 'A shell attached to a pseudo-terminal (PTY), so programs behave as if a real terminal were plugged in. Keystrokes and output ride on the editor’s WebSocket.',
 };
 
 const ext: DiagramNode = {
@@ -123,7 +123,7 @@ const ext: DiagramNode = {
   x: 727,
   y: 395,
   w: 132,
-  info: 'A separate process that runs editor extensions (linters, formatters, test runners) inside the workspace, where they can reach the files and tools they need.',
+  info: 'A separate process that runs editor extensions (linters, formatters, test runners) inside the workspace, right next to the files and tools they need.',
 };
 
 const registry: DiagramNode = {
@@ -134,7 +134,7 @@ const registry: DiagramNode = {
   x: 365,
   y: 300,
   w: 156,
-  info: 'Stores the workspace images. An image is a packaged file system that a sandbox starts from: an operating system plus runtimes and tools. Images are built in layers, so images with the same base share layers. Hosts cache popular layers locally.',
+  info: 'Stores the workspace images. An image is a packaged file system a sandbox starts from: an operating system plus runtimes and tools. Images are built in layers, so images with the same base share layers, and hosts keep popular layers cached locally.',
 };
 
 const snapshots: DiagramNode = {
@@ -145,7 +145,7 @@ const snapshots: DiagramNode = {
   x: 365,
   y: 400,
   w: 156,
-  info: 'Point-in-time copies of workspace volumes (and prebuilds), kept in [object storage](lesson:object-storage). A stopped workspace costs only this storage.',
+  info: 'Point-in-time copies of workspace volumes (and prebuilds), kept in [object storage](lesson:object-storage). A stopped workspace costs only this storage, like a personal drive with no desk attached.',
 };
 
 const hostGroup: DiagramGroup = { id: 'host', label: 'Host', x: 465, y: 108, w: 333, h: 347 };
@@ -195,7 +195,7 @@ const ws17: DiagramNode = {
   x: 300,
   y: 190,
   w: 165,
-  info: 'Yesterday’s sandbox for workspace `ws_7f3a`, running on host h-17.',
+  info: 'Yesterday’s sandbox for Meera’s workspace `ws_7f3a`, running on host h-17.',
 };
 const ws31: DiagramNode = {
   id: 'ws31',
@@ -206,7 +206,7 @@ const ws31: DiagramNode = {
   y: 190,
   w: 165,
   hidden: true,
-  info: 'Today’s sandbox for the same workspace, on a different host. Nothing about the workspace was tied to h-17, because its state lives in the snapshot.',
+  info: 'Today’s sandbox for the same workspace, on a different host. Nothing tied the workspace to h-17, because everything it needs lives in the snapshot.',
 };
 const irSnap: DiagramNode = { ...snapshots, x: 430, y: 330 };
 
@@ -235,27 +235,41 @@ const devServer: DiagramNode = {
   x: 650,
   y: 150,
   w: 150,
-  info: 'The developer’s own app (for example `npm run dev`), listening on port 3000 inside the sandbox. It is not reachable from the internet directly.',
+  info: 'Meera’s own app (started with `npm run dev`), listening on port 3000 inside the sandbox. Nobody on the internet can reach it directly.',
 };
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In this project we design a code editor that runs in the browser and connects to a **cloud workspace**: a private machine in a data center with the repository, the toolchain, a terminal and language intelligence. Open a link, and a few seconds later you are editing a fully set-up project. It is a design *in the style of* VS Code in the browser and cloud development environments, not a description of any vendor’s internals.\n\nThe interesting tension: the editor must feel as instant as a local one, while the code runs hundreds or thousands of kilometers away, on shared machines, running code nobody has reviewed.',
+      text: 'Meera joins a new team in Pune. Last time, getting the project to run on her laptop took two days: the right Node.js version, a local database, a missing environment file. This time her lead sends a link. She opens it, and a few seconds later she’s editing `acme/shop`, with a terminal and autocomplete ready.\n\nIn this project we design what sits behind that link: a code editor in the browser, connected to a **cloud workspace**. That’s a private machine in a data center with the repository, the toolchain, a terminal and language intelligence. It’s a design *in the style of* VS Code in the browser and cloud development environments, not a description of any vendor’s internals.\n\nThe hard part: the editor must feel as instant as a local one, while the code runs hundreds or thousands of kilometers away, on shared machines, next to code nobody has reviewed. We’ll follow [A Framework for Any Design](lesson:system-design-framework), from requirements to trade-offs.',
     },
     {
       kind: 'callout',
-      tone: 'note',
-      title: 'How this lesson is organized',
-      text: 'We follow [A Framework for Any Design](lesson:system-design-framework): requirements, estimates, API and data model, then the architecture built up one component at a time, the key flows step by step, and finally deep dives and trade-offs.',
+      tone: 'analogy',
+      title: 'A computer lab with locked desks',
+      text: 'Picture a college computer lab. Each student gets a locked desk, and nobody can touch the machine next door. When one machine freezes, the lab assistant restarts it without disturbing anyone else. Your files live on your personal drive, so tomorrow you can sit at any free desk and find them waiting.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the lab has a partner in the design.',
+      columns: ['In the lab', 'In the design'],
+      rows: [
+        ['The building, with rows of machines', 'The host fleet. Each row is one host.'],
+        ['A student’s locked desk and machine', 'One workspace sandbox (a microVM), isolated from its neighbors.'],
+        ['The lab assistant who assigns desks, restarts frozen machines and closes idle ones', 'The orchestrator (control plane), with a host daemon doing the work at each row.'],
+        ['The sign-in register at the front', 'The workspace database.'],
+        ['The personal drive, still there when the desk goes to someone else', 'The volume and its snapshot in object storage.'],
+        ['A desk set up in advance with the course software', 'A prebuild, or a warm pool sandbox.'],
+        ['The keyboard and screen in front of the student', 'The editor in the browser. Typing never waits.'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Workspace', meaning: 'One developer’s environment for one repository: a sandbox to run code in, plus a disk that survives restarts.' },
         { term: 'Container / microVM', meaning: 'Two ways to isolate a workspace. A **[container](lesson:containers-and-orchestration)** shares the host’s operating system kernel; a **microVM** is a lightweight virtual machine with its own kernel, which gives stronger isolation.' },
-        { term: 'PTY', meaning: 'Pseudo-terminal: an operating-system device that lets a shell behave as if a real terminal were attached, so colors, prompts and full-screen programs work. Without one, `vim` or `top` cannot redraw the screen and pressing Ctrl+C would not interrupt a running program.' },
+        { term: 'PTY', meaning: 'Pseudo-terminal: an operating-system device that lets a shell behave as if a real terminal were attached, so colors, prompts and full-screen programs work. Without one, `vim` or `top` can’t redraw the screen, and Ctrl+C won’t interrupt a running program.' },
         { term: 'Language Server Protocol (LSP)', meaning: 'A standard protocol between an editor and a language server, for completions, go-to-definition, diagnostics and more. Messages use JSON-RPC: each one is a JSON object with a method name, parameters and, for requests, an `id` so the reply can be matched to it. One server per language works with any editor that speaks LSP.' },
         { term: 'Snapshot', meaning: 'A point-in-time copy of a disk. Restoring it recreates the disk exactly, on any machine.' },
         { term: 'Prebuild', meaning: 'A snapshot taken after the slow setup work (clone, install dependencies, first build) has already run, so new workspaces start from it.' },
@@ -295,7 +309,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Estimates' },
     {
       kind: 'text',
-      text: 'All figures are assumptions for this exercise. What matters is which resource runs out first.',
+      text: 'Every figure below is an assumption for this exercise. What we’re really hunting for is the resource that runs out first.',
     },
     {
       kind: 'code',
@@ -331,17 +345,24 @@ Startup
   From a cached image and a prebuild snapshot: a few seconds`,
     },
     {
+      kind: 'text',
+      text: 'Walk through the middle block. A host has 256 GB, we keep 16 GB for the host itself, and each workspace takes 4 GB: room for 60. CPU is more forgiving. A vCPU is one virtual processor core, and a 64-core host can promise 128 vCPUs, because most editors sit idle at any moment. That’s **overcommitting**. Memory can’t be overcommitted: taking it back from a running process makes it crash or swap to disk, which is very slow. So memory runs out first, and 40,000 workspaces need about 670 hosts, or 800 with headroom.\n\n**An idle workspace holds just as much memory as a busy one.**',
+    },
+    {
       kind: 'list',
       items: [
-        '**Memory decides fleet size.** A vCPU is one virtual processor core. CPU can be **overcommitted**: a 64-core host can promise 128 vCPUs, because most workspaces are idle at any moment. Memory cannot. Taking it back from a running process makes it crash or swap to disk, which is very slow.',
-        '**Idle time is the cost lever.** Developers step away for hours. Every idle workspace stopped frees 4 GB of RAM for someone else.',
+        '**Idle time is the cost lever.** Developers step away for hours. Every idle workspace we stop frees 4 GB of RAM for someone else.',
         '**Startup is dominated by setup, not booting.** Installing dependencies takes far longer than starting a sandbox, which is why prebuilds matter so much.',
-        '**Bandwidth is small.** Editing is text. The latency of each round trip matters far more than throughput.',
-        '**Storage is thin provisioned**: a 32 GB disk only consumes space for the blocks actually written, which is why the average is 5 GB. The warm pool, sandboxes booted in advance with no user data, is covered in the scheduling deep dive.',
+        '**Bandwidth is small, latency is not.** Editing is text. How long each round trip takes matters far more than how many bytes flow.',
+        '**Storage is thin provisioned.** A 32 GB disk only uses space for the blocks actually written, which is why the average is 5 GB. The warm pool (sandboxes booted in advance with no user data) comes up in the scheduling deep dive.',
       ],
     },
 
     { kind: 'heading', text: 'API and data model' },
+    {
+      kind: 'text',
+      text: 'A handful of REST calls manage workspaces, a few per session. The real work flows over one WebSocket per open editor.',
+    },
     {
       kind: 'code',
       language: 'text',
@@ -355,6 +376,10 @@ GET    /v1/workspaces/{id}/ports     forwarded ports and who may see them
 
 WebSocket  wss://edit.example/ws/{id}/agent
   one connection, many channels: files, terminals, LSP, extensions`,
+    },
+    {
+      kind: 'text',
+      text: 'Notice that creating a workspace returns `202`, not a running workspace; the first key flow shows why. And files, terminals, LSP and extensions share one WebSocket as channels, so the browser keeps one connection open, not four.\n\nThe database is the lab’s sign-in register: which workspaces exist and where, never the code itself.',
     },
     {
       kind: 'code',
@@ -399,11 +424,15 @@ CREATE TABLE prebuilds (
   PRIMARY KEY (repo, branch, commit_sha)
 );`,
     },
+    {
+      kind: 'text',
+      text: 'Three columns carry the design. `host_id` is set only while a workspace runs: a stopped one lives on no machine, only in its `snapshot_id`. A snapshot’s `parent_id` lets it store only the blocks that changed. And prebuilds are keyed by repo, branch and commit, so the newest ready one is a single lookup.\n\n**The register says where your work is. It never holds the work.**',
+    },
 
     { kind: 'heading', text: 'Architecture, one component at a time' },
     {
       kind: 'text',
-      text: 'Two halves make up the system. The **control plane** (orchestrator and its database) decides where workspaces run and manages their lifecycle. The **data plane** (gateway, host and workspace processes) carries every keystroke, file and terminal byte. Keeping them separate means the control plane can be slow or briefly down without interrupting anyone who is already editing.',
+      text: 'In the lab, the assistant decides who sits where, but once you’re typing, they could step out for tea and you wouldn’t notice. Our system splits the same way. The **control plane** (orchestrator and its database) decides where workspaces run and manages their lifecycle. The **data plane** (gateway, hosts and workspace processes) carries every keystroke, file and terminal byte. So the control plane can be slow, or briefly down, without interrupting anyone already editing.',
     },
     {
       kind: 'diagram',
@@ -417,62 +446,62 @@ CREATE TABLE prebuilds (
         steps: [
           {
             title: 'The editor runs in the browser',
-            caption: 'Start with the client. The editor UI is a web app that runs entirely in the browser: buffers, rendering, highlighting. A gateway in front of everything authenticates the user. So far there is nothing to edit.',
+            caption: 'Start with what Meera sees. The editor is a web app that runs entirely in her browser: buffers, rendering, highlighting. In front of everything sits a gateway that checks who she is. So far there’s nothing to edit.',
             focus: ['browser', 'gateway'],
             activeEdges: ['e-b-g'],
           },
           {
             title: 'Add an orchestrator',
-            caption: 'When a developer clicks "Open acme/shop", something must create the workspace, start it somewhere, and later stop it. That is the orchestrator: the **control plane**, which manages workspace lifecycles but never sits in the path of keystrokes.',
+            caption: 'Meera clicks "Open acme/shop". Something must create the workspace, start it somewhere and, later, stop it. That’s the orchestrator, our lab assistant. It’s the **control plane**: it manages workspaces but never sits in the path of keystrokes.',
             show: ['orch', 'e-g-o'],
             focus: ['gateway', 'orch'],
             activeEdges: ['e-g-o'],
           },
           {
             title: 'Give it a database',
-            caption: 'The orchestrator must remember which workspaces exist, who owns them, where each one runs and which snapshot restores it, even across its own restarts. It keeps that state in a workspace database.',
+            caption: 'The orchestrator must remember which workspaces exist, who owns them, where each one runs and which snapshot restores it, even after it restarts itself. That state goes in a workspace database, the lab’s sign-in register.',
             show: ['wsdb', 'e-o-db'],
             focus: ['orch', 'wsdb'],
             activeEdges: ['e-o-db'],
           },
           {
             title: 'Add a pool of hosts',
-            caption: 'Workspaces run on a fleet of large machines. Each host (one is drawn here) runs a host daemon that takes orders from the orchestrator and reports its free memory and CPU, which the orchestrator uses for scheduling.',
+            caption: 'Workspaces run on a fleet of large machines, the rows of the lab. Each host (one is drawn here) runs a host daemon. It takes orders from the orchestrator and reports its free memory and CPU, so the orchestrator knows where there’s room.',
             show: ['host', 'hostd', 'e-o-h'],
             focus: ['orch', 'hostd'],
             activeEdges: ['e-o-h'],
           },
           {
             title: 'One sandbox per workspace',
-            caption: 'Each workspace gets its own isolated sandbox (a container or microVM, see the terms above). Inside runs an agent: the one server the editor talks to, over a single WebSocket routed by the gateway.',
+            caption: 'Each workspace gets its own isolated sandbox (a container or microVM, see the terms above), like a locked desk. Inside runs an agent: the one server the editor talks to, over a single WebSocket that the gateway routes.',
             show: ['agent', 'e-h-a', 'e-g-a'],
             focus: ['gateway', 'hostd', 'agent'],
             activeEdges: ['e-h-a', 'e-g-a'],
           },
           {
             title: 'Give each workspace a disk',
-            caption: 'The code, installed dependencies and uncommitted edits need a disk that outlives any one sandbox process. Each workspace gets its own volume, mounted at `/workspace`, which the agent reads and writes.',
+            caption: 'The code, installed dependencies and uncommitted edits need a disk that outlives any one sandbox. Each workspace gets its own volume, mounted at `/workspace`, which the agent reads and writes.',
             show: ['volume', 'e-a-v'],
             focus: ['agent', 'volume'],
             activeEdges: ['e-a-v'],
           },
           {
             title: 'Images come from a registry',
-            caption: 'A sandbox starts from an **image**: a packaged file system with the operating system, runtimes and tools. Images are stacked in layers, for example a Linux base, then Node.js, then project tools. Images that share a base share those layers. Hosts pull images from a registry and cache layers, so popular images start without a download.',
+            caption: 'A sandbox starts from an **image**: a packaged file system with the operating system, runtimes and tools. Images stack in layers, say a Linux base, then Node.js, then project tools, and images with the same base share those layers. Hosts pull images from a registry and cache layers, so popular images start without a download.',
             show: ['registry', 'e-r-h'],
             focus: ['registry', 'hostd'],
             activeEdges: ['e-r-h'],
           },
           {
             title: 'Add terminals',
-            caption: 'The agent starts shells attached to pseudo-terminals. Terminal input and output travel over the same WebSocket as everything else, on their own channel.',
+            caption: 'The agent starts shells attached to pseudo-terminals. Terminal input and output ride the same WebSocket as everything else, on a channel of their own.',
             show: ['pty', 'e-a-p'],
             focus: ['agent', 'pty'],
             activeEdges: ['e-a-p'],
           },
           {
             title: 'Add language servers',
-            caption: 'For each language in the project, the agent starts a language server next to the files. The editor’s LSP requests travel through the agent; the server reads the project from the local disk.',
+            caption: 'For each language in the project, the agent starts a language server right next to the files. The editor’s LSP requests pass through the agent, and the server reads the project straight from the local disk.',
             show: ['lsp', 'e-a-l'],
             focus: ['agent', 'lsp'],
             activeEdges: ['e-a-l'],
@@ -486,31 +515,35 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Connect to Git',
-            caption: 'The workspace clones the repository and later pushes commits, using a short-lived token limited to that one repository.',
+            caption: 'The workspace clones the repository and later pushes Meera’s commits, using a short-lived token that works for that one repository only.',
             show: ['git', 'e-a-git'],
             focus: ['agent', 'git'],
             activeEdges: ['e-a-git'],
           },
           {
             title: 'Persist with snapshots',
-            caption: 'When a workspace stops, its volume is snapshotted to object storage and the host is freed. Restoring the snapshot recreates the disk on any host, so no workspace is tied to one machine.',
+            caption: 'When a workspace stops, its volume is snapshotted to object storage and the host is freed. Restoring the snapshot recreates the disk on any host, the way a personal drive follows a student to any free desk. No workspace is tied to one machine.',
             show: ['snapshots', 'e-s-v'],
             focus: ['snapshots', 'volume'],
             activeEdges: ['e-s-v'],
           },
           {
             title: 'Control plane and data plane',
-            caption: 'Top: the control plane, used when workspaces start, stop or move. Middle and right: the data plane, carrying every edit and terminal byte. The orchestrator can restart without disconnecting anyone already editing.',
+            caption: 'Top: the control plane, used only when workspaces start, stop or move. Middle and right: the data plane, carrying every edit and terminal byte. The orchestrator can restart without disconnecting anyone who’s already editing.',
             focus: ['orch', 'wsdb', 'gateway', 'agent', 'lsp', 'pty', 'ext', 'volume'],
           },
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**The control plane sets up the desk, then gets out of the way.**',
+    },
 
     { kind: 'heading', text: 'Key flow: opening a workspace' },
     {
       kind: 'text',
-      text: 'A developer opens `acme/shop` on branch `main`. A prebuild for the latest commit exists. Follow the request from click to file tree.',
+      text: 'Meera opens `acme/shop` on branch `main`, and a prebuild for the latest commit already exists. Let’s follow her click to the file tree.',
     },
     {
       kind: 'diagram',
@@ -524,7 +557,7 @@ CREATE TABLE prebuilds (
         steps: [
           {
             title: 'Ask for a workspace',
-            caption: 'The browser asks for a new workspace. The gateway checks the session and forwards the request to the orchestrator with the verified user id.',
+            caption: 'Meera’s browser asks for a new workspace. The gateway checks her session and passes the request to the orchestrator, along with her verified user id.',
             focus: ['browser', 'gateway', 'orch'],
             activeEdges: ['e-b-g', 'e-g-o'],
             packets: [{ path: ['browser', 'gateway', 'orch'], label: 'POST /workspaces' }],
@@ -532,7 +565,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Record the workspace',
-            caption: 'The orchestrator writes a row in state `pending` and looks up the newest prebuild for this branch.',
+            caption: 'The orchestrator writes a row in state `pending`, like a new name in the sign-in register. Then it looks up the newest ready prebuild for this branch.',
             focus: ['orch', 'wsdb'],
             activeEdges: ['e-o-db'],
             packets: [{ path: ['orch', 'wsdb'], label: 'INSERT', tone: 'data' }],
@@ -540,7 +573,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Reply right away',
-            caption: 'Starting takes seconds, so the API does not hold the request open. It returns `202 Accepted` with the workspace id, and the browser shows a progress screen while it watches the status.',
+            caption: 'Starting takes seconds, so the API doesn’t hold the request open. It returns `202 Accepted` with the workspace id right away. The browser shows a progress screen and watches the status.',
             focus: ['orch', 'gateway', 'browser'],
             activeEdges: ['e-g-o', 'e-b-g'],
             packets: [{ path: ['orch', 'gateway', 'browser'], label: '202 Accepted', tone: 'response' }],
@@ -549,7 +582,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Choose a host',
-            caption: 'The orchestrator filters hosts that have 4 GB of memory free in the user’s region, then prefers the tightest fit: the host with the least room left over that already has the image cached. Packing hosts tightly, like boxes into as few trucks as possible, leaves whole machines free for large workspaces.',
+            caption: 'The orchestrator keeps only hosts in the user’s region with 4 GB of memory free. Among those, it prefers the tightest fit: the host with the least room left over that already has the image cached. Packing hosts tightly, like boxes into as few trucks as possible, leaves whole machines free for large workspaces.',
             focus: ['orch'],
             nodeState: { orch: { tone: 'busy', badge: 'scheduling' }, browser: { note: 'Starting workspace…' } },
             inspect: [{ label: 'Candidate hosts (eu-west)', content: 'host   free mem  free vCPU  image cached\nh-12   3.5 GB    11         yes       no: too little memory\nh-17   9.0 GB    14         yes       chosen: tightest fit\nh-31   40 GB     60         no        fits, but wastes room\n\n(vCPU counted after 2x overcommit)' }],
@@ -565,7 +598,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Pull any missing image layers',
-            caption: 'Images are made of layers. Most are already cached on h-17, so only one small layer is downloaded.',
+            caption: 'Images are made of layers, and h-17 already has most of them cached. Only one small layer needs downloading.',
             focus: ['registry', 'hostd'],
             activeEdges: ['e-r-h'],
             packets: [{ path: ['registry', 'hostd'], label: '1 layer, 38 MB', tone: 'data' }],
@@ -574,7 +607,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Restore the prebuild',
-            caption: 'The volume is created from the prebuild snapshot: code checked out, dependencies installed, build cache warm. Blocks are fetched lazily on first read, so the sandbox can start before every byte has arrived.',
+            caption: 'The volume is created from the prebuild snapshot: code checked out, dependencies installed, build cache warm. It’s the desk with the software already set up. Blocks are fetched lazily on first read, so the sandbox can start before every byte has arrived.',
             focus: ['snapshots', 'volume'],
             activeEdges: ['e-s-v'],
             packets: [{ path: ['snapshots', 'volume'], label: 'restore', tone: 'data' }],
@@ -591,7 +624,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'The agent reports ready',
-            caption: 'The agent signals that it is listening. The host daemon passes this on, and the orchestrator marks the workspace `running` on h-17.',
+            caption: 'The agent signals that it’s listening. The host daemon passes the news up, and the orchestrator marks the workspace `running` on h-17.',
             focus: ['agent', 'hostd', 'orch', 'wsdb'],
             activeEdges: ['e-h-a', 'e-o-h', 'e-o-db'],
             packets: [{ path: ['agent', 'hostd', 'orch', 'wsdb'], label: 'ready', tone: 'event' }],
@@ -600,7 +633,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'The browser learns it is running',
-            caption: 'The browser has been watching the status endpoint. It now sees `running`, about four seconds after the click in this example.',
+            caption: 'The browser has been watching the status endpoint. Now it sees `running`, about four seconds after Meera’s click.',
             focus: ['orch', 'gateway', 'browser'],
             activeEdges: ['e-g-o', 'e-b-g'],
             packets: [{ path: ['orch', 'gateway', 'browser'], label: 'running', tone: 'response' }],
@@ -608,7 +641,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Open the WebSocket',
-            caption: 'The browser opens one WebSocket to the agent. The gateway checks the session cookie and the `Origin` header, which the browser sets to the site that opened the socket. Browsers attach cookies to WebSockets but skip their usual cross-site rules for them. Without this check, any web page could open a socket with the user’s cookie. Then it finds the host for `ws_7f3a` and connects the two.',
+            caption: 'The browser opens one WebSocket to the agent. The gateway checks the session cookie and the `Origin` header, which the browser sets to the site that opened the socket. Browsers attach cookies to WebSockets but skip their usual cross-site rules for them. Without this check, any web page could open a socket with Meera’s cookie. Then the gateway finds the host for `ws_7f3a` and connects the two.',
             focus: ['browser', 'gateway', 'agent'],
             activeEdges: ['e-b-g', 'e-g-a'],
             packets: [{ path: ['browser', 'gateway', 'agent'], label: 'Upgrade' }],
@@ -632,13 +665,13 @@ CREATE TABLE prebuilds (
     {
       kind: 'think',
       question: 'Why does `POST /workspaces` return `202 Accepted` instead of waiting and returning `201 Created` with a running workspace?',
-      answer: 'Because starting can take anywhere from a couple of seconds to minutes (a cold image pull or no prebuild). Holding an HTTP request open that long ties up connections and runs into proxy timeouts, and a retry might start a second workspace. Returning `202` with a status URL separates "your request was accepted" from "the work is done", and the client watches the status (by polling or a server-sent event stream) to show progress.',
+      answer: 'Because starting can take anywhere from a couple of seconds to several minutes (a cold image pull, or no prebuild). Holding an HTTP request open that long ties up connections and runs into proxy timeouts, and a retry might start a second workspace. Returning `202` with a status URL separates "we got your request" from "the work is done". The client then watches the status, by polling or through a server-sent event stream, to show progress.',
     },
 
     { kind: 'heading', text: 'Key flow: typing and autocomplete' },
     {
       kind: 'text',
-      text: 'This is the flow that decides whether the product feels good. The rule: **anything the user sees as they type is handled locally**, and only questions that need the whole project (completions, errors, definitions) go to the language server, asynchronously. The messages below follow the [LSP specification](https://microsoft.github.io/language-server-protocol/); in our design the agent relays them between the editor and the server.',
+      text: 'Meera opens `src/cart.ts` and starts typing. If letters lag behind her fingers, she’ll notice at once, so this flow decides whether the product feels good. The rule: **anything she sees as she types is handled in the browser**. Only questions that need the whole project (completions, errors, definitions) go to the language server, in the background. The messages follow the [LSP specification](https://microsoft.github.io/language-server-protocol/); the agent relays them.',
     },
     {
       kind: 'diagram',
@@ -656,7 +689,7 @@ CREATE TABLE prebuilds (
         steps: [
           {
             title: 'The keystroke is handled locally',
-            caption: 'The user types `.` after `cart`. The editor updates its in-memory buffer and draws the character immediately. No network is involved, so typing feels the same as a local editor.',
+            caption: 'Meera types `.` after `cart`. The editor updates its in-memory buffer and draws the character at once. No network is involved, so typing feels just like a local editor.',
             focus: ['browser'],
             nodeState: { browser: { tone: 'ok', badge: 'drawn locally' } },
             inspect: [{ label: 'Editor buffer', content: 'src/cart.ts   version 41 -> 42 (local)\n\n12 |   const total = cart.\n                           ^ cursor' }],
@@ -671,7 +704,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Relay to the language server',
-            caption: 'The agent writes the message to the language server’s standard input (stdin, the stream a process reads from). Over stdio, LSP frames each message with a `Content-Length` header and a blank line. Note that LSP lines are zero-based, so the editor’s line 12 is line 11.',
+            caption: 'The agent writes the message to the language server’s standard input (stdin, the stream a process reads from). Over stdio, LSP frames each message with a `Content-Length` header and a blank line. One catch: LSP lines are zero-based, so the editor’s line 12 is line 11.',
             focus: ['agent', 'lsp'],
             activeEdges: ['a-a-l'],
             packets: [{ path: ['agent', 'lsp'], label: 'didChange' }],
@@ -679,7 +712,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Ask for completions',
-            caption: 'A `.` is a trigger character, so the editor also sends a completion request for the cursor position. It is a request with an `id`, so a reply is expected.',
+            caption: 'A `.` is a trigger character, so the editor also sends a completion request for the cursor position. This one is a request with an `id`, so a reply is expected.',
             focus: ['browser', 'gateway', 'agent', 'lsp'],
             activeEdges: ['a-e-g', 'a-g-a', 'a-a-l'],
             packets: [{ path: ['browser', 'gateway', 'agent', 'lsp'], label: 'completion' }],
@@ -694,7 +727,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Suggestions come back',
-            caption: 'The reply travels back the same way. `kind` tells the editor which icon to show (5 is a field, 2 is a method). The whole round trip is roughly one network round trip plus the server’s compute time.',
+            caption: 'The reply travels back the same way. `kind` tells the editor which icon to show (5 is a field, 2 is a method). The whole exchange costs roughly one network round trip plus the server’s thinking time.',
             focus: ['lsp', 'agent', 'gateway', 'browser'],
             activeEdges: ['a-a-l', 'a-g-a', 'a-e-g'],
             packets: [{ path: ['lsp', 'agent', 'gateway', 'browser'], label: '3 items', tone: 'response' }],
@@ -702,13 +735,13 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Keep typing, filter locally',
-            caption: 'The user types `su`. Because the server said the list is complete (`isIncomplete: false`), the editor filters it locally to `subtotal` without asking again. Each keystroke still sends a small `didChange` in the background.',
+            caption: 'Meera types `su`. The server said the list is complete (`isIncomplete: false`), so the editor filters it down to `subtotal` locally, without asking again. Each keystroke still sends a small `didChange` in the background.',
             focus: ['browser'],
             nodeState: { browser: { tone: 'ok', badge: '1 match' } },
           },
           {
             title: 'Save writes to the volume',
-            caption: 'On save, the editor sends the file to the agent, which writes it to the volume and notifies the language server with `textDocument/didSave`. The volume, not the browser, is the source of truth.',
+            caption: 'When Meera saves, the editor sends the file to the agent, which writes it to the volume and tells the language server with `textDocument/didSave`. The volume, not the browser, is the source of truth.',
             focus: ['browser', 'gateway', 'agent', 'volume'],
             activeEdges: ['a-e-g', 'a-g-a', 'a-a-v'],
             packets: [{ path: ['browser', 'gateway', 'agent', 'volume'], label: 'write file', tone: 'data' }],
@@ -716,6 +749,10 @@ CREATE TABLE prebuilds (
           },
         ],
       },
+    },
+    {
+      kind: 'text',
+      text: '**Typing is local. Everything else is allowed to be a little late.**',
     },
     {
       kind: 'callout',
@@ -731,13 +768,13 @@ CREATE TABLE prebuilds (
     {
       kind: 'think',
       question: 'The user types quickly and a completion response for version 42 arrives after the buffer is already at version 45. What should the editor do?',
-      answer: 'Compare versions and positions. Every request is tied to a document version and cursor position. The document may have changed in a way that invalidates the reply: the cursor moved elsewhere, or the text before it changed. Then the editor drops the stale result or re-filters it against the current word. This is why language features can be asynchronous without ever blocking typing: a late answer is simply ignored.',
+      answer: 'Compare versions and positions. Every request is tied to a document version and a cursor position. Maybe the document changed in a way that makes the reply wrong: the cursor moved elsewhere, or the text before it changed. Then the editor drops the stale result, or re-filters it against the current word. That’s why language features can be asynchronous without ever blocking typing: a late answer is simply ignored.',
     },
 
     { kind: 'heading', text: 'Key flow: idle shutdown and fast resume' },
     {
       kind: 'text',
-      text: 'A running workspace holds 4 GB of memory whether or not anyone is typing. Most of the savings in this design come from stopping idle workspaces and bringing them back quickly, on whichever host has room.',
+      text: 'At 18:05 Meera closes the tab and heads home. Her workspace still holds 4 GB of memory. Multiply that by thousands of sleeping developers, and the lab is full of reserved desks with nobody at them. Most of this design’s savings come from closing idle desks and bringing them back quickly the next morning, on whichever host has room.',
     },
     {
       kind: 'diagram',
@@ -759,7 +796,7 @@ CREATE TABLE prebuilds (
         steps: [
           {
             title: 'Heartbeats show no activity',
-            caption: 'The agent reports activity every minute: editor connections, keystrokes, terminal output. The developer closed the tab at 18:05; by 18:35 the workspace has been idle for 30 minutes.',
+            caption: 'The agent reports activity every minute: editor connections, keystrokes, terminal output. Meera closed the tab at 18:05, so by 18:35 the workspace has been idle for 30 minutes.',
             focus: ['ws17', 'orch'],
             activeEdges: ['i-o-17'],
             packets: [{ path: ['ws17', 'orch'], label: 'heartbeat', tone: 'event' }],
@@ -776,7 +813,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Snapshot the volume',
-            caption: 'The host flushes the file system and uploads a snapshot. It is incremental: only blocks that changed since the prebuild it started from are uploaded, compressed.',
+            caption: 'The host flushes the file system and uploads a snapshot. It’s incremental: only blocks that changed since the prebuild it started from are uploaded, compressed.',
             focus: ['ws17', 'snapshots'],
             activeEdges: ['i-17-s'],
             packets: [{ path: ['ws17', 'snapshots'], label: '412 MB changed', tone: 'data' }],
@@ -785,7 +822,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Free the host',
-            caption: 'The sandbox and its local volume are deleted, and 4 GB of memory on h-17 goes back to the pool. The database records the new snapshot. Overnight, this workspace costs only snapshot storage.',
+            caption: 'The sandbox and its local volume are deleted, and 4 GB of memory on h-17 goes back to the pool. The database records the new snapshot. Overnight, this workspace costs only snapshot storage: a personal drive with no desk attached.',
             focus: ['orch', 'wsdb'],
             activeEdges: ['i-o-db'],
             packets: [{ path: ['orch', 'wsdb'], label: 'state stopped', tone: 'data' }],
@@ -794,7 +831,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Next morning: open it again',
-            caption: 'At 09:10 the developer opens the workspace. The browser calls `POST /v1/workspaces/ws_7f3a/start`.',
+            caption: 'At 09:10 the next morning, Meera opens the workspace again. Her browser calls `POST /v1/workspaces/ws_7f3a/start`.',
             focus: ['browser', 'orch'],
             activeEdges: ['i-b-o'],
             packets: [{ path: ['browser', 'orch'], label: 'POST …/start' }],
@@ -802,7 +839,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Any host with room will do',
-            caption: 'h-17 is now full, which does not matter. The orchestrator picks h-31 and tells it to start the sandbox from the workspace’s latest snapshot.',
+            caption: 'h-17 is full now, and that doesn’t matter. The orchestrator picks h-31 and tells it to start the sandbox from the workspace’s latest snapshot. Any free desk will do.',
             show: ['ws31', 'i-o-31'],
             focus: ['orch', 'ws31'],
             activeEdges: ['i-o-31'],
@@ -811,7 +848,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Restore lazily',
-            caption: 'The volume is rebuilt from the snapshot chain. Blocks are fetched on first read, so the sandbox boots in seconds and files the developer never touches are fetched in the background or not at all.',
+            caption: 'The volume is rebuilt from the snapshot chain. Blocks are fetched on first read, so the sandbox boots in seconds, and files Meera never touches are fetched in the background or not at all.',
             show: ['snapshots', 'i-s-31'],
             focus: ['snapshots', 'ws31'],
             activeEdges: ['i-s-31'],
@@ -820,7 +857,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Reconnect and carry on',
-            caption: 'The editor reconnects and reopens the same tabs, with uncommitted edits intact. Terminals start fresh: yesterday’s running processes are gone, because only the disk was saved.',
+            caption: 'The editor reconnects and reopens the same tabs, uncommitted edits intact. Terminals start fresh: yesterday’s running processes are gone, because only the disk was saved.',
             show: ['i-b-31'],
             focus: ['browser', 'ws31'],
             activeEdges: ['i-b-31'],
@@ -829,6 +866,10 @@ CREATE TABLE prebuilds (
           },
         ],
       },
+    },
+    {
+      kind: 'text',
+      text: '**A stopped workspace is just a snapshot, and a snapshot can wake up anywhere.**',
     },
     {
       kind: 'callout',
@@ -846,7 +887,7 @@ CREATE TABLE prebuilds (
     { kind: 'heading', text: 'Key flow: a private port preview' },
     {
       kind: 'text',
-      text: 'When the developer runs a web server on port 3000 inside the workspace, they want to open it in a browser tab. The server is not on the internet, so the gateway forwards traffic to it, but only for people allowed to see this workspace. The preview runs the developer’s own, untrusted code, so it is served from a **separate domain** (`wsprev.example`, not a subdomain of `edit.example`). The browser then treats the preview as a different site: code in it cannot read the editor’s cookies or the responses of the editor’s APIs.',
+      text: 'Meera runs `npm run dev` on port 3000 and wants to see the app in a browser tab. That server isn’t on the internet, so the gateway forwards traffic to it, but only for people allowed to see this workspace.\n\nThe preview also runs code the platform must treat as untrusted. So it’s served from a **separate domain** (`wsprev.example`, not a subdomain of `edit.example`). The browser then treats it as a different site, and code in it can’t read the editor’s cookies or the responses of the editor’s APIs.',
     },
     {
       kind: 'diagram',
@@ -865,7 +906,7 @@ CREATE TABLE prebuilds (
         steps: [
           {
             title: 'A server starts listening',
-            caption: 'The developer runs `npm run dev`. The agent watches for new listening sockets inside the sandbox and notices port 3000.',
+            caption: 'Meera runs `npm run dev`. The agent watches for new listening sockets inside the sandbox and notices port 3000.',
             focus: ['devServer', 'agent'],
             activeEdges: ['p-a-d'],
             packets: [{ path: ['devServer', 'agent'], label: 'LISTEN :3000', tone: 'event' }],
@@ -873,7 +914,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Open the preview URL',
-            caption: 'The editor shows a link and the developer opens it in a new tab. This browser has no preview cookie for this host yet, so the gateway redirects to the auth service.',
+            caption: 'The editor shows a link, and Meera opens it in a new tab. Her browser has no preview cookie for this host yet, so the gateway redirects her to the auth service.',
             focus: ['browser', 'gateway'],
             activeEdges: ['p-b-g'],
             packets: [
@@ -884,7 +925,7 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Check access',
-            caption: 'The auth service knows the user from their editor session and checks they may view `ws_7f3a`. It redirects back with a one-time code that only this preview host can redeem.',
+            caption: 'The auth service knows Meera (user `u_42`) from her editor session and checks that she may view `ws_7f3a`. It redirects back with a one-time code that only this preview host can redeem.',
             focus: ['browser', 'auth'],
             activeEdges: ['p-b-a'],
             packets: [
@@ -906,14 +947,14 @@ CREATE TABLE prebuilds (
           },
           {
             title: 'Forward into the sandbox',
-            caption: 'With a valid cookie, the gateway looks up where `ws_7f3a` runs and forwards the request through the agent to port 3000. The developer’s app never sees the preview cookie; the gateway strips it.',
+            caption: 'With a valid cookie, the gateway looks up where `ws_7f3a` runs and forwards the request through the agent to port 3000. Meera’s app never sees the preview cookie, because the gateway strips it.',
             focus: ['browser', 'gateway', 'agent', 'devServer'],
             activeEdges: ['p-b-g', 'p-g-a', 'p-a-d'],
             packets: [{ path: ['browser', 'gateway', 'agent', 'devServer'], label: 'GET /' }],
           },
           {
             title: 'The app responds',
-            caption: 'The response comes back the same way. Anyone without access, including a logged-in user who does not own the workspace, gets `403` from the gateway and never reaches the app.',
+            caption: 'The response comes back the same way. Anyone without access, even a logged-in user who doesn’t own the workspace, gets `403` from the gateway and never reaches the app.',
             focus: ['devServer', 'agent', 'gateway', 'browser'],
             activeEdges: ['p-a-d', 'p-g-a', 'p-b-g'],
             packets: [{ path: ['devServer', 'agent', 'gateway', 'browser'], label: '200 HTML', tone: 'response' }],
@@ -922,22 +963,30 @@ CREATE TABLE prebuilds (
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**The preview is private to Meera, and a stranger to the editor.**',
+    },
 
     { kind: 'heading', text: 'Deep dive: keystroke latency' },
     {
       kind: 'list',
       items: [
         '**Local first.** The editor, its buffers and syntax highlighting run in the browser. Typing, cursor movement, selection, undo and local search never wait for the network.',
-        '**Remote is asynchronous.** Completions, diagnostics and hover info arrive when they arrive; stale replies are discarded by document version. A slow language server makes suggestions late, never typing slow.',
+        '**Remote is asynchronous.** Completions, diagnostics and hover info arrive when they arrive, and stale replies are discarded by document version. A slow language server makes suggestions late, never typing slow.',
         '**Terminals are the exception.** A terminal echoes characters only when the shell sends them back, so every keystroke costs a full network round trip. At ~20 ms it feels local; at ~150 ms (another continent) it feels sluggish. This is why workspaces are placed in the region nearest the user (see [Latency, Throughput and Bandwidth](lesson:latency-and-throughput)).',
-        '**One connection, many channels.** Files, terminals and LSP share one WebSocket with lightweight channel ids, avoiding a new [TLS handshake](lesson:https-and-tls) for each feature. A large file transfer is split into chunks so it cannot delay terminal keystrokes queued behind it.',
+        '**One connection, many channels.** Files, terminals and LSP share one WebSocket with lightweight channel ids, avoiding a new [TLS handshake](lesson:https-and-tls) for each feature. A large file transfer is split into chunks, so it can’t hold up terminal keystrokes queued behind it.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**The browser owns typing, the workspace owns answers, and only the terminal pays for distance.**',
     },
 
     { kind: 'heading', text: 'Deep dive: file sync' },
     {
       kind: 'text',
-      text: 'The volume in the workspace is the **source of truth**; the browser holds working copies of open files. That raises one question: what happens when a file changes on disk while it is open? `git checkout`, a formatter, or a code generator in the terminal can all rewrite files. The agent watches the file system and pushes change events to the editor. On Linux it uses inotify, a kernel feature that reports file changes. If the open buffer has no unsaved edits, the editor reloads it silently. If it does, the editor shows a conflict and lets the user compare and choose. Very large or binary files are only fetched when opened.',
+      text: 'The volume is the **source of truth**. The browser holds working copies of open files. So what happens when a file changes on disk while it’s open? `git checkout`, a formatter or a code generator in the terminal can all rewrite files under Meera.\n\nThe agent watches the file system and pushes change events to the editor. On Linux it uses inotify, a kernel feature that reports file changes. If the open buffer has no unsaved edits, the editor quietly reloads it. If it does, the editor shows a conflict and lets Meera compare and choose. Very large or binary files are fetched only when opened.',
     },
     {
       kind: 'callout',
@@ -949,23 +998,23 @@ CREATE TABLE prebuilds (
     { kind: 'heading', text: 'Deep dive: scheduling and bin packing' },
     {
       kind: 'text',
-      text: 'Placing workspaces on hosts is a **bin-packing** problem: fit items of different sizes into as few machines as possible.',
+      text: 'A queue of students waits at the lab door, some needing the big machines. Where should each sit? Placing workspaces on hosts is **bin packing**: fit items of different sizes into as few machines as possible.',
     },
     {
       kind: 'list',
       items: [
-        '**Hard limit: memory.** Never place more memory than a host has. CPU is overcommitted (2× here) because most workspaces are idle most of the time; a host that becomes CPU-hot stops receiving new workspaces.',
+        '**Hard limit: memory.** Never place more memory than a host has. CPU is overcommitted (2× here) because most workspaces are idle most of the time, and a host that runs CPU-hot stops receiving new workspaces.',
         '**Pack tightly, but not blindly.** Best-fit placement keeps some hosts completely empty, so a 16 GB workspace always finds room. Pure packing can put many busy workspaces together, so the scheduler also caps CPU load per host.',
-        '**Locality.** Prefer hosts that already cache the image and hosts in the user’s region; a cache miss can cost several seconds.',
-        '**Warm pool.** Keep a few sandboxes booted with popular images but no user data. Assigning one and attaching a volume is faster than booting from scratch. It costs idle capacity, so size it from the observed start rate.',
-        '**Draining.** To patch a host, mark it `draining`: no new workspaces, and existing ones move when they next stop or are snapshotted and restarted elsewhere.',
+        '**Locality.** Prefer hosts that already cache the image, and hosts in the user’s region. A cache miss can cost several seconds.',
+        '**Warm pool.** Keep a few sandboxes booted with popular images but no user data, like desks switched on before the students arrive. Assigning one and attaching a volume is faster than booting from scratch. It costs idle capacity, so size it from the observed start rate.',
+        '**Draining.** To patch a host, mark it `draining`: no new workspaces, and existing ones move when they next stop, or are snapshotted and restarted elsewhere.',
       ],
     },
 
     { kind: 'heading', text: 'Deep dive: isolation and security' },
     {
       kind: 'text',
-      text: 'Every workspace runs code that nobody reviewed: dependencies, scripts, extensions. Treat each one as potentially hostile, to the platform and to every other workspace.',
+      text: 'Here the lab picture runs out. Lab students are classmates, but workspaces run code nobody reviewed: dependencies, scripts, extensions. Treat each one as potentially hostile, to the platform and to every other workspace.',
     },
     {
       kind: 'table',
@@ -978,6 +1027,10 @@ CREATE TABLE prebuilds (
         ['Hijacked connections', 'Every request and WebSocket is authorized per workspace. Check `Origin` on WebSocket upgrades. Previews live on a separate domain with per-host cookies.'],
         ['Malicious extensions', 'Extensions run with the workspace’s permissions, not the platform’s. Admins can restrict which extensions may be installed.'],
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Lock every desk as if the person sitting at it were an attacker.**',
     },
 
     { kind: 'heading', text: 'Bottlenecks and optimizations' },
@@ -1020,14 +1073,14 @@ CREATE TABLE prebuilds (
     {
       kind: 'think',
       question: 'Why not keep a stopped workspace’s volume on the host’s local disk? Restarting would be instant.',
-      answer: 'It ties the workspace to that host. If the host is full in the morning, being patched, or has failed, the workspace cannot start, and a disk failure loses uncommitted work. Local disks of stopped workspaces also fill hosts with data nobody is using. A common compromise is to keep the local copy as a **cache**: resume on the same host if it has room (fast), and restore from the snapshot anywhere else (still correct).',
+      answer: 'It ties the workspace to that host. If the host is full in the morning, being patched, or has failed, the workspace can’t start, and a disk failure loses uncommitted work. Local disks of stopped workspaces also fill hosts with data nobody is using. A common compromise is to keep the local copy as a **cache**: resume on the same host if it has room (fast), and restore from the snapshot anywhere else (still correct).',
     },
   ],
   takeaways: [
     'Split the system into a **control plane** (orchestrator, scheduling, lifecycle) and a **data plane** (gateway, agent, terminals, language servers).',
-    'Keep typing local: the editor runs in the browser and only file I/O, terminals and language features cross the network, asynchronously.',
-    'Each workspace is an isolated sandbox (preferably a microVM) with an agent exposing files, PTYs, language servers and an extension host over one WebSocket.',
-    'Memory is the binding constraint, so stop idle workspaces, snapshot volumes to object storage, and resume on any host with room.',
+    'Typing is local: the editor runs in the browser, and only file I/O, terminals and language features cross the network, asynchronously.',
+    'Each workspace is an isolated sandbox (preferably a microVM) with an agent that serves files, PTYs, language servers and an extension host over one WebSocket.',
+    'Memory runs out first, so stop idle workspaces, snapshot volumes to object storage, and resume on any host with room.',
     'Prebuilds and cached images turn minutes of setup into seconds.',
     'Treat workspace code as hostile: strong isolation, egress controls, short-lived secrets, and previews on a separate domain behind per-user auth.',
   ],
@@ -1058,5 +1111,5 @@ CREATE TABLE prebuilds (
     },
   ],
   explainIt:
-    'The editor UI runs entirely in the browser, so typing never waits for the network. When a user opens a repo, an orchestrator records the workspace, picks a host with enough free memory using best-fit packing, and tells that host to start an isolated microVM from a cached image and a prebuild snapshot. Inside, an agent exposes the file system, terminals over a PTY, language servers speaking LSP, and an extension host, all over one authenticated WebSocket through the gateway.\n\nWhen the workspace goes idle, we snapshot its volume to object storage and free the host, then restore it lazily on any host the next time. Security comes from treating all workspace code as untrusted: strong isolation, blocked access to internal networks and metadata endpoints, short-lived scoped secrets, and port previews on a separate domain behind per-user auth.',
+    'The editor UI runs entirely in the browser, so typing never waits for the network. When a developer opens a repo, an orchestrator records the workspace, picks a host with enough free memory using best-fit packing, and tells that host to start an isolated microVM from a cached image and a prebuild snapshot. Inside, an agent exposes the file system, terminals over a PTY, language servers speaking LSP, and an extension host, all over one authenticated WebSocket through the gateway.\n\nWhen the workspace goes idle, we snapshot its volume to object storage and free the host, then restore it lazily on any host the next time. Security comes from treating all workspace code as untrusted: strong isolation, blocked access to internal networks and metadata endpoints, short-lived scoped secrets, and port previews on a separate domain behind per-user auth.',
 });

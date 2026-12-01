@@ -22,7 +22,7 @@ const aApi: DiagramNode = {
   x: 340,
   y: 200,
   w: 160,
-  info: 'The **kube-apiserver**. It validates the Service, assigns it a cluster IP from the Service address range, and stores it in etcd. Every other component learns about the Service by watching the API server.',
+  info: 'The **kube-apiserver**. It checks the Service, gives it a cluster IP from the Service address range, and stores it in etcd. Every other component learns about the Service by watching the API server.',
 };
 
 const aCtrl: DiagramNode = {
@@ -33,7 +33,7 @@ const aCtrl: DiagramNode = {
   x: 620,
   y: 70,
   w: 170,
-  info: 'The **EndpointSlice controller**, one of the control loops in kube-controller-manager. For each Service with a selector, it keeps a list of the matching Pods’ IPs and ports, and whether each Pod is ready.',
+  info: 'The **EndpointSlice controller**, one of the control loops in kube-controller-manager. For each Service with a selector, it keeps the list of matching Pods’ IPs and ports, and whether each Pod is ready: the board of open counters.',
 };
 
 const aProxy: DiagramNode = {
@@ -44,7 +44,7 @@ const aProxy: DiagramNode = {
   x: 620,
   y: 200,
   w: 170,
-  info: '**kube-proxy** usually runs on every node as a DaemonSet. It watches Services and EndpointSlices and turns them into packet rules in the node’s kernel. It does not carry traffic itself.',
+  info: '**kube-proxy** usually runs on every node as a DaemonSet. It watches Services and EndpointSlices and turns them into packet rules in the node’s kernel. It doesn’t carry any traffic itself.',
 };
 
 const aDns: DiagramNode = {
@@ -55,7 +55,7 @@ const aDns: DiagramNode = {
   x: 620,
   y: 330,
   w: 170,
-  info: '**CoreDNS**, the cluster’s DNS server. It watches Services and answers queries such as `notes-api.notes.svc.cluster.local` with the Service’s cluster IP.',
+  info: '**CoreDNS**, the cluster’s DNS server: the phone directory. It watches Services and answers queries such as `notes-api.notes.svc.cluster.local` with the Service’s cluster IP.',
 };
 
 /* ---------- Diagram B: one request to a ClusterIP Service ---------- */
@@ -68,7 +68,7 @@ const bWeb: DiagramNode = {
   x: 120,
   y: 110,
   w: 170,
-  info: '`notes-web`, the small server that renders Acme’s web pages. It calls `notes-api` for data, using the name `notes-api`, never a Pod IP.',
+  info: '`notes-web`, the small server that renders Acme’s web pages. It calls `notes-api` for data by the name `notes-api`, never by a Pod IP.',
 };
 
 const bRules: DiagramNode = {
@@ -136,7 +136,7 @@ const cClient: DiagramNode = {
   x: 100,
   y: 180,
   w: 170,
-  info: 'A client outside the cluster. It cannot reach Pod IPs or cluster IPs: those addresses exist only inside the cluster.',
+  info: 'A client outside the cluster. It can’t reach Pod IPs or cluster IPs: those addresses exist only inside the cluster.',
 };
 
 const cLb: DiagramNode = {
@@ -148,7 +148,7 @@ const cLb: DiagramNode = {
   y: 180,
   w: 160,
   hidden: true,
-  info: 'A load balancer created by the cloud provider for the Service. The **cloud-controller-manager** creates it and points it at the node port on the cluster’s nodes.',
+  info: 'A load balancer the cloud provider created for the Service. The **cloud-controller-manager** asks for it and points it at the node port on the cluster’s nodes.',
 };
 
 const cNode1: DiagramNode = {
@@ -233,12 +233,27 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In the [previous lesson](lesson:kubernetes-networking-model) every Pod got its own IP address. That address is not stable. When a [Deployment](lesson:replicasets-and-deployments) replaces a Pod during a rollout, after a crash or when a node fails, the new Pod gets a new IP. With three `notes-api` replicas, there are also three addresses to choose from.\n\nSo how does `notes-web`, the server that renders Acme’s web pages, find `notes-api`? It should not track Pod IPs itself. Kubernetes gives it a **Service**: one stable name and one stable virtual IP address in front of a changing group of Pods. This lesson shows what a Service is made of and follows a request through it, down to the packet rules in the kernel.',
+      text: 'It’s Friday evening, and Dev rolls out a new version of `notes-api`. The Deployment replaces all three Pods, one by one. Two minutes later, Acme’s web pages start failing. Someone had put one Pod’s IP address into `notes-web`’s config "just to test", and that Pod is gone. Its replacement came up at a new address, on another node.\n\nThat’s the catch from the [previous lesson](lesson:kubernetes-networking-model). Every Pod gets its own IP, but the IP lasts only as long as the Pod. A [Deployment](lesson:replicasets-and-deployments) replaces Pods during a rollout, after a crash or when a node fails. And with three replicas, which of the three addresses should `notes-web` even use?\n\n`notes-web` shouldn’t track Pod IPs at all. It needs one address that never changes, with the cluster sending each connection to a Pod that’s up right now. That’s a **Service**. Let’s see what one is made of, then follow a request through it, all the way down to the packet rules in the kernel.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A Service is like a company’s main support number. The number never changes, even as staff come and go. When you call, the phone system connects you to one agent who is available right now. You never need to know the agents’ direct lines.',
+      title: 'One number, many counters',
+      text: 'Think of a busy restaurant that takes phone orders. It prints one number on every menu card and delivery bag. When you call, the phone system rings one of the counters that’s open right now. Counters open and close through the day and staff change shifts, but you never need any counter’s own extension. The number on the card stays the same.',
+    },
+    {
+      kind: 'table',
+      caption: 'The restaurant and the Service, part by part. One difference: the phone system here doesn’t look for the least busy counter. It picks an open one at random.',
+      columns: ['At the restaurant', 'In the cluster'],
+      rows: [
+        ['The number on the menu card', 'The Service’s cluster IP'],
+        ['The restaurant’s name in the phone directory', 'The Service’s DNS name, such as `notes-api`'],
+        ['The counters taking orders', 'The Pods behind the Service'],
+        ['The board showing which counters are open', 'The EndpointSlice'],
+        ['A counter that puts up a Closed sign', 'A Pod that fails its readiness probe'],
+        ['The phone system that routes each call', 'kube-proxy’s rules in every node’s kernel'],
+        ['Once a call connects, it stays with that counter', 'Each connection stays with one Pod'],
+      ],
     },
     {
       kind: 'terms',
@@ -254,7 +269,7 @@ export default defineLesson({
     { kind: 'heading', text: 'A Service in YAML' },
     {
       kind: 'text',
-      text: 'A Service picks its Pods with a **selector**, the same label matching that a Deployment uses ([ReplicaSets and Deployments](lesson:replicasets-and-deployments)). Any Pod in the namespace with the label `app: notes-api` belongs to this Service.\n\nTwo ports matter. `port` is what clients connect to: port 80 on the Service. `targetPort` is where the container really listens: port 3000 in each Pod. Clients never need to know the 3000.',
+      text: 'A Service picks its Pods with a **selector**, the same label matching a Deployment uses ([ReplicaSets and Deployments](lesson:replicasets-and-deployments)). Any Pod in the namespace with the label `app: notes-api` belongs to this Service. Notice that the Service never names a Pod. A Pod that starts later with the same label joins on its own.\n\nTwo ports matter. `port` is what clients connect to: port 80 on the Service. `targetPort` is where the container really listens: port 3000 in each Pod. Clients never need to know about the 3000.',
     },
     {
       kind: 'code',
@@ -265,7 +280,7 @@ export default defineLesson({
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The Service got a cluster IP, and an EndpointSlice lists the three matching Pods with their real port, 3000.',
+      caption: 'Checking what you created.',
       code: `$ kubectl get service notes-api -n notes
 NAME        TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
 notes-api   ClusterIP   10.96.120.15   <none>        80/TCP    2m
@@ -274,10 +289,14 @@ $ kubectl get endpointslices -n notes -l kubernetes.io/service-name=notes-api
 NAME              ADDRESSTYPE   PORTS   ENDPOINTS                            AGE
 notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`,
     },
+    {
+      kind: 'text',
+      text: 'Two things appeared. The Service got a cluster IP, `10.96.120.15`, and `EXTERNAL-IP` says `<none>`, because this address works only inside the cluster. And an EndpointSlice now lists the three matching Pods, with their real port, 3000. You never created that slice. Something else did, and that’s the next story.',
+    },
     { kind: 'heading', text: 'What happens when you create a Service' },
     {
       kind: 'text',
-      text: 'A Service is not a process or a box on the network. It is a record in the API server. Three separate control loops react to it, each watching the API server: one keeps the list of Pods, one programs the nodes, and one serves DNS. Follow them one at a time.',
+      text: 'A Service isn’t a process, and it isn’t a box on the network. It’s a record in the API server. Three separate control loops react to it, each one watching the API server. One keeps the list of Pods, one programs every node, and one answers DNS queries. Let’s take them one at a time.',
     },
     {
       kind: 'diagram',
@@ -295,7 +314,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
         steps: [
           {
             title: 'Dev applies the Service',
-            caption: 'The manifest goes to the API server like any other object. It describes a name, a selector and ports. It says nothing about which Pods exist.',
+            caption: 'The manifest goes to the API server like any other object. It holds a name, a selector and ports. It says nothing about which Pods exist.',
             focus: ['dev', 'api'],
             activeEdges: ['d-a'],
             packets: [{ path: ['dev', 'api'], label: 'create Service' }],
@@ -303,7 +322,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'The API server assigns a cluster IP',
-            caption: 'The API server picks a free address from the cluster’s Service range, here `10.96.0.0/12`, and stores the Service in etcd. That IP stays with the Service for its whole life.',
+            caption: 'The API server picks a free address from the cluster’s Service range, here `10.96.0.0/12`, and stores the Service in etcd. That IP stays with the Service for its whole life, like the number printed on the menu card.',
             focus: ['api'],
             nodeState: { api: { tone: 'ok', badge: '10.96.120.15' } },
             inspect: [{ label: 'Stored Service (excerpt)', content: 'spec:\n  type: ClusterIP\n  clusterIP: 10.96.120.15\n  selector:\n    app: notes-api\n  ports:\n  - name: http\n    port: 80\n    targetPort: 3000' }],
@@ -326,14 +345,14 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'kube-proxy on every node hears about it',
-            caption: 'kube-proxy watches both Services and EndpointSlices. Every node’s kube-proxy now knows: `10.96.120.15:80` should go to one of three Pod addresses on port 3000.',
+            caption: 'kube-proxy watches both Services and EndpointSlices. Every node’s kube-proxy now knows that `10.96.120.15:80` should go to one of three Pod addresses on port 3000.',
             focus: ['api', 'proxy'],
             activeEdges: ['a-p'],
             packets: [{ path: ['api', 'proxy'], label: 'Service + slice', tone: 'event' }],
           },
           {
             title: 'kube-proxy programs the kernel',
-            caption: 'kube-proxy writes rules into each node’s kernel. From now on, the kernel itself redirects packets sent to the Service IP. kube-proxy only keeps the rules current. Simplified chain names shown.',
+            caption: 'kube-proxy writes rules into each node’s kernel. From now on, the kernel itself redirects packets sent to the Service IP, and kube-proxy only keeps the rules current. The chain names here are shortened.',
             focus: ['proxy'],
             nodeState: { proxy: { tone: 'ok', badge: 'rules synced' } },
             inspect: [{ label: 'iptables rules (simplified)', language: 'text', content: rulesAll }],
@@ -348,7 +367,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'A Pod stops being ready',
-            caption: 'Later, the Pod `…-tq4vw` fails its readiness probe ([Probes and Pod health](lesson:probes-and-pod-health)). The controller sees the Pod’s status change and marks that endpoint `ready: false` in the slice. The Pod stays in the list but is flagged.',
+            caption: 'Later, the Pod `…-tq4vw` fails its readiness probe ([Probes and Pod health](lesson:probes-and-pod-health)). The controller sees the Pod’s status change and marks that endpoint `ready: false`. The Pod stays on the list, with a Closed sign.',
             focus: ['api', 'ctrl'],
             activeEdges: ['a-c'],
             nodeState: { ctrl: { tone: 'warn', badge: '1 not ready' } },
@@ -369,18 +388,22 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
     },
     {
       kind: 'text',
-      text: 'That is how readiness and Services connect. A failing readiness probe does not restart a Pod. It only takes the Pod out of rotation by flipping its endpoint conditions. The full EndpointSlice spells out all three conditions. `serving` follows the Pod’s readiness, `terminating` is set once the Pod is being deleted, and `ready` means "serving and not terminating".',
+      text: 'That’s how readiness and Services fit together. A failing readiness probe doesn’t restart a Pod. It only takes the Pod out of rotation by flipping its endpoint conditions. The full EndpointSlice spells out all three: `serving` follows the Pod’s readiness, `terminating` is set once the Pod is being deleted, and `ready` means "serving and not terminating".',
     },
     {
       kind: 'code',
       language: 'yaml',
-      caption: 'The EndpointSlice the control plane maintains for notes-api, as `kubectl get endpointslice notes-api-x7k2p -n notes -o yaml` shows it (status fields trimmed). You never write these by hand for a Service with a selector.',
+      caption: 'The EndpointSlice the control plane keeps for notes-api, as `kubectl get endpointslice notes-api-x7k2p -n notes -o yaml` shows it (status fields trimmed). For a Service with a selector, you never write these by hand.',
       code: sliceYaml,
+    },
+    {
+      kind: 'text',
+      text: '**A Service is only a record. Three watchers turn it into a list of Pods, rules on every node and a DNS name.**',
     },
     { kind: 'heading', text: 'Following one request through a Service' },
     {
       kind: 'text',
-      text: 'Now the data path. `notes-web` on node-1 calls `http://notes-api/notes`. Two things happen before any Pod sees the request. First, a DNS lookup turns the name into the cluster IP. Then the kernel on node-1 rewrites the destination to one real Pod.\n\nThe rules live in the kernel’s **netfilter** framework, which runs packets through tables of rules. The diagram shows kube-proxy’s default mode, iptables. The chain names in your cluster will have different hash suffixes.',
+      text: 'Now the data path. `notes-web` on node-1 calls `http://notes-api/notes`. Two things happen before any Pod sees the request. First, a DNS lookup turns the name into the cluster IP: the directory gives you the restaurant’s number. Then the kernel on node-1 rewrites the destination to one real Pod: the phone system rings a counter.\n\nThe rules live in the kernel’s **netfilter** framework, which runs every packet through tables of rules. We’ll use kube-proxy’s default mode, iptables. In your cluster, the chain names will have different hash suffixes.',
     },
     {
       kind: 'diagram',
@@ -410,7 +433,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'A DNS query goes to the cluster DNS',
-            caption: '`10.96.0.10` is itself a Service: `kube-dns` in the `kube-system` namespace. So the same kind of rules you are about to see send the query to one of the CoreDNS Pods.',
+            caption: '`10.96.0.10` is itself a Service: `kube-dns` in the `kube-system` namespace. So the same kind of rules you’re about to see send the query to one of the CoreDNS Pods.',
             focus: ['web', 'rules', 'coredns'],
             activeEdges: ['w-r', 'r-d'],
             packets: [{ path: ['web', 'rules', 'coredns'], label: 'A notes-api…?' }],
@@ -418,7 +441,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'CoreDNS answers with the cluster IP',
-            caption: 'CoreDNS returns the Service’s cluster IP, not a Pod IP. The answer is the same whichever Pods are running, which is the point.',
+            caption: 'CoreDNS returns the Service’s cluster IP, not a Pod IP. The answer is the same whichever Pods are running, and that’s the whole point.',
             focus: ['web', 'rules', 'coredns'],
             activeEdges: ['w-r', 'r-d'],
             packets: [{ path: ['coredns', 'rules', 'web'], label: '10.96.120.15', tone: 'data' }],
@@ -441,14 +464,14 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'The Service chain picks a Pod at random',
-            caption: 'The first rule matches one time in three. If it misses, the next matches one time in two, and the last always matches. Each Pod ends up with an equal chance. This time the second rule wins: `10.244.2.7`.',
+            caption: 'The first rule matches one time in three. If it misses, the next matches one time in two, and the last always matches. That works out to an equal chance for each Pod. This time the second rule wins: `10.244.2.7`.',
             focus: ['rules'],
             nodeState: { rules: { tone: 'busy', badge: 'pick 1 of 3' } },
             inspect: [{ label: 'iptables-save (trimmed)', language: 'text', content: '-A KUBE-SVC-K3QJ7TQ2WXQ6N5MR -m statistic --mode random\n  --probability 0.33333333349 -j KUBE-SEP-AAQ5MEKH3NVDLGFT\n-A KUBE-SVC-K3QJ7TQ2WXQ6N5MR -m statistic --mode random\n  --probability 0.50000000000 -j KUBE-SEP-BXR2LZ6WQ4M7TPJA\n-A KUBE-SVC-K3QJ7TQ2WXQ6N5MR -j KUBE-SEP-C7LM3YH5RZ2KD6VE' }],
           },
           {
             title: 'DNAT to the chosen Pod',
-            caption: 'The endpoint chain rewrites the destination to `10.244.2.7:3000`. The kernel’s connection tracker, conntrack, records the rewrite, so every later packet of this connection goes to the same Pod without new dice rolls.',
+            caption: 'The endpoint chain rewrites the destination to `10.244.2.7:3000`. The kernel’s connection tracker, conntrack, records the rewrite, so every later packet of this connection goes to the same Pod without rolling the dice again.',
             focus: ['rules'],
             nodeState: { rules: { tone: 'ok', badge: 'DNAT' } },
             inspect: [
@@ -458,7 +481,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'The packet crosses to node-2',
-            caption: 'Now it is an ordinary Pod-to-Pod packet, carried by the CNI plugin as in the previous lesson. The source is still notes-web’s own address.',
+            caption: 'Now it’s an ordinary Pod-to-Pod packet, carried by the CNI plugin as in the previous lesson. The source is still notes-web’s own address.',
             focus: ['rules', 'api2'],
             activeEdges: ['r-a2'],
             packets: [{ path: ['rules', 'api2'], label: 'SYN :3000' }],
@@ -486,37 +509,41 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
     {
       kind: 'think',
       question: 'You run `ping 10.96.120.15` from a Pod and get no reply, yet `curl http://10.96.120.15` works. Is the Service broken?',
-      answer: 'No. A cluster IP is not assigned to any interface, so nothing exists to answer a ping. kube-proxy’s rules match only the protocol and ports the Service declares, here TCP port 80, and rewrite those packets to a Pod. An ICMP ping matches no rule and goes nowhere. To test a Service, connect to its port, for example with `curl` or `nc`.',
+      answer: 'No. A cluster IP isn’t assigned to any interface, so nothing exists to answer a ping. kube-proxy’s rules match only the protocol and ports the Service declares, here TCP port 80, and rewrite those packets to a Pod. An ICMP ping matches no rule and goes nowhere. It’s like sending a fax to the restaurant’s number when the phone system only connects voice calls. To test a Service, connect to its port, for example with `curl` or `nc`.',
     },
     {
       kind: 'callout',
       tone: 'warning',
-      title: 'Long-lived connections do not rebalance',
-      text: 'Because kube-proxy chooses a Pod per connection, a client that keeps one connection open for hours sends all its traffic to one Pod. HTTP/2 and gRPC clients often do exactly that. Adding replicas does not help those clients until they reconnect. Common fixes are a client-side load balancer that connects to every Pod (using a headless Service, below), or a proxy that balances per request.',
+      title: 'Long-lived connections don’t rebalance',
+      text: 'Because kube-proxy picks a Pod per connection, a client that keeps one connection open for hours sends all its traffic to one Pod: one very long phone call to one counter. HTTP/2 and gRPC clients often do exactly that. Adding replicas doesn’t help those clients until they reconnect. Common fixes are a client-side load balancer that connects to every Pod (using a headless Service, covered below), or a proxy that balances each request.',
+    },
+    {
+      kind: 'text',
+      text: '**The dice are rolled once per connection, not once per request.**',
     },
     { kind: 'heading', text: 'kube-proxy modes' },
     {
       kind: 'text',
-      text: 'kube-proxy can program the kernel in different ways. The mode changes how rules are stored and matched, not what a Service does. In iptables mode, the kernel checks a packet against the Service rules one by one, so the work grows with the number of Services. The nftables mode uses the successor to iptables in the Linux kernel. It finds the Service with one map lookup, which takes about the same time however many Services exist.',
+      text: 'kube-proxy can program the kernel in different ways. The mode changes how the rules are stored and matched, not what a Service does. In iptables mode, the kernel checks a packet against the Service rules one by one, so the work grows with every Service you add. The nftables mode uses the successor to iptables in the Linux kernel. It finds the Service with one map lookup, which takes about the same time however many Services exist.',
     },
     {
       kind: 'table',
-      caption: 'kube-proxy modes on Linux, as of Kubernetes 1.37. Set the mode explicitly in kube-proxy’s configuration so an upgrade cannot change it for you.',
+      caption: 'kube-proxy modes on Linux, as of Kubernetes 1.37. Set the mode explicitly in kube-proxy’s configuration so an upgrade can’t change it for you.',
       columns: ['Mode', 'Status', 'Notes'],
       rows: [
         ['`iptables`', 'The default when no mode is set', 'Rule count grows with Services and endpoints; matching cost grows with the number of Services.'],
         ['`nftables`', 'Stable (GA) since Kubernetes 1.33; recommended', 'Needs Linux kernel 5.13 or later. The docs say a future version will make it the default.'],
-        ['`ipvs`', 'Deprecated since Kubernetes 1.35; removal scheduled', 'It never handled every Service edge case correctly. The project recommends moving to `nftables`.'],
+        ['`ipvs`', 'Deprecated since Kubernetes 1.35; off by default from 1.40 and removed in 1.43', 'It never handled every Service edge case correctly. The project recommends moving to `nftables`.'],
       ],
     },
     {
       kind: 'text',
-      text: 'kube-proxy is also optional. Some CNI plugins implement Services themselves. Cilium, for example, can replace kube-proxy entirely using eBPF, small programs loaded into the kernel. The Service API and its behavior stay the same.',
+      text: 'kube-proxy is also optional. Some CNI plugins implement Services themselves. Cilium, for example, can replace kube-proxy entirely using eBPF: small programs loaded into the kernel. The Service API and its behavior stay the same.',
     },
     { kind: 'heading', text: 'Reaching a Service from outside: NodePort and LoadBalancer' },
     {
       kind: 'text',
-      text: 'A cluster IP works only inside the cluster. Two Service types expose a Service to the outside, and each builds on the one before.\n\nA **NodePort** Service opens the same port, chosen by default from 30000–32767, on every node. Kubernetes still gives it a cluster IP, "the same as if you had requested a Service of `type: ClusterIP`". A **LoadBalancer** Service starts as a NodePort Service. Then the cloud-controller-manager asks the cloud provider for a load balancer and points it at that node port.',
+      text: 'So far, the number on the menu card works only from inside the building, like an office extension. A cluster IP works only inside the cluster: a browser at home can’t reach `10.96.120.15`. Two Service types open a door to the outside, and each builds on the one before.\n\nA **NodePort** Service opens the same port on every node, chosen by default from 30000–32767. Kubernetes still gives it a cluster IP, "the same as if you had requested a Service of `type: ClusterIP`". A **LoadBalancer** Service starts as a NodePort Service. Then the cloud-controller-manager asks the cloud provider for a load balancer and points it at that node port.',
     },
     {
       kind: 'diagram',
@@ -536,7 +563,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
         steps: [
           {
             title: 'Make it a NodePort Service',
-            caption: 'Dev changes `type` to `NodePort`. The control plane picks port 31380 from the node port range. kube-proxy on every node adds rules for that port, on top of the cluster IP rules that already exist. To keep the picture small, this diagram shows a single notes-api Pod, on node-2.',
+            caption: 'Dev changes `type` to `NodePort`. The control plane picks port 31380 from the node port range, and kube-proxy on every node adds rules for that port, on top of the cluster IP rules already there. We’ll follow a single notes-api Pod, on node-2.',
             focus: ['node1', 'node2'],
             nodeState: { node1: { badge: ':31380 open' }, node2: { badge: ':31380 open' } },
             inspect: [
@@ -561,7 +588,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'The reply returns through node-1',
-            caption: 'The Pod replies to node-1, which undoes both rewrites and answers the client. It works, but clients must know node addresses, and a node that is removed breaks them.',
+            caption: 'The Pod replies to node-1, which undoes both rewrites and answers the client. It works, but clients must know node addresses, and removing a node breaks them.',
             focus: ['client', 'node1', 'pod'],
             activeEdges: ['n1-p', 'c-n1'],
             packets: [{ path: ['pod', 'node1', 'client'], label: '200 OK', tone: 'response' }],
@@ -585,7 +612,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'node-2 sends it to a Pod',
-            caption: 'From the node port on, it is the same path as before: the Service chain picks a ready Pod. This time the pick is on node-2 itself, so no extra hop is needed.',
+            caption: 'From the node port on, the path is the same as before: the Service chain picks a ready Pod. This time the pick is on node-2 itself, so no extra hop is needed.',
             focus: ['node2', 'pod'],
             activeEdges: ['n2-p'],
             packets: [{ path: ['node2', 'pod'], label: 'to :3000' }],
@@ -603,12 +630,12 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
     },
     {
       kind: 'text',
-      text: 'Each LoadBalancer Service gets its own cloud load balancer, and each one costs money. It also works at the TCP level: it cannot route `/notes` and `/admin` to different Services, or handle HTTPS certificates for you. The next lesson, [Ingress and the Gateway API](lesson:ingress-and-gateway-api), puts one HTTP-aware entry point in front of many Services.',
+      text: 'Each LoadBalancer Service gets its own cloud load balancer, and each one costs money. It also works at the TCP level, so it can’t send `/notes` and `/admin` to different Services or handle HTTPS certificates for you. The next lesson, [Ingress and the Gateway API](lesson:ingress-and-gateway-api), puts one HTTP-aware entry point in front of many Services.\n\n**NodePort is ClusterIP plus a port on every node. LoadBalancer is NodePort plus a cloud load balancer.**',
     },
     { kind: 'heading', text: 'Headless and ExternalName Services' },
     {
       kind: 'text',
-      text: 'Sometimes a client wants every Pod address, not one virtual IP. A **headless Service** sets `clusterIP: None`. It gets no cluster IP and kube-proxy ignores it. Instead, its DNS name returns the IPs of all ready Pods behind it. [StatefulSets](lesson:statefulsets-daemonsets-and-jobs) use headless Services to give each Pod its own DNS name, such as `postgres-0.postgres.notes.svc.cluster.local`.\n\nAn **ExternalName** Service is only a DNS alias. Its name returns a CNAME record pointing at an outside host name, with no proxying at all.',
+      text: 'Sometimes a client wants every Pod’s address, not one virtual IP. A **headless Service** sets `clusterIP: None`. It gets no cluster IP, and kube-proxy ignores it. Instead, its DNS name returns the IPs of all the ready Pods behind it. [StatefulSets](lesson:statefulsets-daemonsets-and-jobs) use headless Services to give each Pod its own DNS name, such as `postgres-0.postgres.notes.svc.cluster.local`.\n\nAn **ExternalName** Service is only a DNS alias. Its name returns a CNAME record pointing at an outside host name, with no proxying at all.',
     },
     {
       kind: 'code',
@@ -634,19 +661,19 @@ postgres.notes.svc.cluster.local.   30 IN A 10.244.2.8`,
     },
     {
       kind: 'text',
-      text: 'One last naming rule. Inside its own namespace, a Pod can use the short name `notes-api`, thanks to the search domains in `resolv.conf`. A Pod in another namespace must add the namespace: `notes-api.notes`. The full name, `notes-api.notes.svc.cluster.local`, works from anywhere in the cluster.',
+      text: 'One last naming rule. Inside its own namespace, a Pod can use the short name `notes-api`, thanks to the search domains in `resolv.conf`. A Pod in another namespace must add the namespace: `notes-api.notes`. The full name, `notes-api.notes.svc.cluster.local`, works from anywhere in the cluster.\n\n**Pods come and go. The Service’s name and address stay.**',
     },
   ],
   takeaways: [
     'A Service gives a changing set of Pods one stable DNS name and virtual IP; its selector decides which Pods belong to it.',
-    'The EndpointSlice controller lists the matching Pods and their readiness; an unready Pod stays listed but receives no new traffic.',
-    'kube-proxy does not carry traffic: it writes kernel rules on every node that DNAT the Service IP to one ready Pod, once per connection.',
+    'The EndpointSlice controller lists the matching Pods and their readiness; an unready Pod stays listed but gets no new traffic.',
+    'kube-proxy doesn’t carry traffic: it writes kernel rules on every node that DNAT the Service IP to one ready Pod, once per connection.',
     'CoreDNS answers `<service>.<namespace>.svc.cluster.local` with the cluster IP; headless Services return Pod IPs instead.',
     'NodePort adds a port on every node on top of ClusterIP, and LoadBalancer adds a cloud load balancer on top of NodePort.',
     'iptables is still the default kube-proxy mode, nftables is stable and recommended, and IPVS is deprecated.',
   ],
   explainIt:
-    'A Service puts a stable virtual IP and DNS name in front of Pods that come and go. The EndpointSlice controller keeps a list of the Pods matching its selector and marks which are ready. On every node, kube-proxy watches Services and EndpointSlices. It writes kernel rules, so a packet to the Service IP is rewritten with DNAT to one ready Pod, chosen per connection. Clients find the IP through CoreDNS, using names like notes-api.notes.svc.cluster.local. NodePort and LoadBalancer build on that, adding a port on every node and then a cloud load balancer in front.',
+    'A Service puts a stable virtual IP and DNS name in front of Pods that come and go. The EndpointSlice controller keeps a list of the Pods matching its selector and marks which are ready. On every node, kube-proxy watches Services and EndpointSlices and writes kernel rules, so a packet to the Service IP is rewritten with DNAT to one ready Pod, chosen per connection. Clients find the IP through CoreDNS, using names like notes-api.notes.svc.cluster.local. NodePort and LoadBalancer build on that, adding a port on every node and then a cloud load balancer in front.',
   references: [
     {
       title: 'Service',

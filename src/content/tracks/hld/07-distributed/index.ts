@@ -10,7 +10,7 @@ export const distributed: Module = {
       title: 'Failure Detection and Gossip',
       summary: 'How machines decide a peer is dead, and how gossip spreads membership news across a cluster.',
       level: 'advanced',
-      minutes: 20,
+      minutes: 18,
       load: () => import('./failure-detection-and-gossip'),
     },
     {
@@ -18,7 +18,7 @@ export const distributed: Module = {
       title: "Consensus and Leader Election",
       summary: "How a group of machines agrees on one answer even when some fail: Raft, step by step.",
       level: 'advanced',
-      minutes: 19,
+      minutes: 16,
       load: () => import('./consensus-and-leader-election'),
     },
     {
@@ -26,7 +26,7 @@ export const distributed: Module = {
       title: "Distributed Transactions and Sagas",
       summary: "Changing data in several services at once: two-phase commit, sagas and the outbox.",
       level: 'advanced',
-      minutes: 17,
+      minutes: 15,
       load: () => import('./distributed-transactions-and-sagas'),
     },
     {
@@ -42,7 +42,7 @@ export const distributed: Module = {
       title: "Time, Clocks and Ordering",
       summary: "Why machines disagree about time, and how logical clocks order events anyway.",
       level: 'advanced',
-      minutes: 15,
+      minutes: 14,
       load: () => import('./time-clocks-and-ordering'),
     },
     {
@@ -50,7 +50,7 @@ export const distributed: Module = {
       title: "Probabilistic Data Structures",
       summary: "Bloom filters, HyperLogLog and Count-Min: huge savings for a small chance of error.",
       level: 'advanced',
-      minutes: 14,
+      minutes: 11,
       load: () => import('./probabilistic-data-structures'),
     },
     {
@@ -58,7 +58,7 @@ export const distributed: Module = {
       title: "Search and Inverted Indexes",
       summary: "How full-text search finds documents by words, and ranks the results.",
       level: 'advanced',
-      minutes: 12,
+      minutes: 11,
       load: () => import('./search-and-inverted-indexes'),
     },
     {
@@ -66,7 +66,7 @@ export const distributed: Module = {
       title: 'Geospatial Indexing',
       summary: 'Finding things near a location fast: geohashes, quadtrees and how ride-hailing and maps use them.',
       level: 'advanced',
-      minutes: 21,
+      minutes: 18,
       load: () => import('./geospatial-indexing'),
     },
     {
@@ -82,7 +82,7 @@ export const distributed: Module = {
       title: "Real-Time Collaboration: OT and CRDTs",
       summary: "How several people edit the same document at once without overwriting each other.",
       level: 'advanced',
-      minutes: 15,
+      minutes: 13,
       load: () => import('./real-time-collaboration-crdts'),
     },
   ],

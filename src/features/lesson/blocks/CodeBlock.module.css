@@ -1,0 +1,144 @@
+/* An editor-style code pane: caption, header bar, numbered source. */
+.block {
+  margin: 0;
+}
+
+.header {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 8px 0 14px;
+  border: 1px solid var(--border);
+  border-bottom-color: var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--code-header);
+  font-size: 0.78rem;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.language {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  margin-left: -6px;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--text-subtle);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease);
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--text);
+}
+
+/* The selected tab sits on a short underline, as in an editor. */
+.tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--signal);
+}
+
+.filename {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-subtle);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tabs + .filename,
+.language + .filename {
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  margin: 10px 0;
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.body {
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--code-bg);
+  overflow-x: auto;
+}
+
+.pre {
+  /* As wide as the longest line, so line numbers stay pinned while scrolling sideways. */
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 14px 18px;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  tab-size: 4;
+  counter-reset: line;
+}
+
+.pre[data-numbered] {
+  padding-left: 0;
+}
+
+.pre[data-numbered] code > span {
+  counter-increment: line;
+}
+
+.pre[data-numbered] code > span::before {
+  content: counter(line);
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  box-sizing: content-box;
+  width: calc(var(--gutter-digits, 2) * 1ch);
+  padding: 0 14px 0 14px;
+  margin-right: 4px;
+  background: var(--code-bg);
+  color: var(--code-gutter);
+  text-align: right;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.caption {
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-subtle);
+}

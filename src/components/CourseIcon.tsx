@@ -2,7 +2,7 @@ import styles from './CourseIcon.module.css';
 
 /**
  * A small line drawing that represents a course: boxes talking to each other
- * for System Design, stacked image layers for Docker, nodes holding Pods for
+ * for System Design, two class boxes for Low-Level Design, stacked image layers for Docker, nodes holding Pods for
  * Kubernetes, and a generic stack of pages for any course without its own.
  * Decorative only. To give a new course its own drawing, add a case below and
  * set the course's `icon` to that name.
@@ -26,6 +26,18 @@ function Drawing({ icon }: { icon: string }) {
           <rect x="70" y="34" width="22" height="16" rx="3" className={styles.line} />
           <path d="M26 28h11M59 25l11-8M59 31l11 8" className={styles.line} />
           <circle cx="31.5" cy="28" r="2.5" className={styles.signal} />
+        </>
+      );
+    case 'lld':
+      return (
+        <>
+          {/* Two UML class boxes joined by an inheritance arrow. */}
+          <rect x="6" y="8" width="32" height="40" rx="3" className={styles.line} />
+          <path d="M6 20h32M6 34h32" className={styles.line} />
+          <rect x="58" y="8" width="32" height="40" rx="3" className={styles.line} />
+          <path d="M58 20h32M58 34h32" className={styles.line} />
+          <path d="M38 28h10" className={styles.line} />
+          <path d="M48 23.5 56.5 28 48 32.5Z" className={styles.signalLine} />
         </>
       );
     case 'docker':

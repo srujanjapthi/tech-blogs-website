@@ -150,38 +150,6 @@
   color: var(--text-muted);
 }
 
-.code {
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.code figcaption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.codeLang {
-  font-family: var(--font-mono);
-  color: var(--text-subtle);
-}
-
-.code pre {
-  margin: 0;
-  padding: 14px 16px;
-  overflow-x: auto;
-  font-size: 0.86rem;
-  line-height: 1.6;
-}
-
 .terms {
   display: grid;
   gap: 0;
@@ -294,18 +262,9 @@
   scroll-margin-top: calc(var(--header-height) + 24px);
 }
 
-.codeActions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
 /* Decorative labels never join a text selection, so highlights stay clean. */
 .calloutLabel,
 .thinkLabel,
-.codeLang,
-.code figcaption,
 .table thead,
 .table caption {
   -webkit-user-select: none;

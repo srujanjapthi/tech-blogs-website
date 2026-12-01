@@ -10,7 +10,7 @@ const developer: DiagramNode = {
   kind: 'user',
   x: 100,
   y: 150,
-  info: 'You, writing the change. Your laptop is where code is written, not where it is built for release or deployed from.',
+  info: 'Priya, writing the change. Her laptop is where code is written, not where it’s built for release or deployed from.',
 };
 
 const gitHost: DiagramNode = {
@@ -214,12 +214,25 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Picture a small team where "deploying" means one developer builds the app on their laptop, copies the files to the server, and restarts it. It works, until it doesn’t. A step gets forgotten. The laptop has a slightly different version of a library than the server. So code that worked locally fails in production: the classic **"works on my machine"**. Nobody can say exactly which code is running right now, who put it there, or how to get back to yesterday’s version.\n\nCompanies solve this with a **pipeline**: an automated path that every change must follow. It goes from a branch, through review and tests, through several **environments**, to production. Environments are separate copies of the system used for testing. In this lesson we follow one change along that path, one step at a time, and then look at how the whole system is designed.',
+      text: 'It’s Friday evening, and Priya has a small change ready: coupon codes at checkout. Her team deploys the old way. She builds the app on her laptop, copies the files to the server and restarts it. Ten minutes later, checkout is failing for everyone. Her laptop had a slightly different version of a library than the server, so code that worked on her machine broke in production. That’s the classic **"works on my machine"**.\n\nNow the questions start. Which code is running right now? Who put it there? How do we get back to yesterday’s version? Nobody can say for sure.\n\nTeams fix this with a **pipeline**: an automated path that every change must follow, from a branch, through review and tests, through several **environments**, to production. An environment is a separate running copy of the system, kept for one job such as testing. Let’s follow Priya’s coupon change along that path, one step at a time, and then see how the whole system fits together.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of how medicines are made. Each batch is produced once, sealed and given a batch number. It then passes several inspection stations. A batch that fails any inspection is pulled off the line. It is never quietly remade and shipped anyway. A CI/CD pipeline treats your build the same way. It is built once, labeled, and inspected at every stage. Only the exact batch that passed reaches customers.',
+      title: 'A factory line and a test kitchen',
+      text: 'Think of a restaurant chain launching a new paneer gravy. The gravy comes off a **factory line** in the chain’s central kitchen. Every batch passes the same checks before it leaves, then gets sealed and numbered. A batch that fails a check is thrown out. Nobody quietly cooks it again and sends it anyway.\n\nA sealed batch doesn’t go straight to customers, either. It’s tried first in a **test kitchen**, far from paying customers, and then the staff taste it. Only then do the restaurants get it, and they get that same numbered batch, not a fresh one cooked for the occasion.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the kitchen has a partner in the pipeline.',
+      columns: ['In the restaurant chain', 'In CI/CD'],
+      rows: [
+        ['A change to the recipe', 'A commit'],
+        ['The same checks for every batch on the line', 'CI: lint, tests and scans on every change'],
+        ['A sealed batch with a batch number', 'The artifact: an image with a tag and a digest'],
+        ['Test kitchen, staff tasting, the restaurants', 'Dev and QA, staging and UAT, production'],
+        ['The head chef’s sign-off', 'The approval gate before production'],
+      ],
     },
     {
       kind: 'terms',
@@ -236,7 +249,7 @@ export default defineLesson({
     { kind: 'heading', text: 'From a branch to main' },
     {
       kind: 'text',
-      text: 'First, a few words about **Git**, the version control tool almost every team uses. Git records the history of the code as a series of **commits**. A commit is a saved snapshot of every file. Each one has an ID that is a hash of its contents, such as `3f9a1c2…`, usually shown shortened.\n\nA **branch** is a named line of commits. The `main` branch is the shared branch the whole team builds on. You make your own branch to work without disturbing it. Then you **merge** it back, which adds your commits to `main`. A **diff** is the list of lines a change adds and removes.\n\nCode reaches the shared `main` branch through a **pull request**. It is a request to merge your branch that others can review and that machines can test. Step through one, including the moment a failing test blocks it.',
+      text: 'First, a few words about **Git**, the version control tool almost every team uses. Git records the history of the code as a series of **commits**. A commit is a saved snapshot of every file. Each one has an ID that is a hash of its contents, such as `3f9a1c2…`, usually shown shortened.\n\nA **branch** is a named line of commits. The `main` branch is the shared branch the whole team builds on. You make your own branch to work without disturbing it. Then you **merge** it back, which adds your commits to `main`. A **diff** is the list of lines a change adds and removes.\n\nCode reaches the shared `main` branch through a **pull request**: a request to merge your branch that others can review and that machines can test. Let’s walk Priya’s change through one, including the moment a failing test blocks it.',
     },
     {
       kind: 'diagram',
@@ -249,7 +262,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Start a feature branch',
-            caption: 'You don’t work directly on `main`. You create a **feature branch**, a separate line of work, and commit your change to it. The `main` branch stays untouched until the change has been reviewed and tested.',
+            caption: 'Priya doesn’t work directly on `main`. She creates a **feature branch**, a separate line of work, and commits her change to it. The `main` branch stays untouched until the change has been reviewed and tested.',
             focus: ['developer'],
             nodeState: { developer: { badge: '1 commit' } },
             inspect: [
@@ -262,7 +275,7 @@ export default defineLesson({
           },
           {
             title: 'Push the branch',
-            caption: 'You push the branch to the shared Git host. Now the code exists somewhere other than your laptop, and other people and systems can see it.',
+            caption: 'She pushes the branch to the shared Git host. Now the code exists somewhere other than her laptop, and other people and systems can see it.',
             focus: ['developer', 'git'],
             activeEdges: ['d-g'],
             packets: [{ path: ['developer', 'git'], label: 'git push' }],
@@ -270,7 +283,7 @@ export default defineLesson({
           },
           {
             title: 'Open a pull request',
-            caption: 'A **pull request** (GitLab calls it a merge request) asks to merge your branch into `main`. It shows the diff, a description, and the status of every required check and review.',
+            caption: 'Her **pull request** (GitLab calls it a merge request) asks to merge the branch into `main`. It shows the diff, a description, and the status of every required check and review.',
             focus: ['developer', 'git'],
             activeEdges: ['d-g'],
             packets: [{ path: ['developer', 'git'], label: 'open PR #482' }],
@@ -313,7 +326,7 @@ export default defineLesson({
           },
           {
             title: 'Push a fix',
-            caption: 'You fix the bug on the same branch and push again. The pull request updates with the new commit `c27f0a8`, which starts a fresh CI run.',
+            caption: 'Priya fixes the bug on the same branch and pushes again. The pull request updates with the new commit `c27f0a8`, which starts a fresh CI run. The bug never got near `main`.',
             focus: ['developer', 'git'],
             activeEdges: ['d-g'],
             packets: [{ path: ['developer', 'git'], label: 'git push' }],
@@ -331,12 +344,12 @@ export default defineLesson({
           },
           {
             title: 'A teammate reviews',
-            caption: 'Automated checks can’t judge whether a change makes sense. A teammate reads the diff, may leave comments, and approves. Most teams require at least one approval before merging.',
+            caption: 'Automated checks can’t judge whether a change makes sense. Kabir, a teammate, reads the diff, may leave comments, and approves. Most teams require at least one approval before merging.',
             focus: ['reviewer', 'git'],
             activeEdges: ['r-g'],
             packets: [{ path: ['reviewer', 'git'], label: 'approve', tone: 'response' }],
             nodeState: { git: { tone: 'ok', badge: 'approved' } },
-            inspect: [{ label: 'Review', content: 'Review by sam: Approved\n"Looks good. Nice test for expired coupons."' }],
+            inspect: [{ label: 'Review', content: 'Review by kabir: Approved\n"Looks good. Nice test for expired coupons."' }],
           },
           {
             title: 'Merge into main',
@@ -355,7 +368,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'How long branches live is a team choice, and both styles are in wide use. In **trunk-based development**, branches are small and short-lived, lasting hours or a day or two. They merge into `main` often. Unfinished features can still be merged, hidden behind **feature flags**. A feature flag is a switch that turns code on or off without a deploy, covered in [Deployment strategies](lesson:deployment-strategies). In **long-lived branch models** such as GitFlow, work collects on separate branches, such as `develop` and `release/*`, and is merged in larger batches.\n\nTrunk-based development fits continuous delivery well. Each change is small, so merge conflicts are rare. A merge conflict happens when two changes edit the same lines and Git cannot combine them on its own. Branch models like GitFlow suit teams that ship numbered versions on a schedule, such as installed or mobile software. These teams also need to support several versions at once.',
+      text: 'Priya’s branch lived for an afternoon. How long branches live is a team choice, and both styles are in wide use. In **trunk-based development**, branches are small and short-lived, lasting hours or a day or two. They merge into `main` often. Unfinished features can still be merged, hidden behind **feature flags**. A feature flag is a switch that turns code on or off without a deploy, covered in [Deployment strategies](lesson:deployment-strategies). In **long-lived branch models** such as GitFlow, work collects on separate branches, such as `develop` and `release/*`, and is merged in larger batches.\n\nTrunk-based development fits continuous delivery well. Each change is small, so merge conflicts are rare. A merge conflict happens when two changes edit the same lines and Git cannot combine them on its own. Branch models like GitFlow suit teams that ship numbered versions on a schedule, such as installed or mobile software. These teams also need to support several versions at once.',
     },
 
     {
@@ -367,7 +380,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Continuous integration' },
     {
       kind: 'text',
-      text: '**Continuous integration** means everyone merges small changes into `main` frequently, and every change is checked automatically. The CI system runs on every pull request and on every merge to `main`. Its goal is **fast feedback**: tell the author within minutes if something broke, while the change is still fresh in their mind.\n\nWhat to run is written in a pipeline file that lives in the repository, next to the code, so changes to the pipeline are reviewed like any other change.\n\nThe pipeline below ends by building a **[container image](lesson:containers-and-orchestration)**, so here is what that is. A **container** is a running program packaged with everything it needs: its code, the language runtime, system libraries and settings. A **container image** is the sealed package a container starts from. Because the image carries its own dependencies, it runs the same way on a laptop, a test server or production. That is the cure for "works on my machine".\n\nThink of a shipping container: whatever is inside, every port and ship handles it the same way. **Docker** is the most widely used tool for building images (`docker build`). A **virtual machine** is the heavier relative. It is a whole simulated computer with its own operating system. It is more isolated from its neighbors, but slower to start.',
+      text: '**Continuous integration** means everyone merges small changes into `main` often, and every change is checked automatically. The CI system runs on every pull request and on every merge to `main`. It’s the factory line: the same checks, every time. Its goal is **fast feedback**: tell the author within minutes if something broke, while the change is still fresh in their mind.\n\nWhat to run is written in a pipeline file that lives in the repository, next to the code, so changes to the pipeline are reviewed like any other change.\n\nThe pipeline below ends by building a **[container image](lesson:containers-and-orchestration)**, so let’s pin that down first. A **container** is a running program packaged with everything it needs: its code, the language runtime, system libraries and settings. A **container image** is the sealed package a container starts from. Because the image carries its own dependencies, it runs the same way on a laptop, a test server or production. That’s the cure for Priya’s Friday evening: the library version travels inside the image.\n\nIt’s like a shipping container: whatever is inside, every port and ship handles it the same way. **Docker** is the most widely used tool for building images (`docker build`). A **virtual machine** is the heavier relative. It’s a whole simulated computer with its own operating system, more isolated from its neighbors but slower to start.',
     },
     {
       kind: 'code',
@@ -406,7 +419,7 @@ jobs:
     },
     {
       kind: 'text',
-      text: 'Here is what happens inside the CI system when the merge from the last diagram lands on `main`.',
+      text: 'Read it from the top. `on` says when the pipeline runs: on every pull request update and on every merge to `main`. Then come three jobs. `check` lints and runs the unit tests. `integration` waits for `check` (that’s `needs: check`) and runs tests against a throwaway Postgres database. `publish` runs only on `main`: it builds the image, scans it and pushes it, tagged with the commit SHA.\n\nSo a pull request gets the first two jobs, and only merged code becomes an artifact. Here’s what happens inside the CI system when Priya’s merge lands on `main`.',
     },
     {
       kind: 'diagram',
@@ -510,13 +523,13 @@ jobs:
       kind: 'callout',
       tone: 'tip',
       title: 'Keep feedback fast',
-      text: 'If checks take an hour, people batch changes together and stop waiting for results. Then CI loses its point. Common fixes: run independent jobs in parallel, and cache dependencies between runs. You can also move the slowest suites to after the merge. An example is full end-to-end tests, which drive the whole app the way a user would. Pipelines also differ in order. Some build the image first and run the tests inside it. The principles stay the same.',
+      text: 'If checks take an hour, people batch changes together and stop waiting for results, and CI loses its point. Common fixes: run independent jobs in parallel, and cache dependencies between runs. You can also move the slowest suites to after the merge. An example is full end-to-end tests, which drive the whole app the way a user would. Pipelines also differ in order. Some build the image first and run the tests inside it. The principles stay the same.',
     },
 
     { kind: 'heading', text: 'Build once, deploy many' },
     {
       kind: 'text',
-      text: 'Notice where building stopped: at the artifact. From here on, the **same image**, identified by its digest, is deployed to Dev, then QA, then staging, then production. Nothing is recompiled or reinstalled along the way. The only thing that differs between environments is **configuration**: which database to use, which payment mode, how many instances.\n\nThis is what makes testing mean something. If QA tested image `sha256:9b2c…` and production runs `sha256:9b2c…`, production runs exactly the code QA tested.',
+      text: 'Notice where building stopped: at the artifact, the sealed and numbered batch. From here on, the **same image**, identified by its digest, is deployed to Dev, then QA, then staging, then production. Nothing is recompiled or reinstalled along the way. The only thing that differs between environments is **configuration**: which database to use, which payment mode, how many instances.\n\nThis is what makes testing mean something. If QA tested image `sha256:9b2c…` and production runs `sha256:9b2c…`, production runs exactly the code QA tested.\n\n**Build it once, then move that one build forward. Never rebuild on the way to production.**',
     },
     {
       kind: 'think',
@@ -528,7 +541,7 @@ jobs:
     { kind: 'heading', text: 'Environments and what each one is for' },
     {
       kind: 'text',
-      text: 'An **environment** is a full running copy of the system. Each one answers a different question, and they go from fast and cheap to realistic and careful. Names and order vary between companies, but a common setup looks like this. QA stands for quality assurance, and UAT for user acceptance testing.',
+      text: 'An **environment** is a full running copy of the system. Like the test kitchen and the staff tasting, each one answers a different question, and they go from fast and cheap to realistic and careful. Names and order vary between companies, but a common setup looks like this. QA stands for quality assurance, and UAT for user acceptance testing.',
     },
     {
       kind: 'table',
@@ -558,7 +571,7 @@ jobs:
     { kind: 'heading', text: 'Continuous delivery or continuous deployment' },
     {
       kind: 'text',
-      text: 'Once the artifact has passed staging, one question remains: who decides it goes to production? This is exactly where the two meanings of "CD" differ.',
+      text: 'Once the artifact has passed staging, one question remains: who decides it goes to production? A person, or the pipeline itself? That’s exactly where the two meanings of "CD" part ways.',
     },
     {
       kind: 'table',
@@ -571,13 +584,13 @@ jobs:
     },
     {
       kind: 'text',
-      text: 'Both are abbreviated CD, so say the full name when it matters. Continuous deployment needs strong automated tests and good monitoring, because no person looks at a change before users do. Continuous delivery keeps a human decision at the end. That suits teams with compliance rules, launches that must be coordinated with marketing or support, or less test coverage.',
+      text: 'Both are shortened to CD, so say the full name when it matters. Continuous deployment needs strong automated tests and good monitoring, because no person looks at a change before users do. Continuous delivery keeps a human decision at the end, like the head chef’s sign-off. That suits teams with compliance rules, launches that must be timed with marketing or support, or thinner test coverage.\n\n**Delivery: always ready to ship, and a person says go. Deployment: the pipeline says go.**',
     },
 
     { kind: 'heading', text: 'Promotion and gates' },
     {
       kind: 'text',
-      text: 'Moving an artifact to the next environment is **promotion**. Each promotion is guarded by a **gate**: a condition that must be true before the artifact may move on.',
+      text: 'Moving an artifact to the next environment is **promotion**. Each promotion is guarded by a **gate**: a condition that must be true before the artifact may move on. Gates come in a few kinds.',
     },
     {
       kind: 'list',
@@ -585,7 +598,7 @@ jobs:
         '**Automated gates**: tests, vulnerability scans, smoke tests and health checks after a deploy. Smoke tests are a few quick checks that the app starts and its key pages respond. If any gate fails, the artifact stops where it is.',
         '**Manual approvals**: a named person or group must approve before production, and sometimes before staging. This might be a product owner, QA lead or release manager.',
         '**Audit trail**: the pipeline records which artifact went to which environment, who approved it and when. Auditors in regulated industries often ask for exactly this record.',
-        '**Separation of duties**: some organizations do not allow the author of a change to approve its production release.',
+        '**Separation of duties**: some organizations don’t allow the author of a change to approve its production release.',
         '**Change windows and freezes**: some organizations allow production deploys only at set times, or pause them entirely around critical periods such as a big sale.',
       ],
     },
@@ -593,7 +606,7 @@ jobs:
     { kind: 'heading', text: 'The whole system, one commit at a time' },
     {
       kind: 'text',
-      text: 'Put together, a CI/CD platform has a handful of parts, and each one has a clear job:',
+      text: 'Step back and a CI/CD platform turns out to have a handful of parts, each with a clear job:',
     },
     {
       kind: 'list',
@@ -611,7 +624,7 @@ jobs:
     },
     {
       kind: 'text',
-      text: 'Now follow commit `3f9a1c2` from the merge all the way to production. Watch how environments appear only as the artifact earns its way into them, and how the artifact name never changes.',
+      text: 'Now let’s follow Priya’s commit, `3f9a1c2`, from the merge all the way to production. Watch how environments appear only as the artifact earns its way into them, and how the artifact name never changes.',
     },
     {
       kind: 'diagram',
@@ -641,7 +654,7 @@ jobs:
         steps: [
           {
             title: 'The change lands on main',
-            caption: 'The coupon change from earlier is merged. `main` now points to `3f9a1c2`. From here until the approval gate, no one has to do anything by hand.',
+            caption: 'Priya’s coupon change is merged, and `main` now points to `3f9a1c2`. From here until the approval gate, nobody has to do anything by hand.',
             focus: ['developer', 'git'],
             activeEdges: ['d-g'],
             packets: [{ path: ['developer', 'git'], label: 'merge PR #482' }],
@@ -727,12 +740,12 @@ jobs:
           },
           {
             title: 'The approver approves',
-            caption: 'The product owner reviews the evidence and approves. The CD system records who approved which artifact, and when. That record is the audit trail.',
+            caption: 'Lakshmi, the product owner, reviews the evidence and approves. The CD system records who approved which artifact, and when. That record is the audit trail.',
             focus: ['approver', 'cd'],
             activeEdges: ['a-cd'],
             packets: [{ path: ['approver', 'cd'], label: 'approved', tone: 'response' }],
             nodeState: { cd: { tone: 'ok', badge: 'approved' } },
-            inspect: [{ label: 'Approval record', content: 'deploy   app:3f9a1c2 → production\nby       dana (product owner)\nat       2026-03-14 10:42 UTC\nevidence run #1187, e2e 312/312, UAT signed off' }],
+            inspect: [{ label: 'Approval record', content: 'deploy   app:3f9a1c2 → production\nby       lakshmi (product owner)\nat       2026-03-14 10:42 UTC\nevidence run #1187, e2e 312/312, UAT signed off' }],
           },
           {
             title: 'Deploy to production',
@@ -746,7 +759,7 @@ jobs:
           },
           {
             title: 'Watch it in production',
-            caption: 'The job isn’t finished when the deploy is. Monitoring compares error rates and latency with the previous version. If they jump, the team is alerted, and some setups roll back automatically.',
+            caption: 'The job isn’t finished when the deploy is. Monitoring compares error rates and latency with the previous version. If they jump, the team is alerted, and some setups roll back automatically. Priya’s coupons are live, and everyone can say exactly which build is serving them.',
             show: ['monitor', 'p-m'],
             focus: ['envProd', 'monitor'],
             activeEdges: ['p-m'],
@@ -767,7 +780,7 @@ jobs:
     { kind: 'heading', text: 'When a bug gets past CI' },
     {
       kind: 'text',
-      text: 'CI can only catch what its tests check. Here a new change contains a bug no unit test covers. Watch where it is caught, and what happens next.',
+      text: 'A week later, a teammate changes how discounts are calculated. The change passes review and every unit test. But CI can only catch what its tests check, and this change hides a bug no unit test covers. Watch where it’s caught, and what happens next.',
     },
     {
       kind: 'diagram',
@@ -819,10 +832,10 @@ jobs:
           },
           {
             title: 'An end-to-end test fails',
-            caption: 'One end-to-end test buys a discounted item with a coupon and checks the total. The discount is applied twice. No unit test covered that combination. The end-to-end test does.',
+            caption: 'One end-to-end test buys a discounted item with a coupon and checks the total. It expects ₹1,800 and gets ₹1,620: the 10% coupon was applied a second time, taking another ₹180 off. No unit test covered that combination. The end-to-end test does.',
             focus: ['envQa'],
             nodeState: { envQa: { tone: 'error', badge: 'e2e ✗' } },
-            inspect: [{ label: 'E2E results', content: '✕ checkout › coupon on a discounted item\n    expected total: 18.00\n    received total: 16.20\n\n311 passed, 1 failed' }],
+            inspect: [{ label: 'E2E results', content: '✕ checkout › coupon on a discounted item\n    expected total: 1800.00\n    received total: 1620.00\n\n311 passed, 1 failed' }],
           },
           {
             title: 'Promotion stops',
@@ -859,13 +872,13 @@ jobs:
     },
     {
       kind: 'text',
-      text: 'Notice what made this safe. The bug was caught by an automated gate before staging. The fix went through the same path as every other change. And at every moment, you could say exactly which artifact ran in which environment.',
+      text: 'Notice what made this safe. An automated gate caught the bug before staging. The fix went through the same path as every other change. And at every moment, you could say exactly which artifact ran in which environment.\n\n**A failed batch is thrown out, never patched. The fix is a new batch that starts at the beginning of the line.**',
     },
 
     { kind: 'heading', text: 'Configuration and secrets per environment' },
     {
       kind: 'text',
-      text: 'If the artifact is identical everywhere, everything that differs must come from outside it. That is **configuration**, supplied at deploy or start-up time. It usually comes as environment variables or as config files kept per environment. Environment variables are named settings handed to a program when it starts, such as `DATABASE_HOST=db.prod.internal`.',
+      text: 'If the artifact is identical everywhere, how does staging know to use the staging database? Everything that differs must come from outside the artifact. That’s **configuration**, supplied at deploy or start-up time. It usually comes as environment variables or as config files kept per environment. Environment variables are named settings handed to a program when it starts, such as `DATABASE_HOST=db.prod.internal`.',
     },
     {
       kind: 'table',
@@ -883,13 +896,13 @@ jobs:
     },
     {
       kind: 'text',
-      text: 'Passwords, API keys and certificates are **secrets**. They live in a **secrets manager**, such as HashiCorp Vault, AWS Secrets Manager, Google Secret Manager or Azure Key Vault. A secrets manager stores them encrypted, controls who can read each one, and logs every access. The deploy step or the app fetches them at deploy or run time.\n\nGo one step further and give each environment, or at least production, its own cloud account with its own credentials. Then a script accidentally pointed at staging simply cannot delete production data. Staging credentials have no access to it.',
+      text: 'Passwords, API keys and certificates are **secrets**. They live in a **secrets manager**, such as HashiCorp Vault, AWS Secrets Manager, Google Secret Manager or Azure Key Vault. A secrets manager stores them encrypted, controls who can read each one, and logs every access. The deploy step or the app fetches them at deploy or run time.\n\nGo one step further and give each environment, or at least production, its own cloud account with its own credentials. Then a script meant for staging simply can’t delete production data, even if someone runs it by mistake. Staging credentials have no access to it.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Never commit secrets',
-      text: 'Never put secrets in the repository, not even a private one. Everyone with access, every clone and the full history can read them. If a secret is committed by mistake, deleting the file is not enough, because it is still in the history. Treat it as leaked and rotate it: issue a new one and revoke the old.',
+      text: 'Never put secrets in the repository, not even a private one. Everyone with access, every clone and the full history can read them. If a secret is committed by mistake, deleting the file isn’t enough, because it’s still in the history. Treat it as leaked and rotate it: issue a new one and revoke the old.',
     },
 
     { kind: 'heading', text: 'Infrastructure as code' },
@@ -919,38 +932,38 @@ module "app" {
     },
     {
       kind: 'text',
-      text: 'Infrastructure changes then go through pull requests and a pipeline, just like application code. If someone changes a resource by hand in the cloud console, the real environment no longer matches the code. The cloud console is the provider’s web dashboard. This mismatch is called **drift**, and it is how "but it worked in staging" happens. Tools can detect it: `terraform plan` shows the differences. Many teams run such checks on a schedule.',
+      text: 'Read the two files side by side. Staging asks for 4 instances and a small database, production for 12 and a large one. Everything else comes from the same module, so the two environments are built the same way.\n\nInfrastructure changes then go through pull requests and a pipeline, just like application code. But say someone changes a resource by hand in the cloud console, the provider’s web dashboard. Now the real environment no longer matches the code. That mismatch is called **drift**, and it’s how "but it worked in staging" happens. Tools can detect it: `terraform plan` shows the differences. Many teams run such checks on a schedule.',
     },
 
     { kind: 'heading', text: 'Rolling back' },
     {
       kind: 'text',
-      text: 'Because every artifact stays in the registry, rolling back at the pipeline level means **redeploying the previous known-good artifact**. Nothing is rebuilt, so it is quick. And you know exactly what you are going back to: the version that was running fine an hour ago. Sometimes teams fix forward instead, shipping a quick fix through the pipeline. But when users are affected, rolling back is often the fastest way to stop the damage.',
+      text: 'Remember Priya’s Friday evening, when nobody knew how to get yesterday’s version back? With a pipeline, every artifact stays in the registry, so rolling back means **redeploying the previous known-good artifact**. Nothing is rebuilt, so it’s quick. And you know exactly what you’re going back to: the version that was running fine an hour ago. Sometimes teams fix forward instead, shipping a quick fix through the pipeline. But when users are affected, rolling back is often the fastest way to stop the damage.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Database changes make rollback harder',
-      text: 'A database migration is a script that changes the schema. If the new release ran one, the previous version may not work with the new schema. For example, if the migration renamed a column, the old code still looks for the old name and fails. That is why teams make migrations backward compatible, so the previous release can still run. The usual technique, expand and contract, is covered in [Deployment strategies](lesson:deployment-strategies).',
+      text: 'A database migration is a script that changes the schema. If the new release ran one, the previous version may not work with the new schema. For example, if the migration renamed a column, the old code still looks for the old name and fails. That’s why teams make migrations backward compatible, so the previous release can still run. The usual technique, expand and contract, is covered in [Deployment strategies](lesson:deployment-strategies).',
     },
 
     { kind: 'heading', text: 'Try it: run a pipeline' },
     {
       kind: 'text',
-      text: 'Push commits and watch each one move through the stages. Break a unit test to see a merge blocked. Hide a bug that tests miss, then choose whether QA and staging catch it. Approve or reject releases at the gate, switch to continuous deployment, and roll back when production starts throwing errors. Keep an eye on the artifact names: the same one appears in every environment it reaches.',
+      text: 'Now it’s your turn to run the line. Press **Push a commit** and watch it move through nine stages: PR checks, Build, Tests and Artifact on the CI side, then Dev, QA, Staging, the Approval gate and Production. Turn on **Break a unit test** to see a merge blocked. Turn on **Include a hidden bug**, then choose how often QA and staging catch it. Approve or reject releases at the gate, switch the release mode to continuous deployment, and press **Roll back** when production’s error rate jumps.\n\nKeep an eye on the artifact names. The same `app:` tag appears in every environment it reaches, and nothing is ever rebuilt on the way.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'DORA metrics',
-      text: 'The numbers under the lab are ones real teams track. DORA (DevOps Research and Assessment) is a research program run by Google Cloud. It popularized measures such as **deployment frequency** and **change lead time**, the time from commit to running in production. Others are **change fail rate** and **failed deployment recovery time**. Change fail rate is the share of deployments that need immediate intervention, often a rollback or a hotfix. Its [metrics guide](https://dora.dev/guides/dora-metrics/), as published in 2026, groups them into throughput and instability. Small, frequent, well-tested changes tend to improve them together.',
+      text: 'The numbers under the lab are simple versions of ones real teams track. DORA (DevOps Research and Assessment) is a research program run by Google Cloud. It popularized measures such as **deployment frequency** and **change lead time**, the time from commit to running in production. Others are **change fail rate** and **failed deployment recovery time**. Change fail rate is the share of deployments that need immediate intervention, often a rollback or a hotfix. Its [metrics guide](https://dora.dev/guides/dora-metrics/), as published in 2026, groups them into throughput and instability. The lab shows lead time from push to live, the number of production deploys, and a change failure rate. Small, frequent, well-tested changes tend to improve them together.',
     },
     { kind: 'lab', lab: 'ci-cd-pipeline' },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where this leads',
-      text: 'We treated "deploy to production" as one step. In practice, how you replace the running version matters a great deal. You can do it all at once, a few servers at a time, or for 1% of users first. That is the next lesson, [Deployment strategies](lesson:deployment-strategies). With many [microservices](lesson:monoliths-and-microservices), each service usually has its own pipeline and is deployed independently. That makes everything in this lesson matter even more.',
+      text: 'We treated "deploy to production" as one step. In practice, how you replace the running version matters a great deal. You can do it all at once, a few servers at a time, or for 1% of users first. That’s the next lesson, [Deployment strategies](lesson:deployment-strategies). With many [microservices](lesson:monoliths-and-microservices), each service usually has its own pipeline and is deployed independently. That makes all of this matter even more.',
     },
   ],
   takeaways: [

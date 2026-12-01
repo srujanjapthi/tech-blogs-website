@@ -10,7 +10,7 @@ const browserM: DiagramNode = {
   kind: 'browser',
   x: 100,
   y: 170,
-  info: 'The customer presses "Place order".',
+  info: 'Neha’s browser. She has just pressed "Place order".',
 };
 
 const ordersM: DiagramNode = {
@@ -66,7 +66,7 @@ const orderSvc: DiagramNode = {
   x: 300,
   y: 150,
   w: 150,
-  info: 'A separate application, deployed on its own, owned by one team. It must call the other services over the network.',
+  info: 'A separate application, deployed on its own and owned by one team. It must call the other services over the network.',
 };
 
 const ordersDb: DiagramNode = {
@@ -86,7 +86,7 @@ const inventorySvc: DiagramNode = {
   kind: 'service',
   x: 530,
   y: 60,
-  info: 'A separate service that owns stock levels. Others can only change stock through its API.',
+  info: 'A separate service that owns stock levels. Others can only change stock through its API, like ordering at its counter.',
 };
 
 const inventoryDb: DiagramNode = {
@@ -107,7 +107,7 @@ const shippingSvc: DiagramNode = {
   kind: 'service',
   x: 530,
   y: 240,
-  info: 'A separate service that creates shipments with carriers.',
+  info: 'A separate service that creates shipments with courier companies.',
 };
 
 const shippingDb: DiagramNode = {
@@ -125,7 +125,26 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'So far you have treated "the server" as one application. As a product grows, that application grows too: more features, more engineers, more code. At some point teams start asking whether to split it into many smaller services. This lesson is about that choice. You will learn what a **monolith** is, what **microservices** are, and what each one really costs.',
+      text: 'Three years ago, five engineers built a shopping app as one application. Adding a feature was quick: change the code, test it, ship it. Today eighty engineers work in that same code, and everything goes out together in one release every Thursday. This week, a small bug in the coupon code is holding back a new payment screen, a search fix and twenty other changes that are ready.\n\nSooner or later someone asks: should we split the app into many small services? It sounds like an easy win. It isn’t free. Let’s follow one order through both designs and see what each one really costs.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'One family kitchen, or a food court',
+      text: 'Picture a big joint family that cooks in one kitchen. Everyone shares the stove, the shelves and the storeroom. Need the salt? Someone passes it across the counter in a second. Lunch comes together as one effort, and either all of it is ready or none of it is. But with twenty people in one kitchen, they keep bumping into each other.\n\nA food court works the other way. Each stall has its own counter, its own kitchen and its own stock. The dosa stall can change its menu without asking the juice stall, and if one stall shuts for the day, the others keep serving. But a meal from three stalls means queuing at three counters, and one may run out after you’ve paid at the other two.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the kitchen and the food court has a partner in software.',
+      columns: ['Kitchen or food court', 'In software'],
+      rows: [
+        ['One family kitchen', 'A monolith: one application, one deploy'],
+        ['Passing the salt across the counter', 'A function call inside one process'],
+        ['One shared storeroom', 'One shared database'],
+        ['Separate stalls, each with its own counter', 'Microservices, each with its own API'],
+        ['Each stall’s own stock', 'A database per service'],
+        ['Three counters, and one runs out', 'Network calls and partial failure'],
+      ],
     },
     {
       kind: 'terms',
@@ -136,10 +155,10 @@ export default defineLesson({
         { term: 'Microservices', meaning: 'A design where the system is split into small services. Each one is deployed on its own, owns its own data, and talks to the others over the network.' },
       ],
     },
-    { kind: 'heading', text: 'The same request, two architectures' },
+    { kind: 'heading', text: 'One order, two designs' },
     {
       kind: 'text',
-      text: 'The best way to see the difference is to follow one request through both. A customer places an order. The system must reserve stock and create a shipment. First, inside a monolith.',
+      text: 'Neha taps **Place order** for one pair of running shoes, item `A1`. The system must reserve the stock, save the order and create a shipment. First, inside a monolith: one kitchen, everything within reach.',
     },
     {
       kind: 'diagram',
@@ -158,7 +177,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The request reaches the orders code',
-            caption: 'The browser sends the order. The application routes it to the orders module, which opens a database transaction.',
+            caption: 'Neha’s browser sends the order. The application hands it to the orders module, which opens a database transaction.',
             focus: ['browser', 'orders'],
             activeEdges: ['b-o'],
             packets: [{ path: ['browser', 'orders'], label: 'POST /orders' }],
@@ -166,7 +185,7 @@ export default defineLesson({
           },
           {
             title: 'Reserve stock: a function call',
-            caption: 'The orders module calls `inventory.reserve()`. This is an ordinary function call in the same process. It adds well under a microsecond, and it cannot get lost on a network.',
+            caption: 'The orders module calls `inventory.reserve()`. It’s an ordinary function call in the same process, like passing the salt. It takes well under a microsecond, and it can’t get lost on a network.',
             focus: ['orders', 'inventory'],
             activeEdges: ['o-i'],
             nodeState: { inventory: { tone: 'busy', badge: 'reserving' } },
@@ -184,7 +203,7 @@ export default defineLesson({
           },
           {
             title: 'One transaction commits everything',
-            caption: 'The order row, the stock change and the shipment are committed together. If any step had failed, the whole transaction would roll back. Nothing would be left half done.',
+            caption: 'The order row, the stock change and the shipment are committed together. If any step had failed, the whole transaction would roll back, and nothing would be left half done.',
             focus: ['orders', 'db'],
             activeEdges: ['o-d'],
             nodeState: { db: { tone: 'ok', badge: 'committed' }, inventory: { tone: 'ok' }, shipping: { tone: 'ok' } },
@@ -192,8 +211,8 @@ export default defineLesson({
             inspect: [{ label: 'SQL', content: "BEGIN;\nUPDATE stock SET qty = qty - 1\n  WHERE sku = 'A1' AND qty >= 1;\nINSERT INTO orders (id, sku, qty) VALUES (1001, 'A1', 1);\nINSERT INTO shipments (order_id) VALUES (1001);\nCOMMIT;" }],
           },
           {
-            title: 'The customer gets an answer',
-            caption: 'The application responds `201 Created`. One process, one database, one transaction. This is simple to reason about and simple to debug.',
+            title: 'Neha gets an answer',
+            caption: 'The application responds `201 Created`. One process, one database, one transaction. It’s easy to reason about and easy to debug.',
             focus: ['browser', 'orders'],
             activeEdges: ['b-o'],
             nodeState: { browser: { tone: 'ok', badge: '201', note: 'order 1001 placed' } },
@@ -204,7 +223,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Now the same request where orders, inventory and shipping are separate services, each with its own database. Watch for every place something new can go wrong.',
+      text: 'Now the food court. Orders, inventory and shipping are separate services, each with its own database. Watch for every new place where something can go wrong.',
     },
     {
       kind: 'diagram',
@@ -224,14 +243,14 @@ export default defineLesson({
         steps: [
           {
             title: 'The request reaches the order service',
-            caption: 'Same request. This time it arrives at the order service, a separate application.',
+            caption: 'Same order from Neha. This time it arrives at the order service, a separate application with its own deploy.',
             focus: ['browser', 'orders'],
             activeEdges: ['b-o'],
             packets: [{ path: ['browser', 'orders'], label: 'POST /orders' }],
           },
           {
             title: 'Reserve stock: a network call',
-            caption: 'The order service cannot call a function in the inventory code. It sends an HTTP request instead. That costs a network round trip plus encoding and decoding. The request can also be slow, fail, or time out.',
+            caption: 'The order service can’t call a function in the inventory code. It sends an HTTP request instead, like ordering at another stall’s counter. That costs a network round trip plus encoding and decoding. And the request can be slow, fail or time out.',
             focus: ['orders', 'inventory'],
             activeEdges: ['o-i'],
             nodeState: { browser: { note: 'waiting…' } },
@@ -240,7 +259,7 @@ export default defineLesson({
           },
           {
             title: 'Inventory reserves stock in its own database',
-            caption: 'The inventory service updates *its* database and replies. This change is committed now, on its own. No transaction links it to what the order service does next.',
+            caption: 'The inventory service updates *its* database and replies. That change is committed now, on its own. No transaction links it to whatever the order service does next.',
             focus: ['orders', 'inventory', 'inventory-db'],
             activeEdges: ['o-i', 'i-id'],
             nodeState: { 'inventory-db': { tone: 'ok', badge: 'reserved' }, browser: { note: 'waiting…' } },
@@ -259,7 +278,7 @@ export default defineLesson({
           },
           {
             title: 'The shipping call times out',
-            caption: 'A **timeout** is the longest a caller is willing to wait (covered in [Timeouts, Retries and Backoff](lesson:timeouts-retries-and-backoff)). The order service calls shipping and gets no answer before its timeout. Did shipping fail before creating the shipment, or create it and fail to reply? The order service cannot know.',
+            caption: 'A **timeout** is the longest a caller is willing to wait (covered in [Timeouts, Retries and Backoff](lesson:timeouts-retries-and-backoff)). The order service calls shipping and hears nothing before its timeout. Did shipping fail before creating the shipment, or create it and fail to reply? The order service can’t tell.',
             focus: ['orders', 'shipping'],
             activeEdges: ['o-s'],
             nodeState: { shipping: { tone: 'error', badge: 'timeout' }, 'orders-db': { badge: 'pending' }, 'inventory-db': { badge: 'reserved' }, browser: { note: 'waiting…' } },
@@ -267,7 +286,7 @@ export default defineLesson({
           },
           {
             title: 'The system is half done',
-            caption: 'Stock is reserved and the order is pending, but there may be no shipment. There is no single transaction to roll back. The order service has three choices. It can retry, which is safe only if shipping is idempotent. It can undo the reservation. Or it can accept the order and finish the work later.',
+            caption: 'Stock is reserved and the order is pending, but there may be no shipment. There’s no single transaction to roll back. The order service has three choices. It can retry, which is safe only if shipping is idempotent. It can undo the reservation. Or it can accept the order and finish the work later.',
             focus: ['orders', 'orders-db', 'inventory-db', 'shipping'],
             nodeState: {
               'inventory-db': { tone: 'warn', badge: 'reserved' },
@@ -289,24 +308,24 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'note',
-      text: 'None of this is unsolvable. Retries with [idempotency keys](lesson:delivery-guarantees-and-idempotency) make repeat calls safe. Multi-step work across services is handled with **sagas**. A saga is a series of local transactions, with undo steps that reverse earlier ones if a later step fails (covered in [Distributed Transactions and Sagas](lesson:distributed-transactions-and-sagas)). The point is that you have to build these things. In the monolith you did not.',
+      text: 'None of this is unsolvable. Retries with [idempotency keys](lesson:delivery-guarantees-and-idempotency) make repeat calls safe. Multi-step work across services is handled with **sagas**. A saga is a series of local transactions, with undo steps that reverse earlier ones if a later step fails (covered in [Distributed Transactions and Sagas](lesson:distributed-transactions-and-sagas)). The catch is that you have to build all of it. The monolith gave you one transaction for free.',
     },
     { kind: 'heading', text: 'What you gain and what you pay' },
     {
       kind: 'table',
       columns: ['', 'Microservices give you', 'Microservices cost you'],
       rows: [
-        ['Deploying', 'Each team ships its service on its own schedule, without coordinating a big release.', 'Many deployment pipelines to maintain. A pipeline is the automated steps that test and release a service. API changes must also keep working for services that have not updated yet.'],
+        ['Deploying', 'Each team ships its service on its own schedule, without coordinating a big release.', 'Many deployment pipelines to maintain. A pipeline is the automated steps that test and release a service. API changes must also keep working for services that haven’t updated yet.'],
         ['Scaling', 'Scale only the busy part: 30 copies of search, 3 of billing.', 'More machines or [containers](lesson:containers-and-orchestration), and more network traffic overall. A container is a packaged program that shares a machine while staying isolated from others.'],
         ['Teams', 'A team can own a service end to end and choose what fits it.', 'Coordination moves into API contracts, and shared standards still matter.'],
         ['Failures', 'A crash in one service need not take down the others.', 'Calls fail and add latency; one slow dependency can slow everything that calls it.'],
         ['Data', 'Each service can pick the database that suits it.', 'No joins or transactions across services; data is eventually consistent between them.'],
-        ['Debugging', 'Smaller codebases are easier to understand one at a time.', 'One request crosses many services and logs. To follow it you need distributed tracing. It records one request’s path and timing through every service it touches (see [Logs, Metrics and Traces](lesson:observability)).'],
+        ['Debugging', 'Smaller codebases are easier to understand one at a time.', 'One request crosses many services and logs. To follow it you need distributed tracing, which records one request’s path and timing through every service it touches (see [Logs, Metrics and Traces](lesson:observability)).'],
       ],
     },
     {
       kind: 'text',
-      text: 'Here is a useful way to read the table. Microservices mostly solve **organizational** problems, such as many teams getting in each other’s way in one codebase and one release. They also help with **uneven scaling** needs. In return, they create **technical** problems: networks, distributed data and more operations work. If you do not have the first kind of problem yet, you pay the costs without getting the benefits.',
+      text: 'Here’s a useful way to read that table. Microservices mostly solve **people** problems: many teams getting in each other’s way in one codebase and one release, like the coupon bug holding up everyone’s Thursday. They also help when parts of the system need very **different scaling**. In return, they create **technical** problems: networks, distributed data and a lot more operations work. If you don’t have the first kind of problem yet, you pay the costs and get none of the benefits.\n\n**Microservices solve team problems by creating network problems.**',
     },
     {
       kind: 'callout',
@@ -314,10 +333,10 @@ export default defineLesson({
       title: 'Amazon’s move to services',
       text: 'Amazon’s CTO Werner Vogels wrote about this problem in [Modern applications at AWS](https://www.allthingsdistributed.com/2019/08/modern-applications-at-aws.html) (2019). In 1998, every Amazon team worked on one giant "bookstore" application with a giant database. Every release had to be coordinated across every team. Amazon then began splitting the application into smaller pieces called services. It also reorganized into small teams, "small enough that we could feed each team with only two pizzas", each owning a product, service or feature set.',
     },
-    { kind: 'heading', text: 'The modular monolith: a middle path' },
+    { kind: 'heading', text: 'The modular monolith: one kitchen, labelled shelves' },
     {
       kind: 'text',
-      text: 'Many problems blamed on monoliths come from missing boundaries, not from being one deployable. In a **modular monolith**, each module, such as orders, inventory or shipping, has a clear public interface and owns its own tables. Other modules may not reach into its internals. You keep function calls, one deploy and real transactions, and the code stays organized. For example, the shipping module may call `inventory.reserve()`. But it may not run its own `UPDATE stock …` query against the inventory module’s tables.\n\nIt also keeps your options open. A module with clean boundaries is much easier to move into its own service later than code that reaches everywhere.',
+      text: 'Many problems blamed on monoliths come from missing boundaries, not from being one deployable. Back in the family kitchen, imagine each cook owns one labelled shelf, and nobody takes from another cook’s shelf without asking. It’s still one kitchen, but the bumping into each other stops.\n\nThat’s a **modular monolith**. Each module, such as orders, inventory or shipping, has a clear public interface and owns its own tables. Other modules can’t reach into its internals. The shipping module may call `inventory.reserve()`, but it may not run its own `UPDATE stock …` query against the inventory module’s tables. You keep function calls, one deploy and real transactions, and the code stays organized.\n\nIt also keeps your options open. A module with clean boundaries is much easier to move into its own service later than code that reaches everywhere.',
     },
     {
       kind: 'callout',
@@ -329,17 +348,17 @@ export default defineLesson({
       kind: 'callout',
       tone: 'tip',
       title: 'A common guideline: start with a monolith',
-      text: 'Much of the industry’s advice is to start with a well-structured monolith. Split out a service only when there is a clear reason. Examples: a part that needs to scale very differently, a team blocked by shared releases, or a component that needs different reliability or security rules. This is a guideline, not a law. Some organizations have good reasons to start with a few services. "Large companies use microservices" is not one of them.',
+      text: 'Much of the industry’s advice is to start with a well-structured monolith, and split out a service only when there’s a clear reason. For example: a part that needs to scale very differently, a team blocked by shared releases, or a component that needs different reliability or security rules. This is a guideline, not a law. Some organizations have good reasons to start with a few services. "Large companies use microservices" isn’t one of them.',
     },
     { kind: 'heading', text: 'Conway’s law' },
     {
       kind: 'text',
-      text: 'In a 1968 paper, "How Do Committees Invent?", Melvin Conway made an observation. Organizations that design systems tend to produce designs that copy their own communication structure. This is now called **Conway’s law**.\n\nFor example, say one team owns checkout and another owns the product catalog. You tend to end up with a checkout component and a catalog component joined by an agreed interface. That happens whether or not it is the best split for the product.\n\nIn practice it works both ways. Service boundaries tend to follow team boundaries. If they do not, teams end up coordinating on every change. So when you draw service boundaries, you are also drawing team boundaries, and the reverse.',
+      text: 'In a 1968 paper, "How Do Committees Invent?", Melvin Conway made an observation. Organizations that design systems tend to produce designs that copy their own communication structure. This is now called **Conway’s law**.\n\nSay one team owns checkout and another owns the product catalog. You tend to end up with a checkout component and a catalog component joined by an agreed interface. That happens whether or not it’s the best split for the product.\n\nIn practice it works both ways. Service boundaries tend to follow team boundaries, and if they don’t, teams end up coordinating on every change. **When you draw service boundaries, you’re also drawing team boundaries, and the reverse.**',
     },
     { kind: 'heading', text: 'Database per service' },
     {
       kind: 'text',
-      text: 'In the microservices diagram, each service had its own database. That is on purpose. If several services share one database, they are tied together through it, even if their code is separate:',
+      text: 'In the microservices diagram, each service had its own database. That’s on purpose. In the food court, the dosa stall doesn’t walk into the biryani stall’s storeroom for rice; it asks at the counter. If several services share one database, they’re tied together through it, even if their code is separate:',
     },
     {
       kind: 'list',
@@ -352,7 +371,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'With a database per service, other services get data only through the owner’s API or the events it publishes (see [Pub/Sub and Event Streaming](lesson:pub-sub-and-event-streaming)). The cost is real. A report that used to be one SQL join now needs several API calls. Or it needs a separate read-only copy of the data built from events, and that copy can lag behind. And since each service runs its own database, there are more databases to operate, back up and monitor.',
+      text: 'With a database per service, other services get data only through the owner’s API or the events it publishes (see [Pub/Sub and Event Streaming](lesson:pub-sub-and-event-streaming)). The cost is real. A report that used to be one SQL join now needs several API calls. Or it needs a separate read-only copy of the data built from events, and that copy can lag behind. And since each service runs its own database, there are more databases to operate, back up and monitor.\n\n**Each service owns its data, and everyone else asks at the counter.**',
     },
     {
       kind: 'think',
@@ -365,12 +384,12 @@ export default defineLesson({
     'A **monolith** is one deployable; it can still run as many copies behind a load balancer. A **modular monolith** adds strict internal boundaries.',
     '**Microservices** are independently deployable services that own their data and talk over the network.',
     'They give you independent deploys, independent scaling, team independence and failures that stay contained. They cost you network failures, latency, distributed data and much more operations work.',
-    'A common guideline is to start with a well-structured monolith and split out services when there is a clear reason.',
-    '**Conway’s law**: system structure tends to mirror team communication structure, so service and team boundaries should be designed together.',
+    'A common guideline is to start with a well-structured monolith and split out services when there’s a clear reason.',
+    '**Conway’s law**: system structure tends to mirror team communication structure, so design service and team boundaries together.',
     'Give each service its own database. Sharing one database couples services through the schema, deploys and load.',
   ],
   explainIt:
-    'In a monolith, placing an order is a few function calls and one database transaction, so it is simple to build, test and debug. Microservices split the system into services that deploy on their own and own their data. Teams can ship and scale separately, and failures stay contained. But every call becomes a network call that can fail or time out, and there are no transactions across services, so I need timeouts, idempotent retries and sagas. Given those costs, I would usually start with a modular monolith and split out a service only for a clear reason, such as very different scaling needs or teams blocking each other. When I do split, each service gets its own database, because a shared database ties services together through the schema.',
+    'In a monolith, placing an order is a few function calls and one database transaction, so it’s simple to build, test and debug. Microservices split the system into services that deploy on their own and own their data. Teams can ship and scale separately, and failures stay contained. But every call becomes a network call that can fail or time out, and there are no transactions across services, so I need timeouts, idempotent retries and sagas. Given those costs, I’d usually start with a modular monolith and split out a service only for a clear reason, such as very different scaling needs or teams blocking each other. When I do split, each service gets its own database, because a shared database ties services together through the schema.',
   references: [
     {
       title: 'Monolith First',

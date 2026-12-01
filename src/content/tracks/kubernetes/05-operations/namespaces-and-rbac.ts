@@ -24,7 +24,7 @@ const authn: DiagramNode = {
   x: 255,
   y: 160,
   w: 140,
-  info: '**Authentication**, the first gate inside the API server. It turns the credential on the request (a certificate or a token) into a username and a list of groups. A request it cannot identify is rejected with `401 Unauthorized`.',
+  info: '**Authentication**, the first gate inside the API server: reception. It turns the credential on the request (a certificate or a token) into a username and a list of groups. A request it can’t identify is rejected with `401 Unauthorized`.',
 };
 
 const authz: DiagramNode = {
@@ -35,7 +35,7 @@ const authz: DiagramNode = {
   x: 445,
   y: 160,
   w: 130,
-  info: '**Authorization**, the second gate. It asks: may this user do this verb on this resource in this namespace? With RBAC, the answer comes from Roles and bindings. A refusal is `403 Forbidden`.',
+  info: '**Authorization**, the second gate: the card reader. It asks whether this user may do this verb on this resource in this namespace. With RBAC, the answer comes from Roles and bindings. A refusal is `403 Forbidden`.',
 };
 
 const admit: DiagramNode = {
@@ -46,7 +46,7 @@ const admit: DiagramNode = {
   x: 630,
   y: 160,
   w: 130,
-  info: '**Admission control**, the third gate. Admission controllers read the object itself and can change it (mutating) or reject it (validating). They act on creates, updates, deletes and connects, never on plain reads. Pod Security admission is one of them.',
+  info: '**Admission control**, the third gate: the guard who checks what you carry in. Admission controllers read the object itself and can change it (mutating) or reject it (validating). They act on creates, updates, deletes and connects, never on plain reads. Pod Security admission is one of them.',
 };
 
 const etcd: DiagramNode = {
@@ -68,7 +68,7 @@ const rbac: DiagramNode = {
   x: 445,
   y: 300,
   w: 170,
-  info: 'Every Role, ClusterRole, RoleBinding and ClusterRoleBinding in the cluster. They are ordinary API objects stored in etcd, and the RBAC authorizer keeps an up-to-date copy in memory so each check is fast.',
+  info: 'Every Role, ClusterRole, RoleBinding and ClusterRoleBinding in the cluster. They’re ordinary API objects stored in etcd, and the RBAC authorizer keeps an up-to-date copy in memory so each check is fast.',
 };
 
 const pipelineEdges = [
@@ -236,19 +236,34 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Acme’s cluster started with one app, notes, and one administrator, Dev. Everyone used the same kubeconfig, with full control of everything. Now the billing team runs its services in the same cluster, and a deployment pipeline talks to the API server too.\n\nWith one shared admin identity, a typo in a billing script can delete the notes Deployment. A bug in the pipeline can read every password in the cluster. Nobody can tell from the logs who did what.\n\nKubernetes gives you three tools for this. **Namespaces** divide the cluster into named areas. **RBAC** decides who may do what in each area. **Pod Security admission** decides what kind of Pods may run there.',
+      text: 'It’s 7:10 on a Friday evening, and Dev’s phone buzzes: notes is down. The `notes-api` Deployment is gone. Twenty minutes earlier, Meera from the billing team ran a cleanup script to delete old test Deployments. Every app still lives together in the `default` namespace, and the script took `notes-api` along with the rest.\n\nMeera did nothing unusual. Acme’s cluster started with one app and one administrator, Dev, and everyone still shares the same admin kubeconfig. Now the billing team and a deployment pipeline use the cluster too, and any of them can delete anything. A bug in the pipeline could read every password in the cluster. And the logs can’t say who did what, because every request arrives as the same admin.\n\nKubernetes has three tools for this. **Namespaces** divide the cluster into named areas. **RBAC** decides who may do what in each area. **Pod Security admission** decides what kind of Pods may run there.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of an office building. Floors are namespaces: they organize who sits where, but a floor number alone locks nothing. Key cards are RBAC: your card opens the doors your role needs and no others. The building code is Pod Security: some things are not allowed on any floor, whoever brings them in.',
+      title: 'An office building with access cards',
+      text: 'Picture an office building shared by several teams, one floor each. A floor number tells people where to sit, but on its own it locks nothing.\n\nAt reception you show who you are. Your access card then opens only the doors your job needs. And whatever card you hold, the building rules still apply: the guard at the entrance stops anyone carrying a gas cylinder.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the building has a partner in the cluster.',
+      columns: ['In the office building', 'In Kubernetes'],
+      rows: [
+        ['The building, shared by several teams', 'One cluster'],
+        ['A floor', 'A namespace'],
+        ['Showing your ID at reception', 'Authentication: who is asking?'],
+        ['The list of doors a card opens', 'A Role: allowed verbs on resources'],
+        ['Putting that list on someone’s card, for one floor', 'A RoleBinding'],
+        ['The card reader at each door', 'Authorization with RBAC: may you do this?'],
+        ['The guard who checks what you carry in', 'Admission, such as Pod Security: is this object allowed?'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Namespace', meaning: 'A named area inside one cluster. Object names must be unique within a namespace, and many policies attach to a namespace.' },
-        { term: 'ServiceAccount', meaning: 'An identity for a program running in a Pod. It is an API object that lives in a namespace.' },
-        { term: 'Role / ClusterRole', meaning: 'A list of allowed actions, such as "list pods". A Role applies inside one namespace. A ClusterRole is not tied to a namespace.' },
+        { term: 'ServiceAccount', meaning: 'An identity for a program running in a Pod. It’s an API object that lives in a namespace.' },
+        { term: 'Role / ClusterRole', meaning: 'A list of allowed actions, such as "list pods". A Role applies inside one namespace. A ClusterRole isn’t tied to a namespace.' },
         { term: 'RoleBinding / ClusterRoleBinding', meaning: 'Grants a role to users, groups or ServiceAccounts. A RoleBinding grants it inside its own namespace; a ClusterRoleBinding grants it cluster-wide.' },
         { term: 'RBAC', meaning: 'Role-based access control: permissions are written as roles and given to people and programs through bindings.' },
         { term: 'Pod Security admission', meaning: 'A built-in admission controller that rejects Pods breaking one of three standard security levels: privileged, baseline or restricted.' },
@@ -257,7 +272,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Namespaces: dividing one cluster' },
     {
       kind: 'text',
-      text: 'A namespace is a scope for names. The notes team and the billing team can each have a Service called `api`, as long as they are in different namespaces. A new cluster starts with four namespaces: `default`, `kube-system` for the cluster’s own components, `kube-public` and `kube-node-lease`.\n\nMost objects live in a namespace: Pods, Deployments, Services, ConfigMaps, Secrets, Roles. Some objects are **cluster-scoped** and belong to no namespace: Nodes, PersistentVolumes, StorageClasses and Namespaces themselves. `kubectl api-resources --namespaced=false` lists them.',
+      text: 'Start with the smallest problem. The notes team wants a Service called `api`. So does the billing team. A namespace is a scope for names, so both teams can have their own `api`, as long as each lives in its own namespace.\n\nA new cluster starts with four namespaces: `default`, `kube-system` for the cluster’s own components, `kube-public` and `kube-node-lease`. Most objects live in a namespace: Pods, Deployments, Services, ConfigMaps, Secrets, Roles. A few are **cluster-scoped** and belong to no namespace: Nodes, PersistentVolumes, StorageClasses and Namespaces themselves. `kubectl api-resources --namespaced=false` lists them.',
     },
     {
       kind: 'code',
@@ -276,24 +291,28 @@ $ kubectl config set-context --current --namespace=notes
 Context "acme-prod" modified.`,
     },
     {
+      kind: 'text',
+      text: 'The last command changed only Dev’s kubeconfig file, not the cluster: from now on, Dev’s `kubectl` commands go to `notes` unless they say otherwise. Handy, but it’s only a default. Meera’s script, running with the shared admin kubeconfig, could still reach into `notes` and delete things there.',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
       title: 'A namespace alone is not a wall',
-      text: 'Creating a namespace does not stop anything by itself. By default, a Pod can still reach Pods in every other namespace over the network, as you saw in [Network policies](lesson:network-policies). A user with cluster-wide permissions can still act in every namespace. Namespaces become a boundary only when you attach rules to them: RBAC for API access, NetworkPolicies for traffic, ResourceQuotas for capacity, and Pod Security labels for what Pods may do.',
+      text: 'Creating a namespace doesn’t stop anything by itself. By default, a Pod can still reach Pods in every other namespace over the network, as you saw in [Network policies](lesson:network-policies). A user with cluster-wide permissions can still act in every namespace. A namespace becomes a boundary only when you attach rules to it: RBAC for API access, NetworkPolicies for traffic, ResourceQuotas for capacity, and Pod Security labels for what Pods may do. **A floor is not a locked door.**',
     },
     { kind: 'heading', text: 'Who is asking: users and ServiceAccounts' },
     {
       kind: 'text',
-      text: 'In [kubectl and your first Pod](lesson:kubectl-and-your-first-pod) you saw that every request passes three gates in the API server: authentication, authorization and admission. This lesson opens the first two and part of the third.\n\nAuthentication needs an identity. Kubernetes has two kinds. **Users** are people, but Kubernetes stores no User objects. A person proves who they are with a client certificate or a token from an identity provider, often through OpenID Connect. The API server reads the username and groups from that credential.\n\n**ServiceAccounts** are identities for programs. They are real API objects in a namespace. Every namespace gets one called `default` automatically, and it has no permissions beyond basic API discovery.',
+      text: 'Reception always asks the same first question: who are you? In [kubectl and your first Pod](lesson:kubectl-and-your-first-pod) you saw that every request passes three gates inside the API server: authentication, authorization and admission. Authentication is reception.\n\nKubernetes knows two kinds of callers. **Users** are people, but Kubernetes keeps no list of them: there is no User object. A person brings proof from outside, such as a client certificate or a token from the company’s identity provider, often through OpenID Connect. The API server reads the username and groups from that proof.\n\n**ServiceAccounts** are identities for programs, and the cluster does keep these. They’re real API objects in a namespace. Every namespace gets one called `default` automatically, and it has no permissions beyond basic API discovery.',
     },
     {
       kind: 'text',
-      text: 'A Pod runs as one ServiceAccount, set by `spec.serviceAccountName`, or `default` if you leave it out. The kubelet asks the API server for a short-lived token for that ServiceAccount, using the TokenRequest API. It mounts the token into the Pod at `/var/run/secrets/kubernetes.io/serviceaccount/token`.\n\nThis token is **bound** to the Pod. It expires after about an hour by default, the kubelet replaces it before then, and it stops working when the Pod is deleted. Before Kubernetes 1.24, every ServiceAccount automatically got a token stored in a Secret that never expired. Current versions no longer create those.',
+      text: 'A Pod runs as one ServiceAccount, set by `spec.serviceAccountName`, or `default` if you leave it out. The kubelet asks the API server for a short-lived token for that ServiceAccount, using the TokenRequest API. It mounts the token into the Pod at `/var/run/secrets/kubernetes.io/serviceaccount/token`.\n\nThink of a visitor pass printed for one person, for today only. The token is **bound** to its Pod. It expires after about an hour by default, the kubelet replaces it before then, and it stops working when the Pod is deleted. Before Kubernetes 1.24, every ServiceAccount automatically got a token stored in a Secret that never expired: a pass with no date on it. Current versions no longer create those.\n\n**People bring their ID from outside. Programs get a pass from the cluster, and the pass expires.**',
     },
     { kind: 'heading', text: 'Following one request through the gates' },
     {
       kind: 'text',
-      text: 'Acme’s pipeline runs in a Pod called `ci-runner` as the ServiceAccount `deployer`. Dev gave `deployer` a Role that allows working with Pods and Deployments in `notes`, and nothing else. Follow two of its requests: one that is allowed and one that is not.',
+      text: 'Here’s the setup. Acme’s pipeline runs in a Pod called `ci-runner`, as the ServiceAccount `deployer`. Dev gave `deployer` a Role that allows working with Pods and Deployments in `notes`, and nothing else. Let’s follow two of its requests: one its card opens, and one it doesn’t.',
     },
     {
       kind: 'diagram',
@@ -307,14 +326,14 @@ Context "acme-prod" modified.`,
         steps: [
           {
             title: 'The token is already in the Pod',
-            caption: 'When the kubelet started `ci-runner`, it mounted a projected volume with three files: the token, the cluster’s CA certificate and the namespace name. The token is a signed JWT that names the ServiceAccount and the Pod.',
+            caption: 'When the kubelet started `ci-runner`, it mounted a projected volume with three files: the token, the cluster’s CA certificate and the namespace name. The token is a signed JWT (JSON Web Token): a short signed note that names the ServiceAccount and the Pod.',
             focus: ['runner'],
             nodeState: { runner: { tone: 'ok', badge: 'token mounted' } },
             inspect: [{ label: 'Inside the Pod', content: tokenPanel, language: 'text' }],
           },
           {
             title: 'The request carries the token',
-            caption: 'The pipeline lists the Pods in `notes`. Its client library sends the token as a bearer token to `kubernetes.default.svc`, the API server’s address inside the cluster.',
+            caption: 'The pipeline wants the list of Pods in `notes`. Its client library sends the token as a bearer token to `kubernetes.default.svc`, the API server’s address inside the cluster. "Bearer" means whoever holds the token is treated as its owner.',
             focus: ['runner', 'authn'],
             activeEdges: ['r-an'],
             packets: [{ path: ['runner', 'authn'], label: 'GET pods' }],
@@ -322,14 +341,14 @@ Context "acme-prod" modified.`,
           },
           {
             title: 'Authentication: who is this?',
-            caption: 'The API server checks the token’s signature and expiry, and that the Pod it is bound to still exists. The result is a username and groups. A missing or invalid token would end here with `401 Unauthorized`.',
+            caption: 'Reception checks the pass. The API server verifies the token’s signature and expiry, and that the Pod it’s bound to still exists. Out comes a username and a list of groups. A missing or invalid token would end here with `401 Unauthorized`.',
             focus: ['authn'],
             nodeState: { authn: { tone: 'ok', badge: 'identified' } },
             inspect: [{ label: 'Authenticated as', content: 'username: system:serviceaccount:notes:deployer\ngroups:\n  - system:serviceaccounts\n  - system:serviceaccounts:notes\n  - system:authenticated', language: 'yaml' }],
           },
           {
             title: 'Authorization: may it do this?',
-            caption: 'The request is described as a few attributes: who, which verb, which resource, which namespace. An HTTP `GET` on a collection becomes the verb `list`. Access is denied unless something allows it.',
+            caption: 'Now the card reader. The request is described as a few attributes: who, which verb, which resource, which namespace. An HTTP `GET` on a collection becomes the verb `list`. The answer is no unless something says yes.',
             focus: ['authn', 'authz'],
             activeEdges: ['an-az'],
             packets: [{ path: ['authn', 'authz'], label: 'list pods?' }],
@@ -337,7 +356,7 @@ Context "acme-prod" modified.`,
           },
           {
             title: 'RBAC finds a matching rule',
-            caption: 'The RBAC authorizer looks for bindings in `notes` whose subjects include this ServiceAccount. RoleBinding `deployer` points to Role `deployer`, whose first rule allows `list` on `pods`. Allowed.',
+            caption: 'The RBAC authorizer looks for bindings in `notes` whose subjects include this ServiceAccount. RoleBinding `deployer` points to Role `deployer`, and its first rule allows `list` on `pods`. The door opens.',
             focus: ['authz', 'rbac'],
             activeEdges: ['az-rb'],
             nodeState: { rbac: { tone: 'ok', badge: 'rule matches' }, authz: { tone: 'ok', badge: 'allowed' } },
@@ -349,7 +368,7 @@ Context "acme-prod" modified.`,
           },
           {
             title: 'Reads skip admission',
-            caption: 'Admission controllers act only on requests that create, change, delete or connect to objects. A plain read goes straight to storage, and the API server fetches the Pods in `notes`.',
+            caption: 'Admission controllers act only on requests that create, change, delete or connect to objects. Looking carries nothing in, so a plain read goes straight to storage, and the API server fetches the Pods in `notes`.',
             show: ['az-et'],
             focus: ['authz', 'etcd'],
             activeEdges: ['az-et'],
@@ -357,7 +376,7 @@ Context "acme-prod" modified.`,
           },
           {
             title: '200 OK',
-            caption: 'The pipeline gets the list of Pods in `notes`. It could not see Pods in `billing`: the RoleBinding grants the Role only inside its own namespace.',
+            caption: 'The pipeline gets its list of Pods in `notes`. It couldn’t see Pods in `billing`, though: the RoleBinding grants the Role only inside its own namespace, on its own floor.',
             focus: ['runner', 'authn', 'authz', 'etcd'],
             activeEdges: ['az-et', 'an-az', 'r-an'],
             nodeState: { runner: { tone: 'ok', badge: '200 OK' } },
@@ -366,7 +385,7 @@ Context "acme-prod" modified.`,
           },
           {
             title: 'Now it asks for Secrets',
-            caption: 'A new pipeline step tries to list the Secrets in `notes`. Authentication succeeds exactly as before: the identity is fine. The question is whether this identity may do this.',
+            caption: 'A new pipeline step tries to list the Secrets in `notes`. Authentication succeeds exactly as before, because the identity is fine. The only question is whether this identity may do this.',
             focus: ['runner', 'authn', 'authz'],
             activeEdges: ['r-an', 'an-az'],
             packets: [{ path: ['runner', 'authn', 'authz'], label: 'GET secrets' }],
@@ -374,7 +393,7 @@ Context "acme-prod" modified.`,
           },
           {
             title: 'No rule allows it',
-            caption: 'RBAC has no deny rules. It only allows. No role bound to `deployer` mentions `secrets`, so RBAC has no opinion, and a request nobody allows is denied.',
+            caption: 'RBAC has no deny rules. It only allows. No role bound to `deployer` mentions `secrets`, so nothing says yes, and a request nobody allows is denied.',
             focus: ['authz', 'rbac'],
             activeEdges: ['az-rb'],
             nodeState: { rbac: { tone: 'warn', badge: 'no match' }, authz: { tone: 'error', badge: 'denied' } },
@@ -383,7 +402,7 @@ Context "acme-prod" modified.`,
           },
           {
             title: '403 Forbidden',
-            caption: 'The API server answers with a `Status` object that says exactly who was refused, which verb, which resource and where. That message is the first thing to read when a program reports a permissions error.',
+            caption: 'The API server answers with a `Status` object that names who was refused, which verb, which resource and where. When a program reports a permissions error, read this message first.',
             focus: ['runner', 'authn', 'authz'],
             activeEdges: ['an-az', 'r-an'],
             nodeState: { runner: { tone: 'error', badge: '403' } },
@@ -393,16 +412,24 @@ Context "acme-prod" modified.`,
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**A 401 means "who are you?" A 403 means "I know who you are, and the answer is no."**',
+    },
     { kind: 'heading', text: 'Roles and bindings' },
     {
       kind: 'text',
-      text: 'An RBAC rule has three parts. **API groups** say which part of the API: `""` is the core group with Pods, Services and Secrets, and `apps` holds Deployments. **Resources** name the kind of object, in the plural form used in URLs, such as `pods` or `pods/log` for a Pod’s logs. **Verbs** name the actions.\n\nA role only describes permissions. A binding gives them to **subjects**: users, groups or ServiceAccounts. Here is everything Dev applied for the pipeline, plus access for the notes developers.',
+      text: 'So what’s written on that card? An RBAC rule has three parts. **API groups** say which part of the API: `""` is the core group with Pods, Services and Secrets, and `apps` holds Deployments. **Resources** name the kind of object, in the plural form used in URLs, such as `pods`, or `pods/log` for a Pod’s logs. **Verbs** name the actions, such as `get`, `list` or `delete`.\n\nA role only describes permissions, like a list of doors with no name on it yet. A binding gives them to **subjects**: users, groups or ServiceAccounts. Here’s everything Dev applied for the pipeline, plus access for the notes developers.',
     },
     {
       kind: 'code',
       language: 'yaml',
       caption: 'rbac.yaml: a ServiceAccount, a Role, and two RoleBindings in namespace notes. Apply with `kubectl apply -f rbac.yaml`.',
       code: rbacManifest,
+    },
+    {
+      kind: 'text',
+      text: 'Read it from the top. The ServiceAccount is the pipeline’s identity. The Role has two rules: five verbs on Pods in the core group, and five on Deployments in `apps`. Notice what’s missing: no Secrets, no Services, and no `delete` on Deployments. The first RoleBinding gives that Role to `deployer`. The second gives the built-in `edit` ClusterRole to a whole group of people, `notes-developers`, but only on the `notes` floor.',
     },
     {
       kind: 'table',
@@ -419,16 +446,16 @@ Context "acme-prod" modified.`,
     },
     {
       kind: 'text',
-      text: 'The four kinds combine in three useful ways. A **Role + RoleBinding** grants permissions in one namespace. A **ClusterRole + RoleBinding** defines a role once and grants it namespace by namespace, which is what the `notes-developers-edit` binding above does. A **ClusterRole + ClusterRoleBinding** grants it in every namespace, and is the only way to grant access to cluster-scoped objects such as Nodes.\n\nAfter you create a binding, you cannot change which role it points to (`roleRef`). To change it, delete the binding and create a new one.',
+      text: 'The four kinds combine in three useful ways. A **Role + RoleBinding** grants permissions in one namespace. A **ClusterRole + RoleBinding** defines a role once and grants it namespace by namespace, which is what `notes-developers-edit` does above. A **ClusterRole + ClusterRoleBinding** grants it in every namespace, and is the only way to grant access to cluster-scoped objects such as Nodes.\n\nOne catch: after you create a binding, you can’t change which role it points to (`roleRef`). To change it, delete the binding and create a new one.',
     },
     {
       kind: 'table',
-      caption: 'Built-in ClusterRoles meant for people. They are usually granted per namespace with a RoleBinding.',
+      caption: 'Built-in ClusterRoles meant for people. They’re usually granted per namespace with a RoleBinding.',
       columns: ['ClusterRole', 'What it allows', 'Watch out for'],
       rows: [
-        ['`view`', 'Read most objects in a namespace', 'Cannot read Secrets or Roles and bindings'],
+        ['`view`', 'Read most objects in a namespace', 'Can’t read Secrets or Roles and bindings'],
         ['`edit`', 'Read and change most objects in a namespace', 'Can read Secrets and run Pods as any ServiceAccount there, so it can gain those ServiceAccounts’ access'],
-        ['`admin`', 'Everything in `edit`, plus managing Roles and RoleBindings in the namespace', 'Cannot change the namespace itself or its ResourceQuota'],
+        ['`admin`', 'Everything in `edit`, plus managing Roles and RoleBindings in the namespace', 'Can’t change the namespace itself or its ResourceQuota'],
         ['`cluster-admin`', 'Any action on any resource', 'With a ClusterRoleBinding, full control of the whole cluster'],
       ],
     },
@@ -441,12 +468,16 @@ Context "acme-prod" modified.`,
     {
       kind: 'think',
       question: 'Dev binds the `edit` ClusterRole to the group `notes-developers` with a RoleBinding in `notes`. Can a notes developer read the Secrets in the `billing` namespace? And in `notes`?',
-      answer: 'Not in `billing`. A RoleBinding grants the ClusterRole’s permissions only inside the RoleBinding’s own namespace, so the grant covers `notes` and nothing else. In `notes`, yes: `edit` includes reading Secrets. If the developers should not see production passwords, give them `view` plus a small custom Role for what they actually change.',
+      answer: 'Not in `billing`. A RoleBinding grants the ClusterRole’s permissions only inside the RoleBinding’s own namespace, so the grant covers `notes` and nothing else. In `notes`, yes: `edit` includes reading Secrets. If the developers shouldn’t see production passwords, give them `view` plus a small custom Role for what they actually change.',
+    },
+    {
+      kind: 'text',
+      text: '**A role is a list of doors. A binding decides whose card gets that list, and on which floor.**',
     },
     { kind: 'heading', text: 'Check instead of guessing: kubectl auth can-i' },
     {
       kind: 'text',
-      text: '`kubectl auth can-i` asks the API server whether a request would be allowed, without making it. With `--as`, an administrator can ask on behalf of another user or a ServiceAccount. Using `--as` is itself a permission called impersonation, which cluster admins have and most users should not.',
+      text: 'Running the real command to see whether it breaks is a risky way to test a card. `kubectl auth can-i` asks the API server whether a request would be allowed, without making it. With `--as`, an administrator can ask on behalf of another user or a ServiceAccount. Using `--as` is itself a permission called impersonation, which cluster admins have and most users shouldn’t.',
     },
     {
       kind: 'code',
@@ -461,34 +492,42 @@ $ kubectl auth can-i patch deployments -n billing \\
     --as=system:serviceaccount:notes:deployer
 no`,
     },
+    {
+      kind: 'text',
+      text: 'Three questions, and the answers match the Role exactly: Pods in `notes`, yes. Secrets, no. And on the `billing` floor, nothing at all.',
+    },
     { kind: 'heading', text: 'Least privilege, in practice' },
+    {
+      kind: 'text',
+      text: 'The rule behind all of this is **least privilege**: every card opens the doors its holder needs, and no more.',
+    },
     {
       kind: 'list',
       items: [
-        '**One ServiceAccount per app.** Permissions given to `default` reach every Pod in the namespace that does not name its own ServiceAccount.',
+        '**One ServiceAccount per app.** Permissions given to `default` reach every Pod in the namespace that doesn’t name its own ServiceAccount.',
         '**No token if the app never calls the API.** `notes-api` only serves HTTP, so its Pods set `automountServiceAccountToken: false` and carry no credential at all.',
         '**Bind groups, not individuals.** Give `edit` or `view` to a group from your identity provider. When someone changes teams, the identity provider changes, not the cluster.',
         '**Keep cluster-admin for emergencies.** Day-to-day work happens with namespace roles.',
-        '**Treat "create Pods" as a big permission.** Anyone who can create Pods in a namespace can mount its Secrets and run as any of its ServiceAccounts. That is why the pipeline’s Role matters, and why the next gate exists.',
+        '**Treat "create Pods" as a big permission.** Anyone who can create Pods in a namespace can mount its Secrets and run as any of its ServiceAccounts. That’s why the pipeline’s Role matters, and why the next gate exists.',
       ],
     },
     { kind: 'heading', text: 'Pod Security: limiting what Pods may do' },
     {
       kind: 'text',
-      text: 'RBAC answers "may this identity create a Pod?" It says nothing about what is inside the Pod. A Pod can ask for a lot: privileged mode, the node’s network, a directory from the node’s disk. Such a Pod can take over the node, as described in [Container security](lesson:docker/container-security).\n\nThe **Pod Security Standards** define three levels. The built-in **Pod Security admission** controller enforces them per namespace. You choose a level with a label on the namespace, and a mode that says what happens to a Pod that breaks it.',
+      text: 'RBAC is the card reader. It answers "may this identity create a Pod?" and never looks inside the Pod. But a Pod can ask for a lot: privileged mode, the node’s network, a directory from the node’s disk. A Pod like that can take over its node, as described in [Container security](lesson:docker/container-security). That’s the gas cylinder, and the card reader can’t see it.\n\nThe **Pod Security Standards** define three levels. The built-in **Pod Security admission** controller enforces them per namespace. You choose a level with a label on the namespace, and a mode that says what happens to a Pod that breaks it.',
     },
     {
       kind: 'table',
       columns: ['Level', 'What it blocks', 'Meant for'],
       rows: [
-        ['`privileged`', 'Nothing. It is the absence of restrictions.', 'System workloads run by trusted admins, such as network or storage agents'],
+        ['`privileged`', 'Nothing. It’s the absence of restrictions.', 'System workloads run by trusted admins, such as network or storage agents'],
         ['`baseline`', 'Known privilege escalations: privileged containers, sharing the node’s network, process or IPC namespaces, `hostPath` volumes, host ports, and capabilities outside a safe default list', 'Ordinary apps, usually with no changes'],
         ['`restricted`', 'Everything in baseline, plus: must run as non-root, `allowPrivilegeEscalation: false`, drop `ALL` capabilities (only `NET_BIND_SERVICE` may be added back), a seccomp profile, and only some volume types', 'Security-critical apps and lower-trust users. Acme uses it for `notes`.'],
       ],
     },
     {
       kind: 'text',
-      text: 'Two of those terms are new. `allowPrivilegeEscalation: false` stops a process from gaining more privileges than its parent, for example through a setuid program. It is the Kubernetes form of Docker’s `no-new-privileges`. **Seccomp** is a Linux kernel filter that limits which system calls a process may make. Restricted requires the profile type `RuntimeDefault` or `Localhost`.',
+      text: 'Two of those terms are new. `allowPrivilegeEscalation: false` stops a process from gaining more privileges than its parent, for example through a setuid program. It’s the Kubernetes form of Docker’s `no-new-privileges`. **Seccomp** is a Linux kernel filter that limits which system calls a process may make. Restricted requires the profile type `RuntimeDefault` or `Localhost`.',
     },
     {
       kind: 'table',
@@ -507,6 +546,10 @@ no`,
       code: namespaceManifest,
     },
     {
+      kind: 'text',
+      text: 'With all three modes set to `restricted`, a bad Pod is rejected, the person applying it sees why, and the audit log records it. Let’s watch the guard at work. Rohan, a notes developer, adds a pipeline step that starts a privileged debugging Pod.',
+    },
+    {
       kind: 'diagram',
       diagram: {
         title: 'Pod Security admission rejects a privileged Pod',
@@ -518,14 +561,14 @@ no`,
         steps: [
           {
             title: 'The namespace asks for restricted',
-            caption: 'The `notes` namespace carries the label `pod-security.kubernetes.io/enforce: restricted`. The Pod Security admission controller reads the label on each Pod request in that namespace.',
+            caption: 'The `notes` namespace carries the label `pod-security.kubernetes.io/enforce: restricted`. The Pod Security admission controller reads it for every Pod request in that namespace.',
             focus: ['admit'],
             nodeState: { admit: { badge: 'restricted' } },
             inspect: [{ label: 'Namespace labels (trimmed)', content: '$ kubectl get namespace notes -o yaml\napiVersion: v1\nkind: Namespace\nmetadata:\n  labels:\n    kubernetes.io/metadata.name: notes\n    pod-security.kubernetes.io/audit: restricted\n    pod-security.kubernetes.io/enforce: restricted\n    pod-security.kubernetes.io/enforce-version: latest\n    pod-security.kubernetes.io/warn: restricted\n  name: notes', language: 'yaml' }],
           },
           {
             title: 'A Pod that asks for privileged mode',
-            caption: 'Someone adds a pipeline step that starts a debugging Pod with `privileged: true`. A privileged container has nearly the same access to the node as a process running directly on it.',
+            caption: 'Rohan’s new step creates a debugging Pod with `privileged: true`. A privileged container has nearly the same access to the node as a process running directly on it.',
             focus: ['runner', 'authn'],
             activeEdges: ['r-an'],
             packets: [{ path: ['runner', 'authn'], label: 'create pod' }],
@@ -533,7 +576,7 @@ no`,
           },
           {
             title: 'Authentication passes',
-            caption: 'The token identifies `system:serviceaccount:notes:deployer`, exactly as before. The request moves on to authorization.',
+            caption: 'The token identifies `system:serviceaccount:notes:deployer`, exactly as before. Reception waves the request on to authorization.',
             focus: ['authn', 'authz'],
             activeEdges: ['an-az'],
             nodeState: { authn: { tone: 'ok', badge: 'identified' } },
@@ -541,7 +584,7 @@ no`,
           },
           {
             title: 'RBAC allows it',
-            caption: 'Role `deployer` allows `create` on `pods` in `notes`, so RBAC says yes. RBAC never looks inside the Pod. It cannot see `privileged: true`.',
+            caption: 'Role `deployer` allows `create` on `pods` in `notes`, so the card reader says yes. RBAC never looks inside the Pod. It can’t see `privileged: true`.',
             focus: ['authz', 'rbac'],
             activeEdges: ['az-rb'],
             nodeState: { rbac: { tone: 'ok', badge: 'rule matches' }, authz: { tone: 'ok', badge: 'allowed' } },
@@ -559,7 +602,7 @@ no`,
           },
           {
             title: 'Pod Security checks the spec',
-            caption: 'Validating controllers run second and can only accept or reject. Pod Security compares the Pod with the restricted level. `privileged: true` fails, and so do four fields the Pod never set.',
+            caption: 'Validating controllers run second, and they can only accept or reject. Pod Security compares the Pod with the restricted level. `privileged: true` fails, and so do four fields the Pod never set.',
             focus: ['admit'],
             nodeState: { admit: { tone: 'error', badge: 'rejected' } },
             inspect: [{ label: 'Restricted checks', content: '✗ privileged must be unset or false\n✗ allowPrivilegeEscalation must be false\n✗ capabilities must drop ALL\n✗ runAsNonRoot must be true\n✗ seccompProfile must be RuntimeDefault or Localhost', language: 'text' }],
@@ -575,7 +618,7 @@ no`,
           },
           {
             title: 'The fixed Pod',
-            caption: 'The pipeline drops `privileged` and sets the restricted fields. `runAsUser: 1000` matters: busybox runs as root by default, and with `runAsNonRoot: true` the kubelet would refuse to start it.',
+            caption: 'Rohan drops `privileged` and sets the restricted fields. `runAsUser: 1000` matters: busybox runs as root by default, and with `runAsNonRoot: true` the kubelet would refuse to start it.',
             focus: ['runner', 'authn'],
             activeEdges: ['r-an'],
             packets: [{ path: ['runner', 'authn'], label: 'create pod' }],
@@ -583,7 +626,7 @@ no`,
           },
           {
             title: 'Every check passes',
-            caption: 'Authentication and RBAC pass as before. This time Pod Security finds nothing to reject.',
+            caption: 'Authentication and RBAC pass as before. This time the guard finds nothing to object to.',
             focus: ['authz', 'admit'],
             activeEdges: ['az-ad'],
             nodeState: { admit: { tone: 'ok', badge: 'restricted OK' } },
@@ -591,7 +634,7 @@ no`,
           },
           {
             title: 'Stored, then scheduled',
-            caption: 'The API server validates the object and writes it to etcd, then answers `201 Created`. From here the scheduler and kubelet take over, as in earlier lessons.',
+            caption: 'The API server validates the object, writes it to etcd and answers `201 Created`. From here the scheduler and kubelet take over, as in earlier lessons.',
             focus: ['admit', 'etcd', 'runner'],
             activeEdges: ['ad-et', 'az-ad', 'an-az', 'r-an'],
             nodeState: { etcd: { tone: 'ok', badge: 'stored' }, runner: { tone: 'ok', badge: '201 Created' } },
@@ -606,12 +649,12 @@ no`,
     },
     {
       kind: 'text',
-      text: 'One detail surprises many people. The `warn` and `audit` modes also check workload objects such as Deployments, so you get a warning early. The `enforce` mode checks only the Pods themselves.',
+      text: 'One detail surprises many people. The `warn` and `audit` modes also check workload objects such as Deployments, so you hear about a problem early. The `enforce` mode checks only the Pods themselves.\n\n**The card reader asks who you are. The guard asks what you’re carrying.**',
     },
     {
       kind: 'think',
       question: 'Someone applies a Deployment whose Pod template sets `privileged: true` in the restricted `notes` namespace. `kubectl apply` prints a warning and says `deployment.apps/... created`. What happens next, and where do you see it?',
-      answer: 'The Deployment and its ReplicaSet are stored, because enforce does not apply to workload objects. But every Pod the ReplicaSet controller tries to create is rejected by Pod Security. So the Deployment shows 0 ready replicas and no Pods appear. The reason is in the ReplicaSet’s events (`kubectl describe replicaset ...`): `FailedCreate` with the same "violates PodSecurity" message. The person who applied it only saw a warning, which is why `warn` should match `enforce`.',
+      answer: 'The Deployment and its ReplicaSet are stored, because enforce doesn’t apply to workload objects. But every Pod the ReplicaSet controller tries to create is rejected by Pod Security. So the Deployment shows 0 ready replicas and no Pods appear. The reason is in the ReplicaSet’s events (`kubectl describe replicaset ...`): `FailedCreate` with the same "violates PodSecurity" message. The person who applied it only saw a warning, which is why `warn` should match `enforce`.',
     },
     {
       kind: 'callout',
@@ -628,7 +671,7 @@ no`,
     '**Pod Security admission** enforces the privileged, baseline and restricted standards per namespace through labels, with enforce, warn and audit modes. Enforce applies to Pods, not to Deployments.',
   ],
   explainIt:
-    'I split the cluster into namespaces, one per team or app, but I don’t treat a namespace as a wall on its own. Every API request is authenticated first: people with certificates or identity-provider tokens, programs as ServiceAccounts with short-lived tokens bound to their Pod. Then RBAC authorizes it. Roles list allowed verbs on resources, and RoleBindings grant them inside one namespace, so the pipeline can update Deployments in notes but cannot read Secrets. RBAC only allows, so anything not granted is a 403, and I check grants with kubectl auth can-i. Finally, admission validates writes. Pod Security admission enforces the restricted standard on the notes namespace, so a privileged Pod is rejected before it is ever stored.',
+    'I split the cluster into namespaces, one per team or app, but I don’t treat a namespace as a wall on its own. Every API request is authenticated first: people with certificates or identity-provider tokens, programs as ServiceAccounts with short-lived tokens bound to their Pod. Then RBAC authorizes it. Roles list allowed verbs on resources, and RoleBindings grant them inside one namespace, so the pipeline can update Deployments in notes but can’t read Secrets. RBAC only allows, so anything not granted is a 403, and I check grants with kubectl auth can-i. Finally, admission validates writes. Pod Security admission enforces the restricted standard on the notes namespace, so a privileged Pod is rejected before it’s ever stored.',
   references: [
     {
       title: 'Using RBAC Authorization',

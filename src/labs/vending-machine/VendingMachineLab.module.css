@@ -1,0 +1,243 @@
+/* ---------- State diagram ---------- */
+
+.stateBox {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  transition:
+    fill var(--dur) var(--ease),
+    stroke var(--dur) var(--ease);
+}
+
+.state[data-current='true'] .stateBox {
+  fill: var(--signal-soft);
+  stroke: var(--signal);
+  stroke-width: 2;
+}
+
+/* The current state just said no to an action: same state, flagged in the warning colour. */
+.state[data-refused='true'] .stateBox {
+  fill: var(--warn-soft);
+  stroke: var(--warn);
+  stroke-dasharray: 6 3;
+}
+
+.stateName {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.stateClass {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--text-subtle);
+}
+
+.state[data-current='true'] .stateClass {
+  fill: var(--text-muted);
+}
+
+.initial {
+  fill: var(--text);
+}
+
+.edge {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.edgeActive {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 2.5;
+  animation: edge-in 450ms var(--ease);
+}
+
+@keyframes edge-in {
+  from {
+    stroke-opacity: 0.2;
+  }
+  to {
+    stroke-opacity: 1;
+  }
+}
+
+.arrowHead {
+  fill: var(--border-strong);
+}
+
+.arrowHeadActive {
+  fill: var(--signal);
+}
+
+.edgeLabel {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--text-subtle);
+}
+
+.edgeLabel[data-active='true'] {
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.legendState {
+  fill: var(--signal-soft);
+  stroke: var(--signal);
+  stroke-width: 1.5;
+}
+
+.legendEdge {
+  stroke: var(--signal);
+  stroke-width: 2.5;
+}
+
+.divider {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+/* ---------- Machine ---------- */
+
+.productName {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.productName[data-sold-out='true'] {
+  fill: var(--text-subtle);
+}
+
+.soldOut {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--danger);
+}
+
+.pickedRow {
+  fill: var(--signal-soft);
+  stroke: var(--signal);
+  stroke-width: 1;
+}
+
+.balance {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.coin {
+  fill: color-mix(in srgb, var(--cat-3) 22%, var(--surface));
+  stroke: var(--cat-3);
+  stroke-width: 1.5;
+}
+
+.coinText {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
+/* ---------- Handler panel (under the drawing) ---------- */
+
+.handler {
+  position: sticky;
+  left: 0;
+  display: grid;
+  gap: 6px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.handler p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.handler code {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.handlerTitle {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.handlerCall {
+  color: var(--text-subtle);
+}
+
+.handlerArrow {
+  padding: 0 2px;
+}
+
+.handler .handlerClass {
+  font-weight: 700;
+}
+
+.handlerDetail {
+  color: var(--text-muted);
+}
+
+.handlerResult {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.handlerResult[data-kind='refused'] {
+  color: var(--warn);
+}
+
+.recent {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.recent ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.recent li span {
+  color: var(--text-subtle);
+}
+
+.handler .recent code {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* ---------- Controls ---------- */
+
+.hint {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edgeActive {
+    animation: none;
+  }
+  .stateBox {
+    transition: none;
+  }
+}

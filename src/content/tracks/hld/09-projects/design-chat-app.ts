@@ -151,48 +151,48 @@ const archEdges: DiagramEdge[] = [
 // Flow diagram nodes
 // ---------------------------------------------------------------------------
 
-const alice: DiagramNode = {
-  id: 'alice',
-  label: 'Alice',
+const priya: DiagramNode = {
+  id: 'priya',
+  label: 'Priya',
   sublabel: 'sender',
   kind: 'mobile',
   x: 60,
   y: 90,
   w: 110,
-  info: 'Alice is chatting with Bob in conversation `c_12`. Her app holds a WebSocket to Gateway A.',
+  info: 'Priya is chatting with Ravi in conversation `c_12`. Her app holds a WebSocket to Gateway A.',
 };
 
-const bob: DiagramNode = {
-  id: 'bob',
-  label: 'Bob',
+const ravi: DiagramNode = {
+  id: 'ravi',
+  label: 'Ravi',
   sublabel: 'recipient',
   kind: 'mobile',
   x: 60,
   y: 330,
   w: 110,
-  info: 'Bob is the other member of `c_12`. His WebSocket happens to be on a different gateway server than Alice’s.',
+  info: 'Ravi is the other member of `c_12`. His WebSocket happens to be on a different gateway server than Priya’s.',
 };
 
 const gwA: DiagramNode = {
   id: 'gwa',
   label: 'Gateway A',
-  sublabel: 'holds Alice',
+  sublabel: 'holds Priya',
   kind: 'gateway',
   x: 220,
   y: 90,
   w: 134,
-  info: 'The gateway server holding Alice’s WebSocket. It knows which user each connection belongs to, because the user logged in when the connection opened.',
+  info: 'The gateway server holding Priya’s WebSocket. It knows which user each connection belongs to, because the user logged in when the connection opened.',
 };
 
 const gwB: DiagramNode = {
   id: 'gwb',
   label: 'Gateway B',
-  sublabel: 'holds Bob',
+  sublabel: 'holds Ravi',
   kind: 'gateway',
   x: 220,
   y: 330,
   w: 134,
-  info: 'The gateway server holding Bob’s WebSocket. It subscribed to its own pub/sub channel, `gw:gw-b-17`, when it started.',
+  info: 'The gateway server holding Ravi’s WebSocket. It subscribed to its own pub/sub channel, `gw:gw-b-17`, when it started.',
 };
 
 const flowChat: DiagramNode = { ...chat, x: 430, y: 90 };
@@ -201,58 +201,58 @@ const flowSessions: DiagramNode = { ...sessions, x: 660, y: 220 };
 const flowPubsub: DiagramNode = { ...pubsub, x: 430, y: 330 };
 
 const onlineEdges: DiagramEdge[] = [
-  { id: 'a-gwa', from: 'alice', to: 'gwa', both: true },
+  { id: 'a-gwa', from: 'priya', to: 'gwa', both: true },
   { id: 'gwa-chat', from: 'gwa', to: 'chat', both: true },
   { id: 'chat-db', from: 'chat', to: 'msgdb' },
   { id: 'chat-sess', from: 'chat', to: 'sessions' },
   { id: 'chat-ps', from: 'chat', to: 'pubsub' },
   { id: 'ps-gwb', from: 'pubsub', to: 'gwb' },
   { id: 'ps-gwa', from: 'pubsub', to: 'gwa' },
-  { id: 'gwb-bob', from: 'gwb', to: 'bob', both: true },
+  { id: 'gwb-ravi', from: 'gwb', to: 'ravi', both: true },
   { id: 'gwb-chat', from: 'gwb', to: 'chat' },
 ];
 
 // Offline flow layout
-const offAlice: DiagramNode = { ...alice, y: 80 };
+const offPriya: DiagramNode = { ...priya, y: 80 };
 const offGwA: DiagramNode = { ...gwA, y: 80 };
 const offChat: DiagramNode = { ...chat, x: 420, y: 190 };
 const offDb: DiagramNode = { ...msgdb, x: 650, y: 80 };
 const offSessions: DiagramNode = { ...sessions, x: 650, y: 220 };
 const offPush: DiagramNode = { ...push, x: 650, y: 340 };
 const offApns: DiagramNode = { ...apns, x: 215, y: 400 };
-const offBob: DiagramNode = { ...bob, y: 290, info: 'Bob’s phone is in his pocket with the app closed, so it has no WebSocket open.' };
+const offRavi: DiagramNode = { ...ravi, y: 290, info: 'Ravi’s phone is in his pocket with the app closed, so it has no WebSocket open.' };
 const offGwB: DiagramNode = { ...gwB, y: 290, sublabel: 'any gateway' };
 
 const offlineEdges: DiagramEdge[] = [
-  { id: 'a-gwa', from: 'alice', to: 'gwa', both: true },
+  { id: 'a-gwa', from: 'priya', to: 'gwa', both: true },
   { id: 'gwa-chat', from: 'gwa', to: 'chat', both: true },
   { id: 'chat-db', from: 'chat', to: 'msgdb' },
   { id: 'chat-sess', from: 'chat', to: 'sessions' },
   { id: 'chat-push', from: 'chat', to: 'push' },
   { id: 'push-apns', from: 'push', to: 'apns' },
-  { id: 'apns-bob', from: 'apns', to: 'bob' },
-  { id: 'bob-gwb', from: 'bob', to: 'gwb', both: true },
+  { id: 'apns-ravi', from: 'apns', to: 'ravi' },
+  { id: 'ravi-gwb', from: 'ravi', to: 'gwb', both: true },
   { id: 'gwb-chat', from: 'gwb', to: 'chat', both: true },
   { id: 'gwb-sess', from: 'gwb', to: 'sessions' },
 ];
 
 // Group flow layout (800 x 480)
-const grpAlice: DiagramNode = { ...alice, y: 70, info: 'Alice sends a message to the group "Climbing crew" (`c_77`), which has five members including her.' };
+const grpPriya: DiagramNode = { ...priya, y: 70, info: 'Priya sends a message to the group "Sunday cricket" (`c_77`), which has five members including her.' };
 const grpGwA: DiagramNode = { ...gwA, y: 70 };
 const grpChat: DiagramNode = { ...chat, x: 420, y: 70 };
 const grpDb: DiagramNode = { ...msgdb, x: 650, y: 70 };
 const grpSessions: DiagramNode = { ...sessions, x: 650, y: 165 };
 const grpPubsub: DiagramNode = { ...pubsub, x: 420, y: 215 };
-const grpGwB: DiagramNode = { ...gwB, x: 250, y: 330, sublabel: 'Bob, Carol' };
+const grpGwB: DiagramNode = { ...gwB, x: 250, y: 330, sublabel: 'Ravi, Meera' };
 const grpGwC: DiagramNode = {
   id: 'gwc',
   label: 'Gateway C',
-  sublabel: 'Erin',
+  sublabel: 'Neha',
   kind: 'gateway',
   x: 480,
   y: 330,
   w: 134,
-  info: 'Another gateway server. It holds Erin’s connection.',
+  info: 'Another gateway server. It holds Neha’s connection.',
 };
 const grpPush: DiagramNode = { ...push, x: 690, y: 330 };
 
@@ -267,53 +267,73 @@ const member = (id: string, label: string, x: number, info: string): DiagramNode
   info,
 });
 
-const grpBob = member('bob', 'Bob', 150, 'Group member, online on Gateway B.');
-const grpCarol = member('carol', 'Carol', 300, 'Group member, also online on Gateway B.');
-const grpErin = member('erin', 'Erin', 480, 'Group member, online on Gateway C.');
-const grpDan = member('dan', 'Dan', 690, 'Group member with the app closed. He gets a push notification and syncs later.');
+const grpRavi = member('ravi', 'Ravi', 150, 'Group member, online on Gateway B.');
+const grpMeera = member('meera', 'Meera', 300, 'Group member, also online on Gateway B.');
+const grpNeha = member('neha', 'Neha', 480, 'Group member, online on Gateway C.');
+const grpArjun = member('arjun', 'Arjun', 690, 'Group member with the app closed. He gets a push notification and syncs later.');
 
 const groupEdges: DiagramEdge[] = [
-  { id: 'a-gwa', from: 'alice', to: 'gwa', both: true },
+  { id: 'a-gwa', from: 'priya', to: 'gwa', both: true },
   { id: 'gwa-chat', from: 'gwa', to: 'chat', both: true },
   { id: 'chat-db', from: 'chat', to: 'msgdb' },
   { id: 'chat-sess', from: 'chat', to: 'sessions' },
   { id: 'chat-ps', from: 'chat', to: 'pubsub' },
   { id: 'ps-gwb', from: 'pubsub', to: 'gwb' },
   { id: 'ps-gwc', from: 'pubsub', to: 'gwc' },
-  { id: 'gwb-bob', from: 'gwb', to: 'bob' },
-  { id: 'gwb-carol', from: 'gwb', to: 'carol' },
-  { id: 'gwc-erin', from: 'gwc', to: 'erin' },
+  { id: 'gwb-ravi', from: 'gwb', to: 'ravi' },
+  { id: 'gwb-meera', from: 'gwb', to: 'meera' },
+  { id: 'gwc-neha', from: 'gwc', to: 'neha' },
   { id: 'chat-push', from: 'chat', to: 'push' },
-  { id: 'push-dan', from: 'push', to: 'dan' },
+  { id: 'push-arjun', from: 'push', to: 'arjun' },
 ];
 
 // Presence layout (800 x 340)
-const presBob: DiagramNode = { ...bob, y: 90, sublabel: 'online', info: 'Bob opens the app on his phone.' };
+const presRavi: DiagramNode = { ...ravi, y: 90, sublabel: 'online', info: 'Ravi opens the app on his phone.' };
 const presGwB: DiagramNode = { ...gwB, x: 230, y: 90 };
 const presSessions: DiagramNode = { ...sessions, x: 500, y: 90, sublabel: 'presence + TTL' };
-const presPubsub: DiagramNode = { ...pubsub, x: 500, y: 250, sublabel: 'presence:u_bob', w: 150 };
+const presPubsub: DiagramNode = { ...pubsub, x: 500, y: 250, sublabel: 'presence:u_ravi', w: 150 };
 const presGwA: DiagramNode = { ...gwA, x: 230, y: 250 };
-const presAlice: DiagramNode = { ...alice, y: 250, sublabel: 'watching', info: 'Alice has her chat with Bob open, so her app shows his status under his name.' };
+const presPriya: DiagramNode = { ...priya, y: 250, sublabel: 'watching', info: 'Priya has her chat with Ravi open, so her app shows his status under his name.' };
 
 const presenceEdges: DiagramEdge[] = [
-  { id: 'bob-gwb', from: 'bob', to: 'gwb', both: true },
+  { id: 'ravi-gwb', from: 'ravi', to: 'gwb', both: true },
   { id: 'gwb-sess', from: 'gwb', to: 'sessions' },
   { id: 'gwb-ps', from: 'gwb', to: 'pubsub' },
   { id: 'gwa-sess', from: 'gwa', to: 'sessions' },
   { id: 'ps-gwa', from: 'pubsub', to: 'gwa', both: true },
-  { id: 'gwa-alice', from: 'gwa', to: 'alice' },
+  { id: 'gwa-priya', from: 'gwa', to: 'priya' },
 ];
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A chat app lets people send messages to one person or a group and see them arrive almost instantly. Little marks show whether a message was sent, delivered and read. A green dot shows who is online. If your phone is off, messages wait for you, a notification tells you they arrived, and the full history is there when you open the app.\n\nThe hard parts are all about time and connections. Messages must arrive in the same order for everyone, never get lost, and reach people who may be offline or on any of hundreds of servers. We will design it with the [nine-step framework](lesson:system-design-framework).',
+      text: 'It’s 6:55 pm and Priya is in an auto, stuck at a signal. She’s meant to meet Ravi at 7. She types "Running 5 minutes late" and taps send. A small clock appears next to the message, then one tick. A moment later there are two ticks: the message is on Ravi’s phone. Then the ticks change color. He’s read it.\n\nIt feels like nothing. But behind those ticks, a message has to find one phone among millions of connected ones, in under half a second. It must never get lost, even if Priya’s signal drops mid-send. Everyone in a group must see the messages in the same order. And if Ravi’s phone is switched off, the message has to wait and arrive the moment he’s back.\n\nLet’s design that system with the [nine-step framework](lesson:system-design-framework).',
     },
     {
       kind: 'callout',
       tone: 'note',
-      text: 'This is a design *in the style of* popular messengers, built from the concepts in this course. It does not describe how any particular product is implemented. Where a company has published details, the lesson says so and links to the source.',
+      text: 'This is a design *in the style of* popular messengers, built from the concepts in this course. It doesn’t describe how any particular product is built. Where a company has published details, the lesson says so and links to the source.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A post office that keeps your letters',
+      text: 'Picture a post office that works only for you. You hand a letter over the counter, and the clerk gives you a receipt: one tick. The letter reaches your friend’s house: two ticks. Your friend opens it: the ticks change color.\n\nIf your friend is away, the post office keeps the letter safe and drops a card in the letterbox saying "you have mail". The moment they’re home, everything waiting is delivered. Almost every box in the design below is one part of this post office.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the post office has a partner in the design.',
+      columns: ['At the post office', 'In the chat app'],
+      rows: [
+        ['The counter takes your letter and hands you a receipt', 'The chat service stores the message, then sends the "sent" ack: one tick'],
+        ['The local branch, whose postman knows every house on the beat', 'A gateway server holding open connections to its users'],
+        ['The register of which branch serves each address today', 'The session store, mapping each online user to a gateway'],
+        ['The mail van between branches', 'Pub/sub, carrying messages between servers'],
+        ['Letters held while you’re away', 'The message store, read by a sync when the phone reconnects'],
+        ['The "you have mail" card', 'A push notification through APNs or FCM'],
+        ['Two ticks, then a change of color', 'Delivered and read receipts'],
+      ],
     },
     {
       kind: 'terms',
@@ -347,7 +367,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Estimates' },
     {
       kind: 'text',
-      text: 'The numbers below are assumptions chosen for this exercise, not facts about any real service. The method is from [back-of-the-envelope estimation](lesson:back-of-the-envelope).',
+      text: 'These numbers are assumptions for this exercise, not facts about any real service. The method comes from [back-of-the-envelope estimation](lesson:back-of-the-envelope).',
     },
     {
       kind: 'code',
@@ -380,22 +400,26 @@ Media        200M × 200 KB = 40 TB per day ≈ 14.6 PB per year`,
     {
       kind: 'list',
       items: [
-        '**30 million open connections** dominate the design. They need a dedicated fleet of gateway servers, and every server holds state: the connections themselves.',
-        '**46,000 message writes per second** are mostly appends, read back by conversation in time order. A store [partitioned](lesson:sharding) by conversation fits that access pattern ([choosing a database](lesson:choosing-a-database)).',
-        '**One million heartbeats per second** rule out a disk-based database for presence. Presence lives in memory and is allowed to be slightly stale.',
+        '**30 million open connections.** Each one is a phone that stays connected while the app is open. They need their own fleet of gateway servers, and each of those servers holds state: the connections themselves.',
+        '**46,000 message writes per second** are mostly appends, read back one conversation at a time in time order. A store [partitioned](lesson:sharding) by conversation fits that pattern ([choosing a database](lesson:choosing-a-database)).',
+        '**A million heartbeats per second** is far too many writes for a disk-based database. Presence lives in memory instead, and it’s allowed to be slightly stale.',
         '**Receipts outnumber messages.** One "read up to here" receipt can cover many messages, which cuts them down a lot.',
-        '**Media is about 30 times the size of all text.** It goes to [object storage](lesson:object-storage), never through the chat servers.',
+        '**Media is about 30 times the size of all the text.** It goes to [object storage](lesson:object-storage) and never passes through the chat servers.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**In a chat app, the open connections shape the design more than the messages do.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'Is 50,000 connections per server realistic? It is cautious. In a [January 2012 post](https://blog.whatsapp.com/1-million-is-so-2011), WhatsApp reported one server holding over 2 million TCP connections at once, with CPU and memory to spare. The real limit depends on how busy each connection is, so measure before sizing the fleet.',
+      text: 'Is 50,000 connections per server realistic? It’s cautious. In a [January 2012 post](https://blog.whatsapp.com/1-million-is-so-2011), WhatsApp reported one server holding over 2 million TCP connections at once, with CPU and memory to spare. The real limit depends on how busy each connection is, so measure before you size the fleet.',
     },
     { kind: 'heading', text: 'API' },
     {
       kind: 'text',
-      text: 'Real-time traffic uses one WebSocket per device, because messages, receipts and presence flow in both directions all the time ([real-time communication](lesson:real-time-communication)). Everything that is a plain request and answer stays on REST ([APIs](lesson:apis-rest-graphql-grpc)): loading older history, creating a group, getting an upload URL. Each WebSocket message is a small JSON event with a `type`.',
+      text: 'Each phone or laptop keeps one WebSocket open, because messages, receipts and presence flow both ways all the time ([real-time communication](lesson:real-time-communication)). Anything that’s a plain question and answer stays on REST ([APIs](lesson:apis-rest-graphql-grpc)): loading older history, creating a group, getting an upload URL. Each WebSocket message is a small JSON event with a `type`.',
     },
     {
       kind: 'code',
@@ -408,11 +432,11 @@ Media        200M × 200 KB = 40 TB per day ≈ 14.6 PB per year`,
 
 // server → sender: stored ("sent")
 { "type": "ack", "clientMsgId": "6f1c9e2a-…",
-  "messageId": "1865093741203456001", "sentAt": "2026-11-30T09:41:07Z" }
+  "messageId": "1865093741203456001", "sentAt": "2026-11-30T13:25:07Z" }
 
 // server → recipient: a new message
 { "type": "message", "conversationId": "c_12",
-  "messageId": "1865093741203456001", "senderId": "u_alice",
+  "messageId": "1865093741203456001", "senderId": "u_priya",
   "body": "Running 5 minutes late" }
 
 // recipient → server: receipts cover everything up to an id
@@ -435,7 +459,7 @@ Media        200M × 200 KB = 40 TB per day ≈ 14.6 PB per year`,
     { kind: 'heading', text: 'Data model' },
     {
       kind: 'text',
-      text: 'The main access pattern is "the newest messages in conversation `c_12`", and then "the 50 before those". A **wide-column store** such as Cassandra or ScyllaDB fits it well ([NoSQL shapes](lesson:databases-sql-vs-nosql)). In such a store, the **partition key** decides which node holds a row, as a [shard key](lesson:sharding) does. Inside a partition, rows are kept sorted by the **clustering column**, so reading the newest 50 messages is one sequential read from one node.',
+      text: 'Think about what the app reads most. You open a chat: "the newest messages in conversation `c_12`". You scroll up: "the 50 before those". A **wide-column store** such as Cassandra or ScyllaDB fits that well ([NoSQL shapes](lesson:databases-sql-vs-nosql)). In such a store, the **partition key** decides which node holds a row, just as a [shard key](lesson:sharding) does. Inside a partition, rows stay sorted by the **clustering column**. So the newest 50 messages are one sequential read from one node.',
     },
     {
       kind: 'code',
@@ -472,11 +496,15 @@ CREATE TABLE inbox (       -- one partition per user
     {
       kind: 'list',
       items: [
-        '**Time-ordered message ids.** Each id is a Snowflake-style 64-bit number: a timestamp in the high bits, then a machine number and a counter ([unique ID generation](lesson:unique-id-generation)). Ids are unique without coordination, larger ids are newer, and the id works as a pagination cursor.',
-        '**Buckets keep partitions bounded.** A busy group could collect millions of messages over the years, and one partition that large gets slow. Adding a 10-day `bucket` to the partition key splits each conversation into time slices. Loading history reads the newest bucket first, then older ones as needed.',
-        '**Receipts are two numbers per member.** Because ids are ordered, "Bob has read everything up to 1865093741203456001" replaces one receipt row per message.',
-        '**The inbox** lists a user’s conversations and the newest message id in each. A new message updates one inbox row per member, which is how a reconnecting device finds out which chats changed.',
+        '**Time-ordered message ids.** Each id is a Snowflake-style 64-bit number: a timestamp in the high bits, then a machine number and a counter ([unique ID generation](lesson:unique-id-generation)). Servers create ids without asking each other, larger ids are newer, and the id doubles as a pagination cursor.',
+        '**Buckets keep partitions small.** A busy group can collect millions of messages over the years, and one partition that large gets slow. Adding a 10-day `bucket` to the partition key cuts each conversation into time slices. History reads the newest bucket first, then older ones as you scroll.',
+        '**Receipts are two numbers per member.** Ids are ordered, so "Ravi has read everything up to 1865093741203456001" replaces one receipt row per message.',
+        '**The inbox** lists a user’s conversations and the newest message id in each. A new message updates one inbox row per member. That’s how a phone coming back online finds out which chats changed.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Partition by conversation, sort by id, and recent history is one read.**',
     },
     {
       kind: 'callout',
@@ -487,7 +515,7 @@ CREATE TABLE inbox (       -- one partition per user
     { kind: 'heading', text: 'Architecture, built up step by step' },
     {
       kind: 'text',
-      text: 'We start with the smallest design that works and add one component at a time. Each addition answers a requirement or an estimate from above.',
+      text: 'We’ll start with the smallest design that works and add one piece at a time. Each piece answers a requirement or a number from above.',
     },
     {
       kind: 'diagram',
@@ -512,7 +540,7 @@ CREATE TABLE inbox (       -- one partition per user
         steps: [
           {
             title: 'Start with one server',
-            caption: 'Every client holds a WebSocket to one server, which stores each message and pushes it to the recipient’s connection. It works for a few thousand users. It cannot hold 30 million connections, and one crash disconnects everyone.',
+            caption: 'Every phone holds a WebSocket to one server. The server stores each message and pushes it down the recipient’s connection. That works for a few thousand users. It can’t hold 30 million connections, and one crash disconnects everyone.',
             focus: ['clients', 'gateways', 'msgdb'],
             activeEdges: ['c-gw', 'gw-db'],
             nodeState: { gateways: { badge: '1 server' } },
@@ -528,7 +556,7 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Split out a chat service',
-            caption: 'Gateways now only hold connections. Validation, numbering, storage and routing move to a separate chat service. Chat logic can then be deployed many times a day without dropping 30 million connections.',
+            caption: 'Gateways now only hold connections. Checking, numbering, storing and routing messages move to a separate chat service. Now chat logic can be deployed many times a day without dropping 30 million connections.',
             show: ['chat'],
             hide: ['gw-db'],
             focus: ['gateways', 'chat', 'msgdb'],
@@ -536,28 +564,28 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Add a session store',
-            caption: 'Bob’s connection lives on one of 600 gateways. When he connects, his gateway records `u_bob → gw-b-17` in an in-memory session store, so the chat service can find him.',
+            caption: 'Ravi’s connection lives on one of 600 gateways. When he connects, his gateway records `u_ravi → gw-b-17` in an in-memory session store. It’s the post office’s register: now the chat service can find him.',
             show: ['sessions'],
             focus: ['gateways', 'chat', 'sessions'],
             activeEdges: ['gw-sess', 'chat-sess'],
           },
           {
             title: 'Add pub/sub between servers',
-            caption: 'Each gateway subscribes to its own channel. To reach Bob, the chat service publishes to the channel of Bob’s gateway. No server needs a direct connection to every other server.',
+            caption: 'Each gateway subscribes to its own channel. To reach Ravi, the chat service publishes to the channel of his gateway, like loading a letter onto the van for his branch. No server needs a direct connection to every other server.',
             show: ['pubsub'],
             focus: ['chat', 'pubsub', 'gateways'],
             activeEdges: ['chat-ps', 'ps-gw'],
           },
           {
             title: 'Add a push service',
-            caption: 'If the session store has no entry for Bob, he is offline. The message is already stored, so the chat service hands a notification job to a push service and moves on.',
+            caption: 'If the session store has no entry for Ravi, he’s offline. The message is already stored, so the chat service hands a notification job to a push service and moves on.',
             show: ['push'],
             focus: ['chat', 'push'],
             activeEdges: ['chat-push'],
           },
           {
             title: 'Reach phones through APNs and FCM',
-            caption: 'Phone operating systems limit what closed apps can do in the background, so the app cannot keep its own WebSocket open. The phone keeps one connection to the platform push service, and our push service sends notifications through it.',
+            caption: 'Phones limit what closed apps can do in the background, so a closed app can’t keep its own WebSocket open. The phone itself keeps one connection to the platform push service, and our push service sends notifications through it.',
             show: ['apns'],
             focus: ['push', 'apns', 'clients'],
             activeEdges: ['push-apns', 'apns-c'],
@@ -578,19 +606,19 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'The complete design',
-            caption: 'Gateways hold connections. The chat service owns ordering and storage. The session store and pub/sub route each message to the right gateway, and the push service covers everyone offline. Media travels on its own path.',
+            caption: 'Gateways hold connections. The chat service owns ordering and storage. The session store and pub/sub get each message to the right gateway, and the push service covers everyone offline. Media travels on its own path.',
           },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'The [real-time communication](lesson:real-time-communication) lesson used a slightly different backplane: one pub/sub channel per user, which each gateway subscribes to for its own users. That works too. A session store adds one lookup per message, but it also answers "is Bob online at all?", which decides whether to send a push notification.',
+      text: 'The [real-time communication](lesson:real-time-communication) lesson routed messages a little differently: one pub/sub channel per user, which a gateway subscribes to for each user it holds. That works too. A session store costs one extra lookup per message, but it also answers "is Ravi online at all?", and that decides whether to send a push notification.\n\n**Gateways hold the lines, the chat service keeps the order, and the session store knows where everyone is.**',
     },
     { kind: 'heading', text: 'Key flow 1: a message to an online user' },
     {
       kind: 'text',
-      text: 'Alice and Bob are both online, connected to different gateway servers. Step through one message from Alice’s keyboard to Bob’s screen, and the receipts that travel back.',
+      text: 'Priya and Ravi are both online, but their phones happen to be connected to different gateway servers. Let’s follow one message from Priya’s thumb to Ravi’s screen, and watch the ticks travel back.',
     },
     {
       kind: 'diagram',
@@ -598,16 +626,16 @@ CREATE TABLE inbox (       -- one partition per user
         title: 'Sent, delivered, read',
         width: 800,
         height: 420,
-        nodes: [alice, gwA, flowChat, flowDb, flowSessions, flowPubsub, gwB, bob],
+        nodes: [priya, gwA, flowChat, flowDb, flowSessions, flowPubsub, gwB, ravi],
         edges: onlineEdges,
         steps: [
           {
-            title: 'Alice sends a message',
-            caption: 'Alice’s app shows the message at once with a clock icon, then sends it over her WebSocket. The `clientMsgId` lets the server recognize it if the app has to resend.',
-            focus: ['alice', 'gwa'],
+            title: 'Priya sends a message',
+            caption: 'Priya’s app shows the message at once with a clock icon, then sends it over her WebSocket. The `clientMsgId` lets the server recognize this message if the app has to send it again.',
+            focus: ['priya', 'gwa'],
             activeEdges: ['a-gwa'],
-            nodeState: { alice: { tone: 'busy', badge: 'sending' } },
-            packets: [{ path: ['alice', 'gwa'], label: 'send' }],
+            nodeState: { priya: { tone: 'busy', badge: 'sending' } },
+            packets: [{ path: ['priya', 'gwa'], label: 'send' }],
             inspect: [
               {
                 label: 'WebSocket event',
@@ -621,23 +649,23 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'The gateway passes it on',
-            caption: 'Gateway A adds the sender’s user id, taken from the authenticated connection rather than from the message. It forwards the event to the chat service instance that owns `c_12`.',
+            caption: 'Gateway A adds the sender’s user id. It takes the id from the logged-in connection, never from the message, so nobody can pretend to be someone else. Then it forwards the event to the chat service instance that owns `c_12`.',
             focus: ['gwa', 'chat'],
             activeEdges: ['gwa-chat'],
             packets: [{ path: ['gwa', 'chat'], label: 'send c_12' }],
-            inspect: [{ label: 'Forwarded', content: 'from=u_alice  device=d_3  conv=c_12  clientMsgId=6f1c9e2a-…' }],
+            inspect: [{ label: 'Forwarded', content: 'from=u_priya  device=d_3  conv=c_12  clientMsgId=6f1c9e2a-…' }],
           },
           {
             title: 'Check, then assign an id',
-            caption: 'The chat service checks that Alice is a member of `c_12` and that this `clientMsgId` is new. Then it assigns the next time-ordered message id.',
+            caption: 'The chat service checks that Priya is a member of `c_12` and that this `clientMsgId` is new. Then it assigns the next time-ordered message id.',
             focus: ['chat'],
             nodeState: { chat: { tone: 'busy', badge: 'assign id' } },
             inspect: [
               {
                 label: 'Checks',
                 content: lines(
-                  'member(c_12, u_alice)          yes (cached)',
-                  'SET seen:u_alice:6f1c9e2a NX   ok (first time)',
+                  'member(c_12, u_priya)          yes (cached)',
+                  'SET seen:u_priya:6f1c9e2a NX   ok (first time)',
                   'messageId                      1865093741203456001',
                 ),
               },
@@ -645,7 +673,7 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Store the message',
-            caption: 'The message is written to the conversation’s partition, and Alice’s and Bob’s inbox rows are updated. The store keeps three replicas.',
+            caption: 'The message is written to the conversation’s partition, and Priya’s and Ravi’s inbox rows are updated. The store keeps three replicas.',
             focus: ['chat', 'msgdb'],
             activeEdges: ['chat-db'],
             packets: [{ path: ['chat', 'msgdb'], label: 'INSERT', tone: 'data' }],
@@ -670,12 +698,12 @@ CREATE TABLE inbox (       -- one partition per user
             packets: [{ path: ['msgdb', 'chat'], label: 'ok', tone: 'data' }],
           },
           {
-            title: 'Alice sees "sent"',
-            caption: 'The chat service acknowledges through Gateway A, and Alice’s clock icon becomes one check mark. "Sent" means stored, so the message survives even if Bob never comes back online.',
-            focus: ['chat', 'gwa', 'alice'],
+            title: 'Priya sees "sent"',
+            caption: 'The chat service acknowledges through Gateway A, and Priya’s clock icon becomes one tick. "Sent" means stored, so the message survives even if Ravi never comes back online.',
+            focus: ['chat', 'gwa', 'priya'],
             activeEdges: ['gwa-chat', 'a-gwa'],
-            nodeState: { alice: { tone: 'ok', badge: 'sent' } },
-            packets: [{ path: ['chat', 'gwa', 'alice'], label: 'ack', tone: 'response' }],
+            nodeState: { priya: { tone: 'ok', badge: 'sent' } },
+            packets: [{ path: ['chat', 'gwa', 'priya'], label: 'ack', tone: 'response' }],
             inspect: [
               {
                 label: 'WebSocket event',
@@ -687,8 +715,8 @@ CREATE TABLE inbox (       -- one partition per user
             ],
           },
           {
-            title: 'Where is Bob connected?',
-            caption: 'The chat service looks Bob up in the session store. He is online, on gateway server `gw-b-17`.',
+            title: 'Where is Ravi connected?',
+            caption: 'The chat service looks Ravi up in the session store. He is online, on gateway server `gw-b-17`.',
             focus: ['chat', 'sessions'],
             activeEdges: ['chat-sess'],
             packets: [
@@ -699,15 +727,15 @@ CREATE TABLE inbox (       -- one partition per user
               {
                 label: 'Session store',
                 content: lines(
-                  'GET session:u_bob',
+                  'GET session:u_ravi',
                   '→ { "d_9": "gw-b-17" }   (device → gateway)',
                 ),
               },
             ],
           },
           {
-            title: 'Publish to Bob’s gateway',
-            caption: 'The chat service publishes the message on the channel of gateway `gw-b-17`, addressed to Bob’s device.',
+            title: 'Publish to Ravi’s gateway',
+            caption: 'The chat service publishes the message on the channel of gateway `gw-b-17`, addressed to Ravi’s device.',
             focus: ['chat', 'pubsub'],
             activeEdges: ['chat-ps'],
             packets: [{ path: ['chat', 'pubsub'], label: 'gw:gw-b-17', tone: 'event' }],
@@ -716,7 +744,7 @@ CREATE TABLE inbox (       -- one partition per user
                 label: 'Publish',
                 content: lines(
                   'PUBLISH gw:gw-b-17',
-                  '  { "to": ["u_bob/d_9"], "type": "message",',
+                  '  { "to": ["u_ravi/d_9"], "type": "message",',
                   '    "conversationId": "c_12",',
                   '    "messageId": "1865093741203456001", ... }',
                 ),
@@ -731,19 +759,19 @@ CREATE TABLE inbox (       -- one partition per user
             packets: [{ path: ['pubsub', 'gwb'], label: 'message', tone: 'event' }],
           },
           {
-            title: 'Bob receives it',
-            caption: 'Gateway B writes the message to Bob’s WebSocket. His app stores it locally and shows it in the chat.',
-            focus: ['gwb', 'bob'],
-            activeEdges: ['gwb-bob'],
-            nodeState: { bob: { tone: 'ok', badge: 'new message' } },
-            packets: [{ path: ['gwb', 'bob'], label: 'message', tone: 'event' }],
+            title: 'Ravi receives it',
+            caption: 'Gateway B writes the message to Ravi’s WebSocket. His app stores it locally and shows it in the chat.',
+            focus: ['gwb', 'ravi'],
+            activeEdges: ['gwb-ravi'],
+            nodeState: { ravi: { tone: 'ok', badge: 'new message' } },
+            packets: [{ path: ['gwb', 'ravi'], label: 'message', tone: 'event' }],
           },
           {
-            title: 'Bob’s app reports "delivered"',
-            caption: 'The app sends a delivered receipt with the newest id it has. The chat service records it in Bob’s member row.',
-            focus: ['bob', 'gwb', 'chat'],
-            activeEdges: ['gwb-bob', 'gwb-chat'],
-            packets: [{ path: ['bob', 'gwb', 'chat'], label: 'delivered' }],
+            title: 'Ravi’s app reports "delivered"',
+            caption: 'The app sends a delivered receipt with the newest id it has. The chat service records it in Ravi’s member row.',
+            focus: ['ravi', 'gwb', 'chat'],
+            activeEdges: ['gwb-ravi', 'gwb-chat'],
+            packets: [{ path: ['ravi', 'gwb', 'chat'], label: 'delivered' }],
             inspect: [
               {
                 label: 'Receipt and update',
@@ -758,42 +786,46 @@ CREATE TABLE inbox (       -- one partition per user
             ],
           },
           {
-            title: 'Alice sees "delivered"',
-            caption: 'The receipt travels to Alice the same way messages do: through pub/sub to her gateway. Her single check mark becomes two.',
-            focus: ['chat', 'pubsub', 'gwa', 'alice'],
+            title: 'Priya sees "delivered"',
+            caption: 'The receipt travels to Priya the same way messages do: through pub/sub to her gateway. Her single tick becomes two.',
+            focus: ['chat', 'pubsub', 'gwa', 'priya'],
             activeEdges: ['chat-ps', 'ps-gwa', 'a-gwa'],
-            nodeState: { alice: { tone: 'ok', badge: 'delivered' } },
-            packets: [{ path: ['chat', 'pubsub', 'gwa', 'alice'], label: 'delivered', tone: 'event' }],
+            nodeState: { priya: { tone: 'ok', badge: 'delivered' } },
+            packets: [{ path: ['chat', 'pubsub', 'gwa', 'priya'], label: 'delivered', tone: 'event' }],
           },
           {
-            title: 'Bob opens the chat',
-            caption: 'When the message is on Bob’s screen, his app sends a read receipt. One receipt covers every earlier message too, because ids are ordered.',
-            focus: ['bob', 'gwb', 'chat'],
-            activeEdges: ['gwb-bob', 'gwb-chat'],
-            packets: [{ path: ['bob', 'gwb', 'chat'], label: 'read' }],
+            title: 'Ravi opens the chat',
+            caption: 'When the message is on Ravi’s screen, his app sends a read receipt. One receipt covers every earlier message too, because ids are ordered.',
+            focus: ['ravi', 'gwb', 'chat'],
+            activeEdges: ['gwb-ravi', 'gwb-chat'],
+            packets: [{ path: ['ravi', 'gwb', 'chat'], label: 'read' }],
             inspect: [{ label: 'Receipt', content: '{ "type": "read", "conversationId": "c_12", "upTo": "1865…001" }' }],
           },
           {
-            title: 'Alice sees "read"',
-            caption: 'The read receipt reaches Alice by the same route and her check marks change color. If a receipt is lost, the next one carries a newer `upTo` and corrects it.',
-            focus: ['chat', 'pubsub', 'gwa', 'alice'],
+            title: 'Priya sees "read"',
+            caption: 'The read receipt reaches Priya by the same route, and her ticks change color. If a receipt is lost, the next one carries a newer `upTo` and puts things right.',
+            focus: ['chat', 'pubsub', 'gwa', 'priya'],
             activeEdges: ['chat-ps', 'ps-gwa', 'a-gwa'],
-            nodeState: { alice: { tone: 'ok', badge: 'read' } },
-            packets: [{ path: ['chat', 'pubsub', 'gwa', 'alice'], label: 'read', tone: 'event' }],
+            nodeState: { priya: { tone: 'ok', badge: 'read' } },
+            packets: [{ path: ['chat', 'pubsub', 'gwa', 'priya'], label: 'read', tone: 'event' }],
           },
         ],
       },
     },
     {
+      kind: 'text',
+      text: '**"Sent" means stored. "Delivered" and "read" are just receipts that carry a number.**',
+    },
+    {
       kind: 'think',
-      question: 'Alice’s phone loses signal right after sending, before the "sent" ack arrives. Her app resends the message on reconnect. Why doesn’t Bob see it twice?',
+      question: 'Priya’s phone loses signal right after sending, before the "sent" ack arrives. Her app sends the message again when it reconnects. Why doesn’t Ravi see it twice?',
       answer:
-        'The resend carries the same `clientMsgId`. The chat service remembers recent ids per sender, so it recognizes the duplicate. It does not store it again. It just repeats the original ack with the original message id. This is an [idempotency key](lesson:delivery-guarantees-and-idempotency) chosen by the client. Without it, retries after a lost ack would create duplicates, and dropping retries would lose messages.',
+        'The second copy carries the same `clientMsgId`. The chat service remembers recent ids for each sender, so it spots the duplicate. It doesn’t store it again. It just repeats the original ack with the original message id. That `clientMsgId` is an [idempotency key](lesson:delivery-guarantees-and-idempotency) chosen by the client. Without it, retrying after a lost ack would create duplicates, and not retrying would lose messages.',
     },
     { kind: 'heading', text: 'Ordering within a conversation' },
     {
       kind: 'text',
-      text: 'Every member must see the same order, and a reply must never appear above the message it answers. Clients sort by message id, so the question is who assigns ids and whether they always increase.\n\nThe sender’s phone clock cannot decide. Phone clocks are often wrong, and two people typing at once have no shared clock ([time and ordering](lesson:time-clocks-and-ordering)). Server clocks are better, but not perfect. If two chat servers numbered messages for the same conversation, a few milliseconds of difference between their clocks could put a reply first.\n\nThe fix is to give each conversation one owner. The chat service routes messages by [consistent hashing](lesson:consistent-hashing) on the conversation id, so all messages in `c_12` pass through one instance. That instance never hands out a smaller id than its last one: if its clock steps backward, it waits. Within one sender, order is kept by the connection itself. Alice’s messages travel one WebSocket, over TCP, which delivers bytes in order.',
+      text: 'Every member must see the same order. A reply must never appear above the message it answers. Phones sort messages by id, so the real question is: who hands out the ids, and do they always go up?\n\nA real post office makes no promise here. Two letters posted a day apart can arrive the other way round. Phone clocks can’t fix that for us: they’re often wrong, and two people typing at once share no clock ([time and ordering](lesson:time-clocks-and-ordering)). Server clocks are better, but not perfect. If two chat servers numbered messages for the same conversation, a few milliseconds of drift between their clocks could put a reply first.\n\nThe fix is to give each conversation one owner. The chat service routes messages by [consistent hashing](lesson:consistent-hashing) on the conversation id, so every message in `c_12` passes through one instance. That instance never hands out an id smaller than its last one: if its clock steps backward, it waits. Order from one sender is kept by the connection itself. Priya’s messages travel one WebSocket, over TCP, which delivers bytes in order.\n\n**One owner per conversation, and its numbers only go up.**',
     },
     {
       kind: 'callout',
@@ -805,37 +837,41 @@ CREATE TABLE inbox (       -- one partition per user
       kind: 'think',
       question: 'The chat instance that owns `c_12` crashes. Another instance takes over the conversation. How does it avoid handing out an id smaller than one already used?',
       answer:
-        'The new owner reads the newest message id in `c_12` from the store before accepting messages, and only assigns ids above it. Because ids start with a timestamp and a takeover takes seconds, its clock is normally well past that id anyway. The read protects against the rare case of a clock that is behind. During the handover, messages for `c_12` fail briefly and clients retry with the same `clientMsgId`, so nothing is duplicated or lost.',
+        'Before it accepts anything, the new owner reads the newest message id in `c_12` from the store, and only assigns ids above it. Ids start with a timestamp and a takeover takes seconds, so its clock is normally well past that id anyway. The read guards against the rare clock that’s behind. During the handover, messages for `c_12` fail briefly and clients retry with the same `clientMsgId`, so nothing is duplicated or lost.',
     },
     { kind: 'heading', text: 'Key flow 2: a message to an offline user' },
+    {
+      kind: 'text',
+      text: 'Now the post office’s other job: keeping letters for someone who isn’t home. This time, Ravi’s phone is in his pocket with the app closed. Priya sends him another message.',
+    },
     {
       kind: 'diagram',
       diagram: {
         title: 'Stored now, notified, synced later',
         width: 800,
         height: 440,
-        nodes: [offAlice, offGwA, offChat, offDb, offSessions, offPush, offApns, offBob, offGwB],
+        nodes: [offPriya, offGwA, offChat, offDb, offSessions, offPush, offApns, offRavi, offGwB],
         edges: offlineEdges,
         steps: [
           {
-            title: 'Alice sends a message',
-            caption: 'Alice sends "Are you still coming?" to Bob. It reaches the chat service exactly as in the first flow.',
-            focus: ['alice', 'gwa', 'chat'],
+            title: 'Priya sends a message',
+            caption: 'Priya sends "Are you still coming?" to Ravi. It reaches the chat service exactly as in the first flow.',
+            focus: ['priya', 'gwa', 'chat'],
             activeEdges: ['a-gwa', 'gwa-chat'],
-            nodeState: { bob: { tone: 'warn', badge: 'offline' } },
-            packets: [{ path: ['alice', 'gwa', 'chat'], label: 'send' }],
+            nodeState: { ravi: { tone: 'warn', badge: 'offline' } },
+            packets: [{ path: ['priya', 'gwa', 'chat'], label: 'send' }],
           },
           {
             title: 'Store it first',
-            caption: 'The message is stored before anything else, and Alice gets her "sent" ack. Offline delivery is simply normal storage: the message waits in Bob’s conversation until he asks for it.',
+            caption: 'The message is stored before anything else, and Priya gets her one tick. Offline delivery is just normal storage: like a letter held at the post office, the message waits in Ravi’s conversation until he asks for it.',
             focus: ['chat', 'msgdb'],
             activeEdges: ['chat-db'],
-            nodeState: { msgdb: { tone: 'ok', badge: 'stored' }, alice: { tone: 'ok', badge: 'sent' } },
+            nodeState: { msgdb: { tone: 'ok', badge: 'stored' }, priya: { tone: 'ok', badge: 'sent' } },
             packets: [{ path: ['chat', 'msgdb'], label: 'INSERT', tone: 'data' }],
           },
           {
-            title: 'Bob has no session',
-            caption: 'The session store has no entry for Bob. His last connection closed and its entry expired, so there is no gateway to publish to.',
+            title: 'Ravi has no session',
+            caption: 'The session store has no entry for Ravi. His last connection closed and its entry expired, so there’s no gateway to publish to.',
             focus: ['chat', 'sessions'],
             activeEdges: ['chat-sess'],
             nodeState: { sessions: { tone: 'warn', badge: 'not found' } },
@@ -846,24 +882,24 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Hand off to the push service',
-            caption: 'The chat service queues a notification job and is done. The push service looks up Bob’s registered devices and checks whether he muted this chat.',
+            caption: 'The chat service queues a notification job and is done. The push service looks up Ravi’s registered devices and checks whether he muted this chat.',
             focus: ['chat', 'push'],
             activeEdges: ['chat-push'],
-            packets: [{ path: ['chat', 'push'], label: 'notify u_bob', tone: 'event' }],
+            packets: [{ path: ['chat', 'push'], label: 'notify u_ravi', tone: 'event' }],
             inspect: [
               {
                 label: 'Notification job',
                 content: lines(
-                  '{ "userId": "u_bob", "conversationId": "c_12",',
+                  '{ "userId": "u_ravi", "conversationId": "c_12",',
                   '  "messageId": "1865093790551237633",',
-                  '  "title": "Alice" }',
+                  '  "title": "Priya" }',
                 ),
               },
             ],
           },
           {
             title: 'Send through APNs',
-            caption: 'Bob has an iPhone, so the push service sends the notification to Apple’s push service, addressed by his device token.',
+            caption: 'Ravi has an iPhone, so the push service sends the notification to Apple’s push service, addressed by his device token.',
             focus: ['push', 'apns'],
             activeEdges: ['push-apns'],
             packets: [{ path: ['push', 'apns'], label: 'POST /3/device/…', tone: 'event' }],
@@ -875,41 +911,41 @@ CREATE TABLE inbox (       -- one partition per user
                   'Host: api.push.apple.com',
                   'apns-push-type: alert',
                   '',
-                  '{ "aps": { "alert": { "title": "Alice",',
+                  '{ "aps": { "alert": { "title": "Priya",',
                   '    "body": "Are you still coming?" } } }',
                 ),
               },
             ],
           },
           {
-            title: 'Bob’s phone shows it',
-            caption: 'APNs delivers the notification over the phone’s own connection. With end-to-end encryption, the server would not have the text; see below for how that is handled.',
-            focus: ['apns', 'bob'],
-            activeEdges: ['apns-bob'],
-            nodeState: { bob: { tone: 'warn', badge: 'notified' } },
-            packets: [{ path: ['apns', 'bob'], label: 'notification', tone: 'event' }],
+            title: 'Ravi’s phone shows it',
+            caption: 'APNs delivers the notification over the phone’s own connection. It’s the "you have mail" card in Ravi’s letterbox. With end-to-end encryption, the server wouldn’t have the text; see below for how that’s handled.',
+            focus: ['apns', 'ravi'],
+            activeEdges: ['apns-ravi'],
+            nodeState: { ravi: { tone: 'warn', badge: 'notified' } },
+            packets: [{ path: ['apns', 'ravi'], label: 'notification', tone: 'event' }],
           },
           {
-            title: 'Bob opens the app',
-            caption: 'The app opens a WebSocket. The load balancer, not drawn here, sends it to any gateway; this time it is Gateway B.',
-            focus: ['bob', 'gwb'],
-            activeEdges: ['bob-gwb'],
-            packets: [{ path: ['bob', 'gwb'], label: 'connect' }],
+            title: 'Ravi opens the app',
+            caption: 'The app opens a WebSocket. The load balancer, not drawn here, sends it to any gateway; this time it’s Gateway B.',
+            focus: ['ravi', 'gwb'],
+            activeEdges: ['ravi-gwb'],
+            packets: [{ path: ['ravi', 'gwb'], label: 'connect' }],
           },
           {
             title: 'Register the session',
-            caption: 'Gateway B records that Bob is now reachable through it. From this moment, new messages for Bob go straight to his WebSocket.',
+            caption: 'Gateway B records that Ravi is now reachable through it. From this moment, new messages for Ravi go straight to his WebSocket.',
             focus: ['gwb', 'sessions'],
             activeEdges: ['gwb-sess'],
             packets: [{ path: ['gwb', 'sessions'], label: 'SET session', tone: 'data' }],
-            inspect: [{ label: 'Session store', content: 'SET session:u_bob \'{"d_9":"gw-b-17"}\' EX 90' }],
+            inspect: [{ label: 'Session store', content: 'SET session:u_ravi \'{"d_9":"gw-b-17"}\' EX 90' }],
           },
           {
             title: 'Ask for what was missed',
-            caption: 'Bob’s app keeps the id of the last message it has in each conversation. It sends those cursors so the server can work out what is missing.',
-            focus: ['bob', 'gwb', 'chat'],
-            activeEdges: ['bob-gwb', 'gwb-chat'],
-            packets: [{ path: ['bob', 'gwb', 'chat'], label: 'sync' }],
+            caption: 'Ravi’s app keeps the id of the last message it has in each conversation. It sends those cursors so the server can work out what’s missing.',
+            focus: ['ravi', 'gwb', 'chat'],
+            activeEdges: ['ravi-gwb', 'gwb-chat'],
+            packets: [{ path: ['ravi', 'gwb', 'chat'], label: 'sync' }],
             inspect: [
               {
                 label: 'Sync request',
@@ -923,7 +959,7 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Read the missed messages',
-            caption: 'The chat service checks Bob’s inbox for conversations that changed since his last sync. For each one, it reads the messages after his cursor: one range read per conversation.',
+            caption: 'The chat service checks Ravi’s inbox for conversations that changed since his last sync. For each one, it reads the messages after his cursor: one range read per conversation.',
             focus: ['chat', 'msgdb'],
             activeEdges: ['chat-db'],
             packets: [
@@ -945,33 +981,37 @@ CREATE TABLE inbox (       -- one partition per user
             ],
           },
           {
-            title: 'Bob catches up',
-            caption: 'The missed messages go down Bob’s WebSocket, oldest first. His app stores them and clears the notification.',
-            focus: ['chat', 'gwb', 'bob'],
-            activeEdges: ['gwb-chat', 'bob-gwb'],
-            nodeState: { bob: { tone: 'ok', badge: 'caught up' } },
-            packets: [{ path: ['chat', 'gwb', 'bob'], label: 'missed messages', tone: 'response' }],
+            title: 'Ravi catches up',
+            caption: 'Everything that waited for him goes down Ravi’s WebSocket, oldest first. His app stores the messages and clears the notification.',
+            focus: ['chat', 'gwb', 'ravi'],
+            activeEdges: ['gwb-chat', 'ravi-gwb'],
+            nodeState: { ravi: { tone: 'ok', badge: 'caught up' } },
+            packets: [{ path: ['chat', 'gwb', 'ravi'], label: 'missed messages', tone: 'response' }],
           },
           {
             title: 'Receipts flow as usual',
-            caption: 'Bob’s app sends a delivered receipt up to the newest id, and a read receipt once he opens the chat. Alice sees them through the same route as in the first flow.',
-            focus: ['bob', 'gwb', 'chat'],
-            activeEdges: ['bob-gwb', 'gwb-chat'],
-            packets: [{ path: ['bob', 'gwb', 'chat'], label: 'delivered' }],
+            caption: 'Ravi’s app sends a delivered receipt up to the newest id, and a read receipt once he opens the chat. Priya sees them through the same route as in the first flow.',
+            focus: ['ravi', 'gwb', 'chat'],
+            activeEdges: ['ravi-gwb', 'gwb-chat'],
+            packets: [{ path: ['ravi', 'gwb', 'chat'], label: 'delivered' }],
           },
         ],
       },
     },
     {
       kind: 'think',
-      question: 'A message arrives for Bob during the half second between his gateway registering the session and his sync finishing. Could he miss it, or get it twice?',
+      question: 'A message arrives for Ravi during the half second between his gateway registering the session and his sync finishing. Could he miss it, or get it twice?',
       answer:
-        'He cannot miss it. The session is registered before the sync starts, so the new message is pushed to his WebSocket. It is also in the store for the sync to find. He might receive it twice, once from each path. That is harmless, because the app stores messages by message id and ignores an id it already has. Designing for "at least once, deduplicated by id" is much easier than trying to guarantee exactly once.',
+        'He can’t miss it. The session is registered before the sync starts, so the new message is pushed to his WebSocket. It’s also in the store for the sync to find. He might get it twice, once from each path. That’s harmless, because the app stores messages by message id and ignores an id it already has. Designing for "at least once, deduplicated by id" is much easier than trying to guarantee exactly once.',
+    },
+    {
+      kind: 'text',
+      text: '**Store first, notify second, and let the phone ask for what it missed.**',
     },
     { kind: 'heading', text: 'Key flow 3: a group message' },
     {
       kind: 'text',
-      text: 'A group message is stored once, then delivered to every member. The work is in delivering it efficiently: one publish per gateway rather than one per member, and one notification per offline member.',
+      text: 'Priya’s Sunday cricket group has five members. A group message is stored once, then delivered to every member. The skill is in delivering it cheaply: one publish per gateway rather than one per member, and one notification per offline member.',
     },
     {
       kind: 'diagram',
@@ -979,15 +1019,15 @@ CREATE TABLE inbox (       -- one partition per user
         title: 'One message, five members',
         width: 800,
         height: 480,
-        nodes: [grpAlice, grpGwA, grpChat, grpDb, grpSessions, grpPubsub, grpGwB, grpGwC, grpPush, grpBob, grpCarol, grpErin, grpDan],
+        nodes: [grpPriya, grpGwA, grpChat, grpDb, grpSessions, grpPubsub, grpGwB, grpGwC, grpPush, grpRavi, grpMeera, grpNeha, grpArjun],
         edges: groupEdges,
         steps: [
           {
-            title: 'Alice writes to the group',
-            caption: 'Alice sends "Gym at 7?" to the group `c_77`. It reaches the conversation’s owner instance of the chat service as usual.',
-            focus: ['alice', 'gwa', 'chat'],
+            title: 'Priya writes to the group',
+            caption: 'Priya sends "Nets at 7?" to the group `c_77`. It reaches the chat service instance that owns this conversation, as usual.',
+            focus: ['priya', 'gwa', 'chat'],
             activeEdges: ['a-gwa', 'gwa-chat'],
-            packets: [{ path: ['alice', 'gwa', 'chat'], label: 'send c_77' }],
+            packets: [{ path: ['priya', 'gwa', 'chat'], label: 'send c_77' }],
           },
           {
             title: 'Store it once',
@@ -1001,11 +1041,11 @@ CREATE TABLE inbox (       -- one partition per user
             caption: 'The chat service needs the member list. It changes rarely, so the owner instance keeps it in memory and reloads it when someone joins or leaves.',
             focus: ['chat'],
             nodeState: { chat: { tone: 'busy', badge: '5 members' } },
-            inspect: [{ label: 'Members of c_77 (cached)', content: 'u_alice, u_bob, u_carol, u_erin, u_dan' }],
+            inspect: [{ label: 'Members of c_77 (cached)', content: 'u_priya, u_ravi, u_meera, u_neha, u_arjun' }],
           },
           {
             title: 'Where is everyone?',
-            caption: 'One batched lookup returns every member’s session. Bob and Carol share Gateway B, Erin is on Gateway C, and Dan has no session.',
+            caption: 'One batched lookup returns every member’s session. Ravi and Meera share Gateway B, Neha is on Gateway C, and Arjun has no session.',
             focus: ['chat', 'sessions'],
             activeEdges: ['chat-sess'],
             packets: [
@@ -1016,8 +1056,8 @@ CREATE TABLE inbox (       -- one partition per user
               {
                 label: 'Session store',
                 content: lines(
-                  'MGET session:u_bob session:u_carol',
-                  '     session:u_erin session:u_dan',
+                  'MGET session:u_ravi session:u_meera',
+                  '     session:u_neha session:u_arjun',
                   '→ gw-b-17, gw-b-17, gw-c-04, (nil)',
                 ),
               },
@@ -1025,7 +1065,7 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'One publish per gateway',
-            caption: 'The chat service groups recipients by gateway. Gateway B gets one message listing Bob and Carol; Gateway C gets one for Erin. Two publishes instead of four.',
+            caption: 'The chat service groups recipients by gateway. Gateway B gets one message listing Ravi and Meera; Gateway C gets one for Neha. Two publishes instead of four.',
             focus: ['chat', 'pubsub'],
             activeEdges: ['chat-ps'],
             packets: [{ path: ['chat', 'pubsub'], label: '2 publishes', tone: 'event' }],
@@ -1033,8 +1073,8 @@ CREATE TABLE inbox (       -- one partition per user
               {
                 label: 'Publishes',
                 content: lines(
-                  'PUBLISH gw:gw-b-17 { "to": ["u_bob", "u_carol"], ... }',
-                  'PUBLISH gw:gw-c-04 { "to": ["u_erin"], ... }',
+                  'PUBLISH gw:gw-b-17 { "to": ["u_ravi", "u_meera"], ... }',
+                  'PUBLISH gw:gw-c-04 { "to": ["u_neha"], ... }',
                 ),
               },
             ],
@@ -1051,39 +1091,39 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Gateways write to each socket',
-            caption: 'Gateway B writes the message to Bob’s and Carol’s connections, and Gateway C to Erin’s, all at the same time.',
-            focus: ['gwb', 'gwc', 'bob', 'carol', 'erin'],
-            activeEdges: ['gwb-bob', 'gwb-carol', 'gwc-erin'],
-            nodeState: { bob: { tone: 'ok' }, carol: { tone: 'ok' }, erin: { tone: 'ok' } },
+            caption: 'Gateway B writes the message to Ravi’s and Meera’s connections, and Gateway C to Neha’s, all at the same time.',
+            focus: ['gwb', 'gwc', 'ravi', 'meera', 'neha'],
+            activeEdges: ['gwb-ravi', 'gwb-meera', 'gwc-neha'],
+            nodeState: { ravi: { tone: 'ok' }, meera: { tone: 'ok' }, neha: { tone: 'ok' } },
             packets: [
-              { path: ['gwb', 'bob'], label: 'message', tone: 'event' },
-              { path: ['gwb', 'carol'], label: 'message', tone: 'event' },
-              { path: ['gwc', 'erin'], label: 'message', tone: 'event' },
+              { path: ['gwb', 'ravi'], label: 'message', tone: 'event' },
+              { path: ['gwb', 'meera'], label: 'message', tone: 'event' },
+              { path: ['gwc', 'neha'], label: 'message', tone: 'event' },
             ],
           },
           {
-            title: 'Dan gets a notification',
-            caption: 'Dan has no session, so the push service notifies him through APNs or FCM. If the group sends ten more messages in the next minute, he gets one updated notification, not ten.',
-            focus: ['chat', 'push', 'dan'],
-            activeEdges: ['chat-push', 'push-dan'],
-            nodeState: { dan: { tone: 'warn', badge: 'notified' } },
-            packets: [{ path: ['chat', 'push', 'dan'], label: 'notify', tone: 'event' }],
+            title: 'Arjun gets a notification',
+            caption: 'Arjun has no session, so the push service notifies him through APNs or FCM. If the group sends ten more messages in the next minute, he gets one updated notification, not ten.',
+            focus: ['chat', 'push', 'arjun'],
+            activeEdges: ['chat-push', 'push-arjun'],
+            nodeState: { arjun: { tone: 'warn', badge: 'notified' } },
+            packets: [{ path: ['chat', 'push', 'arjun'], label: 'notify', tone: 'event' }],
           },
           {
             title: 'Receipts in a group',
-            caption: 'Each member’s receipts update their own `last_read_id`. Alice’s app counts members whose value is at or above her message id. When every member is, the message is "read by all".',
-            focus: ['alice', 'chat'],
-            nodeState: { alice: { tone: 'ok', badge: 'read by 2 of 4' } },
+            caption: 'Each member’s receipts update their own `last_read_id`. Priya’s app counts members whose value is at or above her message id. When every member is, the message is "read by all".',
+            focus: ['priya', 'chat'],
+            nodeState: { priya: { tone: 'ok', badge: 'read by 2 of 4' } },
             inspect: [
               {
                 label: 'members of c_77, last_read_id',
                 content: lines(
-                  'u_bob     1865094002871357441   read',
-                  'u_carol   1865094002871357441   read',
-                  'u_erin    1865093998123008001   not yet',
-                  'u_dan     1865093741203456001   not yet',
+                  'u_ravi    1865094002871357441   read',
+                  'u_meera   1865094002871357441   read',
+                  'u_neha    1865093998123008001   not yet',
+                  'u_arjun   1865093741203456001   not yet',
                   '',
-                  'Alice’s message: 1865094002871357441',
+                  'Priya’s message: 1865094002871357441',
                 ),
               },
             ],
@@ -1093,41 +1133,41 @@ CREATE TABLE inbox (       -- one partition per user
     },
     {
       kind: 'text',
-      text: 'This works well up to our limit of 1,000 members. Very large groups, with tens of thousands of members, change the economics in the same way celebrities do in the [news feed](lesson:design-news-feed). Updating 50,000 inbox rows and sending 50,000 receipts per message is wasteful when most members are not looking. Such groups are usually handled like broadcast channels. Members fetch new messages when they open the group, and per-member receipts are turned off.',
+      text: 'This works well up to our limit of 1,000 members. Groups with tens of thousands of members change the economics, the same way celebrities do in the [news feed](lesson:design-news-feed). Updating 50,000 inbox rows and sending 50,000 receipts per message is wasteful when most members aren’t looking. Such groups are usually handled like broadcast channels. Members fetch new messages when they open the group, and per-member receipts are turned off.\n\n**Store a group message once, then fan it out per gateway, not per member.**',
     },
     { kind: 'heading', text: 'Presence with heartbeats' },
     {
       kind: 'text',
-      text: 'Presence answers "is Bob online?". The difficulty is that a phone can vanish without saying goodbye: it goes into a tunnel, the battery dies, and no "closing" message is ever sent. The only reliable signal is silence. Bob’s app sends a small **heartbeat** every 30 seconds, and if none arrives for about 90 seconds, he is treated as offline. Deciding a peer is gone because it stopped sending heartbeats is the core idea of [failure detection](lesson:failure-detection-and-gossip), and the WebSocket version is covered in [heartbeats and reconnection](lesson:real-time-communication).',
+      text: 'Presence answers one question: is Ravi online right now? The tricky part is that a phone can vanish without saying goodbye. It goes into a lift, the battery dies, and no "closing" message is ever sent. So the only reliable signal is silence. Ravi’s app sends a small **heartbeat** every 30 seconds. If none arrives for about 90 seconds, we treat him as offline.\n\nDeciding a peer is gone because it stopped sending heartbeats is the core idea of [failure detection](lesson:failure-detection-and-gossip). The WebSocket version is in [heartbeats and reconnection](lesson:real-time-communication).',
     },
     {
       kind: 'diagram',
       diagram: {
-        title: 'Bob goes online, then silently disappears',
+        title: 'Ravi goes online, then silently disappears',
         width: 800,
         height: 340,
-        nodes: [presBob, presGwB, presSessions, presPubsub, presGwA, presAlice],
+        nodes: [presRavi, presGwB, presSessions, presPubsub, presGwA, presPriya],
         edges: presenceEdges,
         steps: [
           {
-            title: 'Bob connects',
-            caption: 'When Bob’s WebSocket opens, Gateway B writes his presence with a TTL (time to live) of 90 seconds. If nothing refreshes it, the entry disappears by itself.',
-            focus: ['bob', 'gwb', 'sessions'],
-            activeEdges: ['bob-gwb', 'gwb-sess'],
+            title: 'Ravi connects',
+            caption: 'When Ravi’s WebSocket opens, Gateway B writes his presence with a TTL (time to live) of 90 seconds. If nothing refreshes it, the entry disappears by itself.',
+            focus: ['ravi', 'gwb', 'sessions'],
+            activeEdges: ['ravi-gwb', 'gwb-sess'],
             packets: [{ path: ['gwb', 'sessions'], label: 'SET … EX 90', tone: 'data' }],
-            inspect: [{ label: 'Session store', content: 'SET presence:u_bob \'{"status":"online"}\' EX 90' }],
+            inspect: [{ label: 'Session store', content: 'SET presence:u_ravi \'{"status":"online"}\' EX 90' }],
           },
           {
             title: 'Heartbeats keep him online',
-            caption: 'Bob’s app sends a tiny heartbeat to its gateway every 30 seconds. This also stops proxies from closing a connection that looks idle.',
-            focus: ['bob', 'gwb'],
-            activeEdges: ['bob-gwb'],
+            caption: 'Ravi’s app sends a tiny heartbeat to its gateway every 30 seconds. This also stops proxies from closing a connection that looks idle.',
+            focus: ['ravi', 'gwb'],
+            activeEdges: ['ravi-gwb'],
             loop: true,
-            packets: [{ path: ['bob', 'gwb'], label: 'heartbeat' }],
+            packets: [{ path: ['ravi', 'gwb'], label: 'heartbeat' }],
           },
           {
             title: 'The gateway refreshes in batches',
-            caption: 'Gateway B does not write once per heartbeat. Every 30 seconds it extends the TTLs of all its live users’ session and presence entries in one pipelined batch: all the commands are sent together without waiting for each reply. So 50,000 connections cost about one round trip, not 100,000.',
+            caption: 'Gateway B doesn’t write once per heartbeat. Every 30 seconds it extends the TTLs of all its live users’ session and presence entries in one pipelined batch: it sends all the commands together without waiting for each reply. So 50,000 connections cost about one round trip, not 100,000.',
             focus: ['gwb', 'sessions'],
             activeEdges: ['gwb-sess'],
             loop: true,
@@ -1136,10 +1176,10 @@ CREATE TABLE inbox (       -- one partition per user
               {
                 label: 'One pipelined batch',
                 content: lines(
-                  'EXPIRE session:u_bob 90',
-                  'EXPIRE presence:u_bob 90',
-                  'EXPIRE session:u_kim 90',
-                  'EXPIRE presence:u_kim 90',
+                  'EXPIRE session:u_ravi 90',
+                  'EXPIRE presence:u_ravi 90',
+                  'EXPIRE session:u_kabir 90',
+                  'EXPIRE presence:u_kabir 90',
                   '... the same for 49,998 more users,',
                   '    all sent together',
                 ),
@@ -1147,11 +1187,11 @@ CREATE TABLE inbox (       -- one partition per user
             ],
           },
           {
-            title: 'Alice opens her chat with Bob',
-            caption: 'Alice’s gateway reads Bob’s current presence once, and her app shows "online" under his name.',
-            focus: ['alice', 'gwa', 'sessions'],
+            title: 'Priya opens her chat with Ravi',
+            caption: 'Priya’s gateway reads Ravi’s current presence once, and her app shows "online" under his name.',
+            focus: ['priya', 'gwa', 'sessions'],
             activeEdges: ['gwa-sess'],
-            nodeState: { alice: { badge: 'Bob: online' } },
+            nodeState: { priya: { badge: 'Ravi: online' } },
             packets: [
               { path: ['gwa', 'sessions'], label: 'GET presence' },
               { path: ['sessions', 'gwa'], label: 'online', tone: 'data', delay: 1 },
@@ -1159,20 +1199,20 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Subscribe to changes',
-            caption: 'Gateway A subscribes to Bob’s presence channel, but only while Alice has the chat open. Pushing every change to every contact would multiply presence traffic for no benefit.',
+            caption: 'Gateway A subscribes to Ravi’s presence channel, but only while Priya has the chat open. Pushing every change to every contact would multiply presence traffic for no benefit.',
             focus: ['gwa', 'pubsub'],
             activeEdges: ['ps-gwa'],
             packets: [{ path: ['gwa', 'pubsub'], label: 'SUBSCRIBE' }],
           },
           {
-            title: 'Bob’s phone goes silent',
-            caption: 'Bob walks into an elevator. No close message is sent; the heartbeats simply stop. For now, everyone still sees him as online.',
-            focus: ['bob', 'gwb'],
-            nodeState: { bob: { tone: 'error', badge: 'no signal' }, gwb: { tone: 'warn', badge: 'waiting' } },
+            title: 'Ravi’s phone goes silent',
+            caption: 'Ravi steps into a lift. No close message is sent; the heartbeats just stop. For now, everyone still sees him as online.',
+            focus: ['ravi', 'gwb'],
+            nodeState: { ravi: { tone: 'error', badge: 'no signal' }, gwb: { tone: 'warn', badge: 'waiting' } },
           },
           {
             title: 'The gateway gives up',
-            caption: 'After 90 seconds with no heartbeat, Gateway B closes the connection, deletes Bob’s session and records his "last seen" time. If Gateway B itself had crashed, the TTL would expire and remove him anyway.',
+            caption: 'After 90 seconds with no heartbeat, Gateway B closes the connection, deletes Ravi’s session and records his "last seen" time. If Gateway B itself had crashed, the TTL would expire and remove him anyway.',
             focus: ['gwb', 'sessions'],
             activeEdges: ['gwb-sess'],
             nodeState: { gwb: { tone: 'warn', badge: 'timed out' } },
@@ -1181,8 +1221,8 @@ CREATE TABLE inbox (       -- one partition per user
               {
                 label: 'Session store',
                 content: lines(
-                  'DEL session:u_bob',
-                  'SET presence:u_bob',
+                  'DEL session:u_ravi',
+                  'SET presence:u_ravi',
                   '  \'{"status":"offline","lastSeen":"10:42"}\'',
                 ),
               },
@@ -1190,44 +1230,44 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Announce the change',
-            caption: 'Gateway B publishes the change on Bob’s presence channel.',
+            caption: 'Gateway B publishes the change on Ravi’s presence channel.',
             focus: ['gwb', 'pubsub'],
             activeEdges: ['gwb-ps'],
             packets: [{ path: ['gwb', 'pubsub'], label: 'offline', tone: 'event' }],
           },
           {
-            title: 'Alice sees "last seen"',
-            caption: 'Gateway A is subscribed, so it forwards the change and Alice’s app shows "last seen 10:42". Presence is always a little behind reality, which is fine for a status dot.',
-            focus: ['pubsub', 'gwa', 'alice'],
-            activeEdges: ['ps-gwa', 'gwa-alice'],
-            nodeState: { alice: { tone: 'ok', badge: 'last seen 10:42' } },
-            packets: [{ path: ['pubsub', 'gwa', 'alice'], label: 'offline', tone: 'event' }],
+            title: 'Priya sees "last seen"',
+            caption: 'Gateway A is subscribed, so it forwards the change and Priya’s app shows "last seen 10:42". Presence is always a little behind reality, which is fine for a status dot.',
+            focus: ['pubsub', 'gwa', 'priya'],
+            activeEdges: ['ps-gwa', 'gwa-priya'],
+            nodeState: { priya: { tone: 'ok', badge: 'last seen 10:42' } },
+            packets: [{ path: ['pubsub', 'gwa', 'priya'], label: 'offline', tone: 'event' }],
           },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'The timeout is a trade-off. A short one marks people offline quickly, but a phone switching from Wi-Fi to mobile data would flicker between online and offline. A long one is stable but slow to notice a dead phone. Presence is also the first thing to degrade under load: if the session store is struggling, showing no status at all is better than delaying messages.',
+      text: 'The timeout is a trade-off. A short one marks people offline quickly, but a phone switching from Wi-Fi to mobile data would flicker between online and offline. A long one is stable but slow to notice a dead phone. Presence is also the first thing to give up under load: if the session store is struggling, showing no status at all is better than delaying messages.\n\n**Phones don’t say goodbye. Ninety seconds of silence says it for them.**',
     },
     { kind: 'heading', text: 'End-to-end encryption, at a high level' },
     {
       kind: 'text',
-      text: 'With TLS ([HTTPS and TLS](lesson:https-and-tls)), each hop is encrypted, but the server decrypts messages to process them. End-to-end encryption removes the server from the circle of trust: only the sender’s and recipients’ devices hold the keys. This section explains the idea. Building it correctly takes published, peer-reviewed protocols and expert review.',
+      text: 'With TLS ([HTTPS and TLS](lesson:https-and-tls)), each hop is encrypted, but the server decrypts messages to process them. It’s a post office that opens every letter to sort it. End-to-end encryption seals the letter so only the people in the chat can open it: only their devices hold the keys. Here’s the idea. Building it correctly takes published, peer-reviewed protocols and expert review.',
     },
     {
       kind: 'list',
       ordered: true,
       items: [
         '**Each device makes its own keys.** When the app is installed, it creates a key pair. The private key never leaves the device. The public key is uploaded to a key directory on the server.',
-        '**Starting a chat while Bob is offline.** Bob’s device uploads extra one-time public keys in advance. Alice’s app downloads Bob’s public keys and combines them with her own to compute a shared secret. Bob computes the same secret when he comes online and receives her first message, which carries her public keys. The server only ever saw public keys.',
-        '**A new key for every message.** From that shared secret, both apps derive a fresh key for each message and then discard it. A key stolen later cannot decrypt messages from before.',
-        '**The server relays ciphertext.** The `body` column holds bytes the server cannot read. Routing, storage, receipts and push still work, because they only need the conversation id, message id and recipients.',
+        '**Starting a chat while Ravi is offline.** Ravi’s device uploads extra one-time public keys in advance. Priya’s app downloads Ravi’s public keys and combines them with her own to compute a shared secret. Ravi computes the same secret when he comes online and receives her first message, which carries her public keys. The server only ever saw public keys.',
+        '**A new key for every message.** From that shared secret, both apps derive a fresh key for each message and then discard it. A key stolen later can’t decrypt messages from before.',
+        '**The server relays ciphertext.** The `body` column holds bytes the server can’t read. Routing, storage, receipts and push still work, because they only need the conversation id, message id and recipients.',
       ],
     },
     {
       kind: 'text',
-      text: 'Steps 2 and 3 describe two published protocols, both specified by Signal. The X3DH key agreement starts a session with an offline user. The Double Ratchet algorithm derives a fresh key for every message. Some details become harder with encryption:',
+      text: 'Steps 2 and 3 describe two published protocols, both specified by Signal. The X3DH key agreement starts a session with an offline user. The Double Ratchet algorithm derives a fresh key for every message. Some things get harder with encryption:',
     },
     {
       kind: 'table',
@@ -1257,12 +1297,12 @@ CREATE TABLE inbox (       -- one partition per user
     {
       kind: 'list',
       items: [
-        '**Gateway deploys and crashes.** Restarting a gateway drops tens of thousands of connections at once. Drain gateways one at a time ([deployment strategies](lesson:deployment-strategies)), and have clients reconnect after a random delay with [exponential backoff](lesson:timeouts-retries-and-backoff), so reconnections do not arrive as one spike.',
+        '**Gateway deploys and crashes.** Restarting a gateway drops tens of thousands of connections at once. Drain gateways one at a time ([deployment strategies](lesson:deployment-strategies)), and have clients reconnect after a random delay with [exponential backoff](lesson:timeouts-retries-and-backoff), so reconnections don’t arrive as one spike.',
         '**Reconnect storms.** After a network blip in one region, millions of clients sync at once. Sync reads only from each device’s cursor, and the inbox table makes "what changed?" one partition read per user, so a reconnect costs little.',
         '**Hot conversations.** A huge, busy group concentrates load on one chat instance and one partition. Buckets cap partition size, and very large groups switch to channel-style pull delivery.',
         '**Receipt traffic.** Receipts carry an `upTo` id and are batched per conversation, so one receipt covers many messages. Read receipts can wait a second or two before sending, which merges bursts.',
         '**History reads.** Recent messages of active conversations are the most read. Each owner instance can keep the last few dozen messages per conversation in memory, as Slack’s channel servers keep recent history.',
-        '**Cross-region chats.** If Alice is in Europe and Bob in Asia, each connects to a nearby gateway region. The conversation’s owner and its data live in one home region, and gateways forward to it ([multi-region](lesson:multi-region-architecture)).',
+        '**Cross-region chats.** If Priya is in London and Ravi in Bengaluru, each connects to a nearby gateway region. The conversation’s owner and its data live in one home region, and gateways forward to it ([multi-region](lesson:multi-region-architecture)).',
       ],
     },
     { kind: 'heading', text: 'Trade-offs' },
@@ -1271,7 +1311,7 @@ CREATE TABLE inbox (       -- one partition per user
       columns: ['Decision', 'Chosen', 'Alternative', 'Why, and what it costs'],
       rows: [
         ['Connections', 'Separate gateway fleet', 'Chat logic in the same servers', 'Deploy chat logic without dropping connections; scale each separately. Costs one extra hop per message.'],
-        ['Routing', 'Session store plus per-gateway channels', 'Per-user pub/sub channels', 'Also answers "is Bob online?" for push. Costs one lookup per message.'],
+        ['Routing', 'Session store plus per-gateway channels', 'Per-user pub/sub channels', 'Also answers "is Ravi online?" for push. Costs one lookup per message.'],
         ['Ordering', 'One owner per conversation, server-assigned ids', 'Client timestamps', 'Same order for everyone. Costs a brief pause for a conversation during failover.'],
         ['Storage', 'Wide-column store, partitioned by conversation and bucket', 'Relational tables', 'Fast appends and recent-history reads at huge scale. Ad-hoc queries across conversations are hard.'],
         ['Delivery', 'At least once, deduplicated by id', 'Exactly once', 'Simple and correct with retries. Clients must ignore duplicate ids.'],
@@ -1281,12 +1321,12 @@ CREATE TABLE inbox (       -- one partition per user
     },
   ],
   takeaways: [
-    'Gateway servers hold long-lived WebSockets and nothing else; a session store maps each online user to their gateway, and pub/sub carries messages between servers.',
-    'A message is stored before it is acknowledged: "sent" means durable, "delivered" and "read" are receipts that carry an up-to id.',
+    'Gateway servers hold long-lived WebSockets and nothing else. A session store maps each online user to their gateway, and pub/sub carries messages between servers.',
+    '"Sent" means stored. "Delivered" and "read" are receipts that carry an up-to id, so one receipt covers many messages.',
     'Messages are partitioned by conversation and time bucket and sorted by time-ordered ids, so recent history is one sequential read.',
-    'One owner instance per conversation assigns increasing ids, giving every member the same order; client-chosen ids make resends harmless.',
+    'One owner per conversation hands out ids that only go up, so every member sees the same order. A client-chosen id makes resends harmless.',
     'Offline users get a push notification and catch up on reconnect by sending the last message id they have in each conversation.',
-    'Presence uses heartbeats and TTLs in memory; end-to-end encryption keeps content away from the server but not metadata.',
+    'Presence comes from heartbeats and TTLs in memory. End-to-end encryption hides content from the server, but not metadata.',
   ],
   references: [
     {

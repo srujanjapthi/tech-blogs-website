@@ -16,6 +16,7 @@ export type TokenType =
   | 'number'
   | 'keyword'
   | 'function'
+  | 'type'
   | 'property'
   | 'variable'
   | 'attribute'
@@ -104,36 +105,84 @@ const JSON_RULES: Rule[] = [
   rule(String.raw`[{}[\],:]`, 'punctuation'),
 ];
 
-const TS: Rule[] = [
-  SLASH_COMMENT,
+/** Shared by the C-family languages: names in PascalCase are types, ALL_CAPS names are constants. */
+const CONSTANT = rule(String.raw`\b[A-Z][A-Z0-9]*_[A-Z0-9_]*\b|\b[A-Z]{2,}[0-9]*\b(?![a-z])`, 'variable');
+const TYPE_NAME = rule(String.raw`\b[A-Z][A-Za-z0-9_$]*\b`, 'type');
+/** A method or function name: the identifier right before "(" (or before "<T>(" in a generic call). */
+const METHOD = rule(String.raw`\b[a-z_$][\w$]*(?=\s*(?:<[\w\s,?<>[\]]*>)?\()`, 'function');
+/** A field or property after a dot, as in this.name or order.items. */
+const MEMBER = rule(String.raw`(?<=\.)[a-z_$][\w$]*\b`, 'property');
+
+const JAVA: Rule[] = [
   BLOCK_COMMENT,
+  SLASH_COMMENT,
+  rule(String.raw`"""[\s\S]*?"""`, 'string'),
+  rule(DOUBLE_QUOTED, 'string'),
+  rule(String.raw`'(?:\\.|[^'\\\n])'`, 'string'),
+  rule(String.raw`@interface\b`, 'keyword'),
+  // Annotations such as @Override and @FunctionalInterface.
+  rule(String.raw`@[A-Za-z_][\w.]*`, 'function'),
+  rule(String.raw`\bnon-sealed\b`, 'keyword'),
+  // Package names in package and import lines stay plain, as in an IDE.
+  rule(String.raw`(?<=^\s*(?:package|import)\s+(?:static\s+)?)(?!static\b)[\w.]+(?:\.\*)?`, 'plain', 'm'),
+  rule(
+    words(`
+      abstract assert break case catch class const continue default do else enum extends final finally for goto
+      if implements import instanceof interface native new package private protected public return static strictfp
+      super switch synchronized this throw throws transient try volatile while var record sealed permits yield
+      true false null boolean byte char short int long float double void`),
+    'keyword',
+  ),
+  rule(String.raw`\b(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)[lLfFdD]?\b`, 'number'),
+  CONSTANT,
+  TYPE_NAME,
+  METHOD,
+  MEMBER,
+];
+
+const TS: Rule[] = [
+  BLOCK_COMMENT,
+  SLASH_COMMENT,
   ...STRINGS,
   rule(String.raw`\x60(?:\\.|\$\{[^}]*\}|[^\x60\\])*\x60`, 'string'),
+  // Decorators such as @Injectable().
+  rule(String.raw`@[A-Za-z_][\w.]*`, 'function'),
   rule(
     words(`
       import export from default as const let var function return if else for while do switch case break continue
       new class extends implements interface type enum async await try catch finally throw typeof instanceof in of
-      void null undefined true false this super yield delete satisfies readonly keyof declare`),
+      null undefined true false this super yield delete satisfies readonly keyof declare abstract public private
+      protected static override is asserts infer namespace constructor`),
     'keyword',
   ),
-  rule(words('string number boolean unknown any never object Promise Record Array Map Set Date Error'), 'meta'),
-  CALL,
-  NUMBERS,
+  rule(words('string number boolean bigint symbol unknown any never object void'), 'type'),
+  // ECMAScript private fields such as #balance.
+  rule(String.raw`#[A-Za-z_$][\w$]*`, 'property'),
+  rule(String.raw`\b(?:0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?n?)\b`, 'number'),
+  CONSTANT,
+  TYPE_NAME,
+  METHOD,
+  MEMBER,
 ];
 
 const PYTHON: Rule[] = [
   HASH_COMMENT,
-  rule(String.raw`"""[\s\S]*?"""|'''[\s\S]*?'''`, 'string'),
-  ...STRINGS,
+  rule(String.raw`[rbfRBF]{0,2}(?:"""[\s\S]*?"""|'''[\s\S]*?''')`, 'string'),
+  rule(String.raw`[rbfRBF]{0,2}(?:${DOUBLE_QUOTED}|${SINGLE_QUOTED})`, 'string'),
+  rule(String.raw`@[\w.]+`, 'function'),
   rule(
     words(`
       def class return if elif else for while in not and or is import from as with try except finally raise
       pass break continue lambda yield async await None True False global nonlocal assert del`),
     'keyword',
   ),
-  rule(String.raw`@[\w.]+`, 'meta'),
-  CALL,
+  rule(words('self cls'), 'variable'),
+  rule(words('int str float bool list dict set tuple bytes object'), 'type'),
   NUMBERS,
+  CONSTANT,
+  TYPE_NAME,
+  METHOD,
+  MEMBER,
 ];
 
 const GO: Rule[] = [
@@ -203,6 +252,7 @@ const LANGUAGES: Record<string, Rule[]> = {
   yaml: YAML,
   yml: YAML,
   json: JSON_RULES,
+  java: JAVA,
   ts: TS,
   typescript: TS,
   js: TS,

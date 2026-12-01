@@ -22,7 +22,7 @@ const aMs: DiagramNode = {
   x: 130,
   y: 110,
   w: 170,
-  info: '**metrics-server** collects CPU and memory usage from every kubelet, by default every 15 seconds. It serves them as the resource metrics API, `metrics.k8s.io`. It is an add-on: many clusters need it installed.',
+  info: '**metrics-server** collects CPU and memory usage from every kubelet, by default every 15 seconds, and serves it as the resource metrics API, `metrics.k8s.io`. It’s an add-on: many clusters need it installed.',
 };
 
 const aApi: DiagramNode = {
@@ -44,7 +44,7 @@ const aHpa: DiagramNode = {
   x: 670,
   y: 110,
   w: 210,
-  info: 'The **horizontal Pod autoscaling controller**. It runs inside kube-controller-manager and, by default every 15 seconds, checks every HorizontalPodAutoscaler object and computes how many replicas its target should have.',
+  info: 'The **horizontal Pod autoscaling controller**: the floor manager. It runs inside kube-controller-manager and, by default every 15 seconds, checks every HorizontalPodAutoscaler object and works out how many replicas its target should have.',
 };
 
 const aCtrl: DiagramNode = {
@@ -79,7 +79,7 @@ const bSched: DiagramNode = {
   x: 130,
   y: 100,
   w: 170,
-  info: 'The scheduler. It cannot create nodes. When no node fits a Pod, it marks the Pod unschedulable and waits for the cluster to change.',
+  info: 'The scheduler. It can’t create nodes. When no node fits a Pod, it marks the Pod unschedulable and waits for the cluster to change.',
 };
 
 const bApi: DiagramNode = {
@@ -155,12 +155,28 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'The notes app is busy on weekday mornings and quiet at night. With a fixed 3 replicas, Dev has two bad options. Size for the peak, and most of the capacity sits idle overnight. Size for the average, and the morning rush brings slow responses and errors.\n\nYou already know how to change the replica count with `kubectl scale`, from [ReplicaSets and Deployments](lesson:replicasets-and-deployments). But someone would have to watch the graphs and run it. **Autoscaling** lets controllers do that work: they watch a measurement and change the size of the workload, or of the cluster, to match.',
+      text: 'At 9 a.m. on a weekday, the notes app gets busy. Priya checks her to-do list on the metro, Ravi pastes meeting notes at his desk, and thousands of others do the same. The three `notes-api` replicas climb to 92% of their CPU requests, and responses slow down. At 2 a.m., the same three replicas sit almost idle.\n\nWith a fixed replica count, Dev has two bad options. Size for the morning peak, and most of that capacity sits idle all night. Size for the average, and the morning rush brings slow responses and errors.\n\nYou already know how to change the replica count with `kubectl scale`, from [ReplicaSets and Deployments](lesson:replicasets-and-deployments). But someone would have to watch the graphs all day and run it. **Autoscaling** hands that job to controllers: they watch a measurement and change the size of the workload, or of the cluster, to match.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A supermarket opens another checkout lane as soon as the lines get long. When the rush is over, the manager waits a few minutes before closing a lane, in case another wave of shoppers arrives. If every register is already open and lines are still long, the store needs more registers. In Kubernetes, lanes are Pods and registers are nodes.',
+      title: 'More billing counters when the queue grows',
+      text: 'It’s Sunday evening at a big supermarket. Three billing counters are open, and the queues are getting long. The floor manager keeps an eye on them, and when the queues pass about eight people each, she sends staff to open two more counters. She doesn’t react to one extra shopper, though. Opening and closing counters for every small change would be chaos.\n\nWhen the rush ends, she waits a few minutes before closing a counter, in case another wave walks in. And if every counter in the store is already open and the queues are still long, more staff won’t help. The store needs more counters, and installing one takes far longer than opening one.',
+    },
+    {
+      kind: 'table',
+      caption: 'The supermarket and the cluster, part by part.',
+      columns: ['At the supermarket', 'In Kubernetes'],
+      rows: [
+        ['An open billing counter', 'A Pod: one replica of notes-api'],
+        ['How long the queues are', 'The metric: average CPU use of the Pods'],
+        ['"About eight people per queue"', 'The target, such as 60% of the CPU request'],
+        ['The floor manager checking the queues', 'The HPA controller, every 15 seconds'],
+        ['Ignoring one extra shopper', 'The tolerance: no change within 10% of the target'],
+        ['Waiting a few minutes before closing a counter', 'The scale-down stabilization window: 5 minutes'],
+        ['The fewest and most counters the store will run', '`minReplicas` and `maxReplicas`'],
+        ['Installing a new counter', 'A node autoscaler adding a node: minutes, not seconds'],
+      ],
     },
     {
       kind: 'terms',
@@ -169,8 +185,8 @@ export default defineLesson({
         { term: 'HorizontalPodAutoscaler (HPA)', meaning: 'A Kubernetes object, plus the controller that acts on it, which sets a workload’s replica count from a metric such as CPU use.' },
         { term: 'metrics-server', meaning: 'A cluster add-on that collects CPU and memory usage from every node and serves it through the Kubernetes API. The HPA reads it.' },
         { term: 'Target utilization', meaning: 'The average usage the HPA aims for, as a percentage of the Pods’ **requests**. For example, 60% of a 250m request is 150m.' },
-        { term: 'Stabilization window', meaning: 'A period over which the HPA looks back at its recent recommendations before scaling, to avoid flapping up and down.' },
-        { term: 'Node autoscaler', meaning: 'A component that adds nodes when Pods cannot be scheduled and removes nodes that are no longer needed. Cluster Autoscaler and Karpenter are the two main ones.' },
+        { term: 'Stabilization window', meaning: 'A period over which the HPA looks back at its recent recommendations before scaling, so it doesn’t flap up and down.' },
+        { term: 'Node autoscaler', meaning: 'A component that adds nodes when Pods can’t be scheduled and removes nodes that are no longer needed. Cluster Autoscaler and Karpenter are the two main ones.' },
       ],
     },
     { kind: 'heading', text: 'What can scale, and what scales it' },
@@ -187,12 +203,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'This lesson spends most of its time on the HPA, because it is built in and the most common. Then it shows how a node autoscaler adds machines when the new Pods do not fit, and closes with the VPA and KEDA.',
+      text: 'Most of what follows is about the HPA, because it’s built in and by far the most common. Then you’ll see how a node autoscaler adds machines when the new Pods don’t fit, and finally the VPA and KEDA.',
     },
     { kind: 'heading', text: 'Where the numbers come from' },
     {
       kind: 'text',
-      text: 'The HPA cannot act on numbers it does not have. On each node, the kubelet measures the CPU and memory each container uses. **metrics-server** collects those numbers from every kubelet, by default every 15 seconds. It then serves them through the API server as the **resource metrics API**, `metrics.k8s.io`.\n\n`kubectl top` reads the same API, so it is a quick way to check that metrics work. If metrics-server is missing, `kubectl top` fails and the HPA cannot compute CPU targets. Its own documentation says it is meant only for autoscaling. For dashboards and alerts, use a monitoring system instead.',
+      text: 'The floor manager can only react to queues she can see. The HPA is the same: it can’t act on numbers it doesn’t have. On each node, the kubelet measures the CPU and memory each container uses. **metrics-server** collects those numbers from every kubelet, by default every 15 seconds. It then serves them through the API server as the **resource metrics API**, `metrics.k8s.io`.\n\n`kubectl top` reads the same API, so it’s a quick way to check that metrics work. If metrics-server is missing, `kubectl top` fails and the HPA can’t compute CPU targets. Its own documentation says it’s meant only for autoscaling. For dashboards and alerts, use a monitoring system instead.',
     },
     {
       kind: 'code',
@@ -203,6 +219,10 @@ NAME                        CPU(cores)   MEMORY(bytes)
 notes-api-7c9d8b6f4-2xkqp   230m         141Mi
 notes-api-7c9d8b6f4-q8wzt   240m         148Mi
 notes-api-7c9d8b6f4-x2k8p   220m         139Mi`,
+    },
+    {
+      kind: 'text',
+      text: 'Each replica requests 250m of CPU, so the first one, at 230m, is running at 92% of its request. That’s the morning rush, in numbers.',
     },
     { kind: 'heading', text: 'The HPA object' },
     {
@@ -236,26 +256,26 @@ spec:
     {
       kind: 'list',
       items: [
-        '`scaleTargetRef` names the workload to scale. It must support scaling, so a Deployment or a StatefulSet works and a DaemonSet does not.',
+        '`scaleTargetRef` names the workload to scale. It must support scaling, so a Deployment or a StatefulSet works and a DaemonSet doesn’t.',
         '`minReplicas` and `maxReplicas` are hard bounds. The HPA never goes outside them, whatever the metric says.',
-        '`metrics` lists what to watch. `type: Utilization` with `averageUtilization: 60` means: keep average CPU use at 60% of the CPU **request**. You can list several metrics; the HPA computes a replica count for each and uses the largest.',
-        '`behavior`, left out here, tunes how fast the HPA scales up and down. The defaults are shown later in this lesson.',
+        '`metrics` lists what to watch. `type: Utilization` with `averageUtilization: 60` means: keep average CPU use at 60% of the CPU **request**. You can list several metrics; the HPA works out a replica count for each and uses the largest.',
+        '`behavior`, left out here, tunes how fast the HPA scales up and down. You’ll see its defaults further down.',
       ],
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Utilization needs requests',
-      text: 'Utilization is usage divided by request, so every container in the Pod must have a CPU request. If one does not, CPU utilization is undefined and the HPA takes no action for that metric. `kubectl get hpa` then shows `cpu: <unknown>/60%`, and the HPA records a `FailedGetResourceMetric` warning event. Set requests as shown in [Resource requests and limits](lesson:resource-requests-and-limits).',
+      text: 'Utilization is usage divided by request, so every container in the Pod must have a CPU request. If one doesn’t, CPU utilization is undefined and the HPA takes no action for that metric. `kubectl get hpa` then shows `cpu: <unknown>/60%`, and the HPA records a `FailedGetResourceMetric` warning event. Set requests as shown in [Resource requests and limits](lesson:resource-requests-and-limits).',
     },
     {
       kind: 'text',
-      text: 'Each notes-api container requests `cpu: 250m`. One more change is needed in the Deployment: remove its `replicas` field. The HPA now owns the replica count. If the field stays, every `kubectl apply` of the Deployment resets the count to that number, and the HPA has to scale it back. The Kubernetes documentation warns that removing the field resets the count to the default of 1 once, unless you follow its migration steps.\n\nYou can also create the same HPA with one command: `kubectl autoscale deployment notes-api --cpu=60% --min=3 --max=10 -n notes`. A manifest is easier to review and keep in Git.',
+      text: 'Each notes-api container requests `cpu: 250m`. One more change is needed in the Deployment: remove its `replicas` field, because the HPA now owns the replica count. If the field stays, every `kubectl apply` of the Deployment resets the count to that number, and the HPA has to scale it back. The Kubernetes documentation warns that removing the field resets the count to the default of 1 once, unless you follow its migration steps.\n\nYou can also create the same HPA with one command: `kubectl autoscale deployment notes-api --cpu=60% --min=3 --max=10 -n notes`. A manifest is easier to review and keep in Git.\n\n**An HPA is the floor manager’s rule, written down: at least this many counters, at most that many, and a target for the queues.**',
     },
     { kind: 'heading', text: 'The HPA loop, step by step' },
     {
       kind: 'text',
-      text: 'The HPA controller runs a loop, by default every 15 seconds. Each pass reads the metric, compares it with the target, and computes a desired replica count with this formula:\n\n`desiredReplicas = ceil(currentReplicas × currentMetricValue / targetMetricValue)`\n\n`ceil` rounds up to the next whole number. If the ratio of current value to target is close enough to 1, within a **tolerance** of 0.1 by default, the HPA leaves the count alone. Now follow one pass during the morning rush, when the three replicas use 230m, 240m and 220m of CPU.',
+      text: 'The HPA controller runs a loop, by default every 15 seconds. Each pass reads the metric, compares it with the target, and works out a desired replica count with this formula:\n\n`desiredReplicas = ceil(currentReplicas × currentMetricValue / targetMetricValue)`\n\n`ceil` rounds up to the next whole number. In words: if the Pods are working 1.5 times harder than the target, you want about 1.5 times as many Pods. If the ratio of current value to target is close enough to 1, within a **tolerance** of 0.1 by default, the HPA leaves the count alone. Now follow one pass during the morning rush, when the three replicas use 230m, 240m and 220m of CPU.',
     },
     {
       kind: 'diagram',
@@ -293,7 +313,7 @@ spec:
           },
           {
             title: 'The HPA asks for Pod metrics',
-            caption: 'The HPA controller’s 15-second loop comes round. It asks the API server for the metrics of the Pods that match the Deployment’s selector. The API server passes the request on to metrics-server.',
+            caption: 'The HPA controller’s 15-second loop comes round. It asks the API server for the metrics of the Pods that match the Deployment’s selector, and the API server passes the request on to metrics-server.',
             focus: ['hpa', 'api', 'ms'],
             activeEdges: ['api-hpa', 'ms-api'],
             packets: [{ path: ['hpa', 'api', 'ms'], label: 'GET pod metrics', tone: 'request' }],
@@ -308,8 +328,8 @@ spec:
             inspect: [{ label: 'Response (trimmed)', language: 'json', content: PODS_LIST }],
           },
           {
-            title: 'The HPA computes the desired count',
-            caption: 'Average utilization is 92% against a target of 60%. The ratio, 1.53, is outside the tolerance band of 0.9 to 1.1, so the HPA computes a new count: 5. That is within the min and max, and the default scale-up rate allows it.',
+            title: 'The HPA works out the desired count',
+            caption: 'Average utilization is 92% against a target of 60%. The ratio, 1.53, is outside the tolerance band of 0.9 to 1.1, so the HPA works out a new count: 5. That’s within the min and max, and the default scale-up rate allows it.',
             focus: ['hpa'],
             nodeState: { hpa: { tone: 'busy', badge: 'desired: 5' } },
             inspect: [{ label: 'The calculation', language: 'text', content: 'cpu used:       230m + 240m + 220m = 690m\ncpu requested:  3 x 250m           = 750m\nutilization:    690 / 750          = 92%\nratio:          92% / 60%          = 1.53\ntolerance:      1.53 > 1.1 -> scale\ndesired:        ceil(3 x 1.53) = ceil(4.6) = 5\nbounds:         3 <= 5 <= 10       OK' }],
@@ -327,7 +347,7 @@ spec:
           },
           {
             title: 'The Deployment updates its ReplicaSet',
-            caption: 'The Deployment controller sees the new count and sets its current ReplicaSet to 5 replicas. This is the same thing that happens after `kubectl scale`.',
+            caption: 'The Deployment controller sees the new count and sets its current ReplicaSet to 5 replicas. It’s exactly what happens after `kubectl scale`.',
             focus: ['ctrl', 'api'],
             activeEdges: ['api-ctrl'],
             packets: [{ path: ['ctrl', 'api'], label: 'ReplicaSet: 5', tone: 'request' }],
@@ -343,7 +363,7 @@ spec:
           },
           {
             title: 'The scheduler places them',
-            caption: 'The scheduler runs a cycle for each new Pod and binds it to a node with room. Here there is room. The next diagram shows what happens when there is not.',
+            caption: 'The scheduler runs a cycle for each new Pod and binds it to a node with room. Here there is room. The next diagram shows what happens when there isn’t.',
             focus: ['sched', 'api'],
             activeEdges: ['api-sched'],
             packets: [
@@ -353,7 +373,7 @@ spec:
           },
           {
             title: 'Five replicas share the load',
-            caption: 'The kubelets start the new containers. Once they pass their readiness probes, the Service sends them traffic, and the same load is spread over five Pods.',
+            caption: 'The kubelets start the new containers. Once they pass their readiness probes, the Service sends them traffic, and the same load is spread over five Pods: two more counters are open.',
             focus: ['api', 'kub'],
             activeEdges: ['api-kub'],
             nodeState: { kub: { tone: 'ok', badge: '5 replicas' } },
@@ -362,7 +382,7 @@ spec:
           },
           {
             title: 'The next pass: inside the tolerance',
-            caption: 'Fifteen seconds later the HPA runs again. Total usage is about the same, but it is now spread over 5 requests. Utilization is 55% and the ratio is 0.92, inside the tolerance band. Nothing changes.',
+            caption: 'Fifteen seconds later the HPA runs again. Total usage is about the same, but now it’s spread over 5 requests. Utilization is 55% and the ratio is 0.92, inside the tolerance band. Nothing changes.',
             focus: ['hpa'],
             nodeState: { hpa: { tone: 'ok', badge: 'no change' } },
             inspect: [{ label: 'The calculation', language: 'text', content: 'cpu used:       about 690m in total\ncpu requested:  5 x 250m = 1250m\nutilization:    690 / 1250 = 55%\nratio:          55% / 60%  = 0.92\ntolerance:      0.9 <= 0.92 <= 1.1 -> keep 5' }],
@@ -391,17 +411,21 @@ Events:
     },
     {
       kind: 'text',
-      text: 'Simplified: the real algorithm also handles Pods that are starting up or have no metrics yet. Pods that are not yet ready are set aside, and their CPU is not counted while they start. If some metrics are missing, the HPA assumes values that make any change smaller: 100% of the target for missing Pods when scaling down, 0% when scaling up. This keeps a Java app that burns CPU while warming up from triggering a scale-up by itself.',
+      text: '`TARGETS` shows current against target utilization: 92% against 60% before, 55% after, while `REPLICAS` goes from 3 to 5. The event spells out the reason.\n\nThat was simplified: the real algorithm also handles Pods that are starting up or have no metrics yet. Pods that aren’t ready yet are set aside, and their CPU isn’t counted while they start. If some metrics are missing, the HPA assumes values that make any change smaller: 100% of the target for missing Pods when scaling down, 0% when scaling up. This stops a Java app that burns CPU while warming up from triggering a scale-up by itself.',
     },
     {
       kind: 'think',
       question: 'notes-api runs 3 replicas at 64% average CPU, with a 60% target. What does the HPA do?',
-      answer: 'Nothing. The ratio is 64 / 60 = 1.07, which is inside the default tolerance band of 0.9 to 1.1. Without the band, ceil(3 × 1.07) = ceil(3.2) = 4 would add a Pod for a tiny change, and small dips would then remove it again. The tolerance stops the HPA from reacting to noise. Recent Kubernetes versions also let you set the tolerance per HPA, separately for scaling up and down, in the `behavior` section.',
+      answer: 'Nothing. The ratio is 64 / 60 = 1.07, which is inside the default tolerance band of 0.9 to 1.1. Without the band, ceil(3 × 1.07) = ceil(3.2) = 4 would add a Pod for a tiny change, and small dips would then remove it again. The tolerance stops the HPA from reacting to noise, like the manager ignoring one extra shopper. Recent Kubernetes versions also let you set the tolerance per HPA, separately for scaling up and down, in the `behavior` section.',
+    },
+    {
+      kind: 'text',
+      text: '**Desired replicas: current replicas times current over target, rounded up, unless you’re within 10% of the target.**',
     },
     { kind: 'heading', text: 'Scaling down slowly: the stabilization window' },
     {
       kind: 'text',
-      text: 'By default the HPA scales up at once but scales down cautiously. Before scaling down, it looks at every recommendation it computed in the last **300 seconds** (5 minutes) and uses the highest one. This is the **stabilization window**. A short dip in traffic does not remove Pods that would be needed again a minute later.\n\nThe table follows notes-api after the morning rush. It has 5 replicas, and each recommendation uses the formula above.',
+      text: 'By default the HPA scales up at once but scales down cautiously, like the manager who waits before closing a counter. Before scaling down, it looks at every recommendation it worked out in the last **300 seconds** (5 minutes) and uses the highest one. This is the **stabilization window**. A short dip in traffic doesn’t remove Pods that would be needed again a minute later.\n\nThe table follows notes-api after the morning rush. It has 5 replicas, and each recommendation uses the formula above.',
     },
     {
       kind: 'table',
@@ -417,7 +441,7 @@ Events:
     },
     {
       kind: 'text',
-      text: 'The `behavior` field controls this. If you leave it out, the HPA uses the defaults below. Scale-down waits out the 300-second window, then may remove up to 100% of the extra Pods every 15 seconds, so it can drop straight to `minReplicas`. Scale-up has no window. Every 15 seconds it may add 4 Pods or double the count, whichever is more.',
+      text: 'Notice the 10:13 row. One short spike pushed the recommendation back up to 5, and that 5 stayed in the window until it was five minutes old.\n\nThe `behavior` field controls all this. If you leave it out, the HPA uses the defaults below. Scale-down waits out the 300-second window, then may remove up to 100% of the extra Pods every 15 seconds, so it can drop straight to `minReplicas`. Scale-up has no window. Every 15 seconds it may add 4 Pods or double the count, whichever is more.',
     },
     {
       kind: 'code',
@@ -446,10 +470,14 @@ Events:
       question: 'Why is scaling up immediate while scaling down waits five minutes? Would the opposite be safer?',
       answer: 'The two mistakes have different costs. Scaling up a little too eagerly costs some extra Pods for a few minutes, which is cheap. Scaling down too eagerly removes capacity right before the next wave of traffic. New Pods then take time to be scheduled, pulled and become ready, and users see slow responses or errors meanwhile. So the defaults react fast to more load and slowly to less. For spiky traffic you might lengthen the scale-down window. For costly workloads with smooth traffic you might shorten it.',
     },
-    { kind: 'heading', text: 'When new Pods do not fit: adding nodes' },
     {
       kind: 'text',
-      text: 'The HPA creates Pods, not machines. If the nodes have no room for the new Pods’ requests, those Pods stay Pending, exactly as in [Scheduling in depth](lesson:scheduling-in-depth). A **node autoscaler** closes that gap. It watches for Pods the scheduler marked as unschedulable, works out whether a new node would fit them, and asks the cloud provider for one. Later, when nodes are underused, it removes them.',
+      text: '**Scale up fast, scale down slowly: a few idle counters cost less than a queue out the door.**',
+    },
+    { kind: 'heading', text: 'When new Pods don’t fit: adding nodes' },
+    {
+      kind: 'text',
+      text: 'The HPA creates Pods, not machines: it can open counters, but it can’t install new ones. If the nodes have no room for the new Pods’ requests, those Pods stay Pending, exactly as in [Scheduling in depth](lesson:scheduling-in-depth). A **node autoscaler** closes that gap. It watches for Pods the scheduler marked as unschedulable, works out whether a new node would fit them, and asks the cloud provider for one. Later, when nodes are underused, it removes them.',
     },
     {
       kind: 'diagram',
@@ -469,7 +497,7 @@ Events:
         steps: [
           {
             title: 'Two new Pods, no room',
-            caption: 'The HPA has raised notes-api to 5 on a busier day. The scheduler runs a cycle for each new Pod, but no node has 250m of CPU left unrequested.',
+            caption: 'On a busier day, the HPA has raised notes-api to 5. The scheduler runs a cycle for each new Pod, but no node has 250m of CPU left unrequested.',
             focus: ['sched', 'api', 'nodes'],
             activeEdges: ['sched-api'],
             nodeState: { nodes: { tone: 'error', badge: 'Insufficient cpu' } },
@@ -493,7 +521,7 @@ Events:
           },
           {
             title: 'It simulates a new node',
-            caption: 'Before buying anything, it checks that the Pods would fit on a node it is allowed to create. It considers their requests, node selectors, affinity, tolerations and spread rules. Here, one node of the usual size fits both Pods.',
+            caption: 'Before buying anything, it checks that the Pods would fit on a node it’s allowed to create. It considers their requests, node selectors, affinity, tolerations and spread rules. Here, one node of the usual size fits both Pods.',
             focus: ['auto'],
             nodeState: { auto: { tone: 'busy', badge: 'simulating' } },
             inspect: [{ label: 'Simulation (simplified)', language: 'text', content: 'candidate node: 4 vCPU, 16 GiB, amd64, us-east-1b\n  allocatable cpu:  3920m\n  DaemonSet Pods:   -200m\n  2 x notes-api:    -500m\n  -> both Pods fit; taints and selectors OK' }],
@@ -508,7 +536,7 @@ Events:
           },
           {
             title: 'The new node joins the cluster',
-            caption: 'The VM boots and its kubelet registers a Node object with the API server. This usually takes from tens of seconds to a few minutes, depending on the provider. It is the slowest part of the chain.',
+            caption: 'The VM boots and its kubelet registers a Node object with the API server. This usually takes from tens of seconds to a few minutes, depending on the provider. It’s the slowest part of the chain: installing the counter.',
             show: ['new', 'api-new', 'cloud-new'],
             focus: ['cloud', 'new', 'api'],
             activeEdges: ['cloud-new', 'api-new'],
@@ -535,7 +563,7 @@ Events:
           },
           {
             title: 'Later: the node is removed',
-            caption: 'In the evening, the HPA scales notes-api back to 3. node-4 is now mostly empty. The node autoscaler moves its remaining Pods elsewhere, respecting disruption budgets, and deletes the VM.',
+            caption: 'In the evening, the HPA scales notes-api back to 3, and node-4 is now mostly empty. The node autoscaler moves its remaining Pods elsewhere, respecting disruption budgets, and deletes the VM.',
             focus: ['auto', 'cloud', 'new'],
             activeEdges: ['auto-cloud', 'cloud-new'],
             nodeState: { new: { tone: 'warn', badge: 'draining' } },
@@ -547,7 +575,7 @@ Events:
     },
     {
       kind: 'text',
-      text: 'A **PodDisruptionBudget**, mentioned in the last step, is an object that limits how many replicas of an app may be down at the same time. Node autoscalers check it before they evict Pods from a node they want to remove.\n\nNotice what node autoscalers look at: **requests**, not real usage. They add a node when requests do not fit, and they consider a node empty when the requests on it are low. Real usage reaches them only indirectly, through the HPA creating or removing Pods. That is why HPA plus a node autoscaler is the common pairing, and why accurate requests matter so much.',
+      text: 'A **PodDisruptionBudget**, mentioned in the last step, is an object that limits how many replicas of an app may be down at the same time. Node autoscalers check it before they evict Pods from a node they want to remove.\n\nNotice what node autoscalers look at: **requests**, not real usage. They add a node when requests don’t fit, and they consider a node empty when the requests on it are low. Real usage reaches them only indirectly, through the HPA creating or removing Pods. That’s why HPA plus a node autoscaler is the common pairing, and why accurate requests matter so much.',
     },
     {
       kind: 'table',
@@ -567,10 +595,14 @@ Events:
       title: 'Plan for the delay',
       text: 'Adding a node takes minutes, while adding a Pod to an existing node takes seconds. If traffic can double faster than a VM boots, keep some headroom: a slightly lower HPA target, a higher `minReplicas`, or spare node capacity.',
     },
+    {
+      kind: 'text',
+      text: '**The HPA opens counters in seconds. The node autoscaler installs new ones in minutes.**',
+    },
     { kind: 'heading', text: 'Vertical Pod Autoscaler: right-sizing requests' },
     {
       kind: 'text',
-      text: 'The HPA assumes the requests are right. The **Vertical Pod Autoscaler (VPA)** works on the requests themselves. It is an add-on, not part of core Kubernetes, and it also reads metrics-server.\n\nIt has three parts. The **recommender** studies past and current usage and writes target, lower-bound and upper-bound values into the VPA object’s status. The **updater** applies them to running Pods, by evicting a Pod or, where supported, resizing it in place. The **admission controller** sets the recommended requests on new Pods as they are created.',
+      text: 'The HPA adds counters and assumes each one is the right size. The **Vertical Pod Autoscaler (VPA)** works on the size instead: it adjusts the requests themselves. It’s an add-on, not part of core Kubernetes, and it also reads metrics-server.\n\nIt has three parts. The **recommender** studies past and current usage and writes target, lower-bound and upper-bound values into the VPA object’s status. The **updater** applies them to running Pods, by evicting a Pod or, where supported, resizing it in place. The **admission controller** sets the recommended requests on new Pods as they’re created.',
     },
     {
       kind: 'code',
@@ -600,18 +632,18 @@ spec:
     },
     {
       kind: 'text',
-      text: '`updateMode` decides how far the VPA goes. `Off` only recommends. `Initial` sets requests when Pods are created and never touches running ones. `Recreate` evicts Pods whose requests are far from the recommendation, so they come back with new values. `InPlaceOrRecreate` tries to resize running Pods without a restart and evicts them only when it cannot. The older `Auto` mode is deprecated and behaves like `Recreate`.',
+      text: '`targetRef` points at the notes-api Deployment, and `resourcePolicy` keeps any advice between 100m and 1 CPU, and between 128Mi and 1Gi of memory. `updateMode` decides how far the VPA goes. `Off` only recommends. `Initial` sets requests when Pods are created and never touches running ones. `Recreate` evicts Pods whose requests are far from the recommendation, so they come back with new values. `InPlaceOrRecreate` tries to resize running Pods without a restart and evicts them only when it can’t. The older `Auto` mode is deprecated and behaves like `Recreate`.',
     },
     {
       kind: 'callout',
       tone: 'warning',
-      title: 'Do not let VPA and HPA fight over CPU',
+      title: 'Don’t let VPA and HPA fight over CPU',
       text: 'The VPA project says not to use the VPA and the HPA on the same resource metric, CPU or memory. If the HPA scales on CPU utilization and the VPA raises CPU requests, utilization drops and the HPA removes Pods, so each undoes the other. A safe split is HPA on CPU and VPA on memory only, or VPA in `Off` mode as advice for setting requests by hand.',
     },
     { kind: 'heading', text: 'Event-driven scaling with KEDA' },
     {
       kind: 'text',
-      text: 'CPU is a poor signal for some workloads. A worker that processes notes exports from a queue may sit at low CPU while thousands of jobs wait. What matters is the queue length. The HPA can scale on such custom and external metrics, but you need an adapter that serves them through the Kubernetes API.\n\n**KEDA** (Kubernetes Event-driven Autoscaling), a CNCF graduated project, packages this. You describe the event source, such as a queue, a stream or a cron schedule, and KEDA drives an HPA for you. It can also scale a workload to zero when there is nothing to do, and back up when work arrives.',
+      text: 'CPU is a poor signal for some workloads. A worker that processes notes exports from a queue may sit at low CPU while thousands of jobs wait. What matters is the queue length. The HPA can scale on such custom and external metrics, but you need an adapter that serves them through the Kubernetes API.\n\n**KEDA** (Kubernetes Event-driven Autoscaling), a CNCF graduated project, packages this. You describe the event source, such as a queue, a stream or a cron schedule, and KEDA drives an HPA for you. It can also scale a workload to zero when there’s nothing to do, and back up when work arrives, like a parcel counter that stays shut until a parcel is waiting.',
     },
   ],
   takeaways: [
@@ -619,10 +651,10 @@ spec:
     'CPU utilization is usage divided by **request**: containers without CPU requests give the HPA nothing to work with. metrics-server must be installed to supply the numbers.',
     'The HPA scales up at once but scales down only after a 300-second stabilization window, using the highest recommendation in that window. The `behavior` field tunes both.',
     'The HPA creates Pods, not nodes. When new Pods are Pending, a node autoscaler (Cluster Autoscaler or Karpenter) adds a node and later removes underused ones. Both work from requests, not real usage.',
-    'The VPA adjusts requests from observed usage. Do not let it and the HPA act on the same resource. KEDA scales on events such as queue length, down to zero.',
+    'The VPA adjusts requests from observed usage. Don’t let it and the HPA act on the same resource. KEDA scales on events such as queue length, down to zero.',
   ],
   explainIt:
-    'I would put a HorizontalPodAutoscaler on the Deployment, using the autoscaling/v2 API with min and max replicas and a CPU utilization target, say 60%. metrics-server collects usage from the kubelets. Every 15 seconds, the HPA controller computes desired replicas as ceil of current replicas times current utilization over target. It ignores ratios within 10% of 1. Utilization is measured against requests, so every container needs a CPU request.\n\nScale-up is immediate, and scale-down waits for a five-minute stabilization window so short dips do not remove Pods. When the new Pods do not fit, they go Pending, and Cluster Autoscaler or Karpenter adds a node, then removes it once it is underused. Node autoscalers look at requests, so I keep requests accurate, possibly with VPA in recommendation mode. For queue workers I would scale on queue length with KEDA instead of CPU.',
+    'I would put a HorizontalPodAutoscaler on the Deployment, using the autoscaling/v2 API with min and max replicas and a CPU utilization target, say 60%. metrics-server collects usage from the kubelets. Every 15 seconds, the HPA controller computes desired replicas as ceil of current replicas times current utilization over target. It ignores ratios within 10% of 1. Utilization is measured against requests, so every container needs a CPU request.\n\nScale-up is immediate, and scale-down waits for a five-minute stabilization window so short dips don’t remove Pods. When the new Pods don’t fit, they go Pending, and Cluster Autoscaler or Karpenter adds a node, then removes it once it’s underused. Node autoscalers look at requests, so I keep requests accurate, possibly with VPA in recommendation mode. For queue workers I would scale on queue length with KEDA instead of CPU.',
   references: [
     {
       title: 'Horizontal Pod Autoscaling',

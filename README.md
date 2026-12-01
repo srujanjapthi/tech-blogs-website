@@ -2,15 +2,16 @@
 
 Learn system design one small step at a time. Every concept is an animated, step-by-step diagram you can move through forwards and backwards, and the key ideas come with interactive labs you can push until they break.
 
-Three courses so far:
+Four courses so far:
 
 - **System Design (HLD)**: 70 lessons in 9 modules, from "what happens when you open a website" to complete designs of a news feed, a chat app, a deployment platform, a collaborative workspace, an AI chat assistant, a cloud code editor and an API client.
+- **Low-Level Design**: 86 lessons in 14 modules, from classes and objects, UML and the SOLID principles, through all 23 classic design patterns and the common ones beyond them, clean code and concurrency, to 22 complete projects (LRU cache, parking lot, elevator system, movie ticket booking, digital wallet and more). Every code sample is in Java with a TypeScript tab, and every sample is compiled by the test suite.
 - **Docker**: 18 lessons in 4 modules, from the problem containers solve, through how Docker works inside Linux (namespaces, cgroups, layers, containerd and runc), to small and safe images and a complete multi-container project.
 - **Kubernetes**: 23 lessons in 5 modules, from the cluster architecture and control loops, through workloads, networking, storage, scheduling and autoscaling, to access control, debugging, GitOps and a full production deployment.
 
 Every lesson explains its prerequisites before using them, uses real-world examples from systems that run at scale (each checked against its published source), ends with "Go deeper" references to standard sources, and is checked automatically for plain English.
 
-Reading tools: search across every course (Ctrl/⌘+K or `/`); hover previews on links between lessons, with each lesson's key points; "Builds on" and "Where this comes up next" to connect lessons; an "On this page" outline that highlights the section you jump to; "Continue reading" from where you stopped; a resizable, collapsible sidebar (Ctrl/⌘+\); syntax-highlighted code and data panels that mark what each diagram step changed; a selection menu (copy, search, or copy a link to the exact passage); and "Copy lesson" as Markdown.
+Reading tools: search across every course (Ctrl/⌘+K or `/`); hover previews on links between lessons, with each lesson's key points; "Builds on" and "Where this comes up next" to connect lessons; an "On this page" outline that highlights the section you jump to; "Continue reading" from where you stopped; a resizable, collapsible sidebar (Ctrl/⌘+\); editor-style code blocks with line numbers, language tabs (the choice is remembered site-wide) and syntax highlighting, and data panels that mark what each diagram step changed; a selection menu (copy, search, or copy a link to the exact passage); and "Copy lesson" as Markdown.
 
 ## Quick start
 
@@ -26,7 +27,7 @@ npm run dev        # http://localhost:5173
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | TypeScript only |
 | `npm run validate` | Validate every lesson, diagram and lab reference |
-| `npm test` | All tests: content validation, readability, lab simulation models, engine, search |
+| `npm test` | All tests: content validation, readability, code samples (needs a JDK 21+ on the PATH for the Java samples; without one they are skipped with a warning), lab simulation models, engine, search |
 | `npm run gen:search` | Regenerate the index of lesson terms, sections and links between lessons (a test fails when it is stale) |
 
 In development, `/dev/labs` shows every interactive lab on one page.
@@ -51,7 +52,9 @@ src/
     types.ts           Content model (Track, Module, Lesson, Block)
     registry.ts        All courses; add new courses here
     validate.ts        Content validator (run by `npm run validate`)
+    codeSamples.test.ts  Compiles the Low-Level Design code samples (javac and tsc)
     tracks/hld/        System Design course: one folder per module
+    tracks/lld/        Low-Level Design course
   engine/diagram/      Step-by-step diagram engine (types, geometry, timeline, SVG renderer, player)
   labs/
     kit/               Shared lab UI: frame, controls, stats, charts, SVG primitives, clock
@@ -67,7 +70,7 @@ docs/AUTHORING.md      How to write lessons, diagrams and labs (read before addi
 
 - **A lesson:** add an entry to the module's `index.ts` and a lesson file next to it. See [docs/AUTHORING.md](docs/AUTHORING.md).
 - **A lab:** create `src/labs/<name>/`, register it in `src/labs/registry.ts`, and reference it from a lesson.
-- **A new course** (for example Low-Level Design or AI concepts): create `src/content/tracks/<course>/index.ts` and add it to `TRACKS` in `src/content/registry.ts`. Routing, navigation, progress and validation pick it up automatically.
+- **A new course** (for example CI/CD or AI concepts): create `src/content/tracks/<course>/index.ts` and add it to `TRACKS` in `src/content/registry.ts`. Routing, navigation, progress and validation pick it up automatically.
 
 Run `npm run validate` before committing. It catches broken references, overlapping or off-canvas diagram nodes, labels that don't fit, oversized steps, unbalanced formatting and broken lesson links.
 

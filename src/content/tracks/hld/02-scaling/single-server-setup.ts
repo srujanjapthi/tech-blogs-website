@@ -12,7 +12,7 @@ const browser: DiagramNode = {
   kind: 'browser',
   x: 100,
   y: 220,
-  info: 'The user’s browser. It only knows the name `shop.example.com`, so it has to look up the address before it can send anything.',
+  info: 'Rohan’s browser. It only knows the name `shop.example.com`, so it has to look up the address before it can send anything.',
 };
 
 const dns: DiagramNode = {
@@ -22,7 +22,7 @@ const dns: DiagramNode = {
   kind: 'dns',
   x: 100,
   y: 80,
-  info: 'The DNS system from the [IP addresses and DNS](lesson:ip-addresses-and-dns) lesson. It turns `shop.example.com` into the server’s IP address. Drawn as one box here to keep the focus on the server.',
+  info: 'DNS, from [IP addresses and DNS](lesson:ip-addresses-and-dns), turns `shop.example.com` into the server’s IP address. It’s one box here; the real lookup can take several hops.',
 };
 
 const web: DiagramNode = {
@@ -32,7 +32,7 @@ const web: DiagramNode = {
   kind: 'server',
   x: 320,
   y: 220,
-  info: 'A **web server** such as Nginx accepts connections from the internet, handles HTTPS, and passes requests for dynamic data to your application code. It is a separate program from your app, but here it runs on the same machine.',
+  info: 'A **web server** such as Nginx accepts connections from the internet, handles HTTPS, and passes requests for data to your application. It’s a separate program from your app, but here it runs on the same machine.',
 };
 
 const app: DiagramNode = {
@@ -43,7 +43,7 @@ const app: DiagramNode = {
   x: 500,
   y: 220,
   w: 140,
-  info: 'Your application: the program you wrote. It listens on port 3000, but only on `localhost`, so it can only be reached from inside the same machine.',
+  info: 'Neha’s application: the program she wrote. It listens on port 3000, but only on `localhost`, so nothing outside this machine can reach it.',
 };
 
 const db: DiagramNode = {
@@ -53,7 +53,7 @@ const db: DiagramNode = {
   kind: 'database',
   x: 680,
   y: 220,
-  info: 'The database runs as another program on the same machine and keeps its data files on the machine’s own disk. The app reaches it at `localhost:5432`.',
+  info: 'The database runs as another program on the same machine and keeps its files on the machine’s own disk. The app reaches it at `localhost:5432`.',
 };
 
 /* ------------------------------------------------------------------ */
@@ -77,19 +77,33 @@ const dbServer: DiagramNode = {
   x: 670,
   y: 320,
   hidden: true,
-  info: 'The same database software, now on a machine of its own. You can choose this machine for database needs: plenty of memory to keep often-used data close, and fast disks.',
+  info: 'The same database software, now on a machine of its own, chosen for database work: plenty of memory to keep often-used data close, and fast disks.',
 };
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Almost every product starts the same way: one machine runs everything. The web server, your application code and the database all live on the same computer, usually a rented **virtual machine** in a cloud data center. A virtual machine is a slice of a large physical computer that behaves like a complete computer of its own, with its own operating system and IP address. Cloud providers such as Amazon Web Services, Google Cloud and Microsoft Azure rent them by the hour. They come in fixed sizes, for example 4 CPU cores and 16 GB of memory.\n\nThis is a good way to start. It is cheap, easy to understand and easy to debug. In this lesson you will follow a request through that one machine, then see the limits it eventually hits and the first change most teams make.',
+      text: 'Neha makes desk lamps in a small workshop in Jaipur. One Sunday she puts her shop online. She rents one machine in the cloud, installs three programs on it, and points `shop.example.com` at it. That evening, Rohan in Pune finds her ₹1,499 desk lamp. The page loads in a blink.\n\nAlmost every product starts exactly like this: one machine runs everything. The web server, the application code and the database all live on the same computer. It’s usually a rented **virtual machine**: a slice of a large physical computer that behaves like a complete computer of its own, with its own operating system and IP address.\n\nCloud providers such as Amazon Web Services, Google Cloud and Microsoft Azure rent them by the hour, in fixed sizes, for example 4 CPU cores and 16 GB of memory. It’s a good way to start: cheap, easy to understand and easy to debug. Let’s follow Rohan’s request through Neha’s one machine, then watch where it starts to hurt as the shop grows.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Picture a food truck run by one person. They take orders, cook, and keep every ingredient inside the truck. It works well for a lunch crowd. But if the line gets long, there is no one to help. If the truck breaks down, nobody eats.',
+      title: 'One tea stall, one owner',
+      text: 'Picture a tea stall near a bus stop, run by one owner. He takes the orders, makes the tea, and keeps the milk, sugar and tea leaves in a box under the same counter. For the morning crowd it works well, and it’s quick, because everything is within arm’s reach.\n\nBut when the queue gets long, nobody can help him. When an office orders forty cups at once, everyone else waits. And the day he falls sick, the stall stays shut.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the stall has a partner on the server.',
+      columns: ['At the tea stall', 'On the one server'],
+      rows: [
+        ['The owner, doing every job', 'One machine running every program'],
+        ['Taking orders at the counter', 'The web server, facing the internet'],
+        ['Making the tea', 'The application code'],
+        ['The box of supplies under the counter', 'The database, on the machine’s own disk'],
+        ['Forty cups for one office', 'One heavy query that slows every page'],
+        ['The owner falls sick', 'A single point of failure'],
+      ],
     },
     {
       kind: 'terms',
@@ -104,12 +118,12 @@ export default defineLesson({
     { kind: 'heading', text: 'What runs on the one machine' },
     {
       kind: 'text',
-      text: 'On a single server, three programs run side by side and share the same CPU, memory and disk. Each running program is called a **process**, and the operating system shares the machine’s resources between them:\n\nThe **web server** faces the internet. The **application** holds your business logic. The **database** stores data in files on the local disk. Because they are on the same machine, they talk to each other over `localhost`, which is fast because nothing crosses a real network.\n\nThe web server can answer some requests on its own. **Static files** are the same for every visitor, such as the site’s logo, its stylesheet or its JavaScript. The web server simply reads them from disk and sends them. Anything that depends on data, such as "show me product 7" or "what is in my cart", is **dynamic**. The web server passes it to the application, which builds the answer.\n\nSome setups skip the separate web server and let the application accept connections directly. We show the common version with Nginx in front.',
+      text: 'Open up Neha’s machine and you’ll find three programs running side by side. Each running program is called a **process**, and the operating system shares the machine’s CPU, memory and disk between them.\n\nThe **web server** faces the internet. The **application** holds the business logic: prices, stock, carts. The **database** keeps the data in files on the local disk. All three sit on one machine, so they talk over `localhost`, which is fast because nothing crosses a real network.\n\nThe web server can answer some requests by itself. **Static files** are the same for every visitor: the shop’s logo, its stylesheet, its JavaScript. The web server just reads them from disk and sends them. Anything that depends on data, such as "show me product 7" or "what’s in my cart", is **dynamic**. The web server passes it to the application, which builds the answer.\n\nSome setups skip the separate web server and let the application accept connections itself. We’ll use the common version, with Nginx in front.\n\n**One machine, three programs, one shared set of resources.**',
     },
     { kind: 'heading', text: 'One request, start to finish' },
     {
       kind: 'text',
-      text: 'A user opens a product page, and the page asks the server for product 7. Step through the whole journey. Watch how, after the DNS lookup, nearly everything happens inside one box.',
+      text: 'Rohan taps the desk lamp, and the page asks the server for product 7. Watch how, once DNS has answered, nearly everything happens inside one box.',
     },
     {
       kind: 'diagram',
@@ -128,7 +142,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The browser looks up the address',
-            caption: 'The browser knows the name `shop.example.com` but needs an IP address. It asks DNS, exactly as in the [DNS lesson](lesson:ip-addresses-and-dns) (simplified here to one hop).',
+            caption: 'Rohan’s browser knows the name `shop.example.com`, but it needs an IP address. It asks DNS, just as in [IP addresses and DNS](lesson:ip-addresses-and-dns). The lookup is simplified here to one hop.',
             focus: ['browser', 'dns'],
             activeEdges: ['b-dns'],
             packets: [{ path: ['browser', 'dns'], label: 'shop.example.com?' }],
@@ -136,7 +150,7 @@ export default defineLesson({
           },
           {
             title: 'DNS returns one IP address',
-            caption: 'There is only one server, so there is only one address to give out. Every user in the world will be sent to this same machine.',
+            caption: 'There’s only one server, so there’s only one address to hand out. Every customer, wherever they are, is sent to this same machine.',
             focus: ['browser', 'dns'],
             activeEdges: ['b-dns'],
             nodeState: { dns: { tone: 'ok', badge: 'A record' } },
@@ -154,7 +168,7 @@ export default defineLesson({
           },
           {
             title: 'Nginx passes it to the app over localhost',
-            caption: 'This is a request for data, not a static file, so Nginx forwards it to the app listening on port 3000 of the same machine. The request never leaves the box.',
+            caption: 'Product 7 is data, not a static file, so Nginx forwards the request to the app on port 3000 of the same machine. The request never leaves the box.',
             focus: ['web', 'app'],
             activeEdges: ['web-app'],
             nodeState: { browser: { note: 'waiting…' } },
@@ -163,21 +177,21 @@ export default defineLesson({
           },
           {
             title: 'The app queries the local database',
-            caption: 'Your code runs the handler for "get a product" and asks the database, which is also on `localhost`, for row 7.',
+            caption: 'Neha’s code runs its "get a product" handler and asks the database, which is also on `localhost`, for row 7.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { app: { tone: 'busy', badge: 'running' }, browser: { note: 'waiting…' } },
             packets: [{ path: ['app', 'db'], label: 'SELECT …' }],
-            inspect: [{ label: 'SQL query', content: 'SELECT id, name, price_cents\nFROM products\nWHERE id = 7;' }],
+            inspect: [{ label: 'SQL query', content: 'SELECT id, name, price_paise\nFROM products\nWHERE id = 7;' }],
           },
           {
             title: 'The database returns the row',
-            caption: 'The database finds the row and sends it back to the app. If it read this row recently, it still has a fast copy in memory. If not, it reads it from the local disk.',
+            caption: 'The database finds the row and hands it back. If it read this row recently, it still has a fast copy in memory. If not, it reads it from the local disk.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { db: { tone: 'ok', badge: '1 row' }, browser: { note: 'waiting…' } },
             packets: [{ path: ['db', 'app'], label: '1 row', tone: 'data' }],
-            inspect: [{ label: 'Row returned', content: 'id | name      | price_cents\n---+-----------+------------\n 7 | Desk lamp |        3499' }],
+            inspect: [{ label: 'Row returned', content: 'id | name      | price_paise\n---+-----------+------------\n 7 | Desk lamp |      149900' }],
           },
           {
             title: 'The app hands the response to Nginx',
@@ -186,7 +200,7 @@ export default defineLesson({
             activeEdges: ['web-app'],
             nodeState: { browser: { note: 'waiting…' } },
             packets: [{ path: ['app', 'web'], label: '200 OK', tone: 'response' }],
-            inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{ "id": 7, "name": "Desk lamp", "price_cents": 3499 }' }],
+            inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{ "id": 7, "name": "Desk lamp", "price_paise": 149900 }' }],
           },
           {
             title: 'Nginx sends it back to the browser',
@@ -197,7 +211,7 @@ export default defineLesson({
           },
           {
             title: 'The page shows the product',
-            caption: 'Only the first and last network hops crossed the internet. Everything else happened inside one machine, where each hop takes well under a millisecond. That is why a single server can feel very fast, as long as it is not overloaded.',
+            caption: 'Rohan sees the ₹1,499 desk lamp. Only the first and last hops crossed the internet. Everything else stayed inside one machine, where each hop takes well under a millisecond. That’s why a single server can feel very fast, as long as it isn’t overloaded.',
             focus: ['browser'],
             nodeState: { browser: { tone: 'ok', badge: '200 OK', note: 'shows the desk lamp' } },
           },
@@ -207,29 +221,33 @@ export default defineLesson({
     { kind: 'heading', text: 'Where it starts to hurt' },
     {
       kind: 'text',
-      text: 'A single server can handle a surprising amount of traffic. But as the product grows, you run into limits that more careful code cannot fix:',
+      text: 'For months, the one machine copes. Then word spreads, orders pour in, and the trouble starts. A single server handles a surprising amount of traffic, but as the shop grows it runs into limits that better code can’t fix.',
     },
     {
       kind: 'list',
       items: [
-        '**CPU runs out.** Every request needs processing time from the app, and every query needs it from the database. When the CPU is fully busy, new requests wait in line and response times climb.',
-        '**Memory runs out.** The app needs memory for each request, and the database uses memory to keep frequently read data close at hand. When memory is full, the operating system either stops a process to free memory or uses disk as overflow. Using disk this way is called swapping, and it is far slower.',
-        '**Disk fills up or slows down.** Database files, logs and uploaded files all compete for the same disk. A full disk can stop the database from accepting writes, and a busy disk slows every query.',
-        '**It is a single point of failure.** A hardware fault, a crashed operating system or a network problem at the data center takes the entire site offline. If the disk fails and there is no backup elsewhere, the data is gone too.',
-        '**Deploys and maintenance cause downtime.** A **deploy** is putting a new version of your code live. Restarting the app to ship new code, or rebooting to install operating system updates, means a period when nobody can be served. This is simplified: some programs can reload without dropping requests. But a reboot or hardware change still takes the whole site down.',
-        '**The database competes with the app.** One heavy query, such as a monthly sales report, can take most of the CPU, memory and disk speed. Every ordinary page gets slower at the same time.',
+        '**CPU runs out.** Every request needs processing time from the app, and every query needs some from the database. When the CPU is fully busy, new requests wait in line and pages get slower.',
+        '**Memory runs out.** The app needs memory for each request, and the database keeps often-read data in memory. When memory is full, the operating system either stops a process to free some, or spills over onto the disk. That spill-over is called **swapping**, and it’s far slower.',
+        '**The disk fills up or slows down.** Database files, logs and uploaded photos all share one disk. A full disk can stop the database from accepting writes, and a busy disk slows every query.',
+        '**It’s a single point of failure.** A hardware fault, a crashed operating system or a network problem at the data center takes the whole shop offline. If the disk dies and there’s no backup elsewhere, the data is gone too.',
+        '**Deploys and maintenance mean downtime.** A **deploy** is putting a new version of your code live. Restarting the app to ship it, or rebooting for operating system updates, leaves a gap when nobody can be served. Some programs can reload without dropping requests, but a reboot or a hardware change still takes the whole site down.',
+        '**The database fights the app.** One heavy query, such as a monthly sales report, can grab most of the CPU, memory and disk speed. Every ordinary page slows down at the same time.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Everything shares one machine, so one problem becomes everyone’s problem.**',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Back up from day one',
-      text: 'With one machine, your only copy of the data sits on that machine’s disk. Even before you need to scale, store regular backups somewhere else. You can recover from most outages. You usually cannot recover lost data.',
+      text: 'With one machine, your only copy of the data sits on that machine’s disk. So even before you need to scale, store regular backups somewhere else. You can recover from most outages. Lost data usually stays lost.',
     },
     { kind: 'heading', text: 'The first step: give the database its own server' },
     {
       kind: 'text',
-      text: 'The most common first change is to move the database to a separate machine. The web server and app stay where they are. The next diagram starts with the resource fight described above, then splits the machine in two.',
+      text: 'When the tea stall gets busy, the first help is often a helper who looks after the supplies, so the owner can keep serving. Servers grow the same way. The most common first change is to move the database to a machine of its own, while the web server and the app stay where they are.\n\nLet’s watch it happen, starting with the fight for resources from the list above.',
     },
     {
       kind: 'diagram',
@@ -253,7 +271,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A normal day on one machine',
-            caption: 'Requests flow in, the app queries the database, and all three programs share the machine’s CPU, memory and disk. The panel shows how the machine’s resources are split right now.',
+            caption: 'It’s a normal day. Requests flow in, the app queries the database, and all three programs share the machine’s CPU, memory and disk. The panel shows how the machine is split right now.',
             focus: ['browser', 'web', 'app', 'db'],
             activeEdges: ['b-web', 'web-app', 'app-db'],
             loop: true,
@@ -270,19 +288,19 @@ export default defineLesson({
           },
           {
             title: 'A heavy report query starts',
-            caption: 'Someone opens the monthly sales report. Its query reads every order to add up revenue per day, and the database uses most of the machine to do it.',
+            caption: 'Neha opens the monthly sales report. Its query reads every order to add up revenue per day, and the database grabs most of the machine to do it.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { db: { tone: 'warn', badge: 'heavy query' } },
             packets: [{ path: ['app', 'db'], label: 'report query' }],
             inspect: [
-              { label: 'Report query', content: "SELECT date_trunc('day', created_at) AS day,\n       SUM(total_cents) AS revenue\nFROM orders\nGROUP BY day\nORDER BY day;" },
+              { label: 'Report query', content: "SELECT date_trunc('day', created_at) AS day,\n       SUM(total_paise) AS revenue\nFROM orders\nGROUP BY day\nORDER BY day;" },
               { label: 'Server 1', content: 'PROCESS    CPU    MEMORY\npostgres   78%    9.8 GB\napp        18%    3.1 GB\nnginx       1%    0.1 GB\n----------------------------\nmachine    97%   13.0 of 16 GB' },
             ],
           },
           {
             title: 'Ordinary pages slow down',
-            caption: 'Nothing is broken, yet a product page that took about 40 ms now takes close to a second. The app is waiting for CPU time, and its queries wait behind the report. Two jobs are fighting over one machine.',
+            caption: 'Nothing is broken, yet a product page that took about 40 ms now takes close to a second. The app is waiting for CPU time, and its queries wait behind the report. Two jobs are fighting for one machine.',
             focus: ['browser', 'web', 'app', 'db'],
             activeEdges: ['b-web', 'web-app'],
             nodeState: {
@@ -300,14 +318,14 @@ export default defineLesson({
           },
           {
             title: 'Add a second machine for the database',
-            caption: 'You rent a second server and install the database software on it. It can be sized for database work, with plenty of memory and fast disks, without paying for that on the app machine too.',
+            caption: 'Neha rents a second server and installs the database software on it. She can size it for database work, with plenty of memory and fast disks, without paying for that on the app machine too.',
             show: ['m2', 'db2'],
             focus: ['db2'],
             nodeState: { db2: { note: 'empty, ready' }, db: { tone: 'warn', badge: 'still in use' } },
           },
           {
             title: 'Copy the data across',
-            caption: 'The data is copied from the old database to the new one. This is simplified. In practice, you first restore a recent backup and catch up on changes, or use **replication**. With replication, the new database follows every change on the old one (see [Database replication](lesson:database-replication)). Then you switch over in a short planned outage.',
+            caption: 'The data is copied from the old database to the new one. That’s simplified. In practice, you first restore a recent backup and catch up on the changes since, or use **replication**: the new database follows every change on the old one (see [Database replication](lesson:database-replication)). Then you switch over in a short planned outage.',
             show: ['copy'],
             focus: ['db', 'db2'],
             activeEdges: ['copy'],
@@ -316,7 +334,7 @@ export default defineLesson({
           },
           {
             title: 'Point the app at the new address',
-            caption: 'The only change in the app is one setting: the database address, now the private address `10.0.0.12`. The old database is shut down. The two machines talk over a **private network**, which the internet cannot reach.',
+            caption: 'The app needs just one change: the database address, now the private address `10.0.0.12`. The old database is shut down. The two machines talk over a **private network**, which the internet can’t reach.',
             hide: ['db', 'app-db', 'copy', 'm1'],
             show: ['m1b', 'app-db2'],
             focus: ['app', 'db2'],
@@ -331,7 +349,7 @@ export default defineLesson({
           },
           {
             title: 'Queries now cross the network',
-            caption: 'Every query now travels between two machines. Inside one data center a round trip takes roughly 0.5 ms, compared with far less over `localhost`. That cost is small, but a page that runs 20 queries one after another now pays it 20 times.',
+            caption: 'Every query now travels between two machines. Inside one data center a round trip takes roughly 0.5 ms, far longer than over `localhost`. That’s small, but a page that runs 20 queries one after another pays it 20 times.',
             focus: ['app', 'db2'],
             activeEdges: ['app-db2'],
             packets: [
@@ -342,7 +360,7 @@ export default defineLesson({
           },
           {
             title: 'Each machine does one job',
-            caption: 'The report still keeps the database busy, but it no longer takes CPU away from the app, so ordinary pages are far less affected. Each machine can now be resized on its own.',
+            caption: 'The report still keeps the database busy, but it no longer takes CPU away from the app, so ordinary pages are far less affected. And each machine can now be resized on its own.',
             focus: ['browser', 'web', 'app', 'db2'],
             activeEdges: ['b-web', 'web-app', 'app-db2'],
             nodeState: { app: { tone: 'ok', badge: 'CPU 25%' }, db2: { tone: 'busy', badge: 'CPU 70%' } },
@@ -370,24 +388,24 @@ export default defineLesson({
       kind: 'callout',
       tone: 'real-world',
       title: 'Instagram started on one machine',
-      text: 'In a 2012 talk on scaling Instagram, co-founder Mike Krieger said that at its 2010 launch the app was "hosted on a single machine somewhere in LA". He described that machine as less powerful than his MacBook Pro. It had about 25,000 sign-ups on the first day and was quickly overloaded. Two of the early steps he listed match this module. The team moved to rented cloud machines (Amazon EC2), and it moved the database to its own machine.',
+      text: 'In a 2012 talk on scaling Instagram, co-founder Mike Krieger said that at its 2010 launch the app was "hosted on a single machine somewhere in LA". He described that machine as less powerful than his MacBook Pro. It had about 25,000 sign-ups on the first day and was quickly overloaded. Two of the early steps he listed match this module: the team moved to rented cloud machines (Amazon EC2), and it moved the database to its own machine.',
     },
     {
       kind: 'think',
       question: 'Why do teams usually split out the database first, rather than some other part?',
       answer:
-        'Three reasons. The database has different needs from the app: lots of memory and fast disks rather than raw CPU. So it benefits from a machine chosen for it. It can then sit on a private network with no public address, which is safer. And most importantly, it holds the **data**. Once the data lives somewhere shared, you can run several copies of the app that all use the same database. That is exactly the next step in this module.',
+        'Three reasons. The database has different needs from the app: lots of memory and fast disks rather than raw CPU, so it benefits from a machine chosen for it. It can then sit on a private network with no public address, which is safer. And most importantly, it holds the **data**. Once the data lives somewhere shared, you can run several copies of the app that all use the same database. That’s exactly the next step in this module.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'Many teams skip running the database machine themselves and use a managed database service from their cloud provider, such as Amazon RDS or Google Cloud SQL. Amazon’s documentation lists what RDS handles for you: installing the database software, backups, software patching, and detecting and recovering from failures. It is still a separate server, but you do not manage it.',
+      text: 'Many teams don’t run the database machine themselves at all. They use a managed database service from their cloud provider, such as Amazon RDS or Google Cloud SQL. Amazon’s documentation lists what RDS handles for you: installing the database software, backups, software patching, and detecting and recovering from failures. It’s still a separate server, but you don’t manage it.',
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where this leads',
-      text: 'The app server is still a single machine, and so is the database. The next lesson, [Vertical vs horizontal scaling](lesson:vertical-vs-horizontal-scaling), looks at the two ways to give the app more capacity: a bigger machine, or more machines.',
+      text: 'Neha’s app server is still a single machine, and so is her database. Next, in [Vertical vs horizontal scaling](lesson:vertical-vs-horizontal-scaling), the app needs more room, and there are two ways to give it: a bigger machine, or more machines.',
     },
   ],
   takeaways: [
@@ -395,10 +413,10 @@ export default defineLesson({
     'On one machine, the web server, app and database talk over `localhost` and **share** CPU, memory and disk.',
     'One server eventually hits **resource limits**, is a **single point of failure**, and goes down during restarts and maintenance.',
     'The usual first step is to **move the database to its own server**, reached over a private network.',
-    'The split stops the app and database fighting over resources, at the cost of a small network delay per query and a second machine that can fail.',
+    'The split stops the app and database fighting for resources, at the cost of a small network delay per query and a second machine that can fail.',
   ],
   explainIt:
-    'Most systems start on a single server running the web server, the app and the database together. A request comes in through DNS to that one IP, Nginx passes it to the app over localhost, and the app queries the local database. It is simple and fast. But everything shares the same CPU, memory and disk, the machine is a single point of failure, and restarts mean downtime. The first fix is usually to move the database onto its own server on a private network. Then a heavy query no longer slows the app, and each machine can be sized for its own job.',
+    'Most systems start on a single server running the web server, the app and the database together. A request comes in through DNS to that one IP, Nginx passes it to the app over localhost, and the app queries the local database. It’s simple and fast. But everything shares the same CPU, memory and disk, the machine is a single point of failure, and restarts mean downtime. The first fix is usually to move the database onto its own server on a private network. Then a heavy query no longer slows the app, and each machine can be sized for its own job.',
   references: [
     {
       title: 'Beginner’s Guide',

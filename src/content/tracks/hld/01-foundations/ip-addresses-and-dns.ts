@@ -10,7 +10,7 @@ const laptop: DiagramNode = {
   kind: 'browser',
   x: 100,
   y: 160,
-  info: 'Your computer. Its address, `192.168.1.20`, is a **private** address handed out by the home router. It only means something inside your home network.',
+  info: 'Your laptop. Its address, `192.168.1.20`, is a **private** address handed out by the home router. It only means something inside your home network.',
 };
 
 const router: DiagramNode = {
@@ -31,7 +31,7 @@ const internet: DiagramNode = {
   kind: 'internet',
   x: 482,
   y: 160,
-  info: 'A huge mesh of networks. A **router** is a device that forwards packets from one network to the next. Routers read each packet’s destination address and pass it one hop closer to its target.',
+  info: 'A huge mesh of networks. A **router** is a device that forwards packets from one network to the next. Each router reads a packet’s destination address and passes it one hop closer to its target.',
 };
 
 const webServer: DiagramNode = {
@@ -75,7 +75,7 @@ const resolver: DiagramNode = {
   x: 360,
   y: 186,
   w: 150,
-  info: 'The **recursive resolver** does the hard work. It takes your question and keeps asking other servers until it has the final answer. It is usually run by your internet provider, or by a public service such as Cloudflare’s `1.1.1.1` or Google’s `8.8.8.8`. It caches every answer it gets.',
+  info: 'The **recursive resolver** is the directory enquiry of DNS. It takes your question and keeps asking other servers until it has the final answer. It’s usually run by your internet provider, or by a public service such as Cloudflare’s `1.1.1.1` or Google’s `8.8.8.8`. It caches every answer it gets.',
 };
 
 const root: DiagramNode = {
@@ -86,7 +86,7 @@ const root: DiagramNode = {
   x: 650,
   y: 70,
   w: 150,
-  info: 'The top of the DNS tree. It does not know any website’s address, only which servers are responsible for each top-level domain like `.com` or `.org`. There are 13 root server names (`a.root-servers.net` to `m.root-servers.net`), each served by many machines around the world.',
+  info: 'The top of the DNS tree. It doesn’t know any website’s address, only which servers are responsible for each top-level domain like `.com` or `.org`. There are 13 root server names (`a.root-servers.net` to `m.root-servers.net`), each served by many machines around the world.',
 };
 
 const tld: DiagramNode = {
@@ -108,7 +108,7 @@ const auth: DiagramNode = {
   x: 650,
   y: 302,
   w: 150,
-  info: 'The **authoritative name server** for `example.com`. It holds the actual records for the domain, set by the domain’s owner, usually through a DNS hosting provider. Its answers are the source of truth.',
+  info: 'The **authoritative name server** for `example.com`: the domain’s own official listing. It holds the actual records, set by the domain’s owner, usually through a DNS hosting provider. Its answers are the source of truth.',
 };
 
 const otherUser: DiagramNode = {
@@ -119,19 +119,20 @@ const otherUser: DiagramNode = {
   x: 100,
   y: 186,
   w: 150,
-  info: 'A different person whose computer uses the same recursive resolver, for example a neighbor on the same internet provider.',
+  info: 'Your neighbor. Their computer uses the same recursive resolver as yours, for example because you share an internet provider.',
 };
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In the last lesson the browser sent a request "to the server". But the internet has billions of connected devices. How does a request find the right one? Every device needs an **address**, and people need a way to reach those addresses without memorizing numbers.\n\nThis lesson covers both halves. **IP addresses** are the numbers computers use. **DNS** is the system that turns a name like `example.com` into one of those numbers.',
+      text: 'Meera wants to call her friend Kabir. She doesn’t know his number by heart, and she doesn’t need to. She taps his name, her phone finds the number in her contacts, and the call goes through. The phone network never sees the name "Kabir". It only understands numbers.\n\nThe internet works the same way. In the last lesson, Ravi’s browser sent a request "to the server". But billions of devices are connected to the internet, so how does a request find the right one? Every device needs a number, an **address**. And people need a way to reach those addresses without memorizing numbers.\n\nThis lesson covers both halves. **IP addresses** are the numbers computers use. **DNS** is the system that turns a name like `example.com` into one of those numbers.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'An IP address is like a building’s street address, and a port is like an apartment number inside the building. DNS is the phone book: you know the name of who you want to reach, and it tells you where they are.',
+      title: 'Phone numbers, extensions and contacts',
+      text: 'An IP address is like a phone number: it gets you to the right machine. A port is like an office extension. The main number reaches the building, and the extension picks the desk.\n\nDNS works like your phone’s contact list, backed by a directory enquiry service. Usually the number is already saved, and you get it instantly. When it isn’t, you call directory enquiry, and the operator does the searching and comes back with the number.',
     },
     {
       kind: 'terms',
@@ -147,7 +148,7 @@ export default defineLesson({
     { kind: 'heading', text: 'IP addresses: IPv4 and IPv6' },
     {
       kind: 'text',
-      text: 'Every device on the internet is reached through an **IP address**. There are two versions in use today. A bit is a single 0 or 1. **IPv4** addresses are 32 bits long and written as four numbers from 0 to 255, separated by dots. That allows about 4.3 billion addresses, which turned out to be too few. New IPv4 addresses have effectively run out.\n\nIANA is the body that hands out large address blocks to the five regional internet registries. It gave out its last free IPv4 blocks on February 3, 2011. **IPv6** addresses are 128 bits long, enough that running out is not a practical concern.',
+      text: 'Every device on the internet is reached through an **IP address**, and two versions are in use today.\n\nA bit is a single 0 or 1. **IPv4** addresses are 32 bits long, written as four numbers from 0 to 255 separated by dots. That allows about 4.3 billion addresses. It sounded like plenty once, but it turned out to be too few, and new IPv4 addresses have effectively run out. IANA is the body that hands out large address blocks to the five regional internet registries. It gave out its last free IPv4 blocks on February 3, 2011.\n\n**IPv6** addresses are 128 bits long. That’s enough that running out isn’t a practical concern.',
     },
     {
       kind: 'table',
@@ -162,17 +163,17 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'note',
-      text: 'The addresses in this course come from ranges reserved for documentation (`192.0.2.x`, `198.51.100.x`, `203.0.113.x` and `2001:db8::`), so they never point at a real machine.',
+      text: 'The addresses in this course come from ranges set aside for documentation (`192.0.2.x`, `198.51.100.x`, `203.0.113.x` and `2001:db8::`), so they never point at a real machine.',
     },
     { kind: 'heading', text: 'Ports: which program on the machine' },
     {
       kind: 'text',
-      text: 'One server can run many programs at once: a web server, a database, a remote login service. The IP address gets a packet to the right machine. The **port** gets it to the right program. Well-known services have standard ports: `80` for HTTP, `443` for HTTPS, `22` for SSH (remote login), `53` for DNS. Databases have defaults too, such as `5432` for PostgreSQL, a popular open-source database.\n\nThe client also uses a port. A connection is an ongoing conversation with one program on another machine. The next lesson shows how one is opened. When your browser opens a connection, the operating system picks a temporary port for it, for example `51514`. Replies are then delivered to that connection and not to some other program.',
+      text: 'One server can run many programs at once: a web server, a database, a remote login service. The IP address gets a packet to the right machine. The **port** gets it to the right program, the way an extension gets a call to the right desk. Well-known services have standard ports: `80` for HTTP, `443` for HTTPS, `22` for SSH (remote login) and `53` for DNS. Databases have defaults too, such as `5432` for PostgreSQL, a popular open-source database.\n\nThe client uses a port as well. A connection is an ongoing conversation with one program on another machine, and the next lesson shows how one is opened. When your browser opens a connection, the operating system picks a temporary port for it, such as `51514`. Replies come back to that port, so they reach the browser and not some other program.\n\n**The address finds the machine. The port finds the program.**',
     },
     { kind: 'heading', text: 'Public and private addresses' },
     {
       kind: 'text',
-      text: 'Some ranges of IPv4 addresses are **private**: `10.x.x.x`, `172.16.x.x` to `172.31.x.x`, and `192.168.x.x`. Any network can use them internally, so millions of homes and offices reuse the same ones. They cannot be reached directly from the internet. A **public** address is unique worldwide and reachable from anywhere.\n\nYour home router is the box that connects your home network to your internet provider. It has one public address and gives each device inside a private one. When a device talks to the internet, the router swaps the private address for its public one. It remembers the swap so it can send the reply back. This is called **NAT** (network address translation). Step through it:',
+      text: 'Some ranges of IPv4 addresses are **private**: `10.x.x.x`, `172.16.x.x` to `172.31.x.x`, and `192.168.x.x`. Any network can use them inside, so millions of homes and offices reuse the very same ones. They can’t be reached directly from the internet. A **public** address is unique worldwide and reachable from anywhere.\n\nOpen your laptop’s Wi-Fi details at home and you’ll often see something like `192.168.1.20`. Your neighbor’s laptop may have exactly the same address. That’s fine, because neither address is used outside its own home.\n\nThe box that makes this work is your home router. It connects your home network to your internet provider, has one public address, and gives each device inside a private one. When a device talks to the internet, the router swaps the private address for its public one. It remembers the swap, so it can pass the reply back to the right device. This is called **NAT** (network address translation).',
     },
     {
       kind: 'diagram',
@@ -207,7 +208,7 @@ export default defineLesson({
           },
           {
             title: 'The router swaps the source address',
-            caption: 'A private address means nothing on the internet, so the router replaces the source with its own public address (and often a different port). It writes the swap into a table so it can recognize the reply.',
+            caption: 'A private address means nothing on the internet, so the router replaces the "from" address with its own public one, often with a different port too. It writes the swap into a table, so it can recognize the reply.',
             focus: ['router'],
             nodeState: { router: { tone: 'busy', badge: 'NAT' } },
             inspect: [
@@ -230,7 +231,7 @@ export default defineLesson({
           },
           {
             title: 'The reply goes to the public address',
-            caption: 'The server answers to the address the packet came from. It only ever saw the router’s public address, so that is where the reply goes.',
+            caption: 'The server replies to the address the packet came from. It only ever saw the router’s public address, so that’s where the reply goes.',
             focus: ['web', 'internet', 'router'],
             activeEdges: ['i-w', 'r-i'],
             packets: [{ path: ['web', 'internet', 'router'], label: 'to :40001', tone: 'response' }],
@@ -238,7 +239,7 @@ export default defineLesson({
           },
           {
             title: 'The router delivers it home',
-            caption: 'The router looks up port `40001` in its table. It rewrites the destination back to the laptop’s private address and port, and passes the packet on.',
+            caption: 'The router looks up port `40001` in its table. It changes the destination back to the laptop’s private address and port, and passes the packet on.',
             focus: ['router', 'laptop'],
             activeEdges: ['l-r'],
             nodeState: { laptop: { tone: 'ok', badge: 'reply' } },
@@ -256,7 +257,22 @@ export default defineLesson({
     { kind: 'heading', text: 'DNS: from a name to an address' },
     {
       kind: 'text',
-      text: 'People remember `www.example.com`, not `203.0.113.10`. Names also let a site move to new servers without everyone learning a new number. **DNS** is the directory that connects the two.\n\nYou will see the word **cache** a lot below. A cache is a saved copy of a recent answer. It lets the next identical question be answered at once, without looking it up again. Finding the answer there is a **cache hit**. Not finding it is a **cache miss**.\n\nNo single server could hold every name on the internet, so DNS is split into a tree. The **root** servers know who runs each top-level domain (`.com`, `.org`, `.uk`). The **`.com`** servers know who runs each `.com` domain. The domain’s **authoritative** server knows the actual addresses. A **recursive resolver** walks this tree on your behalf.\n\nHere is a lookup for `www.example.com` when nothing is cached yet. Each step is one question or one answer.',
+      text: 'People remember `www.example.com`, not `203.0.113.10`. Names also let a site move to new servers without everyone learning a new number, the way a shop can change its phone number and you can still find it by name. **DNS** is the directory that connects names to numbers.\n\nYou’ll see the word **cache** a lot below. A cache is a saved copy of a recent answer, like a number saved in your contacts. It lets the next identical question be answered at once, without looking it up again. Finding the answer there is a **cache hit**. Not finding it is a **cache miss**.\n\nNo single server could hold every name on the internet, so DNS is split into a tree. The **root** servers know who runs each top-level domain (`.com`, `.org`, `.in`). The **`.com`** servers know who runs each `.com` domain. The domain’s **authoritative** server knows the actual addresses. A **recursive resolver** walks this tree for you.',
+    },
+    {
+      kind: 'table',
+      caption: 'Your phone and DNS, side by side.',
+      columns: ['On your phone', 'In DNS'],
+      rows: [
+        ['Your contact list: numbers you saved earlier', 'The caches in your browser and operating system'],
+        ['Directory enquiry: you ask once, and it does the searching', 'The recursive resolver'],
+        ['The directories that say where to look next', 'The root and `.com` servers'],
+        ['The business’s own official listing', 'The authoritative name server'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'Here’s a lookup for `www.example.com` when nothing is cached yet. Every hop is one question or one answer.',
     },
     {
       kind: 'diagram',
@@ -276,7 +292,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Check the browser’s cache',
-            caption: 'You type `https://www.example.com`. To connect, the browser needs an IP address. It first checks its own small cache of recent lookups. This is your first visit, so there is nothing there.',
+            caption: 'You type `https://www.example.com`. To connect, the browser needs an IP address, so it first checks its own small cache of recent lookups. This is your first visit, so there’s nothing there.',
             focus: ['browser'],
             nodeState: { browser: { tone: 'warn', badge: 'cache miss' } },
             inspect: [{ label: 'Browser DNS cache', content: 'www.example.com   (no entry)' }],
@@ -300,7 +316,7 @@ export default defineLesson({
           },
           {
             title: 'Start at the root',
-            caption: 'The resolver starts at the top of the tree. It knows the root servers’ addresses because they are built into its configuration. It asks a root server the same question.',
+            caption: 'The resolver starts at the top of the tree. It knows the root servers’ addresses because they’re built into its configuration. It asks a root server the same question.',
             focus: ['resolver', 'root'],
             activeEdges: ['r-root'],
             nodeState: { resolver: { tone: 'busy', badge: 'resolving' } },
@@ -308,7 +324,7 @@ export default defineLesson({
           },
           {
             title: 'The root points to .com',
-            caption: 'The root server does not know the address. It answers with a **referral**: "I don’t know, but these servers handle `.com`." The `NS` (name server) lines in the reply name them. Referrals like this rarely change, so they come with a long TTL: 172,800 seconds, which is two days.',
+            caption: 'The root server doesn’t know the address. It answers with a **referral**: "I don’t know, but these servers handle `.com`." The `NS` (name server) lines in the reply name them. Referrals like this rarely change, so they come with a long TTL: 172,800 seconds, which is two days.',
             focus: ['resolver', 'root'],
             activeEdges: ['r-root'],
             nodeState: { resolver: { tone: 'busy', badge: 'resolving' } },
@@ -330,7 +346,7 @@ export default defineLesson({
           },
           {
             title: 'The .com server points to example.com',
-            caption: 'Another referral: "`example.com` is handled by `ns1.example.com` and `ns2.example.com`." Those names are inside `example.com` itself, so the reply also includes their addresses. Without these addresses, called **glue**, the resolver would be stuck in a loop.',
+            caption: 'Another referral: "`example.com` is handled by `ns1.example.com` and `ns2.example.com`." Those names sit inside `example.com` itself. To find `ns1.example.com`, the resolver would have to ask `ns1.example.com`: a loop. So the reply also includes their addresses, called **glue**.',
             focus: ['resolver', 'tld'],
             activeEdges: ['r-tld'],
             nodeState: { resolver: { tone: 'busy', badge: 'resolving' } },
@@ -380,7 +396,7 @@ export default defineLesson({
           },
           {
             title: 'The answer reaches the browser',
-            caption: 'The operating system caches the answer for other apps, and passes it to the browser, which caches it too. Every layer now knows the address.',
+            caption: 'The operating system caches the answer for other apps and passes it to the browser, which caches it too. Every layer now knows the address.',
             focus: ['os', 'browser'],
             activeEdges: ['b-o'],
             nodeState: { os: { tone: 'ok', badge: 'cached' }, browser: { tone: 'ok', badge: 'cached' } },
@@ -399,18 +415,18 @@ export default defineLesson({
       kind: 'callout',
       tone: 'note',
       title: 'Recursive and iterative',
-      text: 'Your computer asks the resolver a **recursive** question: "find the final answer for me". The resolver asks the root, `.com` and authoritative servers **iterative** questions. Each one either answers or says who to ask next.\n\nThis is simplified. Real resolvers try another server if one does not respond. Many send each server only the part of the name it needs. Clients often ask for the IPv4 (`A`) and IPv6 (`AAAA`) addresses at the same time.',
+      text: 'Your computer asks the resolver a **recursive** question: "find the final answer for me", the way you’d ask directory enquiry. The resolver asks the root, `.com` and authoritative servers **iterative** questions. Each one either answers or says who to ask next.\n\nThis is simplified. Real resolvers try another server if one doesn’t respond. Many send each server only the part of the name it needs. Clients often ask for the IPv4 (`A`) and IPv6 (`AAAA`) addresses at the same time.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Public resolvers',
-      text: 'You do not have to use your internet provider’s resolver. Google runs a public one at `8.8.8.8`. Cloudflare launched `1.1.1.1` on April 1, 2018, and described it as a privacy-first DNS service ([Cloudflare blog](https://blog.cloudflare.com/announcing-1111/)). It promised never to write the querying IP addresses to disk, and to wipe all logs within 24 hours. Privacy is a selling point because a recursive resolver sees every name its users look up.',
+      text: 'You don’t have to use your internet provider’s resolver. Google runs a public one at `8.8.8.8`. Cloudflare launched `1.1.1.1` on April 1, 2018, and described it as a privacy-first DNS service ([Cloudflare blog](https://blog.cloudflare.com/announcing-1111/)). It promised never to write the querying IP addresses to disk, and to wipe all logs within 24 hours. Privacy is a selling point because a recursive resolver sees every name its users look up.',
     },
     { kind: 'heading', text: 'Caching makes DNS fast' },
     {
       kind: 'text',
-      text: 'In practice, a full walk from the root is rare. Resolvers serve many users, so popular names are almost always cached, and the root and `.com` referrals stay cached for days. The diagram below shows what happens next for someone else using the same resolver.',
+      text: 'In practice, a full walk from the root is rare. One resolver serves many users, so popular names are almost always cached, and the root and `.com` referrals stay cached for days. Here’s what happens next for your neighbor, who uses the same resolver.',
     },
     {
       kind: 'diagram',
@@ -428,14 +444,14 @@ export default defineLesson({
         steps: [
           {
             title: 'One minute later',
-            caption: 'Sixty seconds after the first lookup, another person using the same resolver asks for `www.example.com`.',
+            caption: 'Sixty seconds after your lookup, your neighbor asks the same resolver for `www.example.com`.',
             focus: ['other', 'resolver'],
             activeEdges: ['u-r'],
             packets: [{ path: ['other', 'resolver'], label: 'www.example.com?' }],
           },
           {
             title: 'Answered straight from the cache',
-            caption: 'The resolver has a valid cached answer, so it replies immediately without contacting any other server. Notice the TTL. It passes on the time *remaining* (240 s), so caches further down cannot keep the answer longer than the original 300 s.',
+            caption: 'The resolver has a valid cached answer, so it replies at once without contacting any other server. Notice the TTL. It passes on the time *remaining* (240 s), so caches further down can’t keep the answer longer than the original 300 s.',
             focus: ['other', 'resolver'],
             activeEdges: ['u-r'],
             nodeState: { resolver: { tone: 'ok', badge: 'cache hit' } },
@@ -485,7 +501,7 @@ export default defineLesson({
     { kind: 'heading', text: 'DNS record types' },
     {
       kind: 'text',
-      text: 'A domain’s authoritative server holds a set of **records**. Each record has a name, a TTL, a class (almost always `IN`, for internet), a type, and a value:',
+      text: 'A domain’s authoritative server holds a set of **records**, like the lines of a business’s official listing: one for the address, one for email, and so on. Each record has a name, a TTL, a class (almost always `IN`, for internet), a type and a value:',
     },
     {
       kind: 'code',
@@ -495,7 +511,7 @@ export default defineLesson({
     },
     {
       kind: 'table',
-      caption: 'The record types you will meet most often.',
+      caption: 'The record types you’ll meet most often.',
       columns: ['Type', 'What it holds', 'Example'],
       rows: [
         ['`A`', 'An IPv4 address for the name', '`www.example.com. 300 IN A 203.0.113.10`'],
@@ -508,7 +524,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'One name can have several records of the same type. If `www.example.com` has three `A` records, the answer lists three addresses. The client connects to one of them, and often tries another if that one does not respond. Many DNS servers also rotate the order of the list from one answer to the next, so different users start with different servers. This simple way of spreading traffic is called **DNS round robin**. [Load Balancers](lesson:load-balancers) covers more precise ways.',
+      text: 'One name can have several records of the same type. If `www.example.com` has three `A` records, the answer lists three addresses. The client connects to one of them, and often tries another if that one doesn’t respond. Many DNS servers also rotate the order of the list from one answer to the next, so different users start with different servers. This simple way of spreading traffic is called **DNS round robin**. [Load Balancers](lesson:load-balancers) covers more precise ways.',
     },
     {
       kind: 'code',
@@ -519,12 +535,12 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'warning',
-      text: 'A name that has a `CNAME` cannot have any other records. That is why you usually cannot put a `CNAME` on the bare domain (`example.com`), which must also have `NS` records. Many DNS providers offer their own workaround for this, under names such as "ALIAS" or "CNAME flattening".',
+      text: 'A name that has a `CNAME` can’t have any other records. That’s why you usually can’t put a `CNAME` on the bare domain (`example.com`), which must also have `NS` records. Many DNS providers offer their own workaround for this, under names such as "ALIAS" or "CNAME flattening".',
     },
     { kind: 'heading', text: 'TTL: fresh answers or fast answers' },
     {
       kind: 'text',
-      text: 'The domain owner chooses each record’s TTL. The choice is a trade-off between how quickly changes take effect and how much work caching saves.',
+      text: 'Here’s where DNS differs from your contacts. A saved contact stays until you delete it, but every DNS answer expires. Why? Because addresses change. If a cached copy lived forever, everyone holding it would keep going to a site’s old server long after the site moved.\n\nThe domain owner chooses each record’s TTL. The choice is a trade-off between how quickly changes take effect and how much work caching saves.',
     },
     {
       kind: 'table',
@@ -539,13 +555,13 @@ export default defineLesson({
     { kind: 'heading', text: 'What "DNS propagation" really means' },
     {
       kind: 'text',
-      text: 'When you change a DNS record, the authoritative server has the new value immediately. But resolvers around the world keep the old answer until their cached copy expires. That can take up to the old TTL. People call this "propagation", but nothing is being pushed anywhere. The new value spreads as caches expire and ask again. During that window, some users reach the old address and some reach the new one.',
+      text: 'When you change a DNS record, the authoritative server has the new value immediately. But resolvers around the world keep the old answer until their cached copy expires, which can take up to the old TTL. People call this "propagation", but nothing is being pushed anywhere. During that window, some users reach the old address and some reach the new one.\n\n**Nothing is pushed. Old copies expire, and caches ask again.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'When nobody can reach the authoritative servers',
-      text: 'On October 4, 2021, Facebook’s services went offline worldwide. Meta’s engineering write-up explains the DNS part. A maintenance command accidentally cut the connections between its data centers. Networks use a protocol called BGP to tell each other which addresses they can reach. Meta’s DNS servers are designed to stop announcing their addresses through BGP when they cannot reach the data centers, so they did. The DNS servers were still running, but no resolver could reach them, so nobody could look up Meta’s names ([Engineering at Meta](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/)).',
+      text: 'On October 4, 2021, Facebook’s services went offline worldwide. Meta’s engineering write-up explains the DNS part. A maintenance command accidentally cut the connections between its data centers. Networks use a protocol called BGP to tell each other which addresses they can reach. Meta’s DNS servers are designed to stop announcing their addresses through BGP when they can’t reach the data centers, so they did. The DNS servers were still running, but no resolver could reach them, so nobody could look up Meta’s names ([Engineering at Meta](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/)).',
     },
     {
       kind: 'think',
@@ -557,8 +573,8 @@ export default defineLesson({
   takeaways: [
     'An **IP address** finds the machine. A **port** finds the program on it (HTTPS uses `443`).',
     'IPv4 addresses are 32 bits and have run out. IPv6 addresses are 128 bits. Private addresses work only inside a network, and NAT lets many devices share one public address.',
-    'DNS lookups check the browser cache, then the OS, then a recursive resolver, which asks the root, the TLD servers and finally the authoritative server.',
-    'Every DNS answer has a **TTL**, and caches at every layer keep it until then. That is why DNS is fast, and why changes take time to reach everyone.',
+    'A DNS lookup checks the browser cache, then the OS, then a recursive resolver, which asks the root, the TLD servers and finally the authoritative server.',
+    'Every DNS answer has a **TTL**, and caches at every layer keep it until then. That’s why DNS is fast, and why changes take time to reach everyone.',
     'Common records: `A` (IPv4), `AAAA` (IPv6), `CNAME` (alias), `MX` (mail), `NS` (name servers), `TXT` (text).',
   ],
   explainIt:

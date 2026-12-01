@@ -22,7 +22,7 @@ const aAuth: DiagramNode = {
   x: 600,
   y: 80,
   w: 190,
-  info: 'The **authorization server**: checks who the user is and issues tokens from its **token endpoint**. It is the only place a refresh token is ever sent.',
+  info: 'The **authorization server**: checks who the user is and issues tokens from its **token endpoint**. It’s the only place a refresh token is ever sent.',
 };
 
 const aApi: DiagramNode = {
@@ -56,7 +56,7 @@ const iApi: DiagramNode = {
   x: 400,
   y: 170,
   w: 170,
-  info: 'Cannot read an opaque token, so it asks the authorization server about each one.',
+  info: 'Can’t read an opaque token, so it asks the authorization server about each one, like an usher ringing the counter.',
 };
 
 const iAuth: DiagramNode = {
@@ -184,7 +184,7 @@ const eBrowser: DiagramNode = {
   x: 100,
   y: 200,
   w: 120,
-  info: 'Runs the web app’s JavaScript. It holds only a session cookie, and scripts cannot read even that because it is `HttpOnly`.',
+  info: 'Runs the web app’s JavaScript. It holds only a session cookie, and scripts can’t read even that, because it’s `HttpOnly`.',
 };
 
 const eBff: DiagramNode = {
@@ -227,7 +227,7 @@ const eApi: DiagramNode = {
   x: 660,
   y: 310,
   w: 170,
-  info: 'The API that needs an access token. It cannot tell, and does not need to know, that a BFF is calling for a browser.',
+  info: 'The API that needs an access token. It can’t tell, and doesn’t need to know, that a BFF is calling for a browser.',
 };
 
 /* ---------- Diagram F: OAuth 2.0 authorization code + PKCE ---------- */
@@ -315,12 +315,26 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Authentication and authorization](lesson:authentication-and-authorization), a browser logged in to one website and got a session cookie. That works well because the browser stores the cookie and sends it back to the same site on its own.\n\nMany callers do not fit that picture. A mobile app is not a browser, and it calls an API directly. A web app may call APIs that live on other domains, where its own site’s cookie does not belong. Back-end services call each other with no user at a keyboard. And sometimes a user wants a third-party app to act for them without handing over their password. For example, a printing site may need to read their photos. That last case is called **delegated access**.\n\nFor these callers, the usual tool is a **token**: a string the client keeps and attaches to each request itself, in an HTTP header. This lesson covers the two tokens you will meet everywhere, the JWT format, and how OAuth 2.0 hands them out.',
+      text: 'It’s Sunday morning, and Asha opens her grocery app to reorder milk and atta. She signed in three weeks ago and hasn’t typed her password since. Yet every tap, from her cart to her past orders, is a call to an API that has to know it’s her.\n\nIn [Authentication and authorization](lesson:authentication-and-authorization), a browser solved this with a session cookie: it stores the cookie and sends it back to the same site on its own. Asha’s app isn’t a browser, though. It calls the API directly. Other callers don’t fit the cookie picture either. A web app may call APIs on other domains, where its own site’s cookie doesn’t belong. Back-end services call each other with no user at a keyboard. And sometimes a user wants a third-party app to act for them without handing over their password, like a printing site that needs to read their photos. That last case is called **delegated access**.\n\nFor all of these, the usual tool is a **token**: a string the client keeps and attaches to each request itself, in an HTTP header. That raises a hard question straight away. To the API, whoever holds the string *is* Asha. If it never expires, one theft lasts forever. If it expires every 15 minutes, Asha types her password every 15 minutes. The way out is two tokens with two different jobs.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of a club with many rooms. Each morning you show your **membership card** at the front desk, and the desk gives you a **day pass**. You show the day pass at every door. It expires tonight, and door staff accept it from whoever holds it. The membership card is shown only at the front desk, never at the doors, and the desk can cancel it at any time.\n\nThe **access token** is the day pass. The **refresh token** is the membership card.',
+      title: 'A cinema ticket and a membership card',
+      text: 'At a multiplex, you show your **membership card** at the counter, and the counter prints you a **ticket** for the 6 pm show. The usher at the screen door checks only the ticket: right show, right time, come in. Nobody asks who you are, so a ticket works for whoever holds it. After the show, it’s worthless.\n\nYour membership card never goes to the screen door. You show it only at the counter, where it can print you a new ticket for the next show. And if the card is lost, the cinema can cancel it.\n\nThe **access token** is the ticket. The **refresh token** is the membership card.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the cinema has a partner in the token world.',
+      columns: ['At the cinema', 'With tokens'],
+      rows: [
+        ['A ticket, good for one show', 'An access token, good for minutes'],
+        ['The usher checks the ticket, never your face', 'A bearer token: whoever holds it gets in'],
+        ['The membership card, shown only at the counter', 'The refresh token, sent only to the authorization server'],
+        ['The counter prints a new ticket', 'The token endpoint issues a new access token'],
+        ['The cinema cancels a lost card', 'The authorization server revokes a refresh token'],
+        ['Each screen door', 'Each API'],
+      ],
     },
     {
       kind: 'terms',
@@ -336,7 +350,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Three parties, two tokens' },
     {
       kind: 'text',
-      text: 'OAuth 2.0, the standard most token systems follow, names the parties. The **client** is the app making calls. The **authorization server** issues tokens. The **resource server** is the API with the data. In a small system the authorization server may be a module of your own backend. In a large one it is often a separate identity service.\n\nThe key rule fits in one sentence: **access tokens go to APIs, refresh tokens go only to the authorization server.**',
+      text: 'OAuth 2.0 is the standard most token systems follow, and it names the three parties. The **client** is the app making calls, like Asha’s grocery app. The **authorization server** issues tokens: it’s the cinema counter. The **resource server** is the API that holds the data. In a small system the authorization server may be one module of your own backend. In a large one it’s often a separate identity service.\n\nOne rule holds the whole design together: **access tokens go to APIs, refresh tokens go only to the authorization server.**',
     },
     {
       kind: 'diagram',
@@ -352,14 +366,14 @@ export default defineLesson({
         steps: [
           {
             title: 'The user signs in at the authorization server',
-            caption: 'The client sends the user to the authorization server to prove who they are. How that works is shown at the end of this lesson. Here we only follow the tokens.',
+            caption: 'The app sends the user to the authorization server to prove who they are. We’ll open that part up in the OAuth section at the end. For now, just follow the tokens.',
             focus: ['client', 'auth'],
             activeEdges: ['c-a'],
             packets: [{ path: ['client', 'auth'], label: 'sign in' }],
           },
           {
             title: 'Two tokens come back',
-            caption: 'The authorization server returns a short-lived access token and a long-lived refresh token. The client keeps both.',
+            caption: 'Back come two tokens: a short-lived access token (the ticket) and a long-lived refresh token (the membership card). The client keeps both.',
             focus: ['client', 'auth'],
             activeEdges: ['c-a'],
             nodeState: { client: { tone: 'ok', badge: '2 tokens' } },
@@ -384,14 +398,14 @@ export default defineLesson({
           },
           {
             title: 'The refresh token goes only to the authorization server',
-            caption: 'When the access token runs out, the client sends the refresh token to the token endpoint. This is the only place it is ever sent.',
+            caption: 'When the access token runs out, the client sends the refresh token to the token endpoint. It’s the only place the refresh token ever goes.',
             focus: ['client', 'auth'],
             activeEdges: ['c-a'],
             packets: [{ path: ['client', 'auth'], label: 'refresh token' }],
           },
           {
             title: 'A fresh access token',
-            caption: 'The authorization server checks the refresh token against its records and returns a new access token. Good setups also return a new refresh token, as you will see.',
+            caption: 'The authorization server checks the refresh token against its records and returns a new access token. Good setups also return a new refresh token, as we’ll see soon.',
             focus: ['client', 'auth'],
             activeEdges: ['c-a'],
             nodeState: { client: { tone: 'ok', badge: 'new token' } },
@@ -403,11 +417,11 @@ export default defineLesson({
     { kind: 'heading', text: 'The access token' },
     {
       kind: 'text',
-      text: 'An access token is a credential for calling APIs. It is short-lived: minutes, sometimes up to an hour. The client sends it with every API request in the `Authorization` header, using the word `Bearer`, as defined in [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750).\n\n"Bearer" is the important word. The RFC says that "any party in possession of a bearer token (a "bearer") can use it to get access to the associated resources". There is no second check. A stolen access token works for the thief until it expires. That is why access tokens are short-lived, always sent over HTTPS, and limited to specific APIs and actions. RFC 6750 also says token servers "SHOULD issue short-lived (one hour or less) bearer tokens".',
+      text: 'An access token is the ticket: a credential for calling APIs that lasts minutes, sometimes up to an hour. The client sends it with every API request in the `Authorization` header, after the word `Bearer`, as defined in [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750).\n\n"Bearer" is the word to notice. The RFC says that "any party in possession of a bearer token (a "bearer") can use it to get access to the associated resources". There’s no second check, just like the usher who never looks at your face. A stolen access token works for the thief until it expires. So access tokens are kept short-lived, always sent over HTTPS, and limited to specific APIs and actions. RFC 6750 also says token servers "SHOULD issue short-lived (one hour or less) bearer tokens".\n\n**Whoever holds the ticket gets in, so make the ticket expire soon.**',
     },
     {
       kind: 'text',
-      text: 'An access token comes in one of two shapes.\n\nAn **opaque token** is a random string, like a session ID. It means nothing by itself. To check it, the API asks the authorization server. This is called **token introspection**, defined in [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662).\n\nA **self-contained token** carries its own facts, such as the user ID and expiry, plus a signature. The API verifies the signature and reads the facts locally, with no call. The common format is the JWT, covered below.',
+      text: 'Access tokens come in two shapes, and the cinema has both.\n\nAn **opaque token** is like a ticket with only a number on it. The number means nothing by itself, so the usher has to ring the counter and ask whether ticket 4471 is good for this show. In token terms, the API asks the authorization server about the token. That check is called **token introspection**, defined in [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662).\n\nA **self-contained token** is like a ticket printed with the show, the seat and a hologram that only the cinema’s own printer can make. The usher checks the hologram by eye, with no call. In token terms, the token carries its own facts, such as the user ID and expiry, plus a signature that the API verifies locally. The common format is the JWT, which gets its own section below.',
     },
     {
       kind: 'diagram',
@@ -423,7 +437,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A request with an opaque token',
-            caption: 'The token is just a random string. The API cannot tell from looking at it who sent it or whether it is still valid.',
+            caption: 'The token is just a random string. Looking at it, the API can’t tell who sent it or whether it’s still valid.',
             focus: ['app', 'api'],
             activeEdges: ['a-api'],
             packets: [{ path: ['app', 'api'], label: 'GET /orders' }],
@@ -431,7 +445,7 @@ export default defineLesson({
           },
           {
             title: 'The API asks the authorization server',
-            caption: 'The API posts the token to the introspection endpoint. It proves its own identity too, so strangers cannot use the endpoint to test stolen tokens.',
+            caption: 'The API posts the token to the introspection endpoint, the way the usher rings the counter. It proves its own identity too, so strangers can’t use the endpoint to test stolen tokens.',
             focus: ['api', 'auth'],
             activeEdges: ['api-auth'],
             packets: [{ path: ['api', 'auth'], label: 'POST /introspect' }],
@@ -468,7 +482,7 @@ export default defineLesson({
           },
           {
             title: 'The API refuses',
-            caption: 'The token stopped working the moment it was revoked, just like a deleted session. The cost is one extra call per request, which APIs often reduce by caching answers for a short time.',
+            caption: 'The token stopped working the moment it was revoked, just like a deleted session. The price is one extra call per request, which APIs often cut down by caching answers for a short time.',
             focus: ['app', 'api'],
             activeEdges: ['a-api'],
             nodeState: { api: { tone: 'error', badge: '401' } },
@@ -481,11 +495,11 @@ export default defineLesson({
     { kind: 'heading', text: 'The refresh token' },
     {
       kind: 'text',
-      text: 'Short-lived access tokens create a problem: nobody wants to type a password every 15 minutes. The **refresh token** solves it. It is long-lived, often days or weeks, and it has exactly one use: getting new access tokens from the token endpoint.\n\n[RFC 6749](https://www.rfc-editor.org/rfc/rfc6749), the OAuth 2.0 standard, is clear about where it goes. Refresh tokens "are intended for use only with authorization servers" and "are never sent to resource servers". They "MUST be kept confidential in transit and storage". Because the authorization server keeps a record of each one, it can revoke a refresh token at any time, for example at logout or after a password change.',
+      text: 'Short-lived tickets bring a problem of their own: nobody wants to type a password every 15 minutes. The **refresh token** fixes that. It’s the membership card: long-lived, often days or weeks, with exactly one use, getting new access tokens from the token endpoint.\n\n[RFC 6749](https://www.rfc-editor.org/rfc/rfc6749), the OAuth 2.0 standard, is clear about where it goes. Refresh tokens "are intended for use only with authorization servers" and "are never sent to resource servers". They "MUST be kept confidential in transit and storage". The authorization server keeps a record of each one, so it can revoke a refresh token at any time, for example at logout or after a password change.',
     },
     {
       kind: 'text',
-      text: 'A long-lived secret is a valuable target, so good systems add two protections.\n\n**Rotation** means every refresh returns a new refresh token and invalidates the old one. Each refresh token works once.\n\n**Reuse detection** follows from rotation. If an old, already-used refresh token shows up again, someone has a copy. The server cannot tell whether the thief or the real app sent it. So it revokes the whole **token family**: every refresh token descended from that login. The OAuth security best practice, [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700), describes this check. When an invalidated refresh token shows up, the server "will revoke the active refresh token". RFC 9700 also requires refresh tokens for public clients, such as mobile apps, to be either rotated or bound to the client with cryptography.',
+      text: 'A long-lived secret is a valuable target, so good systems add two protections.\n\n**Rotation** means every refresh returns a new refresh token and invalidates the old one, so each refresh token works exactly once. Picture a counter that takes your membership card every time you use it, hands you a fresh one, and writes down the old number.\n\n**Reuse detection** is what that list of old numbers is for. If an old, already-used refresh token shows up again, someone has a copy. The server can’t tell whether the thief or the real app sent it, so it revokes the whole **token family**: every refresh token descended from that login. The OAuth security best practice, [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700), describes this check. When an invalidated refresh token shows up, the server "will revoke the active refresh token". RFC 9700 also requires refresh tokens for public clients, such as mobile apps, to be either rotated or bound to the client with cryptography.\n\n**Each card works once. A card used twice means a copy exists.**',
     },
     { kind: 'heading', text: 'What each token is, and what it is not' },
     {
@@ -516,7 +530,7 @@ export default defineLesson({
     { kind: 'heading', text: 'The whole lifecycle, step by step' },
     {
       kind: 'text',
-      text: 'Now follow both tokens through a full life: sign-in, normal calls, expiry, refresh with rotation, and a theft that reuse detection catches. The values are illustrative.',
+      text: 'Let’s follow both tokens through one whole life. Asha signs in and makes calls. Her ticket expires, and the app quietly refreshes and rotates. Then a thief tries an old card. The values are illustrative.',
     },
     {
       kind: 'diagram',
@@ -534,7 +548,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Asha signs in',
-            caption: 'Asha proves who she is to the authorization server. Simplified: in a real app this is the authorization code flow shown at the end of the lesson.',
+            caption: 'Asha proves who she is to the authorization server. Simplified: in a real app this is the authorization code flow from the OAuth section at the end.',
             focus: ['app', 'auth'],
             activeEdges: ['app-auth'],
             packets: [{ path: ['app', 'auth'], label: 'sign in' }],
@@ -571,7 +585,7 @@ export default defineLesson({
           },
           {
             title: '15 minutes later: 401',
-            caption: 'The access token has expired, so the API rejects it with `401` and says why. This is normal, not an error the user should see.',
+            caption: 'The access token has expired, so the API rejects it with `401` and says why. This is normal, not an error Asha should ever see.',
             focus: ['app', 'api'],
             activeEdges: ['app-api'],
             nodeState: { api: { tone: 'warn', badge: 'expired' } },
@@ -583,7 +597,7 @@ export default defineLesson({
           },
           {
             title: 'The app sends the refresh token',
-            caption: 'Quietly, without asking Asha, the app sends refresh token 1 to the token endpoint. A mobile app cannot keep a secret, so it identifies itself only by its `client_id`.',
+            caption: 'Quietly, without asking Asha, the app sends refresh token 1 to the token endpoint. A mobile app can’t keep a secret of its own, so it identifies itself only by its `client_id`.',
             focus: ['app', 'auth'],
             activeEdges: ['app-auth'],
             packets: [{ path: ['app', 'auth'], label: 'refresh token 1' }],
@@ -618,7 +632,7 @@ export default defineLesson({
           },
           {
             title: 'Reuse detected: revoke the family',
-            caption: 'Token 1 was already used, so two parties have it. The server cannot tell which one is the real app. It revokes the whole family, including token 2.',
+            caption: 'Token 1 was already used, so two parties have it. The server can’t tell which one is the real app. It revokes the whole family, including token 2.',
             focus: ['auth', 'store'],
             activeEdges: ['auth-store'],
             nodeState: { store: { tone: 'error', badge: 'family revoked' } },
@@ -636,7 +650,7 @@ export default defineLesson({
           },
           {
             title: 'Asha must sign in again',
-            caption: 'At her next refresh, token 2 is refused too, and the app asks Asha to sign in. Her current access token still works until it expires, within 15 minutes. That gap is the price of tokens the API does not look up.',
+            caption: 'At her next refresh, token 2 is refused too, and the app asks Asha to sign in. Her current access token still works until it expires, within 15 minutes. That gap is the price of tokens the API doesn’t look up.',
             focus: ['app', 'auth'],
             activeEdges: ['app-auth'],
             nodeState: { app: { tone: 'warn', badge: 'sign in again' } },
@@ -657,12 +671,12 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'Why not skip refresh tokens and just give the app a 30-day access token?',
-      answer: 'Because the access token is sent to every API on every call, it is the token most likely to leak, through logs, a compromised API or a bug. A 30-day bearer token would give a thief 30 days of access. If it is self-contained, nobody can cancel it early. With a 15-minute access token, a leak is worth 15 minutes. The long-lived secret is the refresh token, which travels only to one place, is checked against a database on every use, and can be revoked or caught by reuse detection.',
+      answer: 'Because the access token goes to every API on every call, it’s the token most likely to leak, through logs, a compromised API or a bug. A 30-day bearer token would give a thief 30 days of access, and if it’s self-contained, nobody can cancel it early. With a 15-minute access token, a leak is worth 15 minutes. The long-lived secret is the refresh token, which travels to one place only, is checked against a database on every use, and can be revoked or caught by reuse detection. A 30-day access token is a ticket good for every show for a month, shown at every door.',
     },
     { kind: 'heading', text: 'JWT, honestly' },
     {
       kind: 'text',
-      text: 'A **JSON Web Token (JWT)**, defined in [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519), is the most common self-contained token. The issuer puts facts, called **claims**, into the token and **signs** it.\n\nSigning works as in [HTTPS and TLS](lesson:https-and-tls). The issuer uses a **private key** to produce a signature over the data. Anyone with the matching **public key** can check that the signature is genuine and that not a single byte was changed. Only the private key can produce a valid signature.\n\nA JWT has three parts separated by dots: `header.payload.signature`. The header and payload are JSON, **Base64URL-encoded**. Base64URL is Base64 with a few characters swapped so the result is safe inside a URL. The signature is computed over the first two parts.',
+      text: 'A **JSON Web Token (JWT)**, defined in [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519), is the most common self-contained token: the ticket with the hologram. The issuer writes facts, called **claims**, into the token and **signs** it.\n\nSigning works as in [HTTPS and TLS](lesson:https-and-tls). The issuer uses a **private key** to produce a signature over the data. Anyone with the matching **public key** can check that the signature is genuine and that not a single byte changed. Only the private key can produce a valid signature, the way only the cinema’s printer can make the hologram.\n\nA JWT has three parts separated by dots: `header.payload.signature`. The header and payload are JSON, **Base64URL-encoded**. Base64URL is Base64 with a few characters swapped so the result is safe inside a URL. The signature covers the first two parts. Here’s an example, taken apart.',
     },
     {
       kind: 'code',
@@ -681,11 +695,11 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
       kind: 'callout',
       tone: 'warning',
       title: 'Signed, not encrypted',
-      text: 'Base64URL is an encoding, not encryption. OWASP’s JWT cheat sheet puts it plainly: "The payload is only base64url encoded, not encrypted, so anyone who obtains the token can read every claim." The signature only proves who issued the token and that it was not changed. **Never put secrets or sensitive personal data in a JWT payload.** Encrypted tokens exist, using a format called JWE, but the common signed JWT is readable by anyone.',
+      text: 'Base64URL is an encoding, not encryption. Anyone can decode it, exactly as above. OWASP’s JWT cheat sheet puts it plainly: "The payload is only base64url encoded, not encrypted, so anyone who obtains the token can read every claim." The signature only proves who issued the token and that nobody changed it. **Never put secrets or sensitive personal data in a JWT payload.** Encrypted tokens exist, using a format called JWE, but the common signed JWT is readable by anyone.',
     },
     {
       kind: 'text',
-      text: 'The claims have standard names. The issuer, `iss`, says who created the token. The subject, `sub`, is usually the user ID. The audience, `aud`, says which service the token is for. Finally, `iat` is when it was issued and `exp` is when it expires. Both times are **Unix timestamps**: the number of seconds since January 1, 1970, UTC. The token above expires 1795947300 − 1795946400 = 900 seconds after it was issued. That is 15 minutes.\n\nThe header has two fields worth knowing. The `alg` field names the signing algorithm. Here `RS256` means an RSA signature over a SHA-256 hash, using a key pair. The `kid` field (key ID) names which key signed the token. With it, the issuer can switch to a new key pair, and APIs know which public key to use.',
+      text: 'Now read the decoded payload. The claims have standard names. The issuer, `iss`, says who created the token. The subject, `sub`, is usually the user ID: here, user 42. The audience, `aud`, says which service the token is for. Then `iat` is when it was issued and `exp` is when it expires. Both times are **Unix timestamps**: the number of seconds since January 1, 1970, UTC. This token expires 1795947300 − 1795946400 = 900 seconds after it was issued. That’s 15 minutes, one show.\n\nThe header has two fields worth knowing. The `alg` field names the signing algorithm. Here `RS256` means an RSA signature over a SHA-256 hash, using a key pair. The `kid` field (key ID) names which key signed the token. With it, the issuer can switch to a new key pair, and APIs still know which public key to use.',
     },
     {
       kind: 'diagram',
@@ -702,7 +716,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
         steps: [
           {
             title: 'The API fetches the public keys once',
-            caption: 'At startup the API downloads the issuer’s public keys and caches them. The address varies by provider. OpenID Connect providers (covered at the end of this lesson) list it as `jwks_uri` in their published settings.',
+            caption: 'At startup the API downloads the issuer’s public keys and caches them. The address varies by provider. OpenID Connect providers, which we meet at the end, list it as `jwks_uri` in their published settings.',
             focus: ['api', 'auth'],
             activeEdges: ['auth-api'],
             packets: [
@@ -721,7 +735,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
           },
           {
             title: 'Check the algorithm first',
-            caption: 'The API accepts only the algorithm it expects from this issuer, here `RS256`. It never lets the token’s own header choose. This one rule blocks the worst JWT attacks, shown in the last step.',
+            caption: 'The API accepts only the algorithm it expects from this issuer, here `RS256`. It never lets the token’s own header choose. This one rule blocks the worst JWT attacks, as the last step shows.',
             focus: ['api'],
             nodeState: { api: { tone: 'busy', badge: 'alg RS256 OK' } },
             inspect: [{ label: 'Header check', content: 'header: { "alg": "RS256", "kid": "key-2026-11" }\n\nallowed algorithms for this issuer: [ "RS256" ]\n-> OK' }],
@@ -750,7 +764,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
           },
           {
             title: 'A forged token is rejected',
-            caption: 'An attacker sends a token with `"alg": "none"`, no signature, and `role: admin`. Some old libraries trusted the header and skipped the check. Because this API allows only `RS256`, it rejects the token.',
+            caption: 'An attacker sends a home-made token with `"alg": "none"`, no signature, and `role: admin`. Some old libraries trusted the header and skipped the check. This API allows only `RS256`, so it rejects the token.',
             show: ['attacker', 'att-api'],
             focus: ['attacker', 'api'],
             activeEdges: ['att-api'],
@@ -766,7 +780,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
     },
     {
       kind: 'text',
-      text: 'This is why teams like JWTs. The API needs no database or network call per request. Any number of services can verify the same token with one public key, even across organizations. And the format is standard, with libraries in every language. [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), which defines a JWT profile for access tokens, notes that "many commercial OAuth 2.0 implementations" issue access tokens that APIs can check on their own, and that many of them use the JWT format. OpenID Connect, covered at the end of this lesson, requires its ID token to be a JWT.\n\nThe same properties cause the problems. Because nobody is asked, nobody can say "stop".',
+      text: 'Now you can see why teams like JWTs. The API needs no database or network call per request. Any number of services can verify the same token with one public key, even across organizations. And the format is standard, with libraries in every language. [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), which defines a JWT profile for access tokens, notes that "many commercial OAuth 2.0 implementations" issue access tokens that APIs can check on their own, and that many of them use the JWT format. OpenID Connect, which we meet at the end, requires its ID token to be a JWT.\n\nThe same properties cause the problems. The usher never rings the counter, so the counter can’t say "that ticket was cancelled". **Because nobody is asked, nobody can say "stop".**',
     },
     {
       kind: 'table',
@@ -813,7 +827,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
     { kind: 'heading', text: 'Inside the token endpoint: how the tokens are made' },
     {
       kind: 'text',
-      text: 'So far, tokens simply came back from the token endpoint. This section opens it up. You will see how the server creates a refresh token at sign-in, how it mints an access token, and what happens inside a refresh. The example is Asha’s sign-in from the lifecycle diagram: user 42, client `orders-mobile`, family `fam_81`.\n\nTwo tools do most of the work. The first is a **cryptographically secure random number generator (CSPRNG)**. It produces bytes that nobody can predict, even after seeing earlier output. Operating systems and crypto libraries provide one. JavaScript’s `Math.random()` is not cryptographically secure, so it must never be used for tokens.\n\nThe second is a **hash** such as SHA-256, which you met with passwords in [Authentication and authorization](lesson:authentication-and-authorization). It turns any input into a fixed-size fingerprint of 32 bytes. It is one-way: the input cannot be worked out from the fingerprint.',
+      text: 'So far, tokens have simply come out of the token endpoint, like tickets out of a printer. Let’s open the printer. We’ll make a refresh token at sign-in, mint an access token, and then look inside a refresh. The example is Asha’s sign-in from the lifecycle diagram: user 42, client `orders-mobile`, family `fam_81`.\n\nTwo tools do most of the work. The first is a **cryptographically secure random number generator (CSPRNG)**. It produces bytes that nobody can predict, even after seeing earlier output. Operating systems and crypto libraries provide one. JavaScript’s `Math.random()` isn’t cryptographically secure, so it must never be used for tokens.\n\nThe second is a **hash** such as SHA-256, which you met with passwords in [Authentication and authorization](lesson:authentication-and-authorization). It turns any input into a fixed-size fingerprint of 32 bytes. It’s one-way: nobody can work out the input from the fingerprint.',
     },
     {
       kind: 'diagram',
@@ -830,7 +844,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
         steps: [
           {
             title: 'Asha has proved who she is',
-            caption: 'The authorization server has checked Asha’s sign-in. It now knows the user, the client app and the scope she granted. How sign-in works is shown at the end of this lesson.',
+            caption: 'The authorization server has checked Asha’s sign-in. It now knows the user, the client app and the scope she granted. The OAuth section at the end shows how sign-in itself works.',
             focus: ['app', 'auth'],
             activeEdges: ['app-auth'],
             packets: [{ path: ['app', 'auth'], label: 'sign in' }],
@@ -856,7 +870,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
           },
           {
             title: 'Hash the token',
-            caption: 'The server computes the SHA-256 hash of the whole token. The database will hold this hash, never the token itself. Someone who copies the database gets fingerprints that cannot be turned back into tokens.',
+            caption: 'The server computes the SHA-256 hash of the whole token. The database will hold this hash, never the token itself. Someone who copies the database gets fingerprints that can’t be turned back into tokens.',
             focus: ['auth'],
             nodeState: { auth: { tone: 'busy', badge: 'hashed' } },
             inspect: [{ label: 'SHA-256 of the token (hex)', content: `sha256("${RT1}")\n=\n${RT1_HASH}` }],
@@ -886,7 +900,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
           },
           {
             title: 'Both tokens go back',
-            caption: 'The response carries the raw refresh token. After this, the server cannot produce it again, because it kept only the hash. `Cache-Control: no-store` keeps the response out of every cache.',
+            caption: 'The response carries the raw refresh token. After this, the server can’t produce it again, because it kept only the hash. `Cache-Control: no-store` keeps the response out of every cache.',
             focus: ['app', 'auth'],
             activeEdges: ['app-auth'],
             nodeState: { app: { tone: 'ok', badge: 'tokens stored' } },
@@ -898,11 +912,11 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
     },
     {
       kind: 'text',
-      text: 'The lifecycle diagram labeled the stored rows by token so you could follow them. A real store holds no raw tokens, only hashes like the one above.\n\nThe claims follow [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), the JWT profile for access tokens. It marks `iss`, `exp`, `aud`, `sub`, `client_id`, `iat` and `jti` as required. It also says the token "SHOULD include" a `scope` claim when the client asked for a scope. The header’s `typ` is `at+jwt`, the type RFC 9068 defines, so an API cannot mistake another kind of JWT, such as an OpenID Connect ID token, for an access token.',
+      text: 'One honest note: the lifecycle diagram labeled the stored rows by token so you could follow them. A real store holds no raw tokens, only hashes like the one above.\n\nThe claims follow [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), the JWT profile for access tokens. It marks `iss`, `exp`, `aud`, `sub`, `client_id`, `iat` and `jti` as required. It also says the token "SHOULD include" a `scope` claim when the client asked for a scope. The header’s `typ` is `at+jwt`, the type RFC 9068 defines, so an API can’t mistake another kind of JWT, such as an OpenID Connect ID token, for an access token.',
     },
     {
       kind: 'text',
-      text: '**Why is a fast hash fine here, when passwords need a slow one?** The answer is how much guessing an attacker must do. A password is short and chosen by a person. An attacker with a stolen password hash tries common passwords first and often finds a match. A slow hash makes each of those guesses expensive.\n\nA refresh token has no such weakness. Its 256 random bits allow 2^256 values, a number with 78 digits. To match a stolen hash, an attacker must guess the token. Even a trillion guesses per second would take far longer than the age of the universe. Making each guess slower adds nothing. A salt adds nothing either, because no two random tokens are alike.',
+      text: '**Wait: passwords need a slow hash. Why is a fast one fine here?** It comes down to how much guessing an attacker must do. A password is short and chosen by a person. An attacker with a stolen password hash tries common passwords first and often finds a match. A slow hash makes each of those guesses expensive.\n\nA refresh token has no such weakness. Its 256 random bits allow 2^256 values, a number with 78 digits. To match a stolen hash, an attacker must guess the token. Even a trillion guesses per second would take far longer than the age of the universe. Making each guess slower adds nothing. A salt adds nothing either, because no two random tokens are alike.',
     },
     {
       kind: 'text',
@@ -912,16 +926,16 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
       kind: 'callout',
       tone: 'real-world',
       title: 'Token prefixes at GitHub',
-      text: 'GitHub described its token formats in April 2021 in [Behind GitHub’s new authentication token formats](https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/). Each token starts with a short prefix and an underscore, such as `ghp_` for personal access tokens and `ghr_` for refresh tokens. GitHub wrote that "token prefixes are a clear way to make tokens identifiable". That helps its secret scanning find leaked tokens in code. The `rt_` prefix in this lesson follows the same idea.',
+      text: 'GitHub described its token formats in April 2021 in [Behind GitHub’s new authentication token formats](https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/). Each token starts with a short prefix and an underscore, such as `ghp_` for personal access tokens and `ghr_` for refresh tokens. GitHub wrote that "token prefixes are a clear way to make tokens identifiable". That helps its secret scanning find leaked tokens in code. The `rt_` prefix on Asha’s refresh tokens follows the same idea.',
     },
     {
       kind: 'text',
-      text: 'The diagram minted a JWT access token. An **opaque** access token is made differently. The server takes another random string from the CSPRNG and stores a record for it, keyed by the token’s hash. The record holds the same facts as the claims: user, client, scope and expiry. The introspection endpoint you saw earlier answers from that record, and revoking the token means marking the record revoked.',
+      text: 'The diagram minted a JWT access token, the ticket with the hologram. An **opaque** access token, the ticket with only a number, is made differently. The server takes another random string from the CSPRNG and stores a record for it, keyed by the token’s hash. The record holds the same facts as the claims: user, client, scope and expiry. The introspection endpoint you saw earlier answers from that record, and revoking the token means marking the record revoked.',
     },
     { kind: 'heading', text: 'Inside a refresh: checks, then rotation' },
     {
       kind: 'text',
-      text: 'Sixteen minutes later, Asha’s access token has expired and the app sends refresh token 1. The server must find the token, make sure it is still good, and replace it. The rules come from RFC 6749. The server "MUST maintain the binding between a refresh token and the client to whom it was issued", so a token works only for the app it was issued to. The new access token may carry the same scope or a narrower one. The client may never ask for a scope "not originally granted".',
+      text: 'Sixteen minutes later, Asha’s access token has expired and the app sends refresh token 1. The server has three jobs: find the token, make sure it’s still good, and replace it. The rules come from RFC 6749. The server "MUST maintain the binding between a refresh token and the client to whom it was issued", so a token works only for the app it was issued to. The new access token may carry the same scope or a narrower one. The client may never ask for a scope "not originally granted".',
     },
     {
       kind: 'diagram',
@@ -945,7 +959,7 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
           },
           {
             title: 'Hash what was presented',
-            caption: 'The server never stored the raw token, so it cannot search for it. It hashes the presented token with SHA-256. The same token always gives the same hash.',
+            caption: 'The server never stored the raw token, so it can’t search for it. It hashes the presented token with SHA-256. The same token always gives the same hash.',
             focus: ['auth'],
             nodeState: { auth: { tone: 'busy', badge: 'hashed' } },
             inspect: [{ label: 'SHA-256 of the presented token', content: `sha256("${RT1}")\n=\n${RT1_HASH}` }],
@@ -1004,11 +1018,11 @@ payload -> { "iss": "https://auth.example.com", "sub": "42",
     },
     {
       kind: 'text',
-      text: '**Why one transaction?** Picture two refreshes with token 1 arriving at the same moment. A thief may be racing the real app, or the app may have sent two by mistake. Without the lock, both could read an empty `used_at`. Both would then mark it used and insert a new token. The family would split into two live branches, and reuse detection would never fire.\n\nWith `FOR UPDATE`, the second request waits. When the first commits, the second sees `used_at` set and treats the token as reused. This is the same idea as locking a row before deciding, from [Transactions and ACID](lesson:transactions-and-acid).',
+      text: '**Why one transaction?** Picture two refreshes with token 1 arriving at the same moment. A thief may be racing the real app, or the app may have sent two by mistake. Without the lock, both could read an empty `used_at`. Both would then mark it used and insert a new token. The family would split into two live branches, and reuse detection would never fire.\n\nWith `FOR UPDATE`, the second request waits. When the first commits, the second sees `used_at` set and treats the token as reused. It’s the same idea as locking a row before deciding, from [Transactions and ACID](lesson:transactions-and-acid).',
     },
     {
       kind: 'text',
-      text: 'Strict reuse detection has a cost. Suppose the app’s refresh succeeds but the response is lost on a bad network. The app retries with token 1, which is now used, and Asha is signed out. Two refreshes sent in parallel by the app itself cause the same problem. Clients avoid this by sending only one refresh at a time.\n\nSome providers also allow a short grace window. Auth0’s guide [Configure Refresh Token Rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-rotation) describes a "Rotation Overlap Period", set in seconds and disabled by default. During it, the previous token can be used again, and "the breach detection features don’t apply". The trade-off is that a thief’s replay inside that window is not caught either.',
+      text: 'Strict reuse detection has a cost, and it’s worth seeing. Say Asha is in a lift with one bar of signal. The app’s refresh succeeds on the server, but the response never reaches the phone. The app retries with token 1, which is now used, and Asha is signed out. Two refreshes sent in parallel by the app itself cause the same problem. Clients avoid this by sending only one refresh at a time.\n\nSome providers also allow a short grace window. Auth0’s guide [Configure Refresh Token Rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-rotation) describes a "Rotation Overlap Period", set in seconds and disabled by default. During it, the previous token can be used again, and "the breach detection features don’t apply". The trade-off is that a thief’s replay inside that window is not caught either.',
     },
     {
       kind: 'code',
@@ -1067,26 +1081,30 @@ async function refresh(db: Db, presented: string, clientId: string) {
 }`,
     },
     {
+      kind: 'text',
+      text: 'Notice three things in the sketch. The raw token leaves `issueRefreshToken` only as its return value: the database only ever sees `sha256(token)`. Every failure returns the same `invalid_grant`, so a caller learns nothing about why a token was refused. And the reuse branch returns instead of throwing, so the transaction commits and the family stays revoked.',
+    },
+    {
       kind: 'think',
       question: 'Why does the server store only a hash of each refresh token, and not the token itself?',
-      answer: 'Because the server never needs the raw token again. It only needs to recognize the token when a client presents it, and comparing hashes does that.\n\nNow suppose an attacker copies the token table, through a leaked backup, a SQL injection bug or an insider. Raw tokens would let them refresh as every user at once. Hashes are useless to them: a token cannot be worked out from its hash, and guessing 256 random bits is hopeless. The cost is one SHA-256 per refresh, a tiny fraction of a millisecond.',
+      answer: 'Because the server never needs the raw token again. It only needs to recognize the token when a client presents it, and comparing hashes does that.\n\nNow suppose an attacker copies the token table, through a leaked backup, a SQL injection bug or an insider. Raw tokens would let them refresh as every user at once. Hashes are useless to them: nobody can work out a token from its hash, and guessing 256 random bits is hopeless. The cost is one SHA-256 per refresh, a tiny fraction of a millisecond. **Keep the fingerprint, hand out the token, and forget it.**',
     },
     { kind: 'heading', text: 'Tokens in the browser' },
     {
       kind: 'text',
-      text: 'A mobile app can keep tokens in the secure storage its operating system provides. A browser has no equally safe place that JavaScript can use. Every option has a weakness, and the common one is **cross-site scripting (XSS)**. XSS is a bug that lets an attacker run their own script inside your page (covered in [Web security essentials](lesson:web-security-essentials)).',
+      text: 'Asha’s phone gives her app a safe place for tokens: the secure storage its operating system provides. A browser has no equally safe place that JavaScript can use. Every option has a weakness, and the usual culprit is **cross-site scripting (XSS)**. XSS is a bug that lets an attacker run their own script inside your page (covered in [Web security essentials](lesson:web-security-essentials)). Here are the options, and how each one fails.',
     },
     {
       kind: 'list',
       items: [
         '**`localStorage`**: any script on the page can read it, so one XSS bug can copy the tokens and send them anywhere.',
         '**A JavaScript variable in memory**: lost on every reload, and an injected script still runs with your code’s powers. The IETF puts it this way: "the malicious JavaScript code has the same privileges as the legitimate application code."',
-        '**An `HttpOnly` cookie holding the token**: scripts cannot read it, but the browser now sends it automatically. That brings back the CSRF concerns of session cookies, and a JWT in the cookie still cannot be revoked early.',
+        '**An `HttpOnly` cookie holding the token**: scripts can’t read it, but the browser now sends it automatically. That brings back the CSRF concerns of session cookies, and a JWT in the cookie still can’t be revoked early.',
       ],
     },
     {
       kind: 'text',
-      text: 'The pattern that avoids all of this is the **backend for frontend (BFF)**. You met the BFF in [Reverse proxies and API gateways](lesson:reverse-proxies-and-api-gateways) as a backend built for one kind of client. Here it has one more job: it holds the tokens. The browser gets only an ordinary session cookie. The BFF acts as the OAuth client, keeps the tokens on the server, and attaches the access token when it calls APIs for the browser. The browser ends up with a classic session, and the APIs still get tokens.',
+      text: 'So what if the browser never held a token at all? That’s the idea behind the **backend for frontend (BFF)**. You met the BFF in [Reverse proxies and API gateways](lesson:reverse-proxies-and-api-gateways) as a backend built for one kind of client. Here it takes on one more job: it holds the tokens. The browser gets only an ordinary session cookie. The BFF acts as the OAuth client, keeps the tokens on the server, and attaches the access token when it calls APIs for the browser. The browser ends up with a classic session, and the APIs still get tokens.',
     },
     {
       kind: 'diagram',
@@ -1111,7 +1129,7 @@ async function refresh(db: Db, presented: string, clientId: string) {
           },
           {
             title: 'The BFF gets tokens from the authorization server',
-            caption: 'The BFF runs the authorization code flow with PKCE, shown in full at the end of this lesson. As a server, it can keep a client secret. It receives an access token and a refresh token.',
+            caption: 'The BFF runs the authorization code flow with PKCE, which the OAuth section at the end shows in full. As a server, it can keep a client secret. It receives an access token and a refresh token.',
             focus: ['bff', 'auth'],
             activeEdges: ['bff-auth'],
             packets: [
@@ -1130,7 +1148,7 @@ async function refresh(db: Db, presented: string, clientId: string) {
           },
           {
             title: 'The browser gets only a cookie',
-            caption: 'The response sets an ordinary session cookie, protected as in the previous lesson. No token reaches the browser.',
+            caption: 'The response sets an ordinary session cookie, protected as in the previous lesson. No token ever reaches the browser.',
             focus: ['browser', 'bff'],
             activeEdges: ['b-bff'],
             nodeState: { browser: { tone: 'ok', badge: 'cookie only' } },
@@ -1190,12 +1208,12 @@ async function refresh(db: Db, presented: string, clientId: string) {
     },
     {
       kind: 'text',
-      text: 'So for a typical first-party web app, the advice is simple. If it talks only to its own backend, use the server-side sessions from the previous lesson. If it must call token-protected APIs, put a BFF in front of them so the browser still holds only a session cookie.',
+      text: 'So for a typical first-party web app, the advice is simple. If it talks only to its own backend, use the server-side sessions from the previous lesson. If it must call token-protected APIs, put a BFF in front of them so the browser still holds only a session cookie.\n\n**If JavaScript can reach a token, so can an XSS bug.**',
     },
     { kind: 'heading', text: 'OAuth 2.0: letting one app act on your behalf' },
     {
       kind: 'text',
-      text: 'So far, tokens simply "came back" after sign-in. **OAuth 2.0** is the standard that defines how. Its original job is **delegated authorization**. Suppose a photo-printing site, PrintShop, wants to read your photos from a photo service. The bad old way was to give PrintShop your photo-service password.\n\nWith OAuth, you log in at the photo service itself and approve a specific, limited permission. That permission is called a **scope**, like `photos.read`. PrintShop then receives an access token for just that.\n\nThe recommended flow for almost every kind of app is the **authorization code flow with PKCE**. PKCE stands for Proof Key for Code Exchange, defined in [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), and it is pronounced "pixy". Step through it.',
+      text: 'So far, tokens have simply "come back" after sign-in. **OAuth 2.0** is the standard that defines how. Its original job is **delegated authorization**.\n\nSay you want prints of last month’s Goa trip. A photo-printing site, PrintShop, offers to pull the pictures straight from your photo service. The bad old way was to hand PrintShop your photo-service password. With it, PrintShop could do anything you can do there, including deleting photos.\n\nWith OAuth, you log in at the photo service itself and approve one limited permission, called a **scope**, like `photos.read`. PrintShop then receives an access token for just that, and never sees your password.\n\nThe recommended flow for almost every kind of app is the **authorization code flow with PKCE**. PKCE stands for Proof Key for Code Exchange, defined in [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), and people say it "pixy". Let’s follow your Goa photos through it.',
     },
     {
       kind: 'diagram',
@@ -1213,7 +1231,7 @@ async function refresh(db: Db, presented: string, clientId: string) {
         steps: [
           {
             title: 'You ask PrintShop to import photos',
-            caption: 'You click "Import from Photos" on PrintShop. PrintShop needs your permission, which only the photo service can grant.',
+            caption: 'You click "Import from Photos" on PrintShop. PrintShop needs your permission, and only the photo service can grant it.',
             focus: ['user', 'client'],
             activeEdges: ['u-c'],
             packets: [{ path: ['user', 'client'], label: 'Import photos' }],
@@ -1238,7 +1256,7 @@ async function refresh(db: Db, presented: string, clientId: string) {
           },
           {
             title: 'You log in at the photo service',
-            caption: 'You type your password into the **photo service’s** own login page. PrintShop never sees it. If you are already logged in there, this step is skipped.',
+            caption: 'You type your password into the **photo service’s** own login page. PrintShop never sees it. If you’re already logged in there, this step is skipped.',
             focus: ['user', 'auth'],
             activeEdges: ['u-a'],
             nodeState: { auth: { tone: 'ok', badge: 'logged in' } },
@@ -1265,7 +1283,7 @@ async function refresh(db: Db, presented: string, clientId: string) {
           },
           {
             title: 'Exchange the code and verifier for tokens',
-            caption: 'PrintShop’s server calls the authorization server directly over the **back channel**, not through the browser. It sends the code **plus the original code_verifier**, and proves who it is with its client secret. A mobile app cannot keep a secret and relies on PKCE alone.',
+            caption: 'PrintShop’s server calls the authorization server directly over the **back channel**, not through the browser. It sends the code **plus the original code_verifier**, and proves who it is with its client secret. A mobile app can’t keep a secret, so it relies on PKCE alone.',
             focus: ['client', 'auth'],
             activeEdges: ['c-a'],
             packets: [{ path: ['client', 'auth'], label: 'POST /token' }],
@@ -1303,17 +1321,17 @@ async function refresh(db: Db, presented: string, clientId: string) {
       kind: 'callout',
       tone: 'note',
       title: 'Why the code and the PKCE dance?',
-      text: 'Redirects pass through the browser, where URLs can leak. They can leak through history, logs or a malicious app on a phone registered for the same link. So the redirect only carries a short-lived **code**. The real tokens are fetched over a direct server-to-server call. PKCE closes the remaining gap. Even if an attacker steals the code, they cannot exchange it without the verifier, which never left the client.',
+      text: 'Redirects pass through the browser, where URLs can leak. They can leak through history, logs or a malicious app on a phone registered for the same link. So the redirect only carries a short-lived **code**. The real tokens are fetched over a direct server-to-server call. PKCE closes the remaining gap. Even if an attacker steals the code, they can’t exchange it without the verifier, which never left the client.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'The same flow at Google, and the current security rules',
-      text: 'Google’s developer guide [Using OAuth 2.0 to Access Google APIs](https://developers.google.com/identity/protocols/oauth2) lists the same basic steps you just stepped through. First, obtain credentials by registering the app. Then: "Obtain an access token from the Google Authorization Server", "Examine scopes of access granted by the user", "Send the access token to an API", and "Refresh the access token, if necessary."\n\nRFC 9700 (January 2025), the current OAuth security best practice, states "Public clients MUST use PKCE". Public clients are apps that cannot keep a secret, such as mobile apps. The RFC recommends PKCE for all other clients too. It also says clients "SHOULD NOT use the implicit grant", an older flow that returned tokens directly in the redirect URL.',
+      text: 'Google’s developer guide [Using OAuth 2.0 to Access Google APIs](https://developers.google.com/identity/protocols/oauth2) lists the same basic steps you just followed. First, obtain credentials by registering the app. Then: "Obtain an access token from the Google Authorization Server", "Examine scopes of access granted by the user", "Send the access token to an API", and "Refresh the access token, if necessary."\n\nRFC 9700 (January 2025), the current OAuth security best practice, states "Public clients MUST use PKCE". Public clients are apps that cannot keep a secret, such as mobile apps. The RFC recommends PKCE for all other clients too. It also says clients "SHOULD NOT use the implicit grant", an older flow that returned tokens directly in the redirect URL.',
     },
     {
       kind: 'text',
-      text: '**OAuth 2.0 is about authorization, not login.** The access token says "the bearer may read these photos". It is meant for the API, and it does not reliably tell PrintShop *who you are*.\n\n[OpenID Connect (OIDC)](https://openid.net/specs/openid-connect-core-1_0.html) adds identity. Its specification calls it "a simple identity layer on top of the OAuth 2.0 protocol". The client asks for the `openid` scope, often with `profile` and `email`. The token response then also includes an **ID token**. This is a JWT whose audience is the client app. It states who the user is, who issued it, which app it is for and when it expires, using the `sub`, `iss`, `aud` and `exp` claims.\n\nThis is what "Sign in with…" buttons use. The client validates the ID token to log you in, and uses the access token only for calling APIs. Never send an ID token to an API as if it were an access token.',
+      text: 'One thing trips up a lot of people: **OAuth 2.0 is about authorization, not login.** The access token says "the bearer may read these photos". It’s meant for the API, and it doesn’t reliably tell PrintShop *who you are*.\n\n[OpenID Connect (OIDC)](https://openid.net/specs/openid-connect-core-1_0.html) adds identity. Its specification calls it "a simple identity layer on top of the OAuth 2.0 protocol". The client asks for the `openid` scope, often with `profile` and `email`. The token response then also includes an **ID token**. This is a JWT whose audience is the client app. It states who the user is, who issued it, which app it is for and when it expires, using the `sub`, `iss`, `aud` and `exp` claims.\n\nThis is what "Sign in with…" buttons use. The client validates the ID token to log you in, and uses the access token only for calling APIs. Never send an ID token to an API as if it were an access token.',
     },
     {
       kind: 'think',

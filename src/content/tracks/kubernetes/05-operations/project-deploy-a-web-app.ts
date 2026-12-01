@@ -244,9 +244,13 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'This project puts the whole course together. Acme’s notes API already runs as a container: the [Docker course project](lesson:docker/project-containerize-a-web-app) built and pushed `registry.example.com/acme/notes-api:1.4.2`. Now Dev, the platform engineer, will run it in production on Kubernetes at `https://notes.example.com`.\n\nWe will go from requirements to a complete set of manifests, follow a request through the system, and then put the design under stress: a traffic spike, a node upgrade and a broken release. The lesson ends with a debugging checklist, a `kubectl` cheat sheet and the trade-offs behind each decision.',
+      text: '9:00 am. Dev has one card on the team board: *Run notes in production on Kubernetes by this evening.* The app is ready. The [Docker course project](lesson:docker/project-containerize-a-web-app) built and pushed `registry.example.com/acme/notes-api:1.4.2`. By tonight, `https://notes.example.com` should be serving real users.\n\nGetting a container to run takes five minutes. Getting it to keep running through a busy afternoon, a node upgrade and a bad release, without users noticing, takes a day of careful decisions. Here’s that day, hour by hour.',
     },
-    { kind: 'heading', text: 'Requirements' },
+    { kind: 'heading', text: '9:00 am: what “done” means' },
+    {
+      kind: 'text',
+      text: 'Dev starts by writing down what has to be true by evening. Each line will turn into a setting somewhere in the manifests.',
+    },
     {
       kind: 'table',
       caption: 'What “done” means for this deployment. Redis caching, multiple regions and the CI pipeline itself are out of scope.',
@@ -262,7 +266,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The platform team has already installed the shared pieces that many apps use. Dev’s job is to write the manifests for the app itself and plug into these:',
+      text: 'Dev doesn’t start from an empty cluster. The platform team has already installed the shared pieces that many apps use, so Dev’s job is to write the manifests for the app itself and plug into these:',
     },
     {
       kind: 'list',
@@ -278,12 +282,12 @@ export default defineLesson({
       kind: 'think',
       question: 'Kubernetes restarts crashed containers on its own. Which of the requirements above does it **not** meet unless you configure something?',
       answer:
-        'Almost all of them. Without an HPA nothing scales. Without spreading, all Pods may land on one node, so a node failure becomes an outage. Without a PodDisruptionBudget, draining a node can evict every replica at once. Without probes, traffic reaches Pods that are not ready. Without a securityContext, the container may run as root. Kubernetes gives you the mechanisms; the manifests decide whether the requirements are met.',
+        'Almost all of them. Without an HPA nothing scales. Without spreading, all Pods may land on one node, so a node failure becomes an outage. Without a PodDisruptionBudget, draining a node can evict every replica at once. Without probes, traffic reaches Pods that aren’t ready. Without a securityContext, the container may run as root. Kubernetes gives you the mechanisms; the manifests decide whether the requirements are met.',
     },
-    { kind: 'heading', text: 'The request path' },
+    { kind: 'heading', text: '9:30 am: sketch the path of one request' },
     {
       kind: 'text',
-      text: 'Before writing YAML, follow one request from the browser to the database and back. Each box is configured by one of the manifests below, so this is also a map of the rest of the lesson.',
+      text: 'Before writing any YAML, Dev sketches the path one request will take once everything is live, from the browser to the database and back. Each box will be configured by one object, so the sketch doubles as the to-do list for the rest of the morning.',
     },
     {
       kind: 'diagram',
@@ -307,7 +311,7 @@ export default defineLesson({
           },
           {
             title: 'The browser connects to the load balancer',
-            caption: 'The browser opens a TCP connection to `203.0.113.30:443` and starts a TLS handshake. Its first message names the site it wants, so the server can choose the right certificate.',
+            caption: 'The browser opens a TCP connection to `203.0.113.30:443` and starts a TLS handshake. Its first message names the site it wants, so the server can pick the right certificate.',
             focus: ['browser', 'lb'],
             packets: [{ path: ['browser', 'lb'], label: 'TLS ClientHello' }],
             inspect: [{ label: 'TLS ClientHello (excerpt)', language: 'text', content: lines('server_name (SNI): notes.example.com', 'ALPN: h2, http/1.1') }],
@@ -379,7 +383,7 @@ export default defineLesson({
           },
           {
             title: 'Who configured what',
-            caption: 'Every hop maps to an object. The platform team owns DNS, the load balancer and the Gateway. The app team owns the HTTPRoute, Service, Deployment, config and Secret reference. The next section writes the app team’s part.',
+            caption: 'Every hop maps to an object. The platform team owns DNS, the load balancer and the Gateway. The app team owns the HTTPRoute, Service, Deployment, config and Secret reference. That’s Dev’s list for the rest of the morning.',
             inspect: [
               {
                 label: 'Hop → object',
@@ -398,10 +402,14 @@ export default defineLesson({
         ],
       },
     },
-    { kind: 'heading', text: 'The manifests' },
     {
       kind: 'text',
-      text: 'The app’s manifests live in the config repo in the base and overlay layout from [Helm and Kustomize](lesson:helm-and-kustomize). The base holds what every environment shares. The production overlay adds what belongs to production only: the namespace, the secret reference, the public route and the image tag. Argo CD applies the overlay with the Application from [GitOps and continuous delivery](lesson:gitops-and-delivery), whose `path` is `apps/notes-api/overlays/production`. Only production exists so far. We go through the files one at a time.',
+      text: '**Every hop is one object someone owns. If you can name the object, you know where to look when that hop breaks.**',
+    },
+    { kind: 'heading', text: '10:30 am: the manifests' },
+    {
+      kind: 'text',
+      text: 'The app’s manifests live in the config repo, in the base and overlay layout from [Helm and Kustomize](lesson:helm-and-kustomize). The base holds what every environment shares. The production overlay adds what belongs to production only: the namespace, the secret reference, the public route and the image tag. Argo CD will apply the overlay with the Application from [GitOps and continuous delivery](lesson:gitops-and-delivery), whose `path` is `apps/notes-api/overlays/production`. Only production exists so far.',
     },
     {
       kind: 'code',
@@ -471,7 +479,7 @@ metadata:
     },
     {
       kind: 'text',
-      text: '**Configuration and secrets.** Plain settings go in a ConfigMap. The database connection string is a secret, so it must not appear in Git. Instead, an `ExternalSecret` names the entry in the cloud secret manager, and External Secrets Operator creates a normal Secret called `notes-db` from it ([ConfigMaps and Secrets](lesson:configmaps-and-secrets)). Git holds only the pointer.',
+      text: '**Configuration and secrets.** Plain settings go in a ConfigMap. The database connection string is a secret, so it must not appear in Git. Instead, an `ExternalSecret` names the entry in the cloud secret manager, and External Secrets Operator creates a normal Secret called `notes-db` from it ([ConfigMaps and Secrets](lesson:configmaps-and-secrets)).',
     },
     {
       kind: 'code',
@@ -504,7 +512,7 @@ spec:
     },
     {
       kind: 'text',
-      text: '**Deployment.** This is the largest file and where most of the requirements are met. Read it once, then read the notes below it.',
+      text: 'Look closely at the ExternalSecret: it contains no secret at all. It says where to find one (`prod/notes/database-url`), how often to fetch it again (every hour), and what to call the Secret it creates. Git holds only the pointer.\n\n**Deployment.** Most of the requirements land in this one file.',
     },
     {
       kind: 'code',
@@ -603,19 +611,27 @@ spec:
           emptyDir: {}`,
     },
     {
+      kind: 'text',
+      text: 'That’s a lot of YAML, so let’s take it one decision at a time, starting with the ones about safety.',
+    },
+    {
       kind: 'list',
       items: [
         '**No `replicas`.** The HPA sets the count. If Git also set it, every sync would reset the HPA’s choice. On the very first apply, the Deployment starts with the default of 1 Pod, and the HPA raises it to 3 on its next check.',
         '**`maxSurge: 1`, `maxUnavailable: 0`.** A rollout adds one new Pod at a time and removes an old Pod only after the new one is Ready, so capacity never drops during a deploy ([rolling updates](lesson:rolling-updates-and-rollbacks)).',
         '**Topology spread.** `maxSkew: 1` across `kubernetes.io/hostname` asks the scheduler to keep the Pod count per node within one of each other, so one node failure costs about a third of the Pods, not all of them. `ScheduleAnyway` makes it a preference, so Pods still start if the nodes are uneven ([scheduling](lesson:scheduling-in-depth)).',
         '**Security context.** These fields are exactly what the restricted standard requires: non-root, no privilege escalation, every Linux capability dropped, and the runtime’s default seccomp profile. User 1000 is the `node` user in the official Node.js images. The root filesystem is read-only, so the app gets a small writable `emptyDir` at `/tmp`.',
-        '**No service account token.** The API never calls the Kubernetes API, so it does not need a token mounted. If an attacker gets into the container, there is no token to steal.',
+        '**No service account token.** The API never calls the Kubernetes API, so it doesn’t need a token mounted. If an attacker gets into the container, there’s no token to steal.',
       ],
+    },
+    {
+      kind: 'text',
+      text: 'The rest of the file is about health and capacity.',
     },
     {
       kind: 'list',
       items: [
-        '**Resources.** The requests reserve a quarter of a CPU and 256 MiB on the node, and the HPA measures CPU as a percentage of the request ([requests and limits](lesson:resource-requests-and-limits)). The memory limit equals the request, so a memory leak gets this container OOMKilled instead of starving its neighbors. There is no CPU limit: the request already guarantees its share, and a limit would only add throttling at peak.',
+        '**Resources.** The requests reserve a quarter of a CPU and 256 MiB on the node, and the HPA measures CPU as a percentage of the request ([requests and limits](lesson:resource-requests-and-limits)). The memory limit equals the request, so a memory leak gets this container OOMKilled instead of starving its neighbors. There’s no CPU limit: the request already guarantees its share, and a limit would only add throttling at peak.',
         '**Three probes.** The startup probe gives the app up to 60 seconds to boot (30 tries, 2 seconds apart). After that, readiness takes a Pod out of the Service within about 10 seconds of failing, and liveness restarts it only after 30 seconds of failures ([probes](lesson:probes-and-pod-health)). Startup and liveness call `/healthz`, which only checks that the process can answer, so a database outage never restarts Pods. Readiness calls `/readyz`, which also checks the Postgres connection pool, so a Pod that has lost its database stops getting traffic.',
         '**`preStop` sleep.** When a Pod is deleted, removing it from the EndpointSlices and stopping the container happen in parallel. Sleeping 5 seconds before the container gets `SIGTERM` gives the gateway time to stop sending it new requests. The `sleep` action is on by default since Kubernetes 1.30 and stable since 1.34.',
       ],
@@ -734,12 +750,12 @@ spec:
     },
     {
       kind: 'text',
-      text: 'A PDB never stops a crash or a node failure; those are involuntary. It does not slow down your own rolling updates either: the Deployment’s `maxUnavailable` controls those. It only applies to evictions, the API that `kubectl drain` and cluster autoscalers use. `unhealthyPodEvictionPolicy: AlwaysAllow` lets a drain evict Pods that are running but not Ready. Without it, a Pod stuck in CrashLoopBackOff can block a node upgrade, which is why the Kubernetes docs recommend this setting.',
+      text: 'A PDB never stops a crash or a node failure; those are involuntary. It doesn’t slow down your own rolling updates either: the Deployment’s `maxUnavailable` controls those. It only applies to evictions, the API that `kubectl drain` and cluster autoscalers use. `unhealthyPodEvictionPolicy: AlwaysAllow` lets a drain evict Pods that are running but not Ready. Without it, a Pod stuck in CrashLoopBackOff can block a node upgrade, which is why the Kubernetes docs recommend this setting.',
     },
-    { kind: 'heading', text: 'Where Postgres runs' },
+    { kind: 'heading', text: 'Over lunch: why not run Postgres in the cluster?' },
     {
       kind: 'text',
-      text: 'Kubernetes can run Postgres as a [StatefulSet](lesson:statefulsets-daemonsets-and-jobs) with a [PersistentVolume](lesson:persistent-volumes) per replica. It works, but the StatefulSet only gives you stable names and disks. Replication, failover, backups, point-in-time recovery and major-version upgrades are still yours to build and to test. Database operators such as CloudNativePG automate much of this, at the price of another complex system to learn and run.',
+      text: 'Over lunch, Arjun from the billing team asks the obvious question: if Kubernetes runs everything else, why not the database too?\n\nIt can. Kubernetes can run Postgres as a [StatefulSet](lesson:statefulsets-daemonsets-and-jobs) with a [PersistentVolume](lesson:persistent-volumes) per replica. But a StatefulSet only gives you stable names and disks. Replication, failover, backups, point-in-time recovery and major-version upgrades are still yours to build and to test. Database operators such as CloudNativePG automate much of this, at the price of another complex system to learn and run.',
     },
     {
       kind: 'table',
@@ -756,12 +772,12 @@ spec:
     },
     {
       kind: 'text',
-      text: 'For a small team, the managed service is the better default: the notes data is the one thing Acme cannot rebuild, and the provider has done the hard work of keeping it safe. The Pods stay stateless, so the cluster becomes replaceable. If the whole cluster were lost, Dev could create a new one, point Argo CD at the same repo, and be serving again without touching the data.',
+      text: 'For a small team, the managed service is the better default. The notes data is the one thing Acme can’t rebuild, and the provider has done the hard work of keeping it safe. The Pods stay stateless, so the cluster becomes replaceable. If the whole cluster were lost, Dev could create a new one, point Argo CD at the same repo, and be serving again without touching the data.\n\n**Keep the one thing you can’t rebuild outside the thing you can.**',
     },
-    { kind: 'heading', text: 'The first deploy' },
+    { kind: 'heading', text: '1:30 pm: the first deploy' },
     {
       kind: 'text',
-      text: 'Dev merges the folder into the config repo, and Argo CD syncs it. A few commands confirm that every piece is in place. Each check below corresponds to one hop in the request path.',
+      text: 'At 1:30 pm, Dev merges the folder into the config repo, and Argo CD syncs it. A few commands confirm that every piece is in place, one hop of the request path at a time.',
     },
     {
       kind: 'code',
@@ -792,12 +808,12 @@ content-type: application/json
     },
     {
       kind: 'text',
-      text: 'One Pod per node, the HPA has CPU numbers, the PDB allows one disruption, and the public URL answers over HTTPS. Now the stress tests.',
+      text: '**What just happened.** Argo CD reports Synced and Healthy. There’s one Pod per node, so the spread works. The HPA already has CPU numbers, and the PDB allows one disruption. The public URL answers over HTTPS. Notes is live, and the afternoon is about to test it.',
     },
-    { kind: 'heading', text: 'A traffic spike, then a node upgrade' },
+    { kind: 'heading', text: '3:00 pm: a traffic spike, then a node upgrade' },
     {
       kind: 'text',
-      text: 'Two everyday events test the HPA and the PDB together. Load rises in the afternoon, and later Dev must upgrade node-1. To **drain** a node, `kubectl drain` first **cordons** it, which marks it unschedulable so no new Pods land there. Then it asks the API to **evict** each Pod on it. An eviction is a polite, budget-checked delete. Step through it.',
+      text: 'The afternoon brings two everyday events that test the HPA and the PDB together. Around 3 pm, traffic rises. At 4:30, node-1 is due for an OS upgrade. To **drain** a node, `kubectl drain` first **cordons** it, which marks it unschedulable so no new Pods land there. Then it asks the API to **evict** each Pod on it. An eviction is a polite, budget-checked delete.',
     },
     {
       kind: 'diagram',
@@ -818,7 +834,7 @@ content-type: application/json
           },
           {
             title: 'Load rises',
-            caption: 'Afternoon traffic pushes average CPU to 91%. The HPA computes the replica count it needs to bring the average back to the target.',
+            caption: 'Around 3 pm, traffic pushes average CPU to 91%. The HPA works out how many replicas it needs to bring the average back to the target.',
             focus: ['hpa', 'a', 'b', 'c'],
             nodeState: { hpa: { tone: 'warn', badge: 'cpu 91%/70%' }, a: { tone: 'busy' }, b: { tone: 'busy' }, c: { tone: 'busy' } },
             inspect: [{ label: 'HPA calculation', language: 'text', content: lines('desired = ceil(current × currentMetric / target)', '        = ceil(3 × 91 / 70)', '        = ceil(3.9)', '        = 4') }],
@@ -839,7 +855,7 @@ content-type: application/json
           },
           {
             title: 'Dev cordons and drains node-1',
-            caption: 'Later that day node-1 needs an OS upgrade. `kubectl drain` cordons node-1 so nothing new is scheduled there. Then it sends an eviction request for each Pod on it, A and D, at the same time. We follow them one at a time.',
+            caption: 'At 4:30 pm, node-1 is due for its OS upgrade. `kubectl drain` cordons node-1 so nothing new is scheduled there. Then it sends an eviction request for each Pod on it, A and D, at the same time. We’ll follow them one at a time.',
             focus: ['dev', 'a', 'd'],
             nodeState: { dev: { tone: 'busy', badge: 'draining' } },
             inspect: [{ label: 'Terminal', content: lines('$ kubectl drain node-1 --ignore-daemonsets', 'node/node-1 cordoned') }],
@@ -865,7 +881,7 @@ content-type: application/json
           },
           {
             title: 'Evicting Pod D is refused',
-            caption: 'Pod A is gone and Pod E is not Ready yet, so only 3 of 4 Pods are healthy and the budget is used up. The request for Pod D gets `429 Too Many Requests`. `kubectl drain` prints the error and retries every 5 seconds.',
+            caption: 'Pod A is gone and Pod E isn’t Ready yet, so only 3 of 4 Pods are healthy and the budget is used up. The request for Pod D gets `429 Too Many Requests`. `kubectl drain` prints the error and retries every 5 seconds.',
             focus: ['dev', 'evict', 'd', 'a2'],
             packets: [
               { path: ['dev', 'evict'], label: 'evict Pod D' },
@@ -914,15 +930,19 @@ content-type: application/json
       },
     },
     {
+      kind: 'text',
+      text: '**The HPA decides how many Pods there should be. The PDB decides how fast they may leave.**',
+    },
+    {
       kind: 'think',
       question: 'A different team runs a single-replica service with a PDB of `maxUnavailable: 0`. What happens when Dev drains the node it runs on?',
       answer:
         'The drain never finishes. Every eviction of that Pod is refused with `429`, because the budget allows zero voluntary disruptions, and `kubectl drain` keeps retrying until you stop it or its `--timeout` runs out. The Kubernetes docs describe this as permitted behavior: you have asked for no voluntary evictions. The fix is a conversation, not a flag. Either the service runs at least two replicas so one can move, or its owners agree to a maintenance window and remove the PDB while the node is drained.',
     },
-    { kind: 'heading', text: 'A bad release, and a rollback' },
+    { kind: 'heading', text: '6:00 pm: a bad release, and a rollback' },
     {
       kind: 'text',
-      text: 'Releases go through Git: CI bumps `newTag` in the production overlay’s `kustomization.yaml` with a pull request, and merging it deploys. Schema changes need one extra step. Run the migration as a Job before the new Pods start, and keep it backward compatible, because the old Pods keep running against the new schema until the rollout finishes. Argo CD can run such a Job as a `PreSync` hook, before it applies the other manifests.\n\nNow suppose 1.5.0 has a bug: it requires a new environment variable that nobody added. Step through what the design does about it.',
+      text: 'Releases go through Git: CI bumps `newTag` in the production overlay’s `kustomization.yaml` with a pull request, and merging it deploys. Schema changes need one extra step. Run the migration as a Job before the new Pods start, and keep it backward compatible, because the old Pods keep running against the new schema until the rollout finishes. Argo CD can run such a Job as a `PreSync` hook, before it applies the other manifests.\n\nBy 6 pm the afternoon rush is over, and the HPA is back to 3 Pods. The team merges the pull request for 1.5.0. It needs a new environment variable, and nobody has added it.',
     },
     {
       kind: 'diagram',
@@ -965,7 +985,7 @@ content-type: application/json
             focus: ['rsNew'],
             nodeState: { rsNew: { tone: 'error', badge: 'CrashLoopBackOff' }, rsOld: { tone: 'ok', badge: '3/3 Ready' } },
             inspect: [
-              { label: 'kubectl get pods (trimmed)', content: lines('$ kubectl -n notes get pods', 'NAME                         READY   STATUS             RESTARTS', 'notes-api-7d4b9c6f88-zp2lk   0/1     CrashLoopBackOff   4', 'notes-api-6c9f8d7b54-4kq7x   1/1     Running            0') },
+              { label: 'kubectl get pods (trimmed)', content: lines('$ kubectl -n notes get pods', 'NAME                         READY   STATUS             RESTARTS', 'notes-api-7d4b9c6f88-zp2lk   0/1     CrashLoopBackOff   4', 'notes-api-6c9f8d7b54-9hzt2   1/1     Running            0') },
               { label: 'Logs of the crashed attempt', content: lines('$ kubectl -n notes logs notes-api-7d4b9c6f88-zp2lk --previous', '{"level":"info","msg":"notes-api 1.5.0 starting"}', '{"level":"error",', ' "msg":"config: NOTES_EXPORT_BUCKET is not set"}') },
             ],
           },
@@ -988,7 +1008,7 @@ content-type: application/json
           },
           {
             title: 'Dev reverts the commit',
-            caption: 'Running `kubectl rollout undo` would not stick: self-heal would re-apply 1.5.0 from Git. So Dev reverts the tag bump in Git, through a quick pull request.',
+            caption: 'Running `kubectl rollout undo` wouldn’t stick: self-heal would re-apply 1.5.0 from Git. So Dev reverts the tag bump in Git, through a quick pull request.',
             focus: ['dev', 'config'],
             packets: [{ path: ['dev', 'config'], label: 'git revert' }],
             nodeState: { argo: { tone: 'error', badge: 'Degraded' } },
@@ -1009,19 +1029,19 @@ content-type: application/json
             focus: ['argo', 'rsOld', 'rsNew'],
             packets: [{ path: ['deploy', 'rsNew'], label: 'replicas: 0', tone: 'data' }],
             nodeState: { argo: { tone: 'ok', badge: 'Healthy' }, rsOld: { tone: 'ok', badge: '3/3 Ready' }, rsNew: { badge: '0 Pods' } },
-            inspect: [{ label: 'kubectl get rs', content: lines('$ kubectl -n notes get rs', 'NAME                   DESIRED   CURRENT   READY   AGE', 'notes-api-6c9f8d7b54   3         3         3       6d', 'notes-api-7d4b9c6f88   0         0         0       14m') }],
+            inspect: [{ label: 'kubectl get rs', content: lines('$ kubectl -n notes get rs', 'NAME                   DESIRED   CURRENT   READY   AGE', 'notes-api-6c9f8d7b54   3         3         3       4h44m', 'notes-api-7d4b9c6f88   0         0         0       14m') }],
           },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'The safety came from three settings working together: readiness gating which Pods get traffic, `maxUnavailable: 0` keeping the old Pods until new ones are Ready, and the progress deadline turning a silent stall into a visible failure. The fix for 1.5.0 itself is a new commit that adds the missing variable to the ConfigMap, followed by a new release.',
+      text: 'The safety came from three settings working together: readiness gating which Pods get traffic, `maxUnavailable: 0` keeping the old Pods until new ones are Ready, and the progress deadline turning a silent stall into a visible failure. The fix for 1.5.0 itself is a new commit that adds the missing variable to the ConfigMap, followed by a new release tomorrow.\n\n**A release that never becomes Ready never takes traffic.**',
     },
-    { kind: 'heading', text: 'Debugging checklist' },
+    { kind: 'heading', text: 'Before logging off: the debugging checklist' },
     {
       kind: 'text',
-      text: 'When something is wrong, work along the request path from the outside in, or from Git to the Pod. Each step rules out one layer ([debugging and observability](lesson:debugging-and-observability)).',
+      text: 'Before logging off, Dev writes the day up for the team wiki. First, a checklist for whoever is on call tonight. When something is wrong, work along the request path from the outside in, or from Git to the Pod. Each step rules out one layer ([debugging and observability](lesson:debugging-and-observability)).',
     },
     {
       kind: 'list',
@@ -1031,16 +1051,16 @@ content-type: application/json
         '**Do the Pods exist and run?** `kubectl -n notes get pods`. *Pending*: run `describe` and read the events (not enough CPU or memory, no node matches). *ImagePullBackOff*: wrong tag or missing registry credentials.',
         '**Do they start?** *CreateContainerConfigError* usually means the `notes-db` Secret or one of its keys is missing; check `kubectl -n notes get externalsecret`. *CrashLoopBackOff*: read `kubectl logs --previous`. *OOMKilled*: the memory limit is too low.',
         '**Are they Ready?** Running but `0/1` means the readiness probe fails. `describe pod` shows the probe errors in its events.',
-        '**Does the Service have endpoints?** `kubectl -n notes get endpointslices`. No endpoints means no Ready Pods, or a selector that does not match the Pod labels.',
+        '**Does the Service have endpoints?** `kubectl -n notes get endpointslices`. No endpoints means no Ready Pods, or a selector that doesn’t match the Pod labels.',
         '**Is the route attached?** `kubectl -n notes describe httproute notes-api`. Check that the `Accepted` and `ResolvedRefs` conditions are `True`. If not, check that the Gateway’s `allowedRoutes` admits the `notes` namespace and that the backend Service name is right.',
-        '**Does the app answer inside the cluster?** `kubectl -n notes port-forward svc/notes-api 8080:80`, then `curl localhost:8080/healthz`. If this works but the public URL does not, the problem is in the gateway, TLS or DNS.',
+        '**Does the app answer inside the cluster?** `kubectl -n notes port-forward svc/notes-api 8080:80`, then `curl localhost:8080/healthz`. If this works but the public URL doesn’t, the problem is in the gateway, TLS or DNS.',
         '**Can the Pods reach Postgres?** Connection timeouts in the logs point to the network path (firewall rules, network policies) or to a wrong `DATABASE_URL`.',
       ],
     },
     { kind: 'heading', text: 'kubectl cheat sheet' },
     {
       kind: 'table',
-      caption: 'The commands from this project, all scoped to the notes namespace. In a GitOps cluster, use the changing commands (scale, undo, drain) knowing that Argo CD may revert app objects.',
+      caption: 'The commands from today, all scoped to the notes namespace. In a GitOps cluster, use the changing commands (scale, undo, drain) knowing that Argo CD may revert app objects.',
       columns: ['Task', 'Command'],
       rows: [
         ['See everything for the app', '`kubectl -n notes get deploy,rs,pods,svc,hpa,pdb`'],
@@ -1064,7 +1084,7 @@ content-type: application/json
       items: [
         '**Network policies.** Default-deny for the `notes` namespace, then allow traffic in from the gateway namespace and out to Postgres and DNS ([network policies](lesson:network-policies)).',
         '**Alerts.** Alert on what users feel: the error rate and latency at the gateway. Add alerts for an app that stays Degraded and for an HPA stuck at `maxReplicas`.',
-        '**A staging overlay.** An `overlays/staging` folder that reuses the base with its own namespace, host, smaller limits and database, so every release runs there first.',
+        '**A staging overlay.** An `overlays/staging` folder that reuses the base with its own namespace, host, smaller limits and database, so every release runs there first. Tonight’s missing variable would have been caught there.',
         '**Canary releases.** Once the alerts are trustworthy, let Argo Rollouts or Flagger promote releases based on those metrics.',
       ],
     },

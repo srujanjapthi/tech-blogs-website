@@ -10,7 +10,7 @@ export const aiSystems: Module = {
       title: "Serving Large Language Models",
       summary: "GPUs, batching, KV caches and token streaming: what it takes to answer a prompt.",
       level: 'advanced',
-      minutes: 20,
+      minutes: 19,
       load: () => import('./serving-llms'),
     },
     {
@@ -18,7 +18,7 @@ export const aiSystems: Module = {
       title: "RAG and Vector Search",
       summary: "Grounding answers in your own data with embeddings and vector databases.",
       level: 'advanced',
-      minutes: 17,
+      minutes: 16,
       load: () => import('./rag-and-vector-search'),
     },
     {
@@ -26,7 +26,7 @@ export const aiSystems: Module = {
       title: "AI Agents and Tool Execution",
       summary: "Letting a model call tools and run code safely: loops, sandboxes and guardrails.",
       level: 'advanced',
-      minutes: 20,
+      minutes: 18,
       load: () => import('./ai-agents-and-tool-execution'),
     },
   ],

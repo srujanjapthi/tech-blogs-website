@@ -1,0 +1,65 @@
+import type { Module } from '@/content/types';
+
+export const oop: Module = {
+  id: 'oop',
+  title: "Object-Oriented Programming",
+  summary: "The four pillars of OOP, interfaces and abstract classes, composition and generics.",
+  lessons: [
+    {
+      slug: 'encapsulation',
+      title: "Encapsulation",
+      summary: "Keep an object’s data private and change it only through methods that protect its rules.",
+      level: 'beginner',
+      minutes: 14,
+      load: () => import('./encapsulation'),
+    },
+    {
+      slug: 'abstraction-and-interfaces',
+      title: "Abstraction and Interfaces",
+      summary: "Show what an object does and hide how it does it. Interfaces as contracts, and programming to an interface.",
+      level: 'beginner',
+      minutes: 14,
+      load: () => import('./abstraction-and-interfaces'),
+    },
+    {
+      slug: 'inheritance',
+      title: "Inheritance",
+      summary: "Build a class on top of another: \"is-a\" relationships, overriding, super calls, and when inheritance hurts.",
+      level: 'beginner',
+      minutes: 20,
+      load: () => import('./inheritance'),
+    },
+    {
+      slug: 'polymorphism',
+      title: "Polymorphism",
+      summary: "One call, many behaviors: how the right method is picked at run time, overriding versus overloading, and replacing long if-else chains.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./polymorphism'),
+    },
+    {
+      slug: 'interfaces-vs-abstract-classes',
+      title: "Interfaces vs Abstract Classes",
+      summary: "Two ways to describe what subclasses share: what each can hold, and how to choose between them.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./interfaces-vs-abstract-classes'),
+    },
+    {
+      slug: 'composition-over-inheritance',
+      title: "Composition Over Inheritance",
+      summary: "Build behavior by combining small objects instead of deep class trees, and know when each approach fits.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./composition-over-inheritance'),
+    },
+    {
+      slug: 'generics',
+      title: "Generics",
+      summary: "Write one class or method that works with many types and stays type-safe: type parameters, bounds and wildcards.",
+      level: 'intermediate',
+      minutes: 16,
+      load: () => import('./generics'),
+    },
+  ],
+};

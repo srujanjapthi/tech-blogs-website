@@ -10,7 +10,7 @@ const users: DiagramNode = {
   x: 80,
   y: 190,
   w: 110,
-  info: 'Live production traffic. Every strategy in this lesson is about what these users experience while the version changes.',
+  info: 'Live production traffic: the diners. Every strategy here is about what these users experience while the version changes.',
 };
 
 const lb: DiagramNode = {
@@ -175,12 +175,13 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Most production incidents start with a change: new code, new configuration, a database migration. Yet teams need to ship changes constantly. The goal of a deployment strategy is to make each change **safe**. That means no downtime, problems spotted while they affect few users, and a fast way back.\n\nThe previous lesson, [CI/CD pipelines and environments](lesson:ci-cd-and-environments), covered how a change is built, tested and promoted until it is ready for production. This lesson covers the last step: **how the new version takes over real production traffic**.',
+      text: 'It’s Saturday, 8 pm, the busiest hour of the week for a food delivery app. The team has a new checkout ready to ship. If they stop the servers to swap versions, orders fail while hungry people stare at a spinner. If they move everyone to the new code at once and it has a bug, every customer meets that bug in the same minute.\n\nMost production incidents start with a change: new code, new configuration, a database migration. Yet teams ship changes every day. A **deployment strategy** is how you make each change **safe**: no downtime, problems spotted while they affect few users, and a fast way back.\n\n[CI/CD pipelines and environments](lesson:ci-cd-and-environments) got a tested artifact ready for production. What’s left is the last step, and it’s the one users feel: **how the new version takes over real production traffic**.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A restaurant changing its menu has several options. It can close for a day and reopen (recreate). It can swap one table’s menus at a time (rolling). It can prepare a whole second dining room and move guests over (blue-green). Or it can offer the new dish to a few tables first and watch their faces (canary).',
+      title: 'A new dish on the menu',
+      text: 'A busy restaurant has a new dish. It could close for a day and reopen with new menus. It could swap the menus one table at a time. It could lay out a second dining room with the new menu, move the guests across, and keep the old room ready in case the dish flops. Or it could offer the new dish to a few tables first, watch their faces, and put it on the full menu only if they’re happy.\n\nThose four choices are the four strategies: **recreate**, **rolling**, **blue-green** and **canary**.',
     },
     {
       kind: 'terms',
@@ -196,16 +197,16 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Tests cannot cover production.** Real traffic, real data and real scale find bugs that staging never did.',
+        '**Tests can’t cover production.** Real traffic, real data and real scale find bugs that staging never did.',
         '**Two versions run at once.** During most deploys, old and new code serve users side by side and share the same database and caches.',
         '**Restarts hurt.** Stopping a process drops in-flight requests and open connections. A fresh process also starts with cold caches: its in-memory caches are empty, so its first requests are slower until they fill up again.',
-        '**Rollback is not always possible.** You can redeploy old code. But you cannot easily undo a migration that deleted a column, or a message already sent to customers.',
+        '**Rollback isn’t always possible.** You can redeploy old code. But you can’t easily undo a migration that deleted a column, or an SMS already sent to customers.',
       ],
     },
     { kind: 'heading', text: 'Recreate: stop everything, start the new version' },
     {
       kind: 'text',
-      text: 'This is the simplest strategy: stop all old instances, then start new ones. It is easy to reason about, because only one version ever runs. The price is **downtime** between stop and start. It is acceptable for internal tools or batch systems with maintenance windows, but rarely for user-facing services. A maintenance window is an announced time when the service is allowed to be down, such as Sunday 02:00–03:00.',
+      text: 'This is the restaurant that closes for a day. Stop all old instances, then start new ones. It’s easy to reason about, because only one version ever runs. The price is **downtime** between stop and start. That’s acceptable for internal tools or batch systems with maintenance windows, but rarely for user-facing services. A maintenance window is an announced time when the service is allowed to be down, such as Sunday 02:00–03:00.',
     },
     {
       kind: 'diagram',
@@ -256,7 +257,7 @@ export default defineLesson({
           },
           {
             title: 'All servers run v2',
-            caption: 'The new version passes its health checks and traffic resumes. Only one version ever ran, but users paid for that with an outage.',
+            caption: 'The new version passes its health checks and traffic resumes. Only one version ever ran, but users paid for that simplicity with an outage.',
             focus: ['users', 'lb', 's1', 's2', 's3', 's4'],
             activeEdges: ['u-lb', 'lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
             nodeState: {
@@ -277,7 +278,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Rolling update: replace instances a few at a time' },
     {
       kind: 'text',
-      text: 'A **rolling update** replaces instances gradually. Take one out of the load balancer, upgrade it, check it is healthy, put it back, and move on to the next. The rest of the fleet keeps serving. So there is no downtime, as long as the remaining instances can carry the load.\n\nRolling updates are the default in many platforms. [Kubernetes](lesson:containers-and-orchestration) is a widely used system for running containers across many machines (met in [Service discovery](lesson:service-discovery-and-communication)). It controls the pace with two settings. The `maxUnavailable` setting is how many instances may be out of service at once. The `maxSurge` setting is how many extra instances may be started above the normal count during the update.',
+      text: 'Now the restaurant swaps menus table by table. A **rolling update** replaces instances gradually. Take one out of the load balancer, upgrade it, check it’s healthy, put it back, and move on to the next. The rest of the fleet keeps serving, so there’s no downtime, as long as the remaining instances can carry the load.\n\nRolling updates are the default in many platforms. [Kubernetes](lesson:containers-and-orchestration) is a widely used system for running containers across many machines (met in [Service discovery](lesson:service-discovery-and-communication)). It controls the pace with two settings. The `maxUnavailable` setting is how many instances may be out of service at once. The `maxSurge` setting is how many extra instances may be started above the normal count during the update.',
     },
     {
       kind: 'diagram',
@@ -337,7 +338,7 @@ export default defineLesson({
           },
           {
             title: 'Or, if all is well, finish',
-            caption: 'In the normal case, servers 3 and 4 follow and the whole fleet runs v2. Rolling back means running the same process in reverse, one instance at a time. That is not instant.',
+            caption: 'In the normal case, servers 3 and 4 follow and the whole fleet runs v2. Rolling back means running the same process in reverse, one instance at a time. That isn’t instant.',
             focus: ['users', 'lb', 's1', 's2', 's3', 's4'],
             activeEdges: ['u-lb', 'lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
             nodeState: { s1: { tone: 'ok', badge: 'v2' }, s2: { tone: 'ok', badge: 'v2' }, s3: { tone: 'ok', badge: 'v2' }, s4: { tone: 'ok', badge: 'v2' } },
@@ -349,12 +350,12 @@ export default defineLesson({
       kind: 'callout',
       tone: 'real-world',
       title: 'Kubernetes defaults',
-      text: 'A Pod is Kubernetes’ unit for one running instance. The Kubernetes documentation for [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) defines `maxUnavailable` as "the maximum number of Pods that can be unavailable during the update process". It defines `maxSurge` as "the maximum number of Pods that can be created over the desired number of Pods". Both default to 25%. For a deployment of 8 instances, at least 6 stay up and at most 10 run at once. So the update replaces about two instances at a time.',
+      text: 'A Pod is Kubernetes’ unit for one running instance. The Kubernetes documentation for [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) defines `maxUnavailable` as "the maximum number of Pods that can be unavailable during the update process". It defines `maxSurge` as "the maximum number of Pods that can be created over the desired number of Pods". Both default to 25%. For a deployment of 8 instances, at least 6 stay up and at most 10 run at once. So the update replaces about two instances at a time.\n\n**A rolling update buys zero downtime with a slow way back, and for a while, two versions serve users side by side.**',
     },
     { kind: 'heading', text: 'Blue-green: two environments and a switch' },
     {
       kind: 'text',
-      text: 'In a **blue-green deployment** you run two identical production environments. One environment, say blue, serves all traffic. You deploy the new version to the other one, green, and test it there. Then you switch the router so all traffic goes to green at once. Blue stays running, untouched, so rolling back is just switching the router back.',
+      text: 'This is the second dining room. In a **blue-green deployment** you run two identical production environments. One of them, say blue, serves all traffic. You deploy the new version to the other one, green, and test it there while nobody is looking. Then you switch the router so all traffic goes to green at once. Blue stays running, untouched, like the old dining room kept laid out, so rolling back is just switching the router back.',
     },
     {
       kind: 'diagram',
@@ -382,7 +383,7 @@ export default defineLesson({
           },
           {
             title: 'Deploy v2 to green',
-            caption: 'The new version is deployed to green while blue keeps serving everyone. Users are not affected at all.',
+            caption: 'The new version is deployed to green while blue keeps serving everyone. Users aren’t affected at all.',
             focus: ['green'],
             activeEdges: ['u-r', 'r-b'],
             nodeState: { blue: { tone: 'ok', badge: 'v1 · LIVE' }, green: { tone: 'busy', badge: 'deploying v2' } },
@@ -413,7 +414,7 @@ export default defineLesson({
           },
           {
             title: 'The catch: one shared database',
-            caption: 'Both colors usually share one database. While either version might be live, the schema must work for both. And rolling back the code does not roll back data that v2 already wrote.',
+            caption: 'Both colors usually share one database. While either version might be live, the schema must work for both. And rolling back the code doesn’t roll back data that v2 already wrote.',
             show: ['db', 'b-db', 'g-db'],
             focus: ['blue', 'green', 'db'],
             activeEdges: ['b-db', 'g-db'],
@@ -424,12 +425,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Blue-green gives instant switchover and instant rollback. The cost is **double capacity** during the deploy, and an all-at-once switch. If v2 has a bug that only appears under real load, every user meets it at the same moment. Canary releases address exactly that.',
+      text: 'Blue-green gives instant switchover and instant rollback. The cost is **double capacity** during the deploy, and an all-at-once switch. If v2 has a bug that only appears under real load, every user meets it at the same moment. Canary releases fix exactly that.\n\n**Blue-green keeps the old menu ready, but every guest tastes the new dish at once.**',
     },
     { kind: 'heading', text: 'Canary: a small share of traffic first' },
     {
       kind: 'text',
-      text: 'A **canary release** sends a small percentage of real traffic to the new version. It compares the new version’s health with the old version, side by side, over the same period. If the canary looks as good as the stable fleet, traffic is increased step by step. If it looks worse, traffic is pulled back before most users notice. The name comes from canaries once taken into coal mines as an early warning of gas.',
+      text: 'This is the new dish offered to a few tables first. A **canary release** sends a small percentage of real traffic to the new version, and compares its health with the old version, side by side, over the same period. If the canary looks as good as the stable fleet, traffic goes up step by step. If it looks worse, traffic is pulled back before most users notice. The name comes from canaries once taken into coal mines as an early warning of gas.',
     },
     {
       kind: 'diagram',
@@ -523,6 +524,10 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: '**Let a few tables taste it first. A bad dish then upsets a few tables, not the whole restaurant.**',
+    },
+    {
       kind: 'callout',
       tone: 'real-world',
       title: 'Automated canary analysis at Netflix and Google',
@@ -542,7 +547,7 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'Your v2 changes the format of a value stored in a shared cache. During a rolling update, v1 and v2 instances both read and write that cache. What could go wrong, and how would you avoid it?',
-      answer: 'A v1 instance may read a value written by v2, or the reverse, and fail to parse it. That causes errors that bounce between versions until the rollout finishes. And rolling back would not remove the v2-format entries. One fix is to make v2 able to read both formats before it writes the new one. Another is to use a new cache key, for example with a version suffix, so the two versions never read each other’s entries. The same "old and new run together" rule applies to databases, which is the next topic.',
+      answer: 'A v1 instance may read a value written by v2, or the reverse, and fail to parse it. That causes errors that bounce between versions until the rollout finishes. And rolling back wouldn’t remove the v2-format entries. One fix is to make v2 able to read both formats before it writes the new one. Another is to use a new cache key, for example with a version suffix, so the two versions never read each other’s entries. The same "old and new run together" rule applies to databases, which is the next topic.',
     },
     {
       kind: 'callout',
@@ -553,7 +558,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Feature flags: deploy is not release' },
     {
       kind: 'text',
-      text: 'A **feature flag**, also called a feature toggle, is a condition in the code that turns a feature on or off. It is controlled by configuration that can change while the app is running. It separates two things that used to happen together. The **deploy** puts the new code on the servers with the flag off, so users see nothing new. The **release** happens later, when someone turns the flag on. It can go to internal staff first, then 1% of users, then everyone, without deploying again.',
+      text: 'Back in the restaurant, the kitchen can learn to cook the new dish days before it’s printed on the menu. Knowing how to cook it and offering it are two separate decisions.\n\nSoftware can split them the same way. A **feature flag**, also called a feature toggle, is a condition in the code that turns a feature on or off. It’s controlled by configuration that can change while the app is running. The **deploy** puts the new code on the servers with the flag off, so users see nothing new. The **release** happens later, when someone turns the flag on. It can go to internal staff first, then 1% of users, then everyone, without deploying again.',
     },
     {
       kind: 'code',
@@ -565,6 +570,10 @@ export default defineLesson({
 return renderOldCheckout(cart);`,
     },
     {
+      kind: 'text',
+      text: 'Both checkouts ship in the same deploy. On every request, `flags.isEnabled` asks whether `new-checkout` is on for this user, using rules such as a percentage of users or a country. Change the rule, and the next request gets the new answer, with no deploy at all. That one switch opens up several uses:',
+    },
+    {
       kind: 'list',
       items: [
         '**Gradual rollout**: enable for 1%, 10%, 50% of users, much like a canary but at the level of a single feature.',
@@ -573,10 +582,14 @@ return renderOldCheckout(cart);`,
         '**Cost**: every flag is a branch in the code. Old flags that are always on become clutter and hide bugs, so remove them once a release is complete.',
       ],
     },
+    {
+      kind: 'text',
+      text: '**A deploy puts code on the servers. A release puts it in front of users. Flags let you do them on different days.**',
+    },
     { kind: 'heading', text: 'Changing the database safely: expand and contract' },
     {
       kind: 'text',
-      text: 'Rolling, canary and blue-green deploys all have one thing in common: for a while, **old and new code run at the same time against the same database**. A migration that breaks the old code, like renaming a column in one step, causes errors on every old instance the moment it runs. Rolling back the code will not help if the migration already removed what the old code needs.\n\nThe safe pattern is **expand and contract**, also called parallel change. First, expand the schema so both versions work. Then move over gradually. Only contract, which means removing the old parts, once nothing uses them. Step through renaming `users.name` to `full_name`.',
+      text: 'Rolling, canary and blue-green deploys all share one thing: for a while, **old and new code run at the same time against the same database**. A migration that breaks the old code, like renaming a column in one step, causes errors on every old instance the moment it runs. Rolling back the code won’t help if the migration already removed what the old code needs.\n\nThe safe pattern is **expand and contract**, also called parallel change. First, expand the schema so both versions work. Then move over gradually. Only contract, which means removing the old parts, once nothing uses them. Let’s rename `users.name` to `full_name` without failing a single request.',
     },
     {
       kind: 'diagram',
@@ -642,7 +655,7 @@ return renderOldCheckout(cart);`,
           },
           {
             title: '6. Contract: drop the old column',
-            caption: 'Finally, remove `name`. This is the only irreversible step, so it comes last, often days later, once you are sure no code or report still uses it.',
+            caption: 'Finally, remove `name`. This is the only irreversible step, so it comes last, often days later, once you’re sure no code or report still uses it.',
             focus: ['db'],
             nodeState: { db: { tone: 'ok', badge: 'full_name only' } },
             inspect: [{ label: 'Migration 2', content: 'ALTER TABLE users DROP COLUMN name;' }],
@@ -652,12 +665,12 @@ return renderOldCheckout(cart);`,
     },
     {
       kind: 'text',
-      text: 'Expand and contract turns one risky change into several boring ones, each of which can be reversed. It takes longer. But at every step, both the current and the previous release work against the schema. That is exactly what rolling and canary deploys need.',
+      text: 'Six steps take longer than one `RENAME`. But look at what you get: at every step, both the current and the previous release work against the schema, which is exactly what rolling and canary deploys need.\n\n**Expand and contract turns one risky change into several boring ones, each of which can be reversed.**',
     },
     { kind: 'heading', text: 'Automated rollback on bad metrics' },
     {
       kind: 'text',
-      text: 'The canary diagram ended with the deployment system rolling back on its own. That is worth aiming for in every strategy. A human watching graphs after a deploy is slow and easily distracted.\n\nBefore a rollout starts, decide which metrics define "healthy". These are usually the same SLIs from [Availability and redundancy](lesson:availability-and-redundancy), such as error rate and p99 latency, plus a few business signals like successful checkouts. Also decide the thresholds, and how long to watch. The deployment system then promotes or rolls back based on those numbers. Humans are paged to investigate rather than to react.\n\nAutomatic rollback only works if rolling back is safe. That is one more reason for expand-and-contract migrations and feature flags: they keep the previous version runnable at every step.',
+      text: 'The canary diagram ended with the deployment system rolling back on its own. That’s worth aiming for in every strategy. A human watching graphs after a deploy is slow and easily distracted, especially at 8 pm on a Saturday.\n\nBefore a rollout starts, decide which metrics define "healthy". These are usually the same SLIs from [Availability and redundancy](lesson:availability-and-redundancy), such as error rate and p99 latency, plus a few business signals like successful checkouts. Also decide the thresholds, and how long to watch. The deployment system then promotes or rolls back based on those numbers. Humans are paged to investigate rather than to react.\n\nAutomatic rollback only works if rolling back is safe. That’s one more reason for expand-and-contract migrations and feature flags: they keep the previous version runnable at every step, like the old menu kept ready.',
     },
     {
       kind: 'callout',

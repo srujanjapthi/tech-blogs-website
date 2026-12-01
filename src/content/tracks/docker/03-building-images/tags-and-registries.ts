@@ -79,7 +79,7 @@ const pEngine: DiagramNode = {
   x: 100,
   y: 270,
   w: 160,
-  info: 'Holds `notes-api:1.4.2` in its local image store, and does the actual uploading. It talks to the registry over HTTPS using the OCI Distribution API.',
+  info: 'Holds `notes-api:1.4.2` in its local image store and does the actual uploading. It talks to the registry over HTTPS, using the OCI Distribution API.',
 };
 
 const pRegistry: DiagramNode = {
@@ -119,7 +119,7 @@ const lRegistry: DiagramNode = {
   x: 450,
   y: 80,
   w: 190,
-  info: 'The repository keeps a small table of tags, each pointing to a manifest digest. Pushing a tag again simply changes where it points.',
+  info: 'The repository keeps a small table of tags, each pointing to a manifest digest. Push a tag again and it simply points somewhere new, like a label on a new batch.',
 };
 
 const lServerA: DiagramNode = {
@@ -164,7 +164,7 @@ const mServer: DiagramNode = {
   x: 130,
   y: 190,
   w: 160,
-  info: 'A server with an ARM CPU, such as a cloud instance with an arm64 processor. It can only run arm64 code natively.',
+  info: 'A server with an ARM CPU, such as a cloud instance with an arm64 processor. It can run only arm64 code natively.',
 };
 
 const mRegistry: DiagramNode = {
@@ -182,12 +182,24 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Maya’s image `notes-api:1.4.2` exists only on her laptop. The servers that will run it need a copy, and so do her teammates and the CI system. That is what a **registry** is for: you push an image to it once, and any machine with access can pull it.\n\nYou met registries, repositories and tags in [Images and Containers](lesson:images-and-containers). This lesson goes underneath. It covers what a full image name means, what really happens during a push and a pull, and why a tag can quietly start pointing to different code.',
+      text: 'On Friday morning a bug report arrives: saving a note fails with an error. Maya sends the same request to server A, and it works. Server B fails every time. Both servers were started with the same command, and both say they run `notes-api:latest`. How can one name mean two different programs?\n\nTo find out, let’s follow an image from Maya’s laptop to a registry and back down to a server. Right now `notes-api:1.4.2` exists only on her laptop. The servers need a copy, and so do her teammates and the CI system. That’s what a **registry** is for: you push an image to it once, and any machine with access can pull it.\n\nYou met registries, repositories and tags in [Images and Containers](lesson:images-and-containers). Now we go underneath: what a full image name means, what really travels during a push and a pull, and why a tag can quietly start pointing to different code.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A tag is a sticky note on a box. You can peel it off and stick it on another box whenever you like. A digest is the box’s fingerprint, taken from its contents. It can never belong to a different box. Ask for a sticky note and you get whatever box it is on today. Ask for a fingerprint and you get exactly one box, forever.',
+      title: 'The label and the batch number',
+      text: 'Pick up a jar of mango pickle at the kirana store. The front label says "Mango Pickle, 500 g". Every jar the factory fills this year gets that same label, so it tells you what kind of pickle, not which batch. Printed small on the lid is the batch number. It belongs to one batch only, and if a batch goes bad, the recall notice names that number.\n\nA tag is the label: anyone who owns it can stick it on a new image tomorrow. A digest is the batch number, only stricter: it’s calculated from the image’s contents, so no other image can ever have it.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the pickle jar has a partner in a registry.',
+      columns: ['On the pickle jar', 'In a registry'],
+      rows: [
+        ['The front label, "Mango Pickle, 500 g"', 'A tag, such as `1.4.2` or `latest`'],
+        ['The same label on next month’s batch', 'Pushing a new image under an existing tag'],
+        ['The batch number on the lid', 'The digest, `sha256:` plus 64 hex characters'],
+        ['A recall notice that names one batch', 'Deploying by digest: exactly one image, no doubt'],
+      ],
     },
     {
       kind: 'terms',
@@ -230,25 +242,29 @@ digest          sha256:23fbe55c…       (optional)`,
     {
       kind: 'list',
       items: [
-        '**Repository names** use lowercase letters, digits and the separators `.`, `_`, `__` and `-`. Uppercase is not allowed.',
-        '**Tags** may use letters of either case, digits, `_`, `.` and `-`, up to 128 characters. A tag cannot start with `.` or `-`.',
-        '**The registry host** comes first and contains a `.` or a `:port`, or is `localhost`. That is how Docker tells `registry.example.com/acme` apart from a Docker Hub namespace.',
+        '**Repository names** use lowercase letters, digits and the separators `.`, `_`, `__` and `-`. Uppercase isn’t allowed.',
+        '**Tags** may use letters of either case, digits, `_`, `.` and `-`, up to 128 characters. A tag can’t start with `.` or `-`.',
+        '**The registry host** comes first and contains a `.` or a `:port`, or is `localhost`. That’s how Docker tells `registry.example.com/acme` apart from a Docker Hub namespace.',
       ],
     },
-    { kind: 'heading', text: 'Tags move, digests do not' },
     {
       kind: 'text',
-      text: 'A tag is a pointer stored in the registry. Pushing an image with an existing tag moves the pointer, and the old image loses that name. Docker’s best-practices guide says it directly: "Image tags are mutable, meaning a publisher can update a tag to point to a new image."\n\nA digest is different. It is computed from the manifest’s bytes, and the manifest lists every layer by its own digest. So the digest covers the entire image. Nobody can change what `notes-api@sha256:23fbe55c…` refers to without changing the digest itself. When Docker pulls by digest, it checks that what arrives matches.',
+      text: '**Every short name is a long name with the defaults filled in.**',
+    },
+    { kind: 'heading', text: 'Tags move, digests don’t' },
+    {
+      kind: 'text',
+      text: 'A tag is a pointer stored in the registry. Push an image with an existing tag, and the pointer moves to the new image. The old image loses that name: it’s the same label going onto next month’s batch. Docker’s best-practices guide says it directly: "Image tags are mutable, meaning a publisher can update a tag to point to a new image."\n\nA digest is different. It’s computed from the manifest’s bytes, and the manifest lists every layer by its own digest, so the digest covers the entire image. Nobody can change what `notes-api@sha256:23fbe55c…` refers to without changing the digest itself. And when Docker pulls by digest, it checks that what arrives matches.\n\n**A tag says what you asked for. A digest says exactly what you got.**',
     },
     { kind: 'heading', text: 'Pushing an image, request by request' },
     {
       kind: 'text',
-      text: 'To push, Maya first gives the image a second name that includes the registry. Then she logs in and pushes. These are the commands and what Docker prints.',
+      text: 'To push, Maya first gives the image a second name that includes the registry. Then she logs in and pushes.',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'Tag, log in, push. Lines ending in "Layer already exists" were not uploaded. The last line gives the digest of what was pushed.',
+      caption: 'Tag, log in, push.',
       code: `$ docker tag notes-api:1.4.2 ${REPO}:1.4.2
 $ docker login registry.example.com
 Username: maya
@@ -258,7 +274,7 @@ ${pushOutput}`,
     },
     {
       kind: 'text',
-      text: 'Behind those lines is a plain HTTP API, the **OCI Distribution API**. [Docker Architecture](lesson:docker-architecture) introduced the OCI as the group that writes the open standards for images and registries. Any registry that follows this standard works with Docker, Podman and Kubernetes alike. Step through the push.',
+      text: '**What just happened.** `docker tag` gave the image a second name with the registry host in it. `docker login` checked Maya’s username and password with that registry and saved the login for later commands. Then `docker push` went through nine layers. Two were `Pushed`. Seven came back `Layer already exists`, because version 1.4.1 already uses them, so they weren’t uploaded at all. The last line names what was pushed: the tag `1.4.2` and the digest of its manifest.\n\nBehind those lines is a plain HTTP API, the **OCI Distribution API**. [Docker Architecture](lesson:docker-architecture) introduced the OCI as the group that writes the open standards for images and registries. Any registry that follows this standard works with Docker, Podman and Kubernetes alike. Here’s the same push, request by request.',
     },
     {
       kind: 'diagram',
@@ -293,7 +309,7 @@ ${pushOutput}`,
           },
           {
             title: 'A new layer: 404',
-            caption: 'The layer with the changed code in `src/` has a digest the registry has never seen. It answers `404 Not Found`, so this layer must be uploaded.',
+            caption: 'The layer with the changed code in `src/` has a digest the registry has never seen. It answers `404 Not Found`, so this layer has to be uploaded.',
             focus: ['engine', 'registry'],
             activeEdges: ['e-r'],
             packets: [
@@ -307,7 +323,7 @@ ${pushOutput}`,
           },
           {
             title: 'Open an upload session',
-            caption: 'The engine asks to start an upload. The registry answers `202 Accepted` and a `Location` header: the URL where the data should go.',
+            caption: 'The engine asks to start an upload. The registry answers `202 Accepted`, with a `Location` header: the URL where the data should go.',
             focus: ['engine', 'registry'],
             activeEdges: ['e-r'],
             packets: [
@@ -321,7 +337,7 @@ ${pushOutput}`,
           },
           {
             title: 'Upload the layer',
-            caption: 'The engine sends the compressed layer to that URL, naming its digest. The registry hashes what it received and answers `201 Created` only if the hash matches. The other new layer and the image config go up the same way.',
+            caption: 'The engine sends the compressed layer to that URL and names its digest. The registry hashes what it received and answers `201 Created` only if the hash matches. The other new layer and the image config go up the same way.',
             focus: ['engine', 'registry'],
             activeEdges: ['e-r'],
             nodeState: { engine: { tone: 'busy', badge: 'uploading' } },
@@ -363,10 +379,14 @@ ${pushOutput}`,
       question: 'Next week Maya pushes 1.4.3, which changes only files in `src/`. How much data does the push upload?',
       answer: 'Very little. Only the new `src/` layer, the new image config and the new manifest are unknown to the registry. Every other layer has the same digest as before, so each `HEAD` request gets `200 OK` and nothing is uploaded for it. This is why the layer order from [The Build Cache and Layer Order](lesson:build-cache-and-layer-order) also makes pushes and pulls fast: unchanged layers keep their digests.',
     },
+    {
+      kind: 'text',
+      text: '**A push asks before it sends, and sends only what the registry is missing.**',
+    },
     { kind: 'heading', text: 'Pulling, and the latest trap' },
     {
       kind: 'text',
-      text: 'A pull runs the other way. The engine fetches the manifest for a tag or digest, then downloads each layer it does not already have, and checks every one against its digest.\n\nThe tag `latest` deserves its own warning. It is only the default: Docker uses it when you give no tag at all. It does not automatically follow the newest version. It points to whatever image was last pushed with that tag. Watch what happens when two servers both run "latest".',
+      text: 'A pull runs the other way. The engine fetches the manifest for a tag or digest, downloads each layer it doesn’t already have, and checks every one against its digest.\n\nNow back to Friday’s mystery. The tag `latest` is only a default: Docker uses it when you give no tag at all. It doesn’t automatically follow the newest version. It points to whatever image was last pushed with that tag. Here’s how two servers that both run "latest" ended up on different code.',
     },
     {
       kind: 'diagram',
@@ -385,7 +405,7 @@ ${pushOutput}`,
           },
           {
             title: 'Server A pulls latest',
-            caption: 'Server A starts notes-api without a tag, so Docker uses `latest`. The registry answers with the manifest and its digest in a header.',
+            caption: 'Server A starts notes-api without a tag, so Docker uses `latest`. The registry answers with the manifest, and its digest in a header.',
             focus: ['registry', 'serverA'],
             activeEdges: ['r-a'],
             packets: [
@@ -406,7 +426,7 @@ ${pushOutput}`,
           },
           {
             title: 'Wednesday: Maya releases 1.5.0',
-            caption: 'Maya pushes 1.5.0 and moves `latest` to it. Nothing tells server A. It keeps running the image it already has.',
+            caption: 'Maya pushes 1.5.0 and moves `latest` to it: the same label on a new batch. Nothing tells server A. It keeps running the image it already has.',
             focus: ['maya', 'registry'],
             activeEdges: ['m-r'],
             nodeState: { serverA: { tone: 'ok', badge: 'runs 1.4.2' } },
@@ -427,13 +447,13 @@ ${pushOutput}`,
           },
           {
             title: 'Same name, different code',
-            caption: 'Both servers say they run `latest`, but they run different releases. A bug report from one server may not reproduce on the other. Rolling back is guesswork: which image was the "good" `latest`?',
+            caption: 'Both servers say they run `latest`, but they run different releases. That’s Friday’s bug report: it fails on one server and not the other. Rolling back is guesswork too: which image was the "good" `latest`?',
             focus: ['serverA', 'serverB'],
             nodeState: { serverA: { tone: 'warn', badge: 'runs 1.4.2' }, serverB: { tone: 'warn', badge: 'runs 1.5.0' } },
           },
           {
             title: 'The fix: deploy an exact reference',
-            caption: 'Deploy a specific version tag such as `1.5.0`, or for a guarantee, the digest. A digest request returns exactly that manifest, and Docker verifies it. Both servers now run byte-for-byte the same image.',
+            caption: 'Deploy a specific version tag such as `1.5.0`, or, for a guarantee, the digest. A digest request returns exactly that manifest, and Docker verifies it. Both servers now run byte-for-byte the same image.',
             focus: ['registry', 'serverA', 'serverB'],
             activeEdges: ['r-a', 'r-b'],
             nodeState: { serverA: { tone: 'ok', badge: 'runs 1.5.0' }, serverB: { tone: 'ok', badge: 'runs 1.5.0' } },
@@ -450,7 +470,11 @@ ${pushOutput}`,
       kind: 'callout',
       tone: 'warning',
       title: 'docker run does not check for a newer image',
-      text: 'If an image with that name is already on the machine, `docker run` uses it without asking the registry. That is why server A stayed on 1.4.2. You can force a check with `docker pull` first, or `docker run --pull always`. Even then, `latest` only tells you what the tag points to *now*, not what you tested.',
+      text: 'If an image with that name is already on the machine, `docker run` uses it without asking the registry. That’s why server A stayed on 1.4.2. You can force a check with `docker pull` first, or with `docker run --pull always`. Even then, `latest` only tells you what the tag points to *now*, not what you tested.',
+    },
+    {
+      kind: 'text',
+      text: '**`latest` means "last pushed", not "newest". Deploy a version or a digest.**',
     },
     {
       kind: 'table',
@@ -466,7 +490,7 @@ ${pushOutput}`,
     },
     {
       kind: 'text',
-      text: 'The same idea applies to your own `FROM` line. `FROM node:22-slim` can resolve to a different image next month. That is usually good, because it brings security fixes. If you need builds that never change by surprise, pin the base image by digest. Docker’s guide warns about the cost: you then opt out of automatic security fixes, so you must update the digest yourself, often with a tool that opens update pull requests for you.',
+      text: 'The same idea applies to your own `FROM` line. `FROM node:22-slim` can resolve to a different image next month. That’s usually good, because it brings security fixes. If you need builds that never change by surprise, pin the base image by digest. Docker’s guide warns about the cost: you then opt out of automatic security fixes, so you have to update the digest yourself, often with a tool that opens update pull requests for you.',
     },
     {
       kind: 'code',
@@ -476,13 +500,13 @@ ${pushOutput}`,
     },
     {
       kind: 'think',
-      question: 'A teammate rebuilds notes-api and pushes it as `1.4.2` again, replacing the old image under that tag. Server C deployed `notes-api:1.4.2` last week. Server D deployed `notes-api@sha256:23fbe55c…`. What does each get on its next pull?',
+      question: 'Neha rebuilds notes-api and pushes it as `1.4.2` again, replacing the old image under that tag. Server C deployed `notes-api:1.4.2` last week. Server D deployed `notes-api@sha256:23fbe55c…`. What does each get on its next pull?',
       answer: 'Server C gets the new image, because the tag now points to a new manifest with a new digest. Server D gets exactly what it got before, because a digest can only ever name one manifest. One caveat: the old manifest no longer has a tag. Some registries clean up untagged manifests after a while, depending on their settings. After that, pulling by the old digest fails instead of returning something different.',
     },
     { kind: 'heading', text: 'One tag, many platforms' },
     {
       kind: 'text',
-      text: 'Containers share the host’s kernel and run the host CPU’s instructions directly. An image built for `linux/amd64` (Intel and AMD processors) cannot run natively on a `linux/arm64` machine, such as an ARM cloud server or a Mac with Apple silicon running Linux containers. It needs emulation, which is slow.\n\nA **multi-platform image** solves this under one tag. The tag points to an **image index** instead of a single manifest. The index lists one manifest per platform. Each pulling machine picks the entry for its own platform.',
+      text: 'One more twist. Containers share the host’s kernel and run the host CPU’s instructions directly. So an image built for `linux/amd64` (Intel and AMD processors) can’t run natively on a `linux/arm64` machine, such as an ARM cloud server or a Mac with Apple silicon running Linux containers. It needs emulation, which is slow.\n\nA **multi-platform image** solves this under one tag. The tag points to an **image index** instead of a single manifest. The index lists one manifest per platform, and each machine that pulls picks the entry for its own platform.',
     },
     {
       kind: 'code',
@@ -505,6 +529,10 @@ Manifests:
   Platform:  linux/arm64`,
     },
     {
+      kind: 'text',
+      text: '**What just happened.** Buildx built the image once per platform and pushed both under the one tag `1.5.0`. `imagetools inspect` reads back what the tag points to now: an index, with its own digest, listing two manifests. Each manifest has its own digest and its own platform.',
+    },
+    {
       kind: 'diagram',
       diagram: {
         title: 'An arm64 server pulls a multi-platform image',
@@ -523,7 +551,7 @@ Manifests:
           },
           {
             title: 'The registry returns an index',
-            caption: 'The tag points to an index, so that is what comes back. The index holds no layers. It is a list of manifests, each labelled with a platform.',
+            caption: 'The tag points to an index, so that’s what comes back. The index holds no layers. It’s a list of manifests, each labelled with a platform.',
             focus: ['server', 'registry'],
             activeEdges: ['s-r'],
             packets: [{ path: ['registry', 'server'], label: 'image index', tone: 'response' }],
@@ -538,7 +566,7 @@ Manifests:
           },
           {
             title: 'Fetch the arm64 manifest by digest',
-            caption: 'The server requests the chosen manifest by its digest and checks that the bytes it receives hash to that digest.',
+            caption: 'The server requests the chosen manifest by its digest, and checks that the bytes it receives hash to that digest.',
             focus: ['server', 'registry'],
             activeEdges: ['s-r'],
             packets: [
@@ -549,7 +577,7 @@ Manifests:
           },
           {
             title: 'Download the missing blobs',
-            caption: 'The manifest lists the config and the layers. The server downloads only the ones it does not have, each with `GET /v2/<name>/blobs/<digest>`, and verifies every digest.',
+            caption: 'The manifest lists the config and the layers. The server downloads only the ones it doesn’t have, each with `GET /v2/<name>/blobs/<digest>`, and verifies every digest.',
             focus: ['server', 'registry'],
             activeEdges: ['s-r'],
             nodeState: { server: { tone: 'busy', badge: 'downloading' } },
@@ -567,7 +595,7 @@ Manifests:
     { kind: 'heading', text: 'Private registries' },
     {
       kind: 'text',
-      text: 'Docker Hub hosts public images and also private repositories. Most companies keep their own images in a private registry close to where they run. Common choices are the registries of the big cloud providers: Amazon Elastic Container Registry, Google Artifact Registry and Azure Container Registry. Others use GitHub Container Registry (`ghcr.io`), or run their own with open-source software such as Harbor. They all speak the same OCI Distribution API, so the commands in this lesson work with any of them.\n\nIn CI, never type a password into a command line, where it lands in shell history and logs. Pipe an access token in with `--password-stdin` instead.',
+      text: 'Docker Hub hosts public images and also private repositories. Most companies keep their own images in a private registry close to where they run. Common choices are the registries of the big cloud providers: Amazon Elastic Container Registry, Google Artifact Registry and Azure Container Registry. Others use GitHub Container Registry (`ghcr.io`), or run their own with open-source software such as Harbor. They all speak the same OCI Distribution API, so every command here works with any of them.\n\nIn CI, never type a password into a command line, where it lands in shell history and logs. Pipe an access token in with `--password-stdin` instead.',
     },
     {
       kind: 'code',
@@ -578,8 +606,8 @@ Manifests:
     },
   ],
   takeaways: [
-    'A full image reference is `registry/namespace/repository:tag@digest`. Docker fills in `docker.io`, `library` and `latest` when they are missing.',
-    'A **tag** is a movable pointer in the registry. A **digest** is the SHA-256 of the manifest, so it always names exactly one image.',
+    'A full image reference is `registry/namespace/repository:tag@digest`. Docker fills in `docker.io`, `library` and `latest` when they’re missing.',
+    'A **tag** is a movable label in the registry. A **digest** is the SHA-256 of the manifest, so it always names exactly one image, like a batch number that can’t be reused.',
     '`docker push` asks the registry about each blob with `HEAD` and uploads only the missing ones, then pushes the manifest under the tag.',
     '`latest` is just the default tag, not "the newest". Deploy a version tag or a digest so every server runs the same image.',
     'A **multi-platform image** puts an image index behind one tag, and each machine pulls the manifest for its own platform.',

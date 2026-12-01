@@ -51,7 +51,7 @@ const insertApp: DiagramNode = {
   x: 130,
   y: 210,
   w: 150,
-  info: 'Creates new orders. It generates each order’s UUID itself, before talking to the database, so no counter is involved.',
+  info: 'Creates new orders. It makes each order’s UUID itself, before talking to the database, so no counter is involved.',
 };
 
 const leafPage = (i: number, sublabel: string, y: number, info: string): DiagramNode => ({
@@ -68,8 +68,8 @@ const leafPage = (i: number, sublabel: string, y: number, info: string): Diagram
 const leafPages: DiagramNode[] = [
   leafPage(1, 'smallest keys', 60, 'One leaf page of the primary key index, a [B-tree](lesson:database-indexes). It holds the smallest ids in sorted order. A real page holds hundreds of keys.'),
   leafPage(2, 'larger keys', 160, 'The next leaf page in sorted order. Every key here is larger than every key in page 1.'),
-  leafPage(3, 'larger still', 260, 'The third leaf page. In a real index there could be millions of leaf pages; four are enough to show the pattern.'),
-  leafPage(4, 'largest keys', 360, 'The rightmost leaf page: it holds the largest ids so far. Any new id that is bigger than all existing ids must go here.'),
+  leafPage(3, 'larger still', 260, 'The third leaf page. A real index could have millions of leaf pages; four are enough to show the pattern.'),
+  leafPage(4, 'largest keys', 360, 'The rightmost leaf page: it holds the largest ids so far. Any new id bigger than all existing ids must go here.'),
 ];
 
 const insertEdges: DiagramEdge[] = [1, 2, 3, 4].map((i) => ({ id: `app-p${i}`, from: 'app', to: `p${i}` }));
@@ -97,7 +97,7 @@ const serverB: DiagramNode = {
   x: 130,
   y: 300,
   w: 150,
-  info: 'Another app server with its own block. Because the blocks never overlap, A and B can never hand out the same id.',
+  info: 'Another app server with its own block. The blocks never overlap, so A and B can never hand out the same id.',
 };
 
 const allocator: DiagramNode = {
@@ -108,7 +108,7 @@ const allocator: DiagramNode = {
   x: 620,
   y: 200,
   w: 160,
-  info: 'A tiny database table that stores the next unused number. Its only job is to give out non-overlapping blocks. It is called once per block, not once per id, so it sees very little traffic.',
+  info: 'A tiny database table that stores the next unused number. Its only job is to give out blocks that never overlap. It’s called once per block, not once per id, so it sees very little traffic.',
 };
 
 const allocEdges: DiagramEdge[] = [
@@ -137,7 +137,7 @@ const generator: DiagramNode = {
   x: 420,
   y: 200,
   w: 160,
-  info: 'Builds 64-bit ids from three parts: the time, its own machine id, and a sequence counter. It never talks to other generators. Uniqueness comes from every generator having a different machine id.',
+  info: 'Builds 64-bit ids from three parts: the time, its own machine id, and a sequence counter. It never talks to other generators. Every generator has a different machine id, and that’s what keeps ids unique.',
 };
 
 const clock: DiagramNode = {
@@ -148,7 +148,7 @@ const clock: DiagramNode = {
   x: 420,
   y: 60,
   w: 170,
-  info: 'The machine’s wall clock. NTP (Network Time Protocol) keeps it close to real time by correcting it against time servers. Corrections can occasionally move it backwards.',
+  info: 'The machine’s wall clock. NTP (Network Time Protocol) keeps it close to real time by correcting it against time servers. A correction can occasionally move it backwards.',
 };
 
 const snowDb: DiagramNode = {
@@ -159,7 +159,7 @@ const snowDb: DiagramNode = {
   x: 120,
   y: 340,
   w: 140,
-  info: 'Stores the new order with the generated id as its primary key. The database does not create the id; it only stores it.',
+  info: 'Stores the new order with the generated id as its primary key. The database doesn’t create the id; it only stores it.',
 };
 
 const snowEdges: DiagramEdge[] = [
@@ -172,12 +172,25 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Every order, user and message needs an id. It is the row’s [primary key](lesson:databases-sql-vs-nosql). It also shows up in URLs like `/orders/1041`, and in other tables that point to the row. Many apps also sort by id to show the newest items first.\n\nOn one database this is solved for you. The database keeps a counter and hands out 1, 2, 3 and so on. In [Sharding](lesson:sharding) you split the data across several databases. Now several machines create rows at the same time, and each needs ids that no other machine will ever use. This lesson shows the main ways to get them, and what each one costs.',
+      text: 'Monday morning, a support agent at Ravi’s store types order number 1041 into her screen. Two orders come back. One is a ₹1,499 order from user 7. The other is a ₹349.50 order from user 12. Same number, two different customers, and she has no idea which one the caller means.\n\nNobody was hacked, and no code changed. Last week the team split the orders table across two databases, as in [Sharding](lesson:sharding). Each database kept numbering orders on its own, and both reached 1041.\n\nEvery order, user and message needs an id. It’s the row’s [primary key](lesson:databases-sql-vs-nosql). It shows up in URLs like `/orders/1041`, and other tables use it to point to the row. Many apps also sort by id to show the newest items first. On one database, ids just work. With several machines creating rows at once, each needs ids that no other machine will ever use.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of the ticket dispenser at a deli counter. One dispenser gives out 41, 42, 43, and no two customers share a number. Put a second dispenser at the other door, also starting at 1, and soon two customers both hold ticket 41.',
+      title: 'Token machines at two counters',
+      text: 'Think of the token machine at a hospital’s outpatient desk. It prints 41, 42, 43, and no two patients share a number. One busy morning, the hospital opens a second counter with its own machine, also starting at 1. By noon two people are holding token 41, and both stand up when 41 is called.\n\nThe fix is easy once you see it: each machine prints its own prefix. Counter A prints A-41, counter B prints B-41. The two machines never talk to each other, yet their tokens can never clash.',
+    },
+    {
+      kind: 'table',
+      caption: 'The token desk and the database, side by side.',
+      columns: ['At the hospital', 'In the database'],
+      rows: [
+        ['One machine counting up', 'Auto-increment on one database'],
+        ['A second machine that also starts at 1', 'A second shard with its own counter'],
+        ['Two patients holding token 41', 'Two orders with id 1041'],
+        ['A roll of tokens handed to each counter', 'A block of ids reserved for one server'],
+        ['A prefix printed by each machine', 'A machine id built into every id'],
+      ],
     },
     {
       kind: 'terms',
@@ -193,7 +206,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Auto-increment works on one database' },
     {
       kind: 'text',
-      text: 'With one database, let it number the rows. The database keeps one counter per table. Each insert takes the next value, and the database makes sure two inserts never get the same one, even when they arrive at the same instant.',
+      text: 'With one database, let it number the rows. It keeps one counter per table. Each insert takes the next value, and the database makes sure two inserts never get the same one, even when they arrive at the same instant. One machine, one queue, no clashes.',
     },
     {
       kind: 'code',
@@ -205,14 +218,18 @@ export default defineLesson({
   total   NUMERIC(10, 2) NOT NULL
 );
 
-INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
+INSERT INTO orders (user_id, total) VALUES (7, 1499.00) RETURNING id;
 -- id = 1041`,
     },
     {
       kind: 'text',
-      text: 'These ids are small (a `BIGINT` is 8 bytes), sorted by creation time and easy to read. A bit is a single 0 or 1, and 8 bytes are 64 bits. That is enough for about 9.2 quintillion positive numbers, so a 64-bit counter will not run out. The trouble starts when there is more than one counter.',
+      text: 'Notice that the app never sends an id. The database fills it in and hands it back through `RETURNING id`. These ids are small, sorted by creation time and easy to read. A `BIGINT` is 8 bytes, which is 64 bits, where a bit is a single 0 or 1. That’s enough for about 9.2 quintillion positive numbers, so a 64-bit counter won’t run out. The trouble starts when there’s more than one counter.',
     },
     { kind: 'heading', text: 'Why it breaks with several shards' },
+    {
+      kind: 'text',
+      text: 'Here’s exactly how Monday’s two orders ended up with the same number.',
+    },
     {
       kind: 'diagram',
       diagram: {
@@ -224,18 +241,18 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
         steps: [
           {
             title: 'Each shard has its own counter',
-            caption: 'Orders are sharded by `user_id` across two databases. Each shard has its own auto-increment counter. They hold similar numbers of orders, so both counters have reached 1040.',
+            caption: 'Orders are sharded by `user_id` across two databases, and each shard has its own auto-increment counter. They hold similar numbers of orders, so both counters have reached 1040.',
             focus: ['app', 'shard-a', 'shard-b'],
             nodeState: { 'shard-a': { badge: 'next id: 1041' }, 'shard-b': { badge: 'next id: 1041' } },
             inspect: [{ label: 'Counters', content: 'shard A  orders.id  next value 1041\nshard B  orders.id  next value 1041' }],
           },
           {
             title: 'User 7 places an order',
-            caption: 'User 7 lives on shard A, so the app sends the insert there. The app leaves out the id and lets the shard fill it in.',
+            caption: 'User 7 lives on shard A, so the app sends the ₹1,499 order there. It leaves out the id and lets the shard fill it in.',
             focus: ['app', 'shard-a'],
             activeEdges: ['app-a'],
             packets: [{ path: ['app', 'shard-a'], label: 'INSERT …' }],
-            inspect: [{ label: 'SQL sent to shard A', content: 'INSERT INTO orders (user_id, total)\nVALUES (7, 59.90)\nRETURNING id;' }],
+            inspect: [{ label: 'SQL sent to shard A', content: 'INSERT INTO orders (user_id, total)\nVALUES (7, 1499.00)\nRETURNING id;' }],
           },
           {
             title: 'Shard A answers: id 1041',
@@ -247,15 +264,15 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
           },
           {
             title: 'User 12 places an order',
-            caption: 'A moment later, user 12 orders something. User 12 lives on shard B, so this insert goes there.',
+            caption: 'A moment later, user 12 places a ₹349.50 order. User 12 lives on shard B, so this insert goes there.',
             focus: ['app', 'shard-b'],
             activeEdges: ['app-b'],
             packets: [{ path: ['app', 'shard-b'], label: 'INSERT …' }],
-            inspect: [{ label: 'SQL sent to shard B', content: 'INSERT INTO orders (user_id, total)\nVALUES (12, 18.50)\nRETURNING id;' }],
+            inspect: [{ label: 'SQL sent to shard B', content: 'INSERT INTO orders (user_id, total)\nVALUES (12, 349.50)\nRETURNING id;' }],
           },
           {
             title: 'Shard B answers: id 1041 too',
-            caption: 'Shard B’s counter also stood at 1040, so it also hands out 1041. Neither shard did anything wrong. Each counter only knows about its own rows.',
+            caption: 'Shard B’s counter also stood at 1040, so it also hands out 1041. Neither shard did anything wrong. Each counter only knows its own rows, like two token machines that can’t see each other.',
             focus: ['app', 'shard-b'],
             activeEdges: ['app-b'],
             nodeState: { 'shard-b': { tone: 'warn', badge: 'gave 1041' } },
@@ -270,32 +287,36 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
               'shard-a': { tone: 'error', badge: 'order 1041' },
               'shard-b': { tone: 'error', badge: 'order 1041' },
             },
-            inspect: [{ label: 'Both rows', content: 'shard | id   | user_id | total\n------+------+---------+------\nA     | 1041 | 7       | 59.90\nB     | 1041 | 12      | 18.50' }],
+            inspect: [{ label: 'Both rows', content: 'shard | id   | user_id | total\n------+------+---------+--------\nA     | 1041 | 7       | 1499.00\nB     | 1041 | 12      |  349.50' }],
           },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'A quick fix is to step the counters. Shard A counts 1, 3, 5 and shard B counts 2, 4, 6. MySQL supports this with the `auto_increment_increment` and `auto_increment_offset` settings. It works, but the number of writers is now built into every id. Adding a third shard means changing the scheme for all of them.\n\nThe rest of this lesson covers approaches that scale further. There are three families:',
+      text: 'A quick fix is to step the counters. Shard A counts 1, 3, 5 and shard B counts 2, 4, 6. MySQL supports this with the `auto_increment_increment` and `auto_increment_offset` settings. It works, but now the number of writers is baked into every id. Add a third shard and you have to change the scheme for all of them.\n\nApproaches that scale further come in three families:',
     },
     {
       kind: 'list',
       items: [
         '**Random ids** (UUIDs): every machine picks a number so large and random that a repeat is practically impossible.',
-        '**A central counter, used rarely**: one place hands out whole blocks of numbers, and servers use them up locally.',
-        '**Structured ids** (Snowflake-style): each id contains the time and a machine id, so machines never need to talk to each other.',
+        '**A central counter, used rarely**: one place hands out whole blocks of numbers, like rolls of tokens, and servers use them up locally.',
+        '**Structured ids** (Snowflake-style): each id carries the time and a machine id, the printed prefix of the database world, so machines never need to talk to each other.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Counters that can’t see each other will repeat each other. Each fix gives every writer numbers that no other writer will produce.**',
     },
     { kind: 'heading', text: 'UUID v4: just pick a random number' },
     {
       kind: 'text',
-      text: 'A UUID is 128 bits, twice the size of a `BIGINT`. It is usually written as 32 hexadecimal digits in five groups. Hexadecimal digits run from 0 to 9 and then a to f, and each one stands for 4 bits.\n\nThe UUID standard is [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562), published in 2024. It defines several versions. A **version 4** UUID is random: 6 bits are fixed to mark the version and variant, and the other 122 bits are random. Any server, phone or browser can create one with no coordination at all.',
+      text: 'A UUID is 128 bits, twice the size of a `BIGINT`. It’s usually written as 32 hexadecimal digits in five groups. Hexadecimal digits run from 0 to 9 and then a to f, and each one stands for 4 bits.\n\nThe UUID standard is [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562), published in 2024. It defines several versions. A **version 4** UUID is random: 6 bits are fixed to mark the version and variant, and the other 122 bits are random. Any server, phone or browser can create one with no coordination at all.',
     },
     {
       kind: 'code',
       language: 'text',
-      caption: 'The UUID v4 example from RFC 9562. The 4 marks version 4. The 9 marks the standard variant: it is always 8, 9, a or b.',
+      caption: 'The UUID v4 example from RFC 9562. The 4 marks version 4. The 9 marks the standard variant: it’s always 8, 9, a or b.',
       code: `919108f7-52d1-4320-9bac-f847db4148a8
               ^    ^
               |    variant
@@ -303,11 +324,11 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
     },
     {
       kind: 'text',
-      text: 'How likely is a repeat, called a **collision**? With 122 random bits there are about 5.3 × 10^36 possible values. Suppose you generated one billion UUIDs every second. It would take about 86 years before the chance of even one duplicate reached 50%. After a trillion UUIDs, the chance that any two match is about 1 in 10 trillion.\n\nThis holds only if the random numbers are good. Use your language’s standard UUID function, which draws on the operating system’s secure random number generator. Never build UUIDs from a simple seeded random function.',
+      text: 'So how likely is a repeat, called a **collision**? With 122 random bits there are about 5.3 × 10^36 possible values. Suppose you made one billion UUIDs every second. It would take about 86 years before the chance of even one duplicate reached 50%. After a trillion UUIDs, the chance that any two match is about 1 in 10 trillion.\n\nThat holds only if the random numbers are good. Use your language’s standard UUID function, which draws on the operating system’s secure random number generator. Never build UUIDs from a simple seeded random function.',
     },
     {
       kind: 'text',
-      text: 'The cost shows up in the database. A primary key is stored in a [B-tree index](lesson:database-indexes) that keeps keys in sorted order, split across fixed-size pages. Random ids land at random places in that order. Step through what that does to the index, and how a time-ordered UUID fixes it.',
+      text: 'The cost shows up inside the database. A primary key lives in a [B-tree index](lesson:database-indexes) that keeps keys in sorted order, split across fixed-size pages. Random ids land at random places in that order. Here’s what that does to the index, and how a time-ordered UUID fixes it.',
     },
     {
       kind: 'diagram',
@@ -326,7 +347,7 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
           },
           {
             title: 'A random UUID lands anywhere',
-            caption: 'The app inserts an order with UUID v4 `9c2e…`. Its place in sorted order is in page 3, so the database must load page 3 and add the key there.',
+            caption: 'The app inserts an order with UUID v4 `9c2e…`. In sorted order it belongs in page 3, so the database must load page 3 and add the key there.',
             focus: ['app', 'p3'],
             activeEdges: ['app-p3'],
             packets: [{ path: ['app', 'p3'], label: '9c2e…' }],
@@ -351,14 +372,14 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
           },
           {
             title: 'Switch to UUID v7',
-            caption: 'A **version 7** UUID starts with the current time in milliseconds. Each new id is therefore larger than every id from an earlier millisecond, while the rest of the bits stay random.',
+            caption: 'A **version 7** UUID starts with the current time in milliseconds. So each new id is larger than every id from an earlier millisecond, while the rest of the bits stay random.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'UUID v7' } },
             inspect: [{ label: 'Three UUID v7s in a row', content: '01a22bbd-16ab-7c3e-9d41-6b0f2a8e5c17\n01a22bbd-16ab-7e90-a1c2-0d5b9f7e3a48\n01a22bbd-16ac-7a05-b2e8-1f9c4d7a3e60\n^^^^^^^^ ^^^^\ntime in ms (random parts made up)' }],
           },
           {
             title: 'Every insert goes to the last page',
-            caption: 'Because new ids are larger than almost all existing ones, they all go to the rightmost page. Only that page needs to be in memory for inserts, however large the index grows.',
+            caption: 'New ids are larger than almost all existing ones, so they all go to the rightmost page. Only that page needs to be in memory for inserts, however large the index grows.',
             focus: ['app', 'p4'],
             activeEdges: ['app-p4'],
             nodeState: { p4: { tone: 'ok', badge: 'all inserts' } },
@@ -401,12 +422,12 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
       kind: 'think',
       question: 'UUID v7 ids are time-ordered. Two app servers each create an id in the same millisecond. Which one is "first"?',
       answer:
-        'Neither, in any meaningful way. Both ids start with the same 48-bit time, and the rest is random, so their order is a coin flip. Across machines it is even weaker, because each server reads its own clock, and clocks differ by a few milliseconds or more. Time-ordered ids are **roughly** sorted by creation time. That is enough for index locality and "newest first" lists, but not for deciding which of two close events really happened first.',
+        'Neither, in any meaningful way. Both ids start with the same 48-bit time, and the rest is random, so their order is a coin flip. Across machines it’s even weaker, because each server reads its own clock, and clocks differ by a few milliseconds or more. Time-ordered ids are **roughly** sorted by creation time. That’s enough for index locality and "newest first" lists, but not for deciding which of two close events really happened first.',
     },
     { kind: 'heading', text: 'A central counter, used rarely: ID blocks' },
     {
       kind: 'text',
-      text: 'What if you want short, 64-bit numbers like auto-increment gives you? You can keep one central counter, as long as servers do not ask it for every single id. Instead, each server reserves a **block** of ids and hands them out from memory.',
+      text: 'What if you want short 64-bit numbers, like auto-increment gives you? You can keep one central counter, as long as servers don’t ask it for every single id. Instead, each server reserves a **block** of ids and hands them out from memory. It’s the hospital giving each counter a roll of 1,000 tokens in the morning: counter A gets 1 to 1,000, counter B gets 1,001 to 2,000.',
     },
     {
       kind: 'diagram',
@@ -426,7 +447,7 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
           },
           {
             title: 'Server A asks for a block',
-            caption: 'Server A starts up with no ids. It asks for a block of 1,000. One `UPDATE` both reserves the block and returns where it begins.',
+            caption: 'Server A starts up with no ids, so it asks for a block of 1,000. One `UPDATE` both reserves the block and returns where it begins.',
             focus: ['srv-a', 'alloc'],
             activeEdges: ['a-alloc'],
             packets: [{ path: ['srv-a', 'alloc'], label: 'next block?' }],
@@ -442,7 +463,7 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
           },
           {
             title: 'B gets ids 1,001–2,000',
-            caption: 'Server B asks the same way and receives the next block. The two blocks cannot overlap.',
+            caption: 'Server B asks the same way and receives the next block. The two blocks can’t overlap.',
             focus: ['srv-b', 'alloc'],
             activeEdges: ['b-alloc'],
             nodeState: { alloc: { tone: 'ok', badge: 'next: 2001' }, 'srv-b': { badge: 'has 1001–2000' } },
@@ -453,13 +474,13 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
           },
           {
             title: 'Handing out ids needs no network',
-            caption: 'Each new order takes the next number from the server’s own block, in memory. The allocator is not involved. It is called once per 1,000 ids, so it can be a small, simple database.',
+            caption: 'Each new order takes the next number from the server’s own block, in memory. The allocator isn’t involved. It’s called once per 1,000 ids, so it can be a small, simple database.',
             focus: ['srv-a', 'srv-b'],
             nodeState: { 'srv-a': { tone: 'ok', badge: 'used 1, 2, 3' }, 'srv-b': { tone: 'ok', badge: 'used 1001, 1002' } },
           },
           {
             title: 'Server A crashes',
-            caption: 'Server A dies with ids 4–1,000 still unused. Those numbers are never handed out, which leaves a gap. That is fine: ids must be unique, not gap-free.',
+            caption: 'Server A dies with ids 4–1,000 still unused. Those numbers are never handed out, which leaves a gap. That’s fine: ids must be unique, not gap-free.',
             focus: ['srv-a'],
             nodeState: { 'srv-a': { tone: 'error', badge: 'crashed', note: '4–1000 never used' } },
           },
@@ -479,24 +500,24 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
     },
     {
       kind: 'text',
-      text: 'The allocator is a single point of failure, but a forgiving one. If it goes down, servers keep working until their current blocks run out. Larger blocks buy more time but waste more numbers on each crash. Teams usually [replicate](lesson:database-replication) the allocator so that a failure is short.',
+      text: 'The allocator is a single point of failure, but a forgiving one. If it goes down, servers keep working until their current blocks run out. Larger blocks buy more time but waste more numbers on each crash. Teams usually [replicate](lesson:database-replication) the allocator so a failure is short.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Flickr’s ticket servers',
-      text: 'In 2010, Flickr described its **ticket servers**: dedicated MySQL databases whose only job was to hand out ids ([source](https://code.flickr.net/2010/02/08/ticket-servers-distributed-unique-primary-keys-on-the-cheap/)). Flickr asked for one id at a time, using MySQL’s `REPLACE INTO` on a one-row table and then `SELECT LAST_INSERT_ID()`. To avoid a single point of failure, it ran two ticket servers. One hands out odd numbers and the other even numbers. Flickr chose this over random ids partly because those are large and index poorly in MySQL.',
+      text: 'In 2010, Flickr described its **ticket servers**: dedicated MySQL databases whose only job was to hand out ids ([source](https://code.flickr.net/2010/02/08/ticket-servers-distributed-unique-primary-keys-on-the-cheap/)). Flickr asked for one id at a time, using MySQL’s `REPLACE INTO` on a one-row table and then `SELECT LAST_INSERT_ID()`. To avoid a single point of failure, it ran two ticket servers: one handed out odd numbers and the other even numbers. Flickr chose this over random ids partly because those are large and index poorly in MySQL.',
     },
     { kind: 'heading', text: 'Snowflake-style ids: time, machine, sequence' },
     {
       kind: 'text',
-      text: 'The last approach needs no central counter at all and still fits in 64 bits. Each id is built from three parts, packed side by side:',
+      text: 'The last approach needs no central counter at all and still fits in 64 bits. It’s the printed prefix idea, plus a clock. Each id is built from three parts, packed side by side:',
     },
     {
       kind: 'list',
       items: [
         '**Timestamp** (41 bits): milliseconds since a chosen epoch. Putting it first makes ids sort roughly by time. 41 bits of milliseconds last about 69 years.',
-        '**Machine id** (10 bits): a number from 0 to 1,023, different for every generator. This is what keeps two machines from ever producing the same id.',
+        '**Machine id** (10 bits): a number from 0 to 1,023, different for every generator. This is the prefix, and it’s what keeps two machines from ever producing the same id.',
         '**Sequence** (12 bits): a counter from 0 to 4,095 that restarts every millisecond. It separates ids made by the same machine in the same millisecond.',
       ],
     },
@@ -553,7 +574,7 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
               { path: ['gen', 'app'], label: '2530…8949', tone: 'response' },
               { path: ['app', 'db'], label: 'INSERT …', delay: 1 },
             ],
-            inspect: [{ label: 'SQL', content: 'INSERT INTO orders (id, user_id, total)\nVALUES (253086577188818949, 7, 59.90);' }],
+            inspect: [{ label: 'SQL', content: 'INSERT INTO orders (id, user_id, total)\nVALUES (253086577188818949, 7, 1499.00);' }],
           },
           {
             title: 'Same millisecond, next sequence',
@@ -589,12 +610,12 @@ INSERT INTO orders (user_id, total) VALUES (7, 59.90) RETURNING id;
       kind: 'callout',
       tone: 'warning',
       title: 'Clocks are not as reliable as they look',
-      text: 'Snowflake-style ids trust the wall clock twice. They need it to move forward on each machine, and they need clocks on different machines to roughly agree for ids to sort by time. Both can fail, as [Time, clocks and ordering](lesson:time-clocks-and-ordering) explains. Each machine id must also be unique. Two generators that share one will produce duplicates.',
+      text: 'Snowflake-style ids trust the wall clock twice. They need it to move forward on each machine, and they need clocks on different machines to roughly agree for ids to sort by time. Both can fail, as [Time, clocks and ordering](lesson:time-clocks-and-ordering) explains. Each machine id must also be unique. Two generators that share one will produce duplicates, just like two counters printing the same prefix.',
     },
     { kind: 'heading', text: 'Worked example: decoding an id' },
     {
       kind: 'text',
-      text: 'Because the layout is fixed, anyone with an id can take it apart. Shifting right by 22 drops the machine id and sequence, which leaves the timestamp. The `&` operator keeps only some of the bits: `& 1023` keeps the last 10, and `& 4095` keeps the last 12.',
+      text: 'The layout is fixed, so anyone with an id can take it apart. Shifting right by 22 drops the machine id and sequence, which leaves the timestamp. The `&` operator keeps only some of the bits: `& 1023` keeps the last 10, and `& 4095` keeps the last 12.',
     },
     {
       kind: 'code',
@@ -609,6 +630,10 @@ const sequence  = id & 4095n;            // 5n
 
 new Date(Number(timestamp + EPOCH)).toISOString();
 // '2026-11-30T09:15:42.123Z'`,
+    },
+    {
+      kind: 'text',
+      text: '**What just happened.** Each line undid one step of the packing. The shift gave back 60,340,542,123 ms, and adding the epoch turned that into the exact moment the order was placed. The two masks gave back machine 37 and sequence 5: the sixth id that machine made in that millisecond.',
     },
     {
       kind: 'callout',
@@ -632,7 +657,7 @@ new Date(Number(timestamp + EPOCH)).toISOString();
       kind: 'think',
       question: 'A Snowflake-style layout has 10 bits for the machine id. Your service runs in containers that start and stop all day, so thousands of different processes run over a week. What goes wrong, and what can you do?',
       answer:
-        'Ten bits give only 1,024 machine ids, so you cannot give every process a fresh one forever. You must reuse ids, and reuse is only safe once the previous holder has truly stopped. Otherwise two live generators share an id and can produce duplicates. One common fix is to **lease** machine ids. A lease is a claim that expires unless the holder keeps renewing it, so a dead process’s id is freed only after its lease runs out. Leases need a reliable coordination service, covered in [Consensus and leader election](lesson:consensus-and-leader-election). Another fix is to change the layout, for example fewer sequence bits and more machine bits.',
+        'Ten bits give only 1,024 machine ids, so you can’t give every process a fresh one forever. You must reuse ids, and reuse is only safe once the previous holder has truly stopped. Otherwise two live generators share an id and can produce duplicates. One common fix is to **lease** machine ids. A lease is a claim that expires unless the holder keeps renewing it, so a dead process’s id is freed only after its lease runs out. Leases need a reliable coordination service, covered in [Consensus and leader election](lesson:consensus-and-leader-election). Another fix is to change the layout, for example fewer sequence bits and more machine bits.',
     },
     { kind: 'heading', text: 'Comparing the options' },
     {
@@ -649,7 +674,7 @@ new Date(Number(timestamp + EPOCH)).toISOString();
     },
     {
       kind: 'text',
-      text: 'A reasonable default for most new systems is **UUID v7**. It needs no coordination, indexes well and is widely supported. Choose **Snowflake-style** ids when 64-bit keys matter, for example billions of rows referenced from many other tables. Use **ID blocks** when you want short, mostly sequential numbers and can run one small extra database. Keep **UUID v4** for values that should be unpredictable. One example is the keys that make a retried payment safe, covered in [Delivery guarantees and idempotency](lesson:delivery-guarantees-and-idempotency).',
+      text: 'For most new systems, **UUID v7** is a sensible default. It needs no coordination, indexes well and is widely supported. Choose **Snowflake-style** ids when 64-bit keys matter, for example billions of rows referenced from many other tables. Use **ID blocks** when you want short, mostly sequential numbers and can run one small extra database. Keep **UUID v4** for values that should be unpredictable. One example is the keys that make a retried payment safe, covered in [Delivery guarantees and idempotency](lesson:delivery-guarantees-and-idempotency).',
     },
     { kind: 'heading', text: 'Ids can leak information' },
     {
@@ -664,15 +689,15 @@ new Date(Number(timestamp + EPOCH)).toISOString();
     },
   ],
   takeaways: [
-    'Auto-increment is perfect on one database, but separate counters on several shards hand out the same ids.',
+    'Auto-increment is perfect on one database, but separate counters on several shards hand out the same ids, like two token machines both starting at 1.',
     '**UUID v4** is 128 bits with 122 random bits: no coordination and practically no collisions, but random keys scatter across the B-tree index.',
-    '**UUID v7** puts a millisecond timestamp first, so new keys go to the end of the index. It is a good default for new systems.',
+    '**UUID v7** puts a millisecond timestamp first, so new keys go to the end of the index. It’s a good default for new systems.',
     '**ID blocks** keep ids short: a central allocator reserves ranges, servers hand them out from memory, and crashes only leave gaps.',
     '**Snowflake-style** ids pack time, machine id and sequence into 64 bits. They need unique machine ids and a clock that never goes backwards.',
     'Ids are not secrets: sequential ids are guessable and reveal volume, so always check authorization.',
   ],
   explainIt:
-    'With one database, auto-increment gives unique, ordered ids, but once data is sharded, each shard’s counter can hand out the same number. There are three families of fixes. Random UUID v4 needs no coordination, but random keys hurt B-tree index locality. UUID v7 fixes that by putting a millisecond timestamp first, so I would use it by default. If I need compact 64-bit keys, I would use Snowflake-style ids: 41 bits of time, 10 bits of machine id and 12 bits of sequence. They need unique machine ids and protection against the clock moving backwards. A central allocator handing out blocks of ids also works, at one call per block. Whatever the format, I treat ids as public and check authorization on every request.',
+    'With one database, auto-increment gives unique, ordered ids, but once data is sharded, each shard’s counter can hand out the same number. There are three families of fixes. Random UUID v4 needs no coordination, but random keys hurt B-tree index locality. UUID v7 fixes that by putting a millisecond timestamp first, so I’d use it by default. If I need compact 64-bit keys, I’d use Snowflake-style ids: 41 bits of time, 10 bits of machine id and 12 bits of sequence. They need unique machine ids and protection against the clock moving backwards. A central allocator handing out blocks of ids also works, at one call per block. Whatever the format, I treat ids as public and check authorization on every request.',
   references: [
     {
       title: 'RFC 9562: Universally Unique IDentifiers (UUIDs)',

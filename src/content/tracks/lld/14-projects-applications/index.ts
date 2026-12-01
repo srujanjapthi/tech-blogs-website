@@ -1,0 +1,73 @@
+import type { Module } from '@/content/types';
+
+export const projectsApplications: Module = {
+  id: 'projects-applications',
+  title: "Projects: Real-World Applications",
+  summary: "Eight complete applications: bookings, payments, scheduling, notifications and marketplaces.",
+  lessons: [
+    {
+      slug: 'project-library-management',
+      title: "Project: Library Management System",
+      summary: "Books, copies, members, loans, holds and fines.",
+      level: 'intermediate',
+      minutes: 23,
+      load: () => import('./project-library-management'),
+    },
+    {
+      slug: 'project-movie-ticket-booking',
+      title: "Project: Movie Ticket Booking",
+      summary: "Shows, seats and bookings, and how to stop two people from booking the same seat.",
+      level: 'advanced',
+      minutes: 26,
+      load: () => import('./project-movie-ticket-booking'),
+    },
+    {
+      slug: 'project-meeting-room-scheduler',
+      title: "Project: Meeting Room Scheduler",
+      summary: "Book rooms for time slots without overlaps, and find a free room quickly.",
+      level: 'intermediate',
+      minutes: 19,
+      load: () => import('./project-meeting-room-scheduler'),
+    },
+    {
+      slug: 'project-expense-sharing',
+      title: "Project: Expense Sharing App",
+      summary: "Split bills between friends in different ways and work out who owes whom.",
+      level: 'advanced',
+      minutes: 26,
+      load: () => import('./project-expense-sharing'),
+    },
+    {
+      slug: 'project-notification-system',
+      title: "Project: Notification System",
+      summary: "Send messages by email, SMS and push, with templates, user preferences and retries.",
+      level: 'intermediate',
+      minutes: 25,
+      load: () => import('./project-notification-system'),
+    },
+    {
+      slug: 'project-online-store',
+      title: "Project: Online Store",
+      summary: "Products, inventory, carts, discounts, orders and payments.",
+      level: 'advanced',
+      minutes: 25,
+      load: () => import('./project-online-store'),
+    },
+    {
+      slug: 'project-digital-wallet',
+      title: "Project: Digital Wallet",
+      summary: "Accounts, balances and transfers that never lose or create money, even when requests repeat or race.",
+      level: 'advanced',
+      minutes: 24,
+      load: () => import('./project-digital-wallet'),
+    },
+    {
+      slug: 'project-ride-sharing',
+      title: "Project: Ride-Sharing Service",
+      summary: "Riders, drivers, matching, trip states and fares, tying many patterns together.",
+      level: 'advanced',
+      minutes: 25,
+      load: () => import('./project-ride-sharing'),
+    },
+  ],
+};

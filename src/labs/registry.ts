@@ -22,6 +22,10 @@ const loaders = {
   'docker-build-cache': () => import('./docker-build-cache/BuildCacheLab'),
   'k8s-self-healing': () => import('./k8s-self-healing/SelfHealingLab'),
   'k8s-rolling-update': () => import('./k8s-rolling-update/RollingUpdateLab'),
+  'race-condition': () => import('./race-condition/RaceConditionLab'),
+  'vending-machine': () => import('./vending-machine/VendingMachineLab'),
+  'lru-cache': () => import('./lru-cache/LruCacheLab'),
+  elevator: () => import('./elevator/ElevatorLab'),
 } satisfies Record<string, () => Promise<{ default: ComponentType }>>;
 
 export type LabId = keyof typeof loaders;

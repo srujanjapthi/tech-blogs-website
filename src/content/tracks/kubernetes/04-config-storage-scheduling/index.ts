@@ -10,7 +10,7 @@ export const configStorageScheduling: Module = {
       title: "ConfigMaps and Secrets",
       summary: "Keep configuration out of images, and understand what a Kubernetes Secret does and does not protect.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 13,
       load: () => import('./configmaps-and-secrets'),
     },
     {
@@ -18,7 +18,7 @@ export const configStorageScheduling: Module = {
       title: "Persistent Volumes and Storage Classes",
       summary: "Give Pods storage that outlives them: volumes, claims, storage classes and dynamic provisioning.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 13,
       load: () => import('./persistent-volumes'),
     },
     {
@@ -26,7 +26,7 @@ export const configStorageScheduling: Module = {
       title: "Resource Requests and Limits",
       summary: "How much CPU and memory a container asks for and may use, and what happens when it uses more.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 12,
       load: () => import('./resource-requests-and-limits'),
     },
     {
@@ -34,7 +34,7 @@ export const configStorageScheduling: Module = {
       title: "Scheduling in Depth",
       summary: "How the scheduler picks a node, and how to steer it with selectors, affinity, taints and spread rules.",
       level: 'advanced',
-      minutes: 22,
+      minutes: 18,
       load: () => import('./scheduling-in-depth'),
     },
     {
@@ -42,7 +42,7 @@ export const configStorageScheduling: Module = {
       title: "Autoscaling",
       summary: "Add and remove Pods and nodes automatically as load changes.",
       level: 'advanced',
-      minutes: 18,
+      minutes: 17,
       load: () => import('./autoscaling'),
     },
   ],

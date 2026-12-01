@@ -48,7 +48,7 @@ const sPaused: DiagramNode = {
   x: 380,
   y: 345,
   w: 150,
-  info: 'The process still exists and keeps its memory, but the kernel’s cgroup freezer gives it no CPU time. It is not told about the pause.',
+  info: 'The process still exists and keeps its memory, but the kernel’s cgroup freezer gives it no CPU time. Nobody tells it about the pause.',
 };
 
 const sExited: DiagramNode = {
@@ -115,7 +115,7 @@ const tProc: DiagramNode = {
   x: 640,
   y: 250,
   w: 190,
-  info: 'The notes API, running as PID 1 inside its PID namespace. Whether it handles SIGTERM decides how `docker stop` goes.',
+  info: 'The notes API, running as PID 1 inside its PID namespace. Whether it listens for SIGTERM decides how `docker stop` goes.',
 };
 
 /* ---------- Diagram 3: a restart policy at work ---------- */
@@ -139,7 +139,7 @@ const rProc: DiagramNode = {
   x: 560,
   y: 140,
   w: 180,
-  info: 'The notes API. It connects to PostgreSQL when it starts, and exits with code 1 if the database cannot be reached.',
+  info: 'The notes API. It connects to PostgreSQL when it starts, and exits with code 1 if it can’t reach the database.',
 };
 
 const handlerCode = `const http = require('node:http');
@@ -177,7 +177,7 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Containers do not run forever. Maya stops them, starts new versions and pauses them while debugging. Sometimes the app crashes on its own. Each time, the container moves between a small, fixed set of states.\n\nThis lesson walks through those states. It also answers three questions that come up in every team. Why does `docker stop` sometimes take exactly 10 seconds? What does exit code 137 mean? And how do you make Docker restart a container that crashed?',
+      text: 'It’s deploy day. Maya runs `docker stop notes-api` to make way for the new version, and the terminal just sits there. One second. Five. Ten. Then it prints `notes-api` and returns. `docker ps -a` says `Exited (137)`, and a few users saw failed requests in that moment.\n\nThe next morning brings a different surprise. The database went down for a minute overnight, the notes API crashed, and it stayed down until someone noticed at 9 am.\n\nBoth stories are about the same thing: a container moving between a small, fixed set of states. Let’s walk through those states and answer three questions every team runs into. Why does `docker stop` sometimes take exactly 10 seconds? What does exit code 137 mean? And how do you make Docker restart a container that crashed?',
     },
     {
       kind: 'terms',
@@ -186,14 +186,14 @@ export default defineLesson({
         { term: 'Signal', meaning: 'A short message from the kernel to a process, identified by a number and a name, such as SIGTERM (15) or SIGKILL (9).' },
         { term: 'SIGTERM', meaning: 'The polite request to stop. A program can catch it, clean up and exit, or ignore it.' },
         { term: 'SIGKILL', meaning: 'The forced stop. The kernel ends the process at once. It cannot be caught or ignored.' },
-        { term: 'Exit code', meaning: 'The number a process leaves behind when it ends. 0 means success; anything else signals a problem.' },
+        { term: 'Exit code', meaning: 'The number a process leaves behind when it ends. 0 means success; anything else means a problem.' },
         { term: 'Restart policy', meaning: 'A container setting that tells Docker whether to start it again after its process exits.' },
       ],
     },
     { kind: 'heading', text: 'The states of a container' },
     {
       kind: 'text',
-      text: 'In [Your first container](lesson:your-first-container), `docker run` did everything at once. It is really two steps: **create** and **start**. Running them separately makes the states easy to see. Step through one container’s life, using the commands that move it from state to state.',
+      text: 'In [Your first container](lesson:your-first-container), `docker run` did everything in one go. It’s really two steps: **create** and **start**. Running them separately makes the states easy to see. Let’s follow one container’s life, command by command.',
     },
     {
       kind: 'diagram',
@@ -214,7 +214,7 @@ export default defineLesson({
         steps: [
           {
             title: 'docker create: created',
-            caption: '`docker create` makes the container without starting it. Docker saves its settings and an empty writable layer, and prints the ID. No process exists, so it uses no CPU or memory.',
+            caption: '`docker create` makes the container without starting it. Docker saves its settings and an empty writable layer, and prints the ID. There’s no process yet, so it uses no CPU or memory.',
             focus: ['image', 'created'],
             activeEdges: ['e-create'],
             nodeState: { created: { tone: 'warn', badge: 'Created' } },
@@ -225,7 +225,7 @@ export default defineLesson({
           },
           {
             title: 'docker start: running',
-            caption: '`docker start` runs the image’s command as PID 1 in the container’s namespaces. This is the create-then-start sequence you traced through dockerd, containerd and runc in [Docker architecture](lesson:docker-architecture).',
+            caption: '`docker start` runs the image’s command as PID 1 in the container’s namespaces. It’s the create-then-start sequence you followed through dockerd, containerd and runc in [Docker architecture](lesson:docker-architecture).',
             focus: ['created', 'running'],
             activeEdges: ['e-start'],
             nodeState: { running: { tone: 'ok', badge: 'Up' } },
@@ -233,7 +233,7 @@ export default defineLesson({
           },
           {
             title: 'docker pause: paused',
-            caption: 'On Linux, `docker pause` uses the **freezer** cgroup. The kernel stops giving the container’s processes CPU time. They keep their memory, and they are not told: no signal is sent. Requests to port 8080 wait without an answer.',
+            caption: 'On Linux, `docker pause` uses the **freezer** cgroup. The kernel stops giving the container’s processes CPU time. They keep their memory, and nobody tells them: no signal is sent. Requests to port 8080 wait without an answer.',
             focus: ['running', 'paused'],
             activeEdges: ['e-pause'],
             nodeState: { paused: { tone: 'busy', badge: 'Paused' } },
@@ -241,7 +241,7 @@ export default defineLesson({
           },
           {
             title: 'docker unpause: running again',
-            caption: '`docker unpause` thaws the processes. They continue exactly where they were, as if no time had passed. Waiting requests now get their answers.',
+            caption: '`docker unpause` thaws the processes. They carry on exactly where they were, as if no time had passed. The waiting requests now get their answers.',
             focus: ['paused', 'running'],
             activeEdges: ['e-unpause'],
             nodeState: { running: { tone: 'ok', badge: 'Up' } },
@@ -249,7 +249,7 @@ export default defineLesson({
           },
           {
             title: 'docker stop: exited',
-            caption: '`docker stop` asks the app to shut down with a signal and waits for it to exit. This app exits cleanly, with code 0. The process is gone, but the container, its writable layer and its logs remain. The next section opens up this step.',
+            caption: '`docker stop` asks the app to shut down with a signal and waits for it to exit. This app exits cleanly, with code 0. The process is gone, but the container, its writable layer and its logs stay. We open up this step in the next section.',
             focus: ['running', 'exited'],
             activeEdges: ['e-stop'],
             nodeState: { exited: { tone: 'ok', badge: 'Exited (0)' } },
@@ -265,7 +265,7 @@ export default defineLesson({
           },
           {
             title: 'The app crashes: exited (1)',
-            caption: 'Nobody typed a command this time. The app hit an error it did not handle, and Node.js exited with code 1. With the default restart policy, `no`, the container simply stays exited. `docker logs` still shows what happened.',
+            caption: 'Nobody typed a command this time. The app couldn’t reach its database, didn’t handle the error, and Node.js exited with code 1. With the default restart policy, `no`, the container just stays exited. That’s Maya’s overnight outage. `docker logs` still shows what happened.',
             focus: ['running', 'exited'],
             activeEdges: ['e-stop'],
             nodeState: { exited: { tone: 'error', badge: 'Exited (1)' } },
@@ -276,7 +276,7 @@ export default defineLesson({
           },
           {
             title: 'docker rm: removed',
-            caption: '`docker rm` deletes the container: its settings, its writable layer and its logs. The name `notes-api` is free again. The image is untouched. `docker rm` refuses to remove a running container unless you add `-f`.',
+            caption: '`docker rm` deletes the container: its settings, its writable layer and its logs. The name `notes-api` is free again, and the image is untouched. `docker rm` refuses to remove a running container unless you add `-f`.',
             focus: ['exited', 'removed'],
             activeEdges: ['e-rm'],
             nodeState: { removed: { badge: 'gone' } },
@@ -300,10 +300,32 @@ export default defineLesson({
         ['(removed)', 'Nothing', '`docker rm` succeeded'],
       ],
     },
+    {
+      kind: 'text',
+      text: '**Exited doesn’t mean gone. A container keeps its files and logs until you remove it.**',
+    },
     { kind: 'heading', text: 'What docker stop really does' },
     {
       kind: 'text',
-      text: 'Docker’s reference describes `docker stop` in one line: "The main process inside the container will receive `SIGTERM`, and after a grace period, `SIGKILL`." The grace period is 10 seconds for Linux containers unless you configure another.\n\nThe first signal gives the app a chance to finish in-flight requests, close database connections and exit. An image can choose a different first signal with the `STOPSIGNAL` instruction. Whether the app uses that chance decides how the stop goes. Step through both cases.',
+      text: 'Docker’s reference describes `docker stop` in one line: "The main process inside the container will receive `SIGTERM`, and after a grace period, `SIGKILL`." The grace period is 10 seconds for Linux containers unless you configure another. An image can pick a different first signal with the `STOPSIGNAL` instruction.\n\nThe first signal is a warning, not an order. It gives the app a chance to finish requests in progress, close database connections and exit. Whether the app takes that chance decides how the stop goes. It works just like closing time at a mall.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'Closing time',
+      text: 'At 9:50 pm the mall’s speakers announce that shops close at 10. A shopkeeper who hears it stops letting new customers in, bills the ones already at the counter, and pulls the shutter down early. At 10 sharp, the guard brings down every shutter still open, whoever is inside. A shopkeeper wearing headphones never hears the announcement, keeps serving, and gets cut off mid-bill.',
+    },
+    {
+      kind: 'table',
+      caption: 'Closing time, part by part.',
+      columns: ['At the mall', 'In docker stop'],
+      rows: [
+        ['The closing announcement', 'SIGTERM, sent to the container’s PID 1'],
+        ['Ten minutes to finish up', 'The grace period: 10 seconds by default'],
+        ['Billing the customers at the counter, then closing', 'A SIGTERM handler that finishes requests in progress and exits with code 0'],
+        ['The guard’s shutter at 10 sharp', 'SIGKILL from dockerd, which gives exit code 137'],
+        ['The shopkeeper with headphones', 'A PID 1 with no SIGTERM handler'],
+      ],
     },
     {
       kind: 'diagram',
@@ -331,7 +353,7 @@ export default defineLesson({
           },
           {
             title: 'SIGTERM goes to PID 1',
-            caption: 'The image sets no `STOPSIGNAL`, so dockerd uses SIGTERM. It asks containerd to deliver it, and the shim sends it to the container’s PID 1. dockerd starts a 10-second timer.',
+            caption: 'The image sets no `STOPSIGNAL`, so dockerd uses SIGTERM: the closing announcement. It asks containerd to deliver it, and the shim sends it to the container’s PID 1. dockerd starts a 10-second timer.',
             focus: ['dockerd', 'runtime', 'proc'],
             activeEdges: ['d-r', 'r-p'],
             nodeState: { dockerd: { tone: 'busy', badge: 'timer 10 s' } },
@@ -340,7 +362,7 @@ export default defineLesson({
           },
           {
             title: 'The app shuts down cleanly',
-            caption: 'This version of the notes API listens for SIGTERM. It stops accepting new connections, lets the requests in progress finish, and exits with code 0, about a second later.',
+            caption: 'This version of the notes API listens for SIGTERM. It stops taking new connections, lets the requests in progress finish, and exits with code 0 about a second later.',
             focus: ['proc'],
             nodeState: { proc: { tone: 'busy', badge: 'shutting down' }, dockerd: { tone: 'busy', badge: 'timer 10 s' } },
             inspect: [{ label: 'The handler in server.js', language: 'js', content: "process.on('SIGTERM', () => {\n  console.log('SIGTERM received, shutting down');\n  server.close(() => process.exit(0));\n});" }],
@@ -364,7 +386,7 @@ export default defineLesson({
           },
           {
             title: 'Again, with an app that ignores SIGTERM',
-            caption: 'Now take a version of the app with no SIGTERM listener, started again and stopped the same way. As PID 1, it gets only the signals it handles. The Node.js Docker guide warns that Node.js "was not designed to run as PID 1". The app keeps serving.',
+            caption: 'Now take a version of the app with no SIGTERM listener, started again and stopped the same way. As PID 1, it gets only the signals it handles, so the announcement never reaches it. The Node.js Docker guide warns that Node.js "was not designed to run as PID 1". The app keeps serving.',
             focus: ['dockerd', 'runtime', 'proc'],
             activeEdges: ['d-r', 'r-p'],
             nodeState: { proc: { tone: 'warn', badge: 'still running' }, dockerd: { tone: 'busy', badge: 'timer 10 s' } },
@@ -372,7 +394,7 @@ export default defineLesson({
           },
           {
             title: 'Ten seconds later: SIGKILL',
-            caption: 'The timer runs out, so dockerd sends SIGKILL. A PID 1 cannot block SIGKILL when it comes from outside its namespace. The kernel ends the process immediately, mid-request if need be.',
+            caption: 'The timer runs out, so dockerd sends SIGKILL: the guard’s shutter. A PID 1 can’t block SIGKILL when it comes from outside its namespace. The kernel ends the process at once, mid-request if need be.',
             focus: ['dockerd', 'runtime', 'proc'],
             activeEdges: ['d-r', 'r-p'],
             nodeState: { proc: { tone: 'error', badge: 'killed' }, dockerd: { tone: 'warn', badge: 'timeout' } },
@@ -380,7 +402,7 @@ export default defineLesson({
           },
           {
             title: 'Exit code 137, after a 10-second wait',
-            caption: 'The process died from signal 9, so Docker records exit code 128 + 9 = **137**. Every stop of this app takes 10 seconds, and any request in progress is cut off.',
+            caption: 'The process died from signal 9, so Docker records exit code 128 + 9 = **137**. Every stop of this app takes 10 seconds, and any request in progress is cut off. That’s Maya’s deploy-day pause.',
             focus: ['cli', 'dockerd', 'proc'],
             activeEdges: ['c-d'],
             nodeState: { proc: { tone: 'error', badge: 'exit 137' }, dockerd: { tone: 'warn', badge: 'Exited (137)' } },
@@ -395,12 +417,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: '`docker kill` skips the polite step. It sends SIGKILL straight away, or another signal you choose with `-s`, such as `docker kill -s SIGHUP notes-api`. Use it when a container is stuck, knowing the app gets no chance to clean up.',
+      text: '`docker kill` skips the announcement. It sends SIGKILL straight away, or another signal you choose with `-s`, such as `docker kill -s SIGHUP notes-api`. Reach for it when a container is stuck, knowing the app gets no chance to clean up.\n\n**SIGTERM asks the app to leave. SIGKILL doesn’t ask.**',
     },
     { kind: 'heading', text: 'Reading exit codes' },
     {
       kind: 'text',
-      text: 'When a process ends normally, it chooses its own exit code. When a signal kills it, Docker reports 128 plus the signal number, the same convention shells use. Docker’s own reference describes containers "that exited with status of `137` meaning a `SIGKILL(9)` killed them".',
+      text: 'A process that exits normally picks its own exit code. A process killed by a signal doesn’t get to pick, so Docker reports 128 plus the signal number, the same convention shells use. Docker’s own reference describes containers "that exited with status of `137` meaning a `SIGKILL(9)` killed them".',
     },
     {
       kind: 'table',
@@ -419,19 +441,19 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'tip',
-      text: '137 alone does not tell you who sent the SIGKILL. `docker inspect -f \'{{.State.OOMKilled}}\' notes-api` prints `true` only when the kernel’s OOM killer did it, as in [Namespaces and cgroups](lesson:namespaces-and-cgroups). Otherwise look for a `docker kill` or a slow shutdown.',
+      text: '137 alone doesn’t tell you who sent the SIGKILL. `docker inspect -f \'{{.State.OOMKilled}}\' notes-api` prints `true` only when the kernel’s OOM killer did it, as in [Namespaces and cgroups](lesson:namespaces-and-cgroups). Otherwise, look for a `docker kill` or a slow shutdown.',
     },
     { kind: 'heading', text: 'PID 1, signals and --init' },
     {
       kind: 'text',
-      text: 'The ignored SIGTERM above comes from a kernel rule you met in the last lesson. Inside a PID namespace, PID 1 receives only the signals it has set up a handler for. Most programs are written to run under an init system, never as PID 1, so they rely on default signal behavior that PID 1 does not get.\n\nThe Dockerfile form matters too. The shell form of `CMD`, such as `CMD node server.js`, runs your command through `/bin/sh -c`. For the shell form of `ENTRYPOINT`, Docker’s documentation warns that it starts the program "as a subcommand of `/bin/sh -c`, which does not pass signals". The shell can end up as PID 1, and your app may never see SIGTERM. The exec form, `CMD ["node", "server.js"]`, runs the app directly. [Writing a Dockerfile](lesson:writing-a-dockerfile) covers both forms.\n\nThere are two fixes, and they combine well.',
+      text: 'Why did the second app never hear the announcement? It’s a kernel rule from the last lesson. Inside a PID namespace, PID 1 receives only the signals it has set up a handler for. Most programs are written to run under an init system, never as PID 1. They rely on SIGTERM’s default action, which ends the process, and PID 1 doesn’t get that default.\n\nThe Dockerfile form matters too. The shell form of `CMD`, such as `CMD node server.js`, runs your command through `/bin/sh -c`. For the shell form of `ENTRYPOINT`, Docker’s documentation warns that it starts the program "as a subcommand of `/bin/sh -c`, which does not pass signals". The shell can end up as PID 1, and your app may never see SIGTERM. The exec form, `CMD ["node", "server.js"]`, runs the app directly. [Writing a Dockerfile](lesson:writing-a-dockerfile) covers both forms.\n\nThere are two fixes, and they work well together.',
     },
     {
       kind: 'list',
       ordered: true,
       items: [
-        '**Handle SIGTERM in the app.** Stop accepting work, finish what is in progress and exit. This is the only way to shut down without dropping requests.',
-        '**Run a tiny init process as PID 1** with `docker run --init`. Docker then starts `docker-init`, which is based on the small init program tini. It forwards signals to your app and reaps **zombie processes**: finished child processes whose exit status nobody has collected.',
+        '**Handle SIGTERM in the app.** Stop taking new work, finish what’s in progress and exit. It’s the only way to shut down without dropping requests.',
+        '**Run a tiny init process as PID 1** with `docker run --init`. Docker then starts `docker-init`, which is based on the small init program tini. It passes signals on to your app and reaps **zombie processes**: finished child processes whose exit status nobody has collected.',
       ],
     },
     {
@@ -441,15 +463,23 @@ export default defineLesson({
       code: handlerCode,
     },
     {
+      kind: 'text',
+      text: 'This is the shopkeeper who listens for the announcement. `process.on(\'SIGTERM\', …)` sets up the handler, so the signal now reaches the app even as PID 1. `server.close()` stops new connections at once, and its callback runs only after the open ones have finished. Then `process.exit(0)` leaves with a clean exit code.',
+    },
+    {
       kind: 'code',
       language: 'bash',
       caption: 'With `--init`, docker-init is PID 1 and the app runs as its child. Without a SIGTERM listener, Node.js would now exit at once with code 143 instead of waiting for SIGKILL.',
       code: initSession,
     },
+    {
+      kind: 'text',
+      text: '`docker top` shows host PIDs, which is why you see 51234 and 51260 rather than 1. Inside the container, `docker-init` is PID 1. The app isn’t PID 1 any more, so SIGTERM’s default action applies to it again.\n\n**Listen for SIGTERM and use the exec form, and a stop takes only as long as your slowest request.**',
+    },
     { kind: 'heading', text: 'Restart policies' },
     {
       kind: 'text',
-      text: 'By default, Docker never restarts a container. A **restart policy**, set with `--restart`, changes that. Each time the container’s process exits, dockerd checks the policy and decides whether to start the container again.',
+      text: 'Now Maya’s overnight outage. By default, Docker never restarts a container. A **restart policy**, set with `--restart`, changes that. Each time the container’s process exits, dockerd checks the policy and decides whether to start the container again.',
     },
     {
       kind: 'table',
@@ -464,7 +494,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Docker also waits between restarts so that a broken container cannot flood the machine. The wait starts at 100 ms and doubles before each new restart, up to one minute. Here is the notes API, running with `--restart on-failure:3`, when its database goes down.',
+      text: 'Docker also waits between restarts, so a broken container can’t flood the machine. The wait starts at 100 ms and doubles before each new restart, up to one minute. Here’s the notes API, running with `--restart on-failure:3`, when its database goes down.',
     },
     {
       kind: 'diagram',
@@ -480,7 +510,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Running with a restart policy',
-            caption: 'The API was started with `--restart on-failure:3`: restart after a non-zero exit, at most three times. It has been up for hours.',
+            caption: 'The API was started with `--restart on-failure:3`: restart after a non-zero exit, at most three times. It’s been up for hours.',
             focus: ['dockerd', 'proc'],
             nodeState: { proc: { tone: 'ok', badge: 'up 3 hours' } },
             inspect: [
@@ -535,7 +565,7 @@ export default defineLesson({
           },
           {
             title: 'Ten good seconds reset the wait',
-            caption: 'If a restarted container stays up for at least 10 seconds, Docker treats the restart as successful and resets the wait to 100 ms. So an app that crashes once a day restarts quickly every time.',
+            caption: 'If a restarted container stays up for at least 10 seconds, Docker counts the restart as a success and resets the wait to 100 ms. So an app that crashes once a day restarts quickly every time.',
             focus: ['dockerd', 'proc'],
             nodeState: { proc: { tone: 'ok', badge: 'up 10 s +' }, dockerd: { tone: 'ok', badge: 'wait = 100 ms' } },
           },
@@ -549,9 +579,13 @@ export default defineLesson({
       code: restartSession,
     },
     {
+      kind: 'text',
+      text: 'So which policy would have saved Maya’s night? `on-failure:3` spends its three restarts within a few seconds, long before a one-minute database outage ends. `unless-stopped` keeps trying, with waits that grow to at most a minute, so the API comes back within about a minute of the database.\n\n**`on-failure:3` gives up after three tries. `unless-stopped` keeps trying until you stop it.**',
+    },
+    {
       kind: 'think',
-      question: 'Every deploy of the notes API pauses for exactly 10 seconds while the old container stops, and `docker ps -a` shows `Exited (137)` for it. Users see a few failed requests at that moment. What is happening, and how do you fix it?',
-      answer: 'The app ignores SIGTERM, so `docker stop` waits the full 10-second grace period and then sends SIGKILL, which gives exit code 137. Requests in progress at that moment are cut off. The likely causes are that the app runs as PID 1 with no SIGTERM listener, or that a shell-form `CMD` makes `/bin/sh` PID 1. Fix it by adding a SIGTERM handler that closes the server and exits, using the exec form of `CMD`, and optionally running with `--init`. Stops then take about as long as the slowest in-flight request, and end with code 0.',
+      question: 'Back to deploy day. Every deploy of the notes API pauses for exactly 10 seconds while the old container stops, and `docker ps -a` shows `Exited (137)` for it. Users see a few failed requests at that moment. What’s happening, and how do you fix it?',
+      answer: 'The app ignores SIGTERM, so `docker stop` waits the full 10-second grace period and then sends SIGKILL, which gives exit code 137. Requests in progress at that moment are cut off. It’s the shopkeeper with headphones. The likely cause is an app running as PID 1 with no SIGTERM listener, or a shell-form `CMD` that makes `/bin/sh` PID 1. Fix it by adding a SIGTERM handler that closes the server and exits, using the exec form of `CMD`, and optionally running with `--init`. Stops then take about as long as the slowest request in progress, and end with code 0.',
     },
   ],
   takeaways: [

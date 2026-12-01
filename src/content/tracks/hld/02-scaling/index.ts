@@ -10,7 +10,7 @@ export const scaling: Module = {
       title: "Starting Simple: One Server",
       summary: "Everything on one machine: how it works, and the first signs it will not last.",
       level: 'beginner',
-      minutes: 12,
+      minutes: 10,
       load: () => import('./single-server-setup'),
     },
     {
@@ -18,7 +18,7 @@ export const scaling: Module = {
       title: "Vertical vs Horizontal Scaling",
       summary: "Buy a bigger machine or add more machines? The trade-offs behind the first big decision.",
       level: 'beginner',
-      minutes: 10,
+      minutes: 9,
       load: () => import('./vertical-vs-horizontal-scaling'),
     },
     {
@@ -26,7 +26,7 @@ export const scaling: Module = {
       title: "Load Balancers",
       summary: "The traffic controller that spreads requests across servers and routes around failures.",
       level: 'beginner',
-      minutes: 19,
+      minutes: 14,
       load: () => import('./load-balancers'),
     },
     {
@@ -34,7 +34,7 @@ export const scaling: Module = {
       title: "Load Balancing Algorithms",
       summary: "Round robin, least connections, hashing and weights: how the balancer picks a server.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 14,
       load: () => import('./load-balancing-algorithms'),
     },
     {
@@ -42,7 +42,7 @@ export const scaling: Module = {
       title: "Stateless Services and Sessions",
       summary: "Why servers should forget you between requests, and where user sessions live instead.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 13,
       load: () => import('./stateless-services-and-sessions'),
     },
     {
@@ -50,7 +50,7 @@ export const scaling: Module = {
       title: "Reverse Proxies and API Gateways",
       summary: "The front door of a system: TLS, routing, auth, rate limits and more in one place.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 13,
       load: () => import('./reverse-proxies-and-api-gateways'),
     },
     {
@@ -58,7 +58,7 @@ export const scaling: Module = {
       title: 'Containers, VMs and Orchestration',
       summary: 'How apps are packaged and run on shared machines, and how an orchestrator like Kubernetes keeps them running.',
       level: 'intermediate',
-      minutes: 25,
+      minutes: 21,
       load: () => import('./containers-and-orchestration'),
     },
   ],

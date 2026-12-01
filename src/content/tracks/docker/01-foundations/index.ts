@@ -10,7 +10,7 @@ export const foundations: Module = {
       title: "The Problem Containers Solve",
       summary: "\"It works on my machine\": why apps break when they move, and the idea of packaging an app with everything it needs.",
       level: 'beginner',
-      minutes: 11,
+      minutes: 10,
       load: () => import('./the-problem-containers-solve'),
     },
     {
@@ -18,7 +18,7 @@ export const foundations: Module = {
       title: "Containers vs Virtual Machines",
       summary: "Two ways to isolate apps: a whole computer per app, or a fenced-off process sharing one kernel.",
       level: 'beginner',
-      minutes: 13,
+      minutes: 11,
       load: () => import('./containers-vs-virtual-machines'),
     },
     {
@@ -34,7 +34,7 @@ export const foundations: Module = {
       title: "Your First Container",
       summary: "Run, list, inspect, stop and remove a container, and what Docker does at each command.",
       level: 'beginner',
-      minutes: 11,
+      minutes: 9,
       load: () => import('./your-first-container'),
     },
   ],

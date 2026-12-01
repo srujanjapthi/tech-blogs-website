@@ -9,7 +9,7 @@ const browser: DiagramNode = {
   x: 110,
   y: 200,
   w: 160,
-  info: 'The client. It holds the file the user selected and, with a pre-signed URL, can send it straight to object storage.',
+  info: 'The client. It holds the file the user picked and, with a pre-signed URL, can send it straight to object storage.',
 };
 
 const appServer: DiagramNode = {
@@ -30,7 +30,7 @@ const database: DiagramNode = {
   kind: 'database',
   x: 660,
   y: 80,
-  info: 'Stores a small row about the photo: who owns it, its object key, size and type. Not the photo itself.',
+  info: 'Stores a small row about the photo: who owns it, its object key, size and type. Not the photo itself. This is the cloakroom token.',
 };
 
 const storage: DiagramNode = {
@@ -51,7 +51,7 @@ const uploadEdges: DiagramEdge[] = [
   { id: 'store-app', from: 'store', to: 'app', dashed: true },
 ];
 
-const dlBrowser: DiagramNode = { ...browser, y: 160, sublabel: 'shows the photo', info: 'The browser loading a page that contains the photo.' };
+const dlBrowser: DiagramNode = { ...browser, y: 160, sublabel: 'shows the photo', info: 'A browser loading a page that contains the photo.' };
 
 const cdn: DiagramNode = {
   id: 'cdn',
@@ -60,7 +60,7 @@ const cdn: DiagramNode = {
   kind: 'cdn',
   x: 400,
   y: 160,
-  info: 'A server of a content delivery network, close to the user. It keeps copies of popular files so most requests never travel to object storage. Covered in the CDN lesson.',
+  info: 'A server of a content delivery network, close to the user. It keeps copies of popular files, so most requests never travel to object storage.',
 };
 
 const dlStorage: DiagramNode = { ...storage, x: 660, y: 160, info: 'The **origin**: where the CDN fetches a file the first time someone asks for it.' };
@@ -74,12 +74,17 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Users upload profile photos, videos, PDFs. Your build system produces zip files. Your database needs nightly backups. These are **blobs**: large chunks of bytes that your application stores and serves but does not search inside.\n\nIt is tempting to put them in the database next to everything else. That works for a demo and hurts at scale. A row is usually a few hundred bytes; a photo is megabytes and a video can be gigabytes. Blobs make the database far larger, which makes backups, replicas and restores slow and expensive. A database keeps its most-used pages in memory so it can answer quickly; a few large photos can fill that memory and push useful rows out. And streaming every byte through your app servers ties them up doing work that adds no value. The common answer is **object storage**.',
+      text: 'Ravi runs a small app where people review the food they order, with a photo of each dish. In the first version, everything lives in one database: users, reviews, and the photos too, stored as bytes in a column. It works fine.\n\nA year later there are 2 lakh photos. At about 2 MB each, that’s 400 GB, and nearly all of the database is now pictures of dosas and biryani. The nightly backup finishes later every week. Adding a replica means copying 400 GB. And pages have started loading slowly, though nobody changed the code.\n\nPhotos, videos, PDFs, build files and backups are **blobs**: large chunks of bytes that your app stores and serves, but never searches inside. A row is usually a few hundred bytes. A photo is megabytes, and a video can be gigabytes.',
+    },
+    {
+      kind: 'text',
+      text: 'That size gap explains each of Ravi’s problems. Blobs make the database far larger, so backups, replicas and restores get slow and expensive. A database keeps its most-used pages in memory so it can answer quickly, and a few large photos can fill that memory and push useful rows out. Streaming every byte through the app servers also ties them up doing work that adds nothing. The common fix is **object storage**.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of a coat check. The cloakroom holds the bulky coats; you keep a small numbered ticket. Your database keeps the ticket (the object’s key), and object storage keeps the coat.',
+      title: 'The cloakroom token',
+      text: 'At a wedding hall, you hand your bag in at the cloakroom and get a small numbered token. The attendant doesn’t open the bag or care what’s inside. They store it and hand it back when you show the token. Want to swap the umbrella inside? You can’t ask them to reach in: you collect the whole bag and hand in a repacked one.\n\nObject storage is the cloakroom, and your file is the bag. The token is the object’s **key**. Your database just keeps the token.',
     },
     {
       kind: 'terms',
@@ -88,13 +93,13 @@ export default defineLesson({
         { term: 'Bucket', meaning: 'A named container for objects, with its own settings such as region, access rules and lifecycle rules.' },
         { term: 'Key', meaning: 'The object’s name inside its bucket, for example `users/42/photos/7f3c9a.jpg`. Bucket plus key identifies exactly one object.' },
         { term: 'Metadata', meaning: 'Small facts stored with the object: content type, size, a checksum-like tag called the ETag, and any custom labels you add. A **checksum** is a short fingerprint of the bytes: change one byte and the fingerprint changes.' },
-        { term: 'Pre-signed URL', meaning: 'A URL that carries a time-limited signature, letting whoever holds it perform one specific operation (such as uploading to one key) without having your credentials.' },
+        { term: 'Pre-signed URL', meaning: 'A URL that carries a time-limited signature. Whoever holds it can perform one specific operation (such as uploading to one key) without having your credentials.' },
       ],
     },
     { kind: 'heading', text: 'How object storage works' },
     {
       kind: 'text',
-      text: 'The model is deliberately simple:\n\n**A flat namespace.** A bucket is one big key-value map from keys to objects. There are no real folders. A key like `users/42/photos/7f3c9a.jpg` is just a string; consoles display the slashes as folders, and you can list keys by prefix, but nothing is nested.\n\n**An HTTP API.** You `PUT` an object to a key, `GET` it back, `HEAD` it to read its metadata, `DELETE` it, and list keys by prefix. Any HTTP client can talk to it.\n\n**Whole objects, not edits.** You cannot change bytes 100 to 200 of an existing object the way you would update a row. To change it, you upload a new object to the same key, which replaces it (many providers can optionally keep the old versions). Reads are more flexible: you can fetch just a byte range, which is how video players jump to the middle of a file.',
+      text: 'The model is deliberately simple, and it has three parts.\n\n**A flat namespace.** A bucket is one big map from keys to objects. There are no real folders. A key like `users/42/photos/7f3c9a.jpg` is just a string. Consoles display the slashes as folders, and you can list keys by prefix, but nothing is nested.\n\n**An HTTP API.** You `PUT` an object to a key, `GET` it back, `HEAD` it to read its metadata, `DELETE` it, and list keys by prefix. Any HTTP client can talk to it.\n\n**Whole objects, not edits.** It’s the cloakroom bag again. You can’t change bytes 100 to 200 of an object the way you’d update a row. To change it, you upload a new object to the same key, which replaces it (many providers can optionally keep the old versions). Reads are more flexible: you can fetch just a byte range, which is how a video player jumps to the middle of a file.',
     },
     {
       kind: 'code',
@@ -119,17 +124,21 @@ Content-Range: bytes 0-1048575/52428800`,
     },
     {
       kind: 'text',
-      text: '**Durability** is the main thing you are paying for. Providers store every object redundantly across several devices, and usually across several data centers in a region, so losing a disk or even a building does not lose your data. Some keep full copies (**replication**).\n\nMany use **erasure coding** instead. The object is split into fragments, plus extra **parity** fragments computed from them, and spread across machines. The original can be rebuilt from a subset. For example, with 6 data fragments and 3 parity fragments, any 6 of the 9 rebuild the file. That survives three lost machines while storing 1.5 times the data, instead of 3 times for three full copies.\n\nDurability is not a backup, though. If your code deletes or overwrites an object, the service will faithfully keep the wrong version. Features like versioning and separate backups protect against your own mistakes.',
+      text: 'Read it top to bottom. The `PUT` sends 4194304 bytes (4 MiB, where 1 MiB is 1048576 bytes) to one key, and storage answers `200 OK` with the object’s ETag. The `GET` asks only for bytes 0 to 1048575, the first MiB, using a `Range` header. Storage answers `206 Partial Content`, and `Content-Range` adds that the whole video is 52428800 bytes, or 50 MiB.',
+    },
+    {
+      kind: 'text',
+      text: '**Durability** is the main thing you’re paying for. Providers store every object redundantly across several devices, and usually across several data centers in a region, so losing a disk or even a building doesn’t lose your data. Some keep full copies (**replication**).\n\nMany use **erasure coding** instead. The object is split into fragments, plus extra **parity** fragments computed from them, and spread across machines. The original can be rebuilt from a subset. For example, with 6 data fragments and 3 parity fragments, any 6 of the 9 rebuild the file. That survives three lost machines while storing 1.5 times the data, instead of 3 times for three full copies.\n\nDurability isn’t a backup, though. If your own code deletes or overwrites an object, the service faithfully keeps the wrong version. Versioning and separate backups protect you from your own mistakes. **Storage guards your bytes from disks failing, not from you.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'The best-known services are **Amazon S3**, **Google Cloud Storage** and **Azure Blob Storage**. S3’s API has become a de facto standard, so many other stores are **S3-compatible**, such as MinIO and Ceph (which you can run yourself) and Cloudflare R2. Consistency used to be a common gotcha. Since December 2020, S3 has given strong read-after-write consistency: a read right after a successful write returns the new version ([announcement](https://aws.amazon.com/about-aws/whats-new/2020/12/amazon-s3-now-delivers-strong-read-after-write-consistency-automatically-for-all-applications/)).\n\nS3’s [documentation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html) says S3 Standard is designed for 99.999999999% durability over a year. It stores each object across at least three separate groups of data centers in a region.',
+      text: 'The best-known services are **Amazon S3**, **Google Cloud Storage** and **Azure Blob Storage**. S3’s API has become a de facto standard, so many other stores are **S3-compatible**, such as MinIO and Ceph (which you can run yourself) and Cloudflare R2. Consistency used to be a common gotcha. Since December 2020, S3 has given strong read-after-write consistency: a read right after a successful write returns the new version ([announcement](https://aws.amazon.com/about-aws/whats-new/2020/12/amazon-s3-now-delivers-strong-read-after-write-consistency-automatically-for-all-applications/)).\n\nS3’s [documentation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html) says S3 Standard is designed for 99.999999999% (eleven 9s) durability over a year. Taken at face value, if you stored 1 crore objects, you’d expect to lose one about every 10,000 years. S3 stores each object across at least three Availability Zones in a region. Each zone is one or more data centers, many kilometers from the others.',
     },
     { kind: 'heading', text: 'Uploading: send the bytes straight to storage' },
     {
       kind: 'text',
-      text: 'The naive upload sends the file to your app server, which forwards it to storage. Every byte crosses your servers twice, and a slow mobile upload holds a server connection for minutes. The recommended pattern lets the browser upload **directly** to object storage, while your server keeps full control over who may upload what.',
+      text: 'The obvious upload sends the file to your app server, which passes it on to storage. Every byte crosses your servers twice, and a slow mobile upload holds a server connection for minutes. The better pattern lets the browser upload **directly** to object storage, while your server keeps full control over who may upload what. The rule to remember: your server hands out permission, and storage carries the bytes.',
     },
     {
       kind: 'diagram',
@@ -142,22 +151,22 @@ Content-Range: bytes 0-1048575/52428800`,
         steps: [
           {
             title: 'The browser asks for permission to upload',
-            caption: 'The user picks a 4 MB photo. Before sending any bytes, the browser asks your app server for somewhere to put it, describing the file.',
+            caption: 'Asha, user 42, picks a 4 MB photo of her masala dosa. Before sending any bytes, her browser asks your app server for somewhere to put it, describing the file.',
             focus: ['browser', 'app'],
             activeEdges: ['b-app'],
             packets: [{ path: ['browser', 'app'], label: 'POST /uploads' }],
-            inspect: [{ label: 'HTTP request', content: 'POST /uploads HTTP/1.1\nCookie: session=…\nContent-Type: application/json\n\n{ "filename": "beach.jpg",\n  "contentType": "image/jpeg",\n  "size": 4194304 }' }],
+            inspect: [{ label: 'HTTP request', content: 'POST /uploads HTTP/1.1\nCookie: session=…\nContent-Type: application/json\n\n{ "filename": "masala-dosa.jpg",\n  "contentType": "image/jpeg",\n  "size": 4194304 }' }],
           },
           {
             title: 'The server checks the request',
-            caption: 'Is the user logged in? Are they allowed to upload here? Is the file type allowed and the size within limits? If all is well, the server picks the key, usually with a random part so names never collide.',
+            caption: 'Is she logged in? Is she allowed to upload here? Is the file type allowed and the size within limits? If all is well, the server picks the key, usually with a random part so names never collide.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'checking' } },
             inspect: [{ label: 'Decision', content: 'user 42 is logged in        ✓\nimage/jpeg is allowed       ✓\n4 MB is under the 10 MB cap ✓\nkey = users/42/photos/7f3c9a.jpg' }],
           },
           {
             title: 'The server signs a URL',
-            caption: 'A **signature** is a code computed from the request details and a secret key. The server signs a `PUT` to that exact key for the next 5 minutes. Signing is local math; it does not call the storage service. Storage knows the secret, so it can recompute the code and spot any change to the URL. The secret never leaves the server.',
+            caption: 'A **signature** is a code computed from the request details and a secret key. The server signs a `PUT` to that exact key for the next 5 minutes. Signing is local math: it doesn’t call the storage service. Storage knows the secret too, so it can recompute the code and spot any change to the URL. The secret never leaves the server.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'signing' } },
             inspect: [{ label: 'Pre-signed URL (S3-style)', content: 'https://photos.s3.us-east-1.amazonaws.com\n  /users/42/photos/7f3c9a.jpg\n  ?X-Amz-Algorithm=AWS4-HMAC-SHA256\n  &X-Amz-Credential=AKIA…/20261129/us-east-1/s3/aws4_request\n  &X-Amz-Date=20261129T101500Z\n  &X-Amz-Expires=300\n  &X-Amz-SignedHeaders=host\n  &X-Amz-Signature=5f1c…' }],
@@ -172,7 +181,7 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'The browser uploads directly to storage',
-            caption: 'The 4 MB travel straight from the browser to object storage. Your app server is not involved at all, so a slow upload costs it nothing.',
+            caption: 'The 4 MB travel straight from the browser to object storage. Your app server isn’t involved at all, so a slow upload costs it nothing.',
             focus: ['browser', 'store'],
             activeEdges: ['b-store'],
             nodeState: { app: { note: 'not involved' } },
@@ -181,7 +190,7 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'Storage checks the signature and confirms',
-            caption: 'Object storage verifies the signature, the expiry and the key. Everything matches, so it stores the object durably and replies `200 OK` with the object’s ETag (a checksum-like tag).',
+            caption: 'Object storage verifies the signature, the expiry and the key. Everything matches, so it stores the object durably and replies `200 OK` with the object’s ETag.',
             focus: ['browser', 'store'],
             activeEdges: ['b-store'],
             nodeState: { store: { tone: 'ok', badge: 'stored' } },
@@ -190,7 +199,7 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'The browser reports back',
-            caption: 'The browser tells your server the upload finished. The server should not take the client’s word for it: it can send a `HEAD` request for the key to confirm the object exists and check its size and type.',
+            caption: 'The browser tells your server the upload finished. The server shouldn’t just take the client’s word for it: it can send a `HEAD` request for the key to confirm the object exists, and check its size and type.',
             focus: ['browser', 'app'],
             activeEdges: ['b-app'],
             packets: [{ path: ['browser', 'app'], label: 'upload complete' }],
@@ -198,7 +207,7 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'Or: storage sends an event',
-            caption: 'Instead of (or as well as) trusting the browser, you can have object storage send a notification whenever an object is created, for example into a queue (see [Message queues](lesson:message-queues)). This still works if the user closes the tab right after uploading.',
+            caption: 'Instead of (or as well as) trusting the browser, you can have object storage send a notification whenever an object is created, for example into a queue (see [Message queues](lesson:message-queues)). This still works if Asha closes the tab right after uploading.',
             focus: ['store', 'app'],
             activeEdges: ['store-app'],
             packets: [{ path: ['store', 'app'], label: 'object created', tone: 'event' }],
@@ -220,18 +229,18 @@ Content-Range: bytes 0-1048575/52428800`,
       kind: 'think',
       question: 'Why not ship the storage credentials inside the mobile app, so it can upload without asking the server first?',
       answer:
-        'Anything inside an app or web page can be extracted by a curious user. With your storage credentials, they could read, overwrite or delete every object in the bucket, not just their own. A pre-signed URL gives away exactly one permission (upload to one key) for a few minutes, and only after your server has checked who is asking.',
+        'Anything inside an app or a web page can be pulled out by a curious user. With your storage credentials, they could read, overwrite or delete every object in the bucket, not just their own. A pre-signed URL gives away exactly one permission (upload to one key) for a few minutes, and only after your server has checked who is asking.',
     },
     {
       kind: 'think',
-      question: 'A user uploads a photo, then closes the tab before the browser sends "upload complete" and no storage event is configured. What is left behind, and how would you clean it up?',
+      question: 'A user uploads a photo, then closes the tab before the browser sends "upload complete", and no storage event is set up. What is left behind, and how would you clean it up?',
       answer:
         'An **orphan**: an object in storage that no database row points to. It costs money and is never shown. There are two common fixes. One is to listen for storage events, so the server learns about every upload. The other is to upload into a temporary prefix such as `pending/`. Move an object to its final key only when the upload is confirmed, and use a lifecycle rule to delete anything left in `pending/` after a day.',
     },
     { kind: 'heading', text: 'Downloading: put a CDN in front' },
     {
       kind: 'text',
-      text: 'Downloads should not flow through your app servers either. For public files, you hand the browser a URL and let it fetch the file itself. Usually that URL points at a **CDN** (content delivery network): a network of servers around the world that keeps copies of popular files close to users. You will meet CDNs properly in [Content delivery networks](lesson:content-delivery-networks); here is the short version.',
+      text: 'Downloads shouldn’t flow through your app servers either. For public files, you hand the browser a URL and let it fetch the file itself. Usually that URL points at a **CDN** (content delivery network): a network of servers around the world that keeps copies of popular files close to users. You’ll meet CDNs properly in [Content delivery networks](lesson:content-delivery-networks). Here’s the short version.',
     },
     {
       kind: 'diagram',
@@ -252,7 +261,7 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'First request: the CDN asks storage',
-            caption: 'Nobody near this CDN server has asked for this photo before, so it does not have a copy. It fetches the object from object storage, its **origin**.',
+            caption: 'Nobody near this CDN server has asked for this photo before, so it doesn’t have a copy. It fetches the object from object storage, its **origin**.',
             focus: ['cdn', 'store'],
             activeEdges: ['cdn-store'],
             nodeState: { cdn: { tone: 'warn', badge: 'no copy yet' } },
@@ -275,7 +284,7 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'Everyone after that is fast',
-            caption: 'The next people nearby who view the photo get the CDN’s copy straight away. Object storage, your servers and your database are not touched at all.',
+            caption: 'The next people nearby who view the photo get the CDN’s copy straight away. Object storage, your servers and your database aren’t touched at all.',
             focus: ['browser', 'cdn'],
             activeEdges: ['b-cdn'],
             nodeState: { cdn: { tone: 'ok', badge: 'served copy' }, store: { badge: 'idle' } },
@@ -289,17 +298,17 @@ Content-Range: bytes 0-1048575/52428800`,
     },
     {
       kind: 'text',
-      text: 'For **private** files, such as invoices or someone’s medical scans, keep the bucket private and have your server issue a short-lived **pre-signed GET URL** after checking that the user may see the file. CDNs offer a similar mechanism (signed URLs or signed cookies) when private files should also be cached on the CDN’s servers.',
+      text: 'For **private** files, such as invoices or someone’s medical scans, keep the bucket private. Your server issues a short-lived **pre-signed GET URL** after checking that the user may see the file. CDNs offer a similar mechanism (signed URLs or signed cookies) when private files should also be cached on the CDN’s servers. **Either way, the bytes never pass through your app servers.**',
     },
     { kind: 'heading', text: 'Large files: multipart uploads' },
     {
       kind: 'text',
-      text: 'Uploading a 5 GB video as one request is fragile: if the connection drops at 90%, you start again. **Multipart upload** splits the file into parts that are uploaded separately, often several at a time. A failed part is retried on its own. When all parts have arrived, one final "complete" request tells storage to assemble them into a single object, in order.\n\nEach part can get its own pre-signed URL, so this still works with direct uploads. Limits vary by provider: on Amazon S3, for example, every part except the last must be at least 5 MiB, and one upload can have up to 10,000 parts. Google Cloud Storage also offers resumable uploads, and Azure Blob Storage builds large blobs from separately uploaded blocks. One gotcha: parts of an upload that is never completed still take up storage until it is aborted, which is why the lifecycle rule below cleans them up.',
+      text: 'Uploading a 5 GB video as one request is fragile. If the connection drops at 90%, you start again. **Multipart upload** splits the file into parts that are uploaded separately, often several at a time. A failed part is retried on its own. When all parts have arrived, one final "complete" request tells storage to put them together into a single object, in order.\n\nEach part can get its own pre-signed URL, so this still works with direct uploads. Limits vary by provider. On Amazon S3, for example, every part except the last must be at least 5 MiB, and one upload can have up to 10,000 parts. Google Cloud Storage also offers resumable uploads, and Azure Blob Storage builds large blobs from separately uploaded blocks.\n\nOne gotcha: parts of an upload that is never completed still take up storage until it’s aborted. That’s why the lifecycle rule below cleans them up.',
     },
     { kind: 'heading', text: 'Paying less: storage classes and lifecycle rules' },
     {
       kind: 'text',
-      text: 'Most blobs are read a lot when new and rarely afterwards. Providers offer **storage classes**. Colder classes cost less per gigabyte stored but more to read, and they often have a minimum storage duration. In some archive classes, data must be restored before it can be read, which can take hours.',
+      text: 'Most blobs are read a lot when new and rarely afterwards. Think of last year’s food photos: almost nobody opens them. So providers offer **storage classes**. Colder classes cost less per gigabyte stored but more to read, and they often have a minimum storage duration. In some archive classes, data must be restored before it can be read, which can take hours.',
     },
     {
       kind: 'table',
@@ -312,7 +321,7 @@ Content-Range: bytes 0-1048575/52428800`,
     },
     {
       kind: 'text',
-      text: '**Lifecycle rules** move or delete objects automatically based on age or prefix, so nobody has to remember to do it. A typical rule: move uploads to a cheaper class after 30 days, delete them after a year, and clean up abandoned multipart uploads after a week.',
+      text: '**Lifecycle rules** move or delete objects automatically, based on age or prefix, so nobody has to remember to do it. A typical rule: move uploads to a cheaper class after 30 days, delete them after a year, and clean up abandoned multipart uploads after a week.',
     },
     {
       kind: 'code',
@@ -331,16 +340,20 @@ Content-Range: bytes 0-1048575/52428800`,
   ]
 }`,
     },
+    {
+      kind: 'text',
+      text: 'Read the rule from the top. `Filter` limits it to keys that start with `uploads/`, and `Status` switches it on. `Transitions` moves each object to S3 Standard-IA 30 days after it was created. `Expiration` deletes it after 365 days. `AbortIncompleteMultipartUpload` cleans up unfinished multipart uploads 7 days after they started. **Write the rule once, and old data gets cheaper on its own.**',
+    },
   ],
   takeaways: [
-    'Keep blobs (images, videos, builds, backups) in **object storage** and store only their **key** and metadata in the database.',
-    'Object storage is a flat map of bucket + key → object over an HTTP API; objects are replaced as a whole, not edited in place.',
-    'Providers protect data with replication or erasure coding across devices and data centers, but that does not protect you from your own deletes.',
+    'Keep blobs (images, videos, builds, backups) in **object storage**, and store only their **key** and metadata in the database: the cloakroom keeps the bag, you keep the token.',
+    'Object storage is a flat map of bucket + key → object over an HTTP API. Objects are replaced as a whole, not edited in place.',
+    'Providers protect data with replication or erasure coding across devices and data centers, but that doesn’t protect you from your own deletes.',
     'Upload with a **pre-signed URL**: the server checks permissions and signs, the client sends bytes straight to storage, then the server records the key.',
     'Serve downloads through a **CDN**, use **multipart uploads** for large files, and let **lifecycle rules** move old data to cheaper classes.',
   ],
   explainIt:
-    'I would not store photos or videos in the database: they bloat backups and replicas and waste app server time. Instead they go into object storage like S3, a flat map from bucket and key to object over HTTP, and the database stores just the key. To upload, the client asks my server for a pre-signed URL; the server checks the user is allowed, picks a key, and signs a short-lived URL for a PUT to that key. The client uploads directly to storage, and once the upload is confirmed by the client or a storage event, the server saves the key. Downloads go through a CDN, big files use multipart upload, and lifecycle rules move old objects to cheaper storage classes.',
+    'I wouldn’t store photos or videos in the database: they bloat backups and replicas and waste app server time. Instead they go into object storage like S3, a flat map from bucket and key to object over HTTP, and the database stores just the key. To upload, the client asks my server for a pre-signed URL; the server checks the user is allowed, picks a key, and signs a short-lived URL for a PUT to that key. The client uploads directly to storage, and once the upload is confirmed by the client or a storage event, the server saves the key. Downloads go through a CDN, big files use multipart upload, and lifecycle rules move old objects to cheaper storage classes.',
   references: [
     {
       title: 'Download and upload objects with presigned URLs',

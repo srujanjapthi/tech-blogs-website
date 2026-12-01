@@ -7,22 +7,24 @@ interface HighlightedCodeProps {
   language: string;
   /** 0-based line numbers to mark as changed (used by diagram data panels to show what a step changed). */
   changedLines?: ReadonlySet<number>;
+  /** Render one element per line (for line numbers), even when no lines are marked. */
+  lines?: boolean;
 }
 
 /**
  * Renders code with syntax colours as plain React spans (no HTML strings).
  * Place it inside a <pre>; it renders the <code> element itself.
  */
-export function HighlightedCode({ code, language, changedLines }: HighlightedCodeProps) {
+export function HighlightedCode({ code, language, changedLines, lines }: HighlightedCodeProps) {
   const tokens = useMemo(() => highlight(code, language), [code, language]);
-  const marked = changedLines && changedLines.size > 0;
+  const perLine = lines || (changedLines !== undefined && changedLines.size > 0);
 
   return (
     <code className={styles.code} data-language={language}>
-      {marked
+      {perLine
         ? splitLines(tokens).map((line, i) => (
             // One block per line; an empty line keeps its height with a single space.
-            <span key={i} className={styles.line} data-changed={changedLines.has(i)}>
+            <span key={i} className={styles.line} data-changed={changedLines?.has(i) || undefined}>
               {line.length > 0 ? renderTokens(line) : ' '}
             </span>
           ))

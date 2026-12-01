@@ -1,9 +1,8 @@
 import { useId, useState } from 'react';
 import { DiagramPlayer } from '@/engine/diagram';
 import type { Block, CalloutTone } from '@/content/types';
-import { CopyButton } from '@/components/CopyButton';
-import { HighlightedCode } from '@/components/HighlightedCode';
 import { Inline, paragraphs } from '@/lib/inline';
+import { CodeBlock } from './CodeBlock';
 import { LabBlock } from './LabBlock';
 import styles from './Blocks.module.css';
 
@@ -37,7 +36,15 @@ export function BlockView({ block, anchorId }: { block: Block; anchorId?: string
     case 'table':
       return <TableBlock columns={block.columns} rows={block.rows} caption={block.caption} />;
     case 'code':
-      return <CodeBlock language={block.language} code={block.code} caption={block.caption} />;
+      return (
+        <CodeBlock
+          language={block.language}
+          code={block.code}
+          caption={block.caption}
+          filename={block.filename}
+          alternatives={block.alternatives}
+        />
+      );
     case 'terms':
       return <TermsBlock items={block.items} />;
     case 'think':
@@ -128,23 +135,6 @@ function TableBlock({ columns, rows, caption }: { columns: string[]; rows: strin
         </tbody>
       </table>
     </div>
-  );
-}
-
-function CodeBlock({ language, code, caption }: { language: string; code: string; caption?: string }) {
-  return (
-    <figure className={styles.code}>
-      <figcaption>
-        <span>{caption && <Inline text={caption} />}</span>
-        <span className={styles.codeActions}>
-          <span className={styles.codeLang}>{language}</span>
-          <CopyButton text={code.trim()} label="code" />
-        </span>
-      </figcaption>
-      <pre>
-        <HighlightedCode code={code.trim()} language={language} />
-      </pre>
-    </figure>
   );
 }
 

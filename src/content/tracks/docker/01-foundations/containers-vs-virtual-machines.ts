@@ -14,7 +14,7 @@ const procNotes: DiagramNode = {
   y: 85,
   w: 190,
   hidden: true,
-  info: 'notes-api running as a process. The kernel gave it the process ID (PID) 4127. Like every process, it cannot touch the hardware itself.',
+  info: 'notes-api running as a process. The kernel gave it the process ID (PID) 4127. Like every process, it can’t touch the hardware itself.',
 };
 
 const procJournal: DiagramNode = {
@@ -38,7 +38,7 @@ const kernel: DiagramNode = {
   y: 215,
   w: 560,
   hidden: true,
-  info: 'The **kernel**: the core of the operating system. It is the only software with direct control of the hardware. It decides which process runs on the CPU, gives out memory, and handles every file and network operation.',
+  info: 'The **kernel**: the core of the operating system, and the only software with direct control of the hardware. It decides which process runs on the CPU, hands out memory, and handles every file and network operation.',
 };
 
 const cpuMem: DiagramNode = {
@@ -60,7 +60,7 @@ const disk: DiagramNode = {
   x: 450,
   y: 335,
   w: 130,
-  info: 'Stores files permanently. Programs never read it directly: they ask the kernel, which knows where each file’s data is.',
+  info: 'Stores files permanently. Programs never read it directly: they ask the kernel, which knows where each file’s data lives.',
 };
 
 const nic: DiagramNode = {
@@ -86,7 +86,7 @@ const hw = (id: string, x: number, w: number): DiagramNode => ({
   x,
   y: 385,
   w,
-  info: 'One physical machine. Both sides of this picture start with the same hardware, so the difference is only in the software stacked on top.',
+  info: 'One physical machine: the plot of land. Both sides of this picture start with the same hardware, so the only difference is the software stacked on top.',
 });
 
 const hypervisor: DiagramNode = {
@@ -98,7 +98,7 @@ const hypervisor: DiagramNode = {
   y: 305,
   w: 330,
   hidden: true,
-  info: 'Software that creates virtual machines. It gives each VM a share of the real CPU, memory and disk, and keeps VMs apart. Modern CPUs have built-in features that help it do this, such as Intel VT and AMD-V.',
+  info: 'Software that creates virtual machines. It gives each VM a share of the real CPU, memory and disk, and keeps VMs apart. Modern CPUs have built-in features that help, such as Intel VT and AMD-V.',
 };
 
 const guestOs = (id: string, n: number, distro: string, x: number): DiagramNode => ({
@@ -134,7 +134,7 @@ const hostOs: DiagramNode = {
   y: 305,
   w: 370,
   hidden: true,
-  info: 'One ordinary Linux system running directly on the hardware. Its kernel is the only kernel on this side. Every container on the machine uses it.',
+  info: 'One ordinary Linux system running directly on the hardware: the building’s shared pipes and wiring. Its kernel is the only kernel on this side, and every container uses it.',
 };
 
 const ctr = (id: string, name: string, sub: string, x: number): DiagramNode => ({
@@ -146,7 +146,7 @@ const ctr = (id: string, name: string, sub: string, x: number): DiagramNode => (
   y: 225,
   w: 118,
   hidden: true,
-  info: `The ${name} container: an ordinary process on the host, fenced off by the kernel. It brings its own files (${sub} and the libraries it needs) but no kernel, so there is nothing to boot.`,
+  info: `The ${name} container: an ordinary process on the host, fenced off by the kernel. It brings its own files (${sub} and the libraries it needs) but no kernel, so there’s nothing to boot.`,
 });
 
 /* ------------------------------------------------------------------ */
@@ -185,7 +185,7 @@ const vmContainer: DiagramNode = {
   y: 125,
   w: 150,
   hidden: true,
-  info: 'A container started from the small `alpine` Linux image. It is a process inside the Linux VM and uses the VM’s Linux kernel.',
+  info: 'A container started from the small `alpine` Linux image. It’s a process inside the Linux VM and uses the VM’s Linux kernel.',
 };
 
 const vmKernel: DiagramNode = {
@@ -204,14 +204,20 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In the [last lesson](lesson:the-problem-containers-solve), two apps on one server fought over one installed Node.js. The fix was to keep each app apart, with its own files. There are two main ways to do that. A **virtual machine** gives each app a whole imitation computer. A **container** gives each app a fenced-off corner of one shared operating system.\n\nTo see the difference, you first need to know how an operating system is built. It has two parts: the kernel and user space.',
+      text: 'Maya’s two apps from the [last lesson](lesson:the-problem-containers-solve) now run in two containers on one server, Node.js 22 and Node.js 20 side by side. In the team chat, Rohan from operations asks a fair question: “Isn’t a container just a small virtual machine? We’ve given every app its own VM for years.”\n\nBoth keep apps apart, but in very different ways. The difference decides how fast an app starts, how much memory you spend, and how safe your apps are from each other. Let’s start with a picture you already know.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'Separate houses, or flats in one building',
+      text: 'There are two ways to give families a home on one big plot of land. You could build separate houses. Each has its own foundation, its own water tank and its own wiring. Trouble in one house stays in that house, but every house costs a lot and takes months to build.\n\nOr you could build one apartment building. Each flat has its own front door, its own lock and its own furniture, but all the flats share the building’s foundation, water pipes and wiring. A new family can move in within a day. If the main pipe bursts, though, every flat feels it.\n\nVirtual machines are the separate houses. Containers are the flats.',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Kernel', meaning: 'The core of the operating system. It is the only software that controls the hardware directly, and it manages every process, file and network connection.' },
+        { term: 'Kernel', meaning: 'The core of the operating system. It’s the only software that controls the hardware directly, and it manages every process, file and network connection.' },
         { term: 'User space', meaning: 'Everything outside the kernel: your apps, the shell, system tools and libraries. Programs here run with limited rights.' },
-        { term: 'System call', meaning: 'A request from a process to the kernel, such as "open this file" or "listen on port 3000".' },
+        { term: 'System call', meaning: 'A request from a process to the kernel, such as “open this file” or “listen on port 3000”.' },
         { term: 'Hypervisor', meaning: 'Software that splits one physical computer into several virtual machines.' },
         { term: 'Virtual machine (VM)', meaning: 'An imitation computer created by a hypervisor. It runs a complete operating system with its own kernel.' },
         { term: 'Container', meaning: 'A process, or a group of processes, that the host’s kernel isolates. It has its own files and its own view of the system, but shares the host’s kernel.' },
@@ -220,7 +226,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Inside one computer: kernel and user space' },
     {
       kind: 'text',
-      text: 'When a Linux server boots, the **kernel** loads first. From then on it owns the hardware. Every other program runs in **user space**, as a process with limited rights. A process cannot read the disk or send a network packet by itself. It asks the kernel with a **system call**, and the kernel does the work if the process is allowed.\n\nA Linux **distribution**, such as Ubuntu, Debian or Alpine, is the Linux kernel plus a set of user-space programs and libraries. Distributions differ in their user space. They all run on the same kind of kernel.',
+      text: 'To see where the two approaches split, we need to look at how an operating system is built. When a Linux server boots, the **kernel** loads first, and from then on it owns the hardware. Every other program runs in **user space**, as a process with limited rights. A process can’t read the disk or send a network packet by itself. It asks the kernel with a **system call**, and the kernel does the work if the process is allowed to.\n\nIn building terms, the kernel is the plumbing and wiring. A family never digs down to the water main. It turns on a tap, and the building does the rest. A system call is that tap.\n\nA Linux **distribution**, such as Ubuntu, Debian or Alpine, is the Linux kernel plus a set of user-space programs and libraries. Distributions differ in their user space, but they all run on the same kind of kernel. Hold on to that: it’s how a container can bring Alpine’s files and still run on an Ubuntu server.',
     },
     {
       kind: 'diagram',
@@ -270,7 +276,7 @@ export default defineLesson({
           },
           {
             title: 'The app asks to open a file',
-            caption: 'notes-api wants to read its config file. It cannot read the disk itself, so it makes a **system call**: `openat`. The `strace` tool can print every system call a process makes.',
+            caption: 'notes-api wants to read its config file. It can’t read the disk itself, so it makes a **system call**: `openat`. The `strace` tool prints every system call a process makes, so we can watch.',
             focus: ['pnotes', 'kernel'],
             activeEdges: ['n-k'],
             packets: [{ path: ['pnotes', 'kernel'], label: 'openat(...)' }],
@@ -284,7 +290,7 @@ export default defineLesson({
           },
           {
             title: 'The kernel checks and reads the disk',
-            caption: 'The kernel checks that user `maya` may read this file. It finds where the file’s data lives on the disk and reads it. The `21` above is a file descriptor: the number the process uses for this open file from now on.',
+            caption: 'The kernel checks that user `maya` may read this file, finds where its data lives on the disk, and reads it. The `21` above is a file descriptor: the number the process uses for this open file from now on.',
             focus: ['kernel', 'disk'],
             activeEdges: ['k-d'],
             nodeState: { kernel: { tone: 'busy', badge: 'reading' } },
@@ -292,7 +298,7 @@ export default defineLesson({
           },
           {
             title: 'The data comes back',
-            caption: 'The kernel copies the file’s contents into the process’s memory and returns. To the app, it looked like a normal function call that returned some text.',
+            caption: 'The kernel copies the file’s contents into the process’s memory and returns. To the app, it felt like an ordinary function call that returned some text.',
             focus: ['pnotes', 'kernel'],
             activeEdges: ['n-k'],
             packets: [{ path: ['kernel', 'pnotes'], label: 'file contents', tone: 'response' }],
@@ -306,7 +312,7 @@ export default defineLesson({
           },
           {
             title: 'Networking works the same way',
-            caption: 'To accept requests, notes-api asks the kernel to listen on port 3000. When a packet for port 3000 arrives at the network card, the kernel hands it to this process.',
+            caption: 'To accept requests, notes-api asks the kernel to listen on port 3000. When a packet for port 3000 reaches the network card, the kernel hands it to this process.',
             focus: ['pnotes', 'kernel', 'nic'],
             activeEdges: ['n-k', 'k-n'],
             packets: [{ path: ['pnotes', 'kernel'], label: 'listen :3000' }],
@@ -320,7 +326,7 @@ export default defineLesson({
           },
           {
             title: 'Every process shares one view',
-            caption: 'By default, all processes see the same files, the same list of processes and the same ports. A second program that tries to use port 3000 gets an error. This sharing is exactly what isolation has to fix.',
+            caption: 'By default, every process sees the same files, the same process list and the same ports. A second program that tries port 3000 gets an error. It’s a building with plumbing but no walls yet, and isolation has to add the walls.',
             focus: ['pnotes', 'pjournal', 'kernel'],
             activeEdges: ['n-k', 'j-k'],
             nodeState: { pnotes: { badge: 'owns :3000' } },
@@ -335,15 +341,15 @@ export default defineLesson({
         ],
       },
     },
-    { kind: 'heading', text: 'Virtual machines: a whole computer per app' },
+    { kind: 'heading', text: 'Virtual machines: a separate house per app' },
     {
       kind: 'text',
-      text: 'A **hypervisor** is software that creates virtual machines. Some hypervisors run directly on the hardware, such as VMware ESXi. Others are part of an operating system, such as KVM, which is built into the Linux kernel. Each VM gets its own virtual CPU, memory, disk and network card.\n\nInside each VM runs a complete **guest OS**, with its own kernel. So two apps in two VMs share nothing but the physical hardware. That makes isolation strong. It also makes VMs heavy: every VM boots a whole OS and keeps it in memory.',
+      text: 'A **hypervisor** is software that creates virtual machines. Some run directly on the hardware, such as VMware ESXi. Others are part of an operating system, such as KVM, which is built into the Linux kernel. Each VM gets its own virtual CPU, memory, disk and network card.\n\nInside each VM runs a complete **guest OS**, with its own kernel. So two apps in two VMs share nothing but the physical hardware. That’s the separate house, with strong walls all round. It’s also why VMs are heavy: every VM boots a whole OS and keeps it in memory.',
     },
-    { kind: 'heading', text: 'Containers: a fenced-off process' },
+    { kind: 'heading', text: 'Containers: a flat in a shared building' },
     {
       kind: 'text',
-      text: 'A container takes a lighter route. It is an ordinary process on the host, using the host’s one kernel. The kernel simply gives it a private view of the system, using two Linux features. **Namespaces** control what the process can see: its own files, process list, network and hostname. **Cgroups** (control groups) limit how much CPU and memory it may use. [Namespaces and cgroups](lesson:namespaces-and-cgroups) shows both in detail.\n\nThe container’s files come from its image. The image holds a distribution’s user space, such as Debian’s libraries, plus the app. It holds **no kernel**, because the container uses the host’s. Step through both approaches on the same hardware.',
+      text: 'A container takes the lighter route. It’s an ordinary process on the host, using the host’s one kernel. The kernel simply gives it a private view of the system, using two Linux features.\n\n**Namespaces** control what the process can see: its own files, process list, network and hostname. They’re the flat’s walls and front door. **Cgroups** (control groups) limit how much CPU and memory it may use, like a flat’s own meter and circuit breaker that stop one family from drawing the whole building’s power. [Namespaces and cgroups](lesson:namespaces-and-cgroups) shows both in detail.\n\nThe container’s files come from its image. The image holds a distribution’s user space, such as Debian’s libraries, plus the app. It holds **no kernel**, because the container uses the host’s. Let’s build both approaches on the same hardware and count the layers.',
     },
     {
       kind: 'diagram',
@@ -371,12 +377,12 @@ export default defineLesson({
         steps: [
           {
             title: 'Two identical servers',
-            caption: 'Both sides start with the same hardware. On the left we will run apps in virtual machines. On the right we will run them in containers. Count the layers each side needs.',
+            caption: 'Both sides start with the same hardware. On the left, we’ll run apps in virtual machines. On the right, we’ll run them in containers. Count the layers each side needs.',
             focus: ['hwl', 'hwr'],
           },
           {
             title: 'A hypervisor divides the machine',
-            caption: 'The hypervisor runs on the hardware and hands out slices of it. A **vCPU** is a virtual CPU core backed by time on a real one.',
+            caption: 'The hypervisor runs on the hardware and hands out slices of it, like dividing the plot into house plots. A **vCPU** is a virtual CPU core backed by time on a real one.',
             show: ['hyp'],
             focus: ['hyp', 'hwl'],
             inspect: [
@@ -389,7 +395,7 @@ export default defineLesson({
           },
           {
             title: 'VM 1 boots a whole operating system',
-            caption: 'VM 1 starts like a real computer: firmware, then its own Linux kernel, then system services. This usually takes tens of seconds or more. The guest OS uses memory before any app runs.',
+            caption: 'VM 1 starts like a real computer: firmware, then its own Linux kernel, then system services. This usually takes tens of seconds or more, and the guest OS uses memory before any app runs.',
             show: ['gos1'],
             focus: ['gos1', 'hyp'],
             nodeState: { gos1: { tone: 'busy', badge: 'booting' } },
@@ -417,13 +423,13 @@ export default defineLesson({
           },
           {
             title: 'One ordinary OS on the right',
-            caption: 'On the right, the hardware runs one normal Linux system. There is no hypervisor and no guest OS. Every container on this side will share this one kernel.',
+            caption: 'On the right, the hardware runs one normal Linux system. There’s no hypervisor and no guest OS. Every container on this side will share this one kernel.',
             show: ['hos'],
             focus: ['hos', 'hwr'],
           },
           {
             title: 'notes runs as a container',
-            caption: 'The notes container is a process on the host that the kernel fences off. Inside, it sees only its own files and its own process list, where it is PID 1. On the host it is just another process.',
+            caption: 'The notes container is a process on the host that the kernel fences off. Inside, it sees only its own files and its own process list, where it’s PID 1. On the host, it’s just another process.',
             show: ['c1'],
             focus: ['c1', 'hos'],
             nodeState: { c1: { tone: 'ok', badge: 'a process' } },
@@ -458,10 +464,29 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'table',
+      caption: 'Every part of the building has a partner on the server.',
+      columns: ['Houses and flats', 'On the server'],
+      rows: [
+        ['The plot of land', 'The server hardware'],
+        ['Dividing the plot into house plots', 'The hypervisor'],
+        ['A separate house with its own foundation and pipes', 'A VM with its own guest OS and kernel'],
+        ['The apartment building’s shared pipes and wiring', 'The host’s one Linux kernel'],
+        ['Turning on a tap', 'A system call'],
+        ['A flat’s walls, door and lock', 'Namespaces: what a container can see'],
+        ['A flat’s meter and circuit breaker', 'Cgroups: how much CPU and memory it may use'],
+        ['A burst main pipe that floods every flat', 'A kernel bug that affects every container'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**A VM brings its own kernel. A container borrows the host’s.**',
+    },
     { kind: 'heading', text: 'See the shared kernel for yourself' },
     {
       kind: 'text',
-      text: 'On a Linux machine with Docker, compare the host with a container made from the small **alpine** image. Alpine is a Linux distribution known for being tiny. The `--rm` flag deletes the container when its command finishes ([Your First Container](lesson:your-first-container) explains the flags).',
+      text: 'You can check this in a few seconds. On a Linux machine with Docker, compare the host with a container made from the small **alpine** image. Alpine is a Linux distribution known for being tiny. The `--rm` flag deletes the container when its command finishes ([Your First Container](lesson:your-first-container) explains the flags).',
     },
     {
       kind: 'code',
@@ -471,7 +496,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The container reports Alpine’s files but the host’s kernel version. Its user space is Alpine. Its kernel is the Ubuntu host’s kernel, because there is only one. The container also sees only its own processes:',
+      text: '**What just happened.** `uname -r` asks the kernel for its version, and both answers are the same, because the container has only one kernel to ask: the host’s. But `/etc/os-release` is an ordinary file, and the container reads its own copy, from the alpine image. Alpine’s files, Ubuntu’s kernel.\n\nThe container also sees only its own processes.',
     },
     {
       kind: 'code',
@@ -498,17 +523,17 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'A shared kernel is a shared risk',
-      text: 'Every container on a machine talks to the same kernel. A bug in that kernel, or a container started with too many privileges, can let a process escape to the host. That is acceptable when you trust all the code you run. For code you do not trust, such as code uploaded by customers, use VMs or very small, fast VMs called **microVMs**. [Container Security](lesson:container-security) covers how to make containers safer.',
+      text: 'Every container on a machine talks to the same kernel. A bug in that kernel, or a container started with too many privileges, can let a process escape to the host: the burst main pipe. That’s acceptable when you trust all the code you run. For code you don’t trust, such as code uploaded by customers, use VMs or very small, fast VMs called **microVMs**. [Container Security](lesson:container-security) covers how to make containers safer.',
     },
     {
       kind: 'think',
       question: 'Your server runs Linux. Can you run a Windows program in a container on it?',
-      answer: 'Not as a normal container. A container uses the host’s kernel, and a Windows program expects the Windows kernel, which this machine does not have. You would need a Windows virtual machine, which brings its own kernel. Windows containers do exist, but they run on Windows hosts and share the Windows kernel.',
+      answer: 'Not as a normal container. A container uses the host’s kernel, and a Windows program expects the Windows kernel, which this machine doesn’t have. A flat has to fit the building’s plumbing. You’d need a Windows virtual machine, which brings its own kernel. Windows containers do exist, but they run on Windows hosts and share the Windows kernel.',
     },
     { kind: 'heading', text: 'Containers on macOS and Windows' },
     {
       kind: 'text',
-      text: 'Namespaces and cgroups are Linux kernel features, and Linux containers need a Linux kernel. A Mac runs the macOS kernel, and a Windows PC runs the Windows kernel. So **Docker Desktop** runs a small Linux VM in the background and runs your containers inside it. On Windows, it uses WSL 2 by default, Microsoft’s built-in way to run a Linux kernel. Docker Desktop sets this up for you, so you rarely notice it.',
+      text: 'Namespaces and cgroups are Linux kernel features, and Linux containers need a Linux kernel. A Mac runs the macOS kernel, and a Windows PC runs the Windows kernel. So there’s no Linux building to put the flats in.\n\n**Docker Desktop** solves this by building one first. It runs a small Linux VM in the background and runs your containers inside it. On Windows, it uses WSL 2 by default, Microsoft’s built-in way to run a Linux kernel. Docker Desktop sets all this up for you, so you rarely notice it: one house on your laptop, with the flats inside.',
     },
     {
       kind: 'diagram',
@@ -528,14 +553,14 @@ export default defineLesson({
         ],
         steps: [
           {
-            title: 'The Mac’s kernel is not Linux',
-            caption: 'You open a terminal on a Mac. `uname -s` prints the kernel’s name: Darwin, the core of macOS. Linux containers cannot run on it directly.',
+            title: 'The Mac’s kernel isn’t Linux',
+            caption: 'You open a terminal on a Mac. `uname -s` prints the kernel’s name: Darwin, the core of macOS. Linux containers can’t run on it directly.',
             focus: ['term'],
             inspect: [{ label: 'On the Mac', content: '$ uname -s\nDarwin' }],
           },
           {
             title: 'Docker Desktop starts a Linux VM',
-            caption: 'When Docker Desktop starts, it boots a small Linux virtual machine. This VM has a real Linux kernel. Docker Desktop manages it, including its memory and disk.',
+            caption: 'When Docker Desktop starts, it boots a small Linux virtual machine with a real Linux kernel. Docker Desktop manages it for you, including its memory and disk.',
             show: ['vm', 'vmk'],
             focus: ['vmk'],
             nodeState: { vmk: { tone: 'ok', badge: 'Linux' } },
@@ -549,7 +574,7 @@ export default defineLesson({
           },
           {
             title: 'Your command crosses into the VM',
-            caption: 'You run a container. The `docker` command on the Mac sends the request to the daemon inside the VM. Docker Desktop connects the two for you.',
+            caption: 'You run a container. The `docker` command on the Mac sends the request to the daemon inside the VM, and Docker Desktop connects the two for you.',
             show: ['t-d'],
             focus: ['term', 'daemon'],
             activeEdges: ['t-d'],
@@ -558,7 +583,7 @@ export default defineLesson({
           },
           {
             title: 'The container uses the VM’s kernel',
-            caption: 'The daemon starts the container inside the VM, where it shares the VM’s Linux kernel. That is why the same command now prints Linux, not Darwin.',
+            caption: 'The daemon starts the container inside the VM, where it shares the VM’s Linux kernel. That’s why the same question now gets the answer Linux, not Darwin.',
             show: ['ctr', 'd-c', 'c-k'],
             focus: ['daemon', 'ctr', 'vmk'],
             activeEdges: ['d-c', 'c-k'],
@@ -576,13 +601,13 @@ export default defineLesson({
   ],
   takeaways: [
     'The **kernel** controls the hardware. Programs run in **user space** and ask the kernel for everything through **system calls**.',
-    'A **virtual machine** runs a complete OS with its own kernel on a **hypervisor**. Isolation is strong, but each VM is heavy and slow to boot.',
-    'A **container** is an isolated process that shares the host’s kernel. Namespaces control what it sees, and cgroups limit what it uses.',
-    'An image holds a distribution’s user space and the app, but no kernel. That is why containers are small and start in about a second.',
+    'A **virtual machine** is a separate house: a complete OS with its own kernel, on a **hypervisor**. Isolation is strong, but each VM is heavy and slow to boot.',
+    'A **container** is a flat in a shared building: an isolated process that shares the host’s kernel. Namespaces control what it sees, and cgroups limit what it uses.',
+    'An image holds a distribution’s user space and the app, but no kernel. That’s why containers are small and often start in about a second.',
     'Linux containers need a Linux kernel. On macOS and Windows, Docker Desktop runs them inside a small Linux VM.',
   ],
   explainIt:
-    'A virtual machine imitates a whole computer. A hypervisor gives it virtual hardware, and it boots its own OS with its own kernel, so isolation is strong but each VM is heavy. A container is just a process on the host that the kernel fences off: namespaces give it a private view of files, processes and network, and cgroups limit its CPU and memory. Containers share the host’s kernel, so they start in about a second and many fit on one machine. The trade-off is weaker isolation, so untrusted code still belongs in VMs. On a Mac or Windows laptop, Docker Desktop runs containers inside a small Linux VM.',
+    'A virtual machine imitates a whole computer. A hypervisor gives it virtual hardware, and it boots its own OS with its own kernel, so isolation is strong but each VM is heavy. A container is just a process on the host that the kernel fences off: namespaces give it a private view of files, processes and network, and cgroups limit its CPU and memory. It’s the difference between separate houses and flats sharing one building’s plumbing. Containers share the host’s kernel, so they start in about a second and many fit on one machine, but isolation is weaker, so untrusted code still belongs in VMs. On a Mac or Windows laptop, Docker Desktop runs containers inside a small Linux VM.',
   references: [
     {
       title: 'What is a container?',

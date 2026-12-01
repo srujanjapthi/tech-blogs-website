@@ -15,7 +15,7 @@ const coord: DiagramNode = {
 };
 const ordersDb: DiagramNode = { id: 'odb', label: 'Orders DB', kind: 'database', x: 640, y: 70, info: 'A **participant**: the order service’s database. It will store the new order row.' };
 const paymentsDb: DiagramNode = { id: 'pdb', label: 'Payments DB', kind: 'database', x: 640, y: 190, info: 'A participant: the payment service’s database. It will record the charge.' };
-const inventoryDb: DiagramNode = { id: 'idb', label: 'Inventory DB', kind: 'database', x: 640, y: 310, w: 140, info: 'A participant: the inventory service’s database. It will decrease the stock count.' };
+const inventoryDb: DiagramNode = { id: 'idb', label: 'Inventory DB', kind: 'database', x: 640, y: 310, w: 140, info: 'A participant: the inventory service’s database. It will lower the stock count.' };
 
 const tpcEdges: DiagramEdge[] = [
   { id: 'c-o', from: 'coord', to: 'odb' },
@@ -111,7 +111,7 @@ const relay: DiagramNode = {
   x: 380,
   y: 290,
   w: 150,
-  info: 'A small background process that reads new outbox rows and publishes them to the broker, then marks them as sent. It can poll the table or read the database’s change log.',
+  info: 'A small background process that reads new outbox rows, publishes them to the broker, then marks them as sent. It can poll the table or read the database’s change log.',
 };
 const broker2: DiagramNode = { ...broker, x: 640, y: 290, info: 'The message broker. It receives events from the relay and delivers them to subscribers.' };
 const consumer: DiagramNode = {
@@ -122,7 +122,7 @@ const consumer: DiagramNode = {
   x: 640,
   y: 90,
   w: 170,
-  info: 'Consumes `OrderPlaced` events. Because the relay may publish the same event twice, it records each event id it has processed and skips repeats.',
+  info: 'Consumes `OrderPlaced` events. The relay may publish the same event twice, so it records each event id it has processed and skips repeats.',
 };
 
 const outboxEdges: DiagramEdge[] = [
@@ -136,7 +136,13 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A customer places an order. Three things must happen: the **order service** records the order, the **payment service** charges the card, and the **inventory service** reserves the item. In [Monoliths and Microservices](lesson:monoliths-and-microservices) we gave each service its own database, so these are three separate databases.\n\nInside one database, a [transaction](lesson:transactions-and-acid) makes this easy: either every change commits or none does. Across three databases there is no single transaction. What if the card is charged $49 but the lamp turns out to be out of stock, so the customer pays for something that will never ship? What if the inventory service crashes halfway through? This lesson covers the two main answers: **two-phase commit**, which tries to make several databases act as one, and **sagas**, which accept that they cannot and plan for undoing work instead.',
+      text: 'Neha orders a table lamp for ₹1,499 and pays by card. The app says Order placed, and the money leaves her account. An hour later an email arrives: sorry, the lamp is out of stock. She gets her ₹1,499 back, but only after a few anxious days.\n\nBehind that app, three things had to happen together. The **order service** records the order, the **payment service** charges the card, and the **inventory service** reserves the lamp. In [Monoliths and Microservices](lesson:monoliths-and-microservices) we gave each service its own database, so that’s three separate databases.\n\nInside one database, a [transaction](lesson:transactions-and-acid) makes this easy: either every change commits or none does. Across three databases there’s no single transaction to lean on. So what stops a card being charged for a lamp that will never ship? And what if the inventory service crashes halfway through?',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'Planning the family trip',
+      text: 'Rohan is planning a family trip to Mysuru: train tickets, a hotel, and a cab from the station. That’s three bookings with three different companies, and the trip only works if all three come through.\n\nHe can go about it two ways. **Plan A:** use an agent who asks all three to *hold* the booking, and confirms only once every one of them says yes. **Plan B:** book each one straight away, and if the hotel falls through, cancel the train and the cab. Not pretend they never happened: actually cancel them, cancellation fee and all.\n\nSoftware has the same two choices, and they have names. Plan A is **two-phase commit**. Plan B is a **saga**.',
     },
     {
       kind: 'terms',
@@ -144,16 +150,15 @@ export default defineLesson({
         { term: 'Distributed transaction', meaning: 'A change that spans several databases or services and should be all-or-nothing.' },
         { term: 'Two-phase commit (2PC)', meaning: 'A protocol where a coordinator first asks every participant to *prepare* (promise it can commit), then tells them all to *commit* or *abort*.' },
         { term: 'Saga', meaning: 'A sequence of local transactions, one per service. If a step fails, earlier steps are undone by **compensating actions**.' },
-        { term: 'Compensating action', meaning: 'A new transaction that semantically undoes an earlier one: a refund for a charge, a release for a reservation. It does not erase history.' },
-        { term: 'Dual write', meaning: 'Writing to two systems (say, a database and a message broker) as separate steps. A crash between them leaves them disagreeing.' },
+        { term: 'Compensating action', meaning: 'A new transaction that undoes the business effect of an earlier one: a refund for a charge, a release for a reservation. It doesn’t erase history.' },
+        { term: 'Dual write', meaning: 'Writing to two systems, say a database and a message broker, as separate steps. A crash between them leaves them disagreeing.' },
         { term: 'Transactional outbox', meaning: 'A pattern that avoids dual writes: store the outgoing message in the same database transaction as the data, and publish it afterwards.' },
       ],
     },
-    { kind: 'heading', text: 'Two-phase commit, step by step' },
+    { kind: 'heading', text: 'Plan A: two-phase commit' },
     {
-      kind: 'callout',
-      tone: 'analogy',
-      text: 'A wedding works like two-phase commit. The officiant (coordinator) asks each partner "Do you?" and each says "I do" (a vote to commit). Only when both have said yes does the officiant declare them married (the decision). Once someone has said "I do", they cannot quietly walk away while waiting for the declaration.',
+      kind: 'text',
+      text: 'Two-phase commit tries to make several databases act as one. A **coordinator** plays the agent. In phase 1, it asks every **participant**, here the three databases, to get ready and promise it can commit. In phase 2, if every one of them said yes, it tells them all to commit. Here’s transaction `T42`, where everything goes right.',
     },
     {
       kind: 'diagram',
@@ -166,13 +171,13 @@ export default defineLesson({
         steps: [
           {
             title: 'Each participant does its part, without committing',
-            caption: 'The coordinator starts transaction `T42`. Each database runs its piece of work inside a normal local transaction, but nobody commits yet. The rows they changed are locked.',
+            caption: 'The coordinator starts transaction `T42`. Each database does its piece of work inside a normal local transaction, but nobody commits yet. The rows they changed stay locked, like a room on hold.',
             activeEdges: allTpc,
             packets: toAll('do work, T42'),
             nodeState: { odb: { badge: 'working' }, pdb: { badge: 'working' }, idb: { badge: 'working' } },
             inspect: [
               { label: 'Inventory DB', content: 'BEGIN;\nUPDATE stock SET qty = qty - 1\nWHERE sku = \'LAMP-7\' AND qty > 0;' },
-              { label: 'Payments DB', content: 'BEGIN;\nINSERT INTO charges (order_id, amount)\nVALUES (1001, 49.00);' },
+              { label: 'Payments DB', content: 'BEGIN;\nINSERT INTO charges (order_id, amount)\nVALUES (1001, 1499.00);' },
             ],
           },
           {
@@ -184,7 +189,7 @@ export default defineLesson({
           },
           {
             title: 'Participants prepare and promise',
-            caption: 'Each participant writes everything needed to commit to disk and keeps its locks. From now on it has **given up the right to abort on its own**: it must wait for the coordinator’s decision, however long that takes.',
+            caption: 'Each participant writes everything it needs to commit to disk, and keeps its locks. From now on it has **given up the right to abort on its own**: it must wait for the coordinator’s decision, however long that takes.',
             focus: ['odb', 'pdb', 'idb'],
             nodeState: {
               coord: { tone: 'busy', badge: 'phase 1' },
@@ -196,7 +201,7 @@ export default defineLesson({
           },
           {
             title: 'All votes are yes',
-            caption: 'All three reply **YES**. The coordinator now has unanimous agreement.',
+            caption: 'All three reply **YES**. Every participant has agreed.',
             activeEdges: allTpc,
             packets: [
               { path: ['odb', 'coord'], label: 'YES', tone: 'response' },
@@ -232,7 +237,7 @@ export default defineLesson({
           },
           {
             title: 'Participants commit and release locks',
-            caption: 'Each participant commits, releases its locks, and acknowledges. The order exists, the charge is recorded and the stock is reduced, all or nothing.',
+            caption: 'Each participant commits, releases its locks, and acknowledges. The order exists, the charge is recorded and the stock is reduced: all or nothing.',
             activeEdges: allTpc,
             packets: [
               { path: ['odb', 'coord'], label: 'done', tone: 'response' },
@@ -251,7 +256,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'If **any** participant votes no, or does not answer in time, the coordinator aborts the whole transaction.',
+      text: 'If **any** participant votes no, or doesn’t answer in time, the coordinator aborts the whole thing. It’s the hotel saying "no rooms": the agent releases the train and cab holds, and nobody pays anything.',
     },
     {
       kind: 'diagram',
@@ -264,7 +269,7 @@ export default defineLesson({
         steps: [
           {
             title: 'PREPARE goes out',
-            caption: 'Same start as before: transaction `T43` has done its work and the coordinator asks everyone to prepare.',
+            caption: 'Same start as before: transaction `T43` has done its work, and the coordinator asks everyone to prepare.',
             activeEdges: allTpc,
             packets: toAll('PREPARE T43'),
             nodeState: { coord: { tone: 'busy', badge: 'phase 1' } },
@@ -295,7 +300,7 @@ export default defineLesson({
           },
           {
             title: 'Everyone rolls back',
-            caption: 'The prepared participants discard their changes and release their locks. No order, no charge, no stock change: the system is as if `T43` never happened.',
+            caption: 'The prepared participants throw away their changes and release their locks. No order, no charge, no stock change: it’s as if `T43` never happened.',
             focus: ['odb', 'pdb', 'idb'],
             nodeState: {
               coord: { tone: 'error', badge: 'T43 aborted' },
@@ -307,10 +312,10 @@ export default defineLesson({
         ],
       },
     },
-    { kind: 'heading', text: 'The weakness: blocking' },
+    { kind: 'heading', text: 'The catch: everyone waits for the coordinator' },
     {
       kind: 'text',
-      text: 'The promise a participant makes in phase 1 is what makes 2PC correct, and also what makes it fragile. Watch what happens if the coordinator fails at the worst possible moment.',
+      text: 'The promise a participant makes in phase 1 is what makes 2PC correct, and also what makes it fragile. Picture the hotel holding Rohan’s room. It promised the agent not to give the room away and not to cancel on its own. Then the agent’s phone dies. The hotel can’t confirm and can’t release, so it turns other guests away while it waits. Databases get stuck in exactly the same way.',
     },
     {
       kind: 'diagram',
@@ -349,7 +354,7 @@ export default defineLesson({
           },
           {
             title: 'Participants are stuck',
-            caption: 'Each participant voted yes, so it may not abort on its own: the coordinator might have decided COMMIT. It may not commit either: the decision might have been ABORT. It must **wait**, still holding its locks.',
+            caption: 'Each participant voted yes, so it can’t abort on its own: the coordinator might have decided COMMIT. It can’t commit either: the decision might have been ABORT. It must **wait**, still holding its locks.',
             focus: ['odb', 'pdb', 'idb'],
             nodeState: {
               coord: { tone: 'error', badge: 'crashed' },
@@ -372,7 +377,7 @@ export default defineLesson({
           },
           {
             title: 'Recovery',
-            caption: 'When the coordinator restarts, it reads its log. If it finds COMMIT T44 it resends COMMIT; if it finds no decision, it aborts. Only now are the locks released.',
+            caption: 'When the coordinator restarts, it reads its log. If it finds COMMIT T44 it resends COMMIT; if it finds no decision, it aborts. Only then are the locks released.',
             activeEdges: allTpc,
             packets: toAll('COMMIT T44', 'data'),
             nodeState: {
@@ -389,37 +394,54 @@ export default defineLesson({
       kind: 'callout',
       tone: 'note',
       title: 'Simplified',
-      text: 'Participants can sometimes learn the outcome by asking each other: if any of them was told the decision, or never voted yes, the rest can follow. But when all of them voted yes and none heard the decision, only the coordinator knows. Systems such as Google Spanner avoid a single point of failure by making the coordinator and each participant a replicated [consensus](lesson:consensus-and-leader-election) group, so one crashed machine does not block anyone.',
+      text: 'Participants can sometimes learn the outcome by asking each other: if any of them was told the decision, or never voted yes, the rest can follow. But when all of them voted yes and none heard the decision, only the coordinator knows. Systems such as Google Spanner avoid a single point of failure by making the coordinator and each participant a replicated [consensus](lesson:consensus-and-leader-election) group, so one crashed machine doesn’t block anyone.',
     },
     {
       kind: 'list',
       items: [
         '**Blocking.** A coordinator failure after prepare can leave participants holding locks indefinitely.',
-        '**Latency.** Two rounds of messages plus forced disk writes on every participant, with locks held for the whole time.',
-        '**Availability.** Every participant must be up to commit. With three services at 99.9% each, the chance that all are up at once is lower than any one of them.',
-        '**Support.** Many relational databases and some brokers support 2PC, often through **XA**, a standard interface for it. But most microservice APIs, NoSQL stores and outside services, like a card processor, cannot take part at all.',
+        '**Latency.** Two rounds of messages plus forced disk writes on every participant, with locks held the whole time.',
+        '**Availability.** Every participant must be up to commit. With three services at 99.9% each, all three are up at once only about 99.7% of the time, lower than any one of them.',
+        '**Support.** Many relational databases and some brokers support 2PC, often through **XA**, a standard interface for it. But most microservice APIs, NoSQL stores and outside services, like a card processor, can’t take part at all.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Two-phase commit buys all-or-nothing by making everyone wait on one coordinator.**',
     },
     {
       kind: 'think',
       question: 'Two-phase commit has "commit" in the name. How is it related to the consensus algorithms from the previous lesson?',
       answer:
-        'Both get several nodes to agree, but with a different rule. 2PC needs **every** participant to say yes, because each one owns different data and any of them can veto. Raft needs only a **majority**, because every node holds a copy of the same data. That is why Raft keeps going when a minority fails, while plain 2PC stops if any participant or the coordinator is unavailable.',
+        'Both get several nodes to agree, but with a different rule. 2PC needs **every** participant to say yes, because each one owns different data and any of them can veto. Raft needs only a **majority**, because every node holds a copy of the same data. That’s why Raft keeps going when a minority fails, while plain 2PC stops if any participant or the coordinator is unavailable.',
     },
-    { kind: 'heading', text: 'Sagas: a chain of local transactions' },
+    { kind: 'heading', text: 'Plan B: sagas' },
     {
       kind: 'text',
-      text: 'Most microservice systems avoid 2PC. Instead they use a **saga** (the idea comes from a 1987 database paper). Each step is an ordinary local transaction in one service, committed immediately. If a later step fails, the saga runs **compensating actions** for the steps that already committed, in reverse order.\n\nFor our order: (1) create the order as `PENDING`, (2) reserve the item, (3) charge the card, (4) mark the order `CONFIRMED`. If the charge fails, compensate step 2 (release the item) and step 1 (cancel the order).',
+      text: 'Most microservice systems skip 2PC and use a **saga** instead. The idea comes from a 1987 database paper. Each step is an ordinary local transaction in one service, committed straight away. If a later step fails, the saga runs **compensating actions** for the steps that already committed, in reverse order.\n\nFor an order like Neha’s, the steps are: (1) create the order as `PENDING`, (2) reserve the item, (3) charge the card, (4) mark the order `CONFIRMED`. If the charge fails, compensate step 2 (release the item) and then step 1 (cancel the order).',
     },
     {
-      kind: 'callout',
-      tone: 'analogy',
-      text: 'Booking a trip is a saga. You book a flight, then a hotel, then a rental car, each with a different company. If no car is available, you do not "roll back" the flight: you cancel it, which is a new action that may even have a fee. Compensation is a business operation, not an undo button.',
+      kind: 'table',
+      caption: 'Rohan’s trip and an order saga, side by side.',
+      columns: ['Rohan’s trip', 'An order saga'],
+      rows: [
+        ['Three bookings that only make sense together', 'One business operation: placing an order'],
+        ['Train, cab and hotel, each booked with its own company', 'Local transactions, each committed in its own service’s database'],
+        ['The hotel falls through', 'A later step fails: the card is declined'],
+        ['Cancelling the cab, then the train', 'Compensating actions, run in reverse order'],
+        ['A cancellation fee, with the booking and the refund both on the statement', 'A compensation is a new action; history isn’t erased'],
+        ['Rohan ringing each company in turn, ticking off a checklist', 'Orchestration: one component directs every step'],
+        ['The family group: "train booked", so a cousin books the cab', 'Choreography: each service reacts to the last event'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**Compensation is a business operation, not an undo button.**',
     },
     { kind: 'heading', text: 'Choreography: services react to events' },
     {
       kind: 'text',
-      text: 'In a **choreographed** saga there is no central controller. Each service listens for events, does its local transaction, and publishes a new event. Here the card is declined, so the earlier steps compensate.',
+      text: 'In a **choreographed** saga nobody is in charge, just like the family group where each message prompts the next booking. Each service listens for events, does its local transaction, and publishes a new event. Here order 1001’s card is declined, so the earlier steps compensate.',
     },
     {
       kind: 'diagram',
@@ -437,7 +459,7 @@ export default defineLesson({
             activeEdges: ['o-b'],
             nodeState: { order: { badge: 'PENDING' } },
             packets: [{ path: ['order', 'broker'], label: 'OrderPlaced', tone: 'event' }],
-            inspect: [{ label: 'Event', content: '{\n  "type": "OrderPlaced",\n  "eventId": "evt-501",\n  "orderId": 1001,\n  "sku": "LAMP-7",\n  "qty": 1,\n  "amount": 49.00\n}' }],
+            inspect: [{ label: 'Event', content: '{\n  "type": "OrderPlaced",\n  "eventId": "evt-501",\n  "orderId": 1001,\n  "sku": "LAMP-7",\n  "qty": 1,\n  "amount": 1499.00\n}' }],
           },
           {
             title: 'Inventory hears about it',
@@ -486,7 +508,7 @@ export default defineLesson({
           },
           {
             title: 'Compensations run',
-            caption: 'Inventory releases the reservation (a new local transaction that adds the lamp back). The order service sets order 1001 to `CANCELLED`. Each service has restored its own consistency; nothing was rolled back.',
+            caption: 'Inventory releases the reservation, a new local transaction that adds the lamp back. The order service sets order 1001 to `CANCELLED`. Each service has put its own data right; nothing was rolled back.',
             focus: ['order', 'inv'],
             nodeState: { order: { tone: 'warn', badge: 'CANCELLED' }, inv: { tone: 'warn', badge: 'released' }, pay: { tone: 'error', badge: 'declined' } },
             inspect: [{ label: 'Inventory DB (compensation)', content: 'BEGIN;\nUPDATE stock SET qty = qty + 1\n  WHERE sku = \'LAMP-7\';\nUPDATE reservations SET status = \'released\'\n  WHERE order_id = 1001;\nCOMMIT;' }],
@@ -497,7 +519,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Orchestration: one service directs the steps' },
     {
       kind: 'text',
-      text: 'In an **orchestrated** saga, one component, the orchestrator, holds the whole recipe. It sends a command to each service, waits for the reply, and records progress so it can resume after a crash. Commands and replies usually travel over a message queue; they are drawn as direct arrows here to keep the picture simple.',
+      text: 'In an **orchestrated** saga, one component, the **orchestrator**, holds the whole checklist, the way Rohan rings each company in turn. It sends a command to each service, waits for the reply, and records progress so it can carry on after a crash. In real systems the commands and replies usually travel over a message queue; the picture shows them as direct arrows.',
     },
     {
       kind: 'diagram',
@@ -510,7 +532,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The orchestrator starts the saga',
-            caption: 'An order arrives. The orchestrator creates order #1002 as `PENDING` and records the saga’s first state, in one local transaction.',
+            caption: 'An order arrives. In one local transaction, the orchestrator creates order #1002 as `PENDING` and records the saga’s first state.',
             focus: ['orch', 'sagalog'],
             activeEdges: ['or-s'],
             packets: [{ path: ['orch', 'sagalog'], label: 'save state', tone: 'data' }],
@@ -525,7 +547,7 @@ export default defineLesson({
           },
           {
             title: 'Reply: reserved',
-            caption: 'Inventory reserves the lamp locally and replies. The orchestrator records that this step is done, so it knows it might need to compensate it later.',
+            caption: 'Inventory reserves the lamp locally and replies. The orchestrator records that this step is done, so it knows it may need to compensate it later.',
             focus: ['orch', 'inv', 'sagalog'],
             activeEdges: ['or-i'],
             nodeState: { inv: { tone: 'ok', badge: 'reserved 1' } },
@@ -534,7 +556,7 @@ export default defineLesson({
           },
           {
             title: 'Command: charge the card',
-            caption: 'Next in the recipe: the orchestrator sends `ChargePayment`.',
+            caption: 'Next on the checklist: the orchestrator sends `ChargePayment`.',
             focus: ['orch', 'pay'],
             activeEdges: ['or-p'],
             nodeState: { inv: { tone: 'ok', badge: 'reserved 1' } },
@@ -542,7 +564,7 @@ export default defineLesson({
           },
           {
             title: 'Reply: declined',
-            caption: 'The card is declined. The orchestrator now knows the saga cannot finish and switches to compensating, recording that decision first.',
+            caption: 'The card is declined. The orchestrator now knows the saga can’t finish, so it switches to compensating, and records that decision first.',
             focus: ['orch', 'pay', 'sagalog'],
             activeEdges: ['or-p'],
             nodeState: { inv: { tone: 'ok', badge: 'reserved 1' }, pay: { tone: 'error', badge: 'declined' }, orch: { tone: 'warn', badge: 'compensating' } },
@@ -551,7 +573,7 @@ export default defineLesson({
           },
           {
             title: 'Command: release the item',
-            caption: 'The orchestrator walks back through the completed steps in reverse order. Only one needs undoing: it sends `ReleaseInventory`.',
+            caption: 'The orchestrator walks back through the completed steps in reverse order. Only one needs undoing, so it sends `ReleaseInventory`.',
             focus: ['orch', 'inv'],
             activeEdges: ['or-i'],
             nodeState: { pay: { tone: 'error', badge: 'declined' }, orch: { tone: 'warn', badge: 'compensating' }, inv: { tone: 'ok', badge: 'reserved 1' } },
@@ -559,7 +581,7 @@ export default defineLesson({
           },
           {
             title: 'The saga ends canceled',
-            caption: 'Inventory confirms the release. The orchestrator marks order 1002 `CANCELLED` and closes the saga. The whole story is in one place, which makes it easy to follow and debug.',
+            caption: 'Inventory confirms the release. The orchestrator marks order 1002 `CANCELLED` and closes the saga. The whole story sits in one place, which makes it easy to follow and debug.',
             focus: ['orch', 'inv', 'sagalog'],
             activeEdges: ['or-i', 'or-s'],
             nodeState: { pay: { tone: 'error', badge: 'declined' }, orch: { tone: 'warn', badge: 'CANCELLED' }, inv: { tone: 'warn', badge: 'released' } },
@@ -574,27 +596,31 @@ export default defineLesson({
       columns: ['', 'Choreography', 'Orchestration'],
       rows: [
         ['Who decides the next step', 'Each service, by reacting to events', 'The orchestrator'],
-        ['Coupling', 'Services only know about events', 'Orchestrator knows every participant'],
+        ['Coupling', 'Services only know about events', 'The orchestrator knows every participant'],
         ['Seeing the whole flow', 'Spread across services; harder to trace', 'In one place, with recorded state'],
         ['Good for', 'Short sagas with 2–4 steps', 'Longer flows with branches and many compensations'],
-        ['Risk', 'Cyclic event chains nobody fully understands', 'The orchestrator grows into a "god service"'],
+        ['Risk', 'Chains of events that loop back, and nobody fully understands', 'The orchestrator grows into a "god service"'],
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Choreography is easy to start and hard to follow. Orchestration is easy to follow, and puts one service in charge.**',
     },
     { kind: 'heading', text: 'What sagas give up: isolation' },
     {
       kind: 'text',
-      text: 'Each saga step commits immediately, so other requests can see the **in-between states**. While order 1001 was waiting for payment, another customer might have seen the lamp as out of stock, and then seen it come back. A saga is atomic in the end (everything completes or everything is compensated) but it has no isolation, the "I" in ACID.\n\nTeams handle this with business rules rather than locks: a visible `PENDING` status that other features respect, steps ordered so that the ones most likely to fail come first, and irreversible actions (sending an email, shipping a parcel) placed last, after nothing else can fail.',
+      text: 'Each saga step commits straight away, so other requests can see the **in-between states**. While order 1001 was waiting for payment, another shopper might have seen the lamp as out of stock, and then seen it come back. A saga is atomic in the end (everything completes or everything is compensated), but it has no isolation, the "I" in ACID.\n\nTeams handle this with business rules rather than locks. They show a visible `PENDING` status that other features respect. They order the steps so the ones most likely to fail come first. And they put irreversible actions, like sending an email or shipping a parcel, last, after nothing else can fail. Rohan doesn’t tell the relatives he’s coming until the hotel confirms.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Compensations must be safe to retry',
-      text: 'A compensation can be delivered twice or fail halfway, just like any message. Make it [idempotent](lesson:delivery-guarantees-and-idempotency) ("release reservation for order 1001" does nothing the second time) and keep retrying it until it succeeds. A compensation that can permanently fail leaves the system inconsistent, so design every step so that it can be undone.',
+      text: 'A compensation can be delivered twice or fail halfway, just like any message. Make it [idempotent](lesson:delivery-guarantees-and-idempotency) ("release reservation for order 1001" does nothing the second time) and keep retrying until it succeeds. A compensation that can permanently fail leaves the system inconsistent, so design every step so it can be undone.',
     },
     { kind: 'heading', text: 'The dual-write problem and the outbox' },
     {
       kind: 'text',
-      text: 'Both kinds of saga depend on a service doing two things together: changing its database **and** publishing a message. Doing them as two separate calls is a **dual write**, and it breaks under crashes. Save the order and crash before publishing: the order exists but no other service ever hears about it. Publish first and then fail to save: other services act on an order that does not exist.\n\nThe **transactional outbox** fixes this by turning two writes into one. The service writes the event into an `outbox` table in the same local transaction as the business data. A separate relay publishes it afterwards.',
+      text: 'Both kinds of saga depend on a service doing two things together: changing its database **and** publishing a message. Doing them as two separate calls is a **dual write**, and it breaks under crashes. Save the order and crash before publishing: the order exists, but no other service ever hears about it. Publish first and then fail to save: other services act on an order that doesn’t exist.\n\nThe **transactional outbox** fixes this by turning two writes into one. The service writes the event into an `outbox` table in the same local transaction as the business data. A separate relay publishes it afterwards.',
     },
     {
       kind: 'diagram',
@@ -607,16 +633,16 @@ export default defineLesson({
         steps: [
           {
             title: 'One local transaction, two rows',
-            caption: 'The order service inserts the order **and** an outbox row describing the event, then commits once. Either both rows exist or neither does. No message has been sent yet.',
+            caption: 'The order service inserts the order **and** an outbox row describing the event, then commits once. Either both rows exist or neither does. No message has gone out yet.',
             focus: ['svc', 'db'],
             activeEdges: ['svc-db'],
             packets: [{ path: ['svc', 'db'], label: 'INSERT x2, COMMIT', tone: 'data' }],
             nodeState: { db: { tone: 'ok', badge: 'outbox: 1 new' } },
-            inspect: [{ label: 'SQL (one transaction)', content: 'BEGIN;\nINSERT INTO orders (id, status, total)\n  VALUES (1001, \'PENDING\', 49.00);\nINSERT INTO outbox (id, type, payload)\n  VALUES (\'evt-501\', \'OrderPlaced\',\n          \'{"orderId":1001,"sku":"LAMP-7"}\');\nCOMMIT;' }],
+            inspect: [{ label: 'SQL (one transaction)', content: 'BEGIN;\nINSERT INTO orders (id, status, total)\n  VALUES (1001, \'PENDING\', 1499.00);\nINSERT INTO outbox (id, type, payload)\n  VALUES (\'evt-501\', \'OrderPlaced\',\n          \'{"orderId":1001,"sku":"LAMP-7"}\');\nCOMMIT;' }],
           },
           {
             title: 'The relay finds the new event',
-            caption: 'The relay asks for outbox rows that have not been published yet. (Instead of polling, some relays read the database’s own change log, which is called change data capture.)',
+            caption: 'The relay asks for outbox rows that haven’t been published yet. (Instead of polling, some relays read the database’s own change log, which is called change data capture.)',
             focus: ['db', 'relay'],
             activeEdges: ['db-relay'],
             packets: [{ path: ['db', 'relay'], label: 'evt-501', tone: 'data' }],
@@ -654,7 +680,7 @@ export default defineLesson({
           },
           {
             title: 'A duplicate arrives and is ignored',
-            caption: 'Suppose the relay did crash and published `evt-501` again. The insert into `processed_events` fails on the primary key, so the consumer knows it already handled this event and skips it. The stock is reduced once.',
+            caption: 'Say the relay did crash and published `evt-501` again. The insert into `processed_events` fails on the primary key, so the consumer knows it already handled this event and skips it. The stock goes down once.',
             focus: ['broker', 'consumer'],
             activeEdges: ['broker-consumer'],
             packets: [{ path: ['broker', 'consumer'], label: 'OrderPlaced (dup)', tone: 'event' }],
@@ -665,16 +691,20 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: '**Don’t write to two places. Write once, and let a relay carry the news.**',
+    },
+    {
       kind: 'think',
       question: 'Why not keep it simple: publish the event first, and only save the order if publishing succeeds?',
       answer:
-        'Because saving can still fail after publishing (a constraint violation, a full disk, a crash). Then other services reserve stock and charge cards for an order that does not exist. Any order of two separate writes has a crash window between them. The outbox removes the window by making the event part of the same database commit as the data, and handles the remaining risk (duplicates) with idempotent consumers.',
+        'Because saving can still fail after publishing: a constraint violation, a full disk, a crash. Then other services reserve stock and charge cards for an order that doesn’t exist. Any order of two separate writes leaves a crash window between them. The outbox removes the window by making the event part of the same database commit as the data, and handles the remaining risk, duplicates, with idempotent consumers.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Orchestrators you can use',
-      text: 'Teams rarely build an orchestrator from scratch. They use a **workflow engine**: a service that runs multi-step processes, saves each finished step and resumes after a crash. Uber built one called **Cadence**, and **Temporal** began as a fork of it by some of its original authors. AWS’s guide to sagas uses this lesson’s order, inventory and payment example, built with **AWS Step Functions**.',
+      text: 'Teams rarely build an orchestrator from scratch. They use a **workflow engine**: a service that runs multi-step processes, saves each finished step and resumes after a crash. Uber built one called **Cadence**, and **Temporal** began as a fork of it by some of its original authors. AWS’s guide to sagas uses the same order, inventory and payment example, built with **AWS Step Functions**.',
     },
     {
       kind: 'callout',
@@ -684,15 +714,15 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    'Each service owning its own database means no single ACID transaction can cover a business operation that spans services.',
+    'When each service owns its own database, no single ACID transaction can cover a business operation that spans services.',
     '**Two-phase commit** (prepare, then commit or abort) is atomic, but participants block holding locks if the coordinator fails after prepare, and every participant must be available.',
-    'A **saga** is a sequence of local transactions with **compensating actions** to undo completed steps when a later one fails.',
+    'A **saga** is a sequence of local transactions with **compensating actions** that undo completed steps when a later one fails. Compensation is a business action, not an undo button.',
     '**Choreography** uses events and no central controller; **orchestration** uses one component that sends commands and records progress.',
-    'Sagas give up isolation: other requests can see intermediate states, so use explicit statuses like `PENDING` and put irreversible steps last.',
-    'The **transactional outbox** writes data and event in one local transaction; a relay publishes it at least once, and consumers must be idempotent.',
+    'Sagas give up isolation: other requests can see in-between states, so use explicit statuses like `PENDING` and put irreversible steps last.',
+    'The **transactional outbox** writes data and event in one local transaction; a relay publishes it at least once, so consumers must be idempotent.',
   ],
   explainIt:
-    'When an order touches the order, payment and inventory services, each with its own database, I cannot use one transaction. Two-phase commit can make it atomic. But a coordinator failure after prepare leaves participants blocked holding locks, and it needs every participant up. So I would normally use a saga: a chain of local transactions where each failure triggers compensations, like releasing stock and cancelling the order. I can coordinate it with events (choreography) or with an orchestrator that records progress. To publish events reliably I use a transactional outbox, writing the event in the same transaction as the data, and I make every consumer idempotent because the relay delivers at least once.',
+    'When an order touches the order, payment and inventory services, each with its own database, I can’t use one transaction. Two-phase commit can make it atomic, but a coordinator failure after prepare leaves participants blocked holding locks, and it needs every participant up. So I’d normally use a saga: a chain of local transactions where a failure triggers compensations, like releasing stock and cancelling the order. I can coordinate it with events (choreography) or with an orchestrator that records progress. To publish events reliably I use a transactional outbox, writing the event in the same transaction as the data, and I make every consumer idempotent because the relay delivers at least once.',
   references: [
     {
       title: 'Pattern: Saga',

@@ -221,12 +221,29 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Maya’s image `notes-api:1.4.2` takes about 231 MB on disk. She starts three containers from it, and her free disk space barely moves. Then she pulls version 1.4.3, and only about 84 kB comes down the wire.\n\nTwo ideas make this work. First, an image is a stack of read-only **layers**, each named by a hash of its content, so identical layers are stored and downloaded once. Second, a **union filesystem** joins those layers into one view and gives each container a private writable layer on top. [Images and containers](lesson:images-and-containers) introduced layers in passing. This lesson shows exactly how they work.',
+      text: 'Maya keeps an eye on the disk of Acme’s small test server. The notes API image, `notes-api:1.4.2`, takes about 231 MB there. She starts one container from it, then a second. The free space barely moves. Shouldn’t two containers need two copies, 462 MB in all?\n\nThe next day she fixes a bug, builds version 1.4.3 on her laptop and pushes it to the registry. On the server she pulls it and braces for another 231 MB. About 84 kB comes down the wire, and the pull is done.\n\nNothing is broken. Two ideas are at work. First, an image is a stack of read-only **layers**, each named by a hash of its content, so identical layers are stored and downloaded once. Second, a **union filesystem** joins those layers into one view and gives each container a private writable layer on top. [Images and containers](lesson:images-and-containers) mentioned layers in passing. Let’s see exactly how they work.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of an old overhead projector showing a stack of transparent sheets as one picture. Each sheet adds drawings on top of the sheets below. To hide something on a lower sheet, you stick an opaque label over that spot on a higher sheet, and the lower sheet stays untouched. A container gets one blank sheet on top to draw on. When the container is removed, that sheet is thrown away.',
+      title: 'Sheets on an overhead projector',
+      text: 'Picture an old overhead projector in a classroom. The teacher stacks transparent sheets on it, and the wall shows one picture. Each sheet adds drawings on top of the sheets below, and nobody draws on the lower sheets. To hide something on a lower sheet, you stick an opaque label over that spot on your own sheet. To change a drawing, you trace the whole thing onto your sheet and change your copy.\n\nA container gets one blank sheet on top to draw on. When the container is removed, that sheet goes in the bin, and the stack underneath is exactly as it was.',
+    },
+    {
+      kind: 'table',
+      caption: 'The projector, part by part.',
+      columns: ['On the projector', 'In Docker'],
+      rows: [
+        ['A printed transparent sheet', 'A read-only image layer'],
+        ['Your blank sheet on top', 'The container’s writable layer'],
+        ['The one picture on the wall', 'The merged view: the container’s `/`'],
+        ['Tracing a drawing onto your sheet to change it', 'Copy-up: the whole file is copied into the writable layer first'],
+        ['An opaque label over a spot', 'A whiteout, which hides a deleted file'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'One place where the picture breaks down: a real sheet can sit in only one stack. A layer is a set of files on disk, so any number of images and containers can use the same one at once. That sharing is the whole point, as you’re about to see.',
     },
     {
       kind: 'terms',
@@ -242,7 +259,7 @@ export default defineLesson({
     { kind: 'heading', text: 'An image is a stack of layers' },
     {
       kind: 'text',
-      text: 'The OCI image spec defines a layer as a serialized "filesystem and filesystem changes like removed files". In practice, each layer is a tar archive. Layers are applied in order, bottom to top, to produce the complete set of files the container sees.\n\nLayers come from the steps that built the image. Here is the Dockerfile for the notes API. You will write Dockerfiles yourself in [Writing a Dockerfile](lesson:writing-a-dockerfile). For now, read each line as one build step. Steps that change files, such as `COPY` and `RUN`, add a layer. Steps such as `EXPOSE` and `CMD` only record settings in the image’s config file.',
+      text: 'Where do the sheets come from? From the steps that built the image. The OCI image spec defines a layer as a serialized "filesystem and filesystem changes like removed files". In practice, each layer is a tar archive. Layers are applied in order, bottom to top, to produce the full set of files the container sees.\n\nHere’s the Dockerfile for the notes API. You’ll write your own in [Writing a Dockerfile](lesson:writing-a-dockerfile). For now, read each line as one build step. Steps that change files, such as `COPY` and `RUN`, add a layer: a new sheet on the stack. Steps such as `EXPOSE` and `CMD` only record settings in the image’s config file.',
     },
     {
       kind: 'code',
@@ -260,16 +277,24 @@ export default defineLesson({
       caption: 'Output trimmed: the WORKDIR row and the rows inherited from node:22-slim are left out.',
       code: historySession,
     },
+    {
+      kind: 'text',
+      text: 'Read it from the bottom up and it matches the Dockerfile. The package files added 31.2 kB, `npm ci` added 21.6 MB of `node_modules`, and the app code only 84.2 kB. `EXPOSE` and `CMD` added `0B`, because they changed settings, not files. Keep that 84.2 kB in mind: it’s the only layer that changes in 1.4.3.',
+    },
     { kind: 'heading', text: 'Layers are named by their content' },
     {
       kind: 'text',
-      text: 'Every layer is identified by a **digest**: the SHA-256 hash of its bytes, written as `sha256:` followed by 64 hexadecimal characters. The OCI spec says a digest "uniquely identifies content by taking a collision-resistant hash of the bytes". This is called **content addressing**: the name comes from the content.\n\nContent addressing has two direct benefits. Identical layers get identical names, so Docker stores each one once, however many images use it. And anyone can check a downloaded layer by hashing it and comparing the result with the digest, as you saw during the pull in [Docker architecture](lesson:docker-architecture).\n\nYou will meet two digests per layer. The **manifest** lists the digest of each layer’s compressed file, which is what a registry stores. The image’s **config** lists the digest of each layer’s uncompressed content, called its **diff ID**. `docker image inspect` shows the diff IDs.',
+      text: 'Every layer is identified by a **digest**: the SHA-256 hash of its bytes, written as `sha256:` followed by 64 hexadecimal characters. Change one byte of the layer and you get a completely different digest. The OCI spec says a digest "uniquely identifies content by taking a collision-resistant hash of the bytes". This is called **content addressing**: the name comes from the content.\n\nContent addressing gives you two things for free. Identical layers get identical names, so Docker stores each one once, however many images use it. And anyone can check a downloaded layer by hashing it and comparing the result with the digest, as you saw during the pull in [Docker architecture](lesson:docker-architecture).\n\nOne detail trips people up: each layer has two digests. The **manifest** lists the digest of each layer’s compressed file, which is what a registry stores. The image’s **config** lists the digest of each layer’s uncompressed content, called its **diff ID**. `docker image inspect` shows the diff IDs.',
     },
     {
       kind: 'code',
       language: 'bash',
       caption: 'The diff IDs of the image’s layers, bottom to top. The base image has a few more layers; output trimmed.',
       code: inspectSession,
+    },
+    {
+      kind: 'text',
+      text: 'Now let’s see what content addressing buys Maya on her test server.',
     },
     {
       kind: 'diagram',
@@ -301,7 +326,7 @@ export default defineLesson({
           },
           {
             title: 'Version 1.4.3 changes only the code',
-            caption: 'Maya fixes a bug and builds 1.4.3. The package files and dependencies did not change, so those build steps produced identical layers. Only the top layer is new.',
+            caption: 'Maya fixes a bug and builds 1.4.3. The package files and dependencies didn’t change, so those build steps produced identical layers, with identical digests. Only the top layer is new.',
             show: ['img143', 'l5b', 'e143'],
             focus: ['img143', 'l5b', 'l4', 'l3', 'l1'],
             activeEdges: ['e143'],
@@ -310,7 +335,7 @@ export default defineLesson({
           },
           {
             title: 'Pulling 1.4.3 downloads one layer',
-            caption: 'On a machine that already has 1.4.2, the pull checks each digest. Four layers are already on disk, so only the new 84 kB code layer is downloaded.',
+            caption: 'The test server already has 1.4.2, so the pull checks each digest. Four layers are already on disk, and only the new 84 kB code layer comes down. That’s the tiny download that surprised Maya.',
             focus: ['img143', 'l5b'],
             activeEdges: ['e143'],
             nodeState: { l5b: { tone: 'ok', badge: 'downloaded' } },
@@ -323,7 +348,7 @@ export default defineLesson({
           },
           {
             title: 'Container A gets a thin writable layer',
-            caption: 'Maya starts a container from 1.4.2. Docker copies none of the image. It adds one empty **writable layer** on top of the read-only stack. That is why a container starts without waiting for gigabytes to be copied.',
+            caption: 'Maya starts a container from 1.4.2. Docker copies none of the image. It adds one empty **writable layer** on top of the read-only stack: a blank sheet on the projector. That’s why a container starts without waiting for gigabytes to be copied.',
             show: ['ca', 'ea'],
             focus: ['ca', 'l5a', 'l4', 'l3', 'l1'],
             activeEdges: ['ea'],
@@ -332,7 +357,7 @@ export default defineLesson({
           },
           {
             title: 'Container B shares the same layers',
-            caption: 'A second container from the same image reads exactly the same layer files. It gets its own writable layer, so neither container can see the other’s changes.',
+            caption: 'A second container from the same image reads exactly the same layer files. It gets its own blank writable layer, so neither container can see the other’s changes.',
             show: ['cb', 'eb'],
             focus: ['ca', 'cb', 'l5a', 'l4', 'l3', 'l1'],
             activeEdges: ['ea', 'eb'],
@@ -340,14 +365,14 @@ export default defineLesson({
           },
           {
             title: 'What the sizes really are',
-            caption: '`docker ps -s` shows each container’s writable layer, and in brackets its **virtual size**: image plus writable layer. The 231 MB is shared, so two containers use about 231 MB in total, not 462 MB.',
+            caption: '`docker ps -s` shows each container’s writable layer, and in brackets its **virtual size**: image plus writable layer. The 231 MB is shared, so the two containers use about 231 MB in total, not 462 MB. That’s why Maya’s free space barely moved.',
             focus: ['ca', 'cb'],
             nodeState: { ca: { badge: '12.3 kB' }, cb: { badge: '0 B' } },
             inspect: [{ label: 'docker ps -s', content: '$ docker ps -s --format "table {{.Names}}\\t{{.Size}}"\nNAMES     SIZE\nnotes-b   0B (virtual 231MB)\nnotes-a   12.3kB (virtual 231MB)' }],
           },
           {
             title: 'Removing a container removes its writable layer',
-            caption: 'When container A is removed, its writable layer is deleted with it. The image layers stay. They are deleted only when you remove the images, and only if no other image or container still uses them.',
+            caption: 'When container A is removed, its writable layer goes with it. The image layers stay. They’re deleted only when you remove the images, and only if no other image or container still uses them.',
             hide: ['ca', 'ea'],
             focus: ['cb', 'l5a', 'l4', 'l3', 'l1'],
             activeEdges: ['eb'],
@@ -360,7 +385,7 @@ export default defineLesson({
     { kind: 'heading', text: 'OverlayFS: many layers, one view' },
     {
       kind: 'text',
-      text: 'Layers are separate directories on disk, but a container needs one root filesystem. A **union filesystem** joins them. On Linux, Docker uses **OverlayFS**, which is part of the kernel. An OverlayFS mount has four parts:',
+      text: 'Layers are separate directories on disk, but a container needs one root filesystem. A **union filesystem** joins them, the way the projector turns a stack of sheets into one picture. On Linux, Docker uses **OverlayFS**, which is part of the kernel. An OverlayFS mount has four parts:',
     },
     {
       kind: 'list',
@@ -368,12 +393,12 @@ export default defineLesson({
         '**lowerdir**: one or more read-only directories. For a container, these are the image layers. In the mount option they are separated by colons, and the rightmost one is the bottom of the stack.',
         '**upperdir**: one writable directory. For a container, this is its writable layer.',
         '**merged**: the combined view. For a container, this becomes `/`.',
-        '**workdir**: an empty directory that OverlayFS uses internally while it moves files. You never look inside it.',
+        '**workdir**: an empty directory that OverlayFS uses internally while it moves files. You never need to look inside it.',
       ],
     },
     {
       kind: 'text',
-      text: 'When a file name exists in more than one layer, the upper one wins. Directories with the same name are merged, so `/app` shows files from every layer that has them. You can build an overlay by hand and watch copy-on-write and whiteouts happen.',
+      text: 'When a file name exists in more than one layer, the upper one wins. Directories with the same name are merged, so `/app` shows files from every layer that has them. This is easier to believe once you’ve seen it, so let’s build a tiny overlay by hand.',
     },
     {
       kind: 'code',
@@ -383,7 +408,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Two things happened in the upper directory. Changing `config.txt` copied the whole file up first, then changed the copy. Deleting `notes.txt` could not touch the lower directory, so OverlayFS created a **whiteout** instead. The kernel documentation says "A whiteout is created as a character device with 0/0 device number". A character device is a special file type, and the kernel treats this one as "hidden".\n\nNow see the same rules inside a running container.',
+      text: '**What just happened.** We stacked one lower directory under an empty upper one, and `merged` showed both files. Then we changed one file and deleted the other through `merged`, and the lower directory didn’t change at all.\n\nThe upper directory tells the story. Changing `config.txt` copied the whole file up first, then changed the copy: the traced drawing. Deleting `notes.txt` couldn’t touch the lower directory, so OverlayFS created a **whiteout** instead: the opaque label. The kernel documentation says "A whiteout is created as a character device with 0/0 device number". A character device is a special file type, and the kernel treats this one as "hidden".\n\nNow let’s watch the same rules inside a running container.',
     },
     {
       kind: 'diagram',
@@ -437,7 +462,7 @@ export default defineLesson({
           },
           {
             title: 'From now on, the copy wins',
-            caption: 'Every later read of `default.json` finds the copy in the upper layer first. The original in the image layer is hidden from this container, but it is unchanged. Container B, from the same image, still sees the original.',
+            caption: 'Every later read of `default.json` finds the copy in the upper layer first. The original in the image layer is hidden from this container, but unchanged. Container B, from the same image, still sees the original.',
             focus: ['proc', 'merged', 'upper'],
             activeEdges: ['p-m', 'm-u'],
             packets: [{ path: ['proc', 'merged', 'upper'], label: 'read config' }],
@@ -445,7 +470,7 @@ export default defineLesson({
           },
           {
             title: 'Deleting a file from the image: a whiteout',
-            caption: 'Maya deletes `/app/README.md`. The image layer cannot change, so OverlayFS puts a **whiteout** with the same name in the upper layer. The merged view now hides the file. The original still takes space in the image.',
+            caption: 'Maya deletes `/app/README.md`. The image layer can’t change, so OverlayFS puts a **whiteout** with the same name in the upper layer. The merged view now hides the file, but the original still takes up space in the image.',
             focus: ['proc', 'merged', 'upper'],
             activeEdges: ['p-m', 'm-u'],
             nodeState: { upper: { tone: 'ok', badge: '3 entries' } },
@@ -461,7 +486,7 @@ export default defineLesson({
           },
           {
             title: 'Removing the container removes every change',
-            caption: 'When the container is removed, its upper layer is deleted with it: the cache file, the edited config and the whiteout. A new container from the same image starts clean. Data worth keeping belongs in a volume.',
+            caption: 'When the container is removed, its upper layer goes with it: the cache file, the edited config and the whiteout. The sheet goes in the bin. A new container from the same image starts clean, so data worth keeping belongs in a volume.',
             focus: ['upper', 'lapp', 'lbase'],
             nodeState: { upper: { tone: 'error', badge: 'deleted' } },
             inspect: [{ label: 'Commands', content: '$ docker rm -f notes-api\nnotes-api' }],
@@ -485,17 +510,17 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Two rules follow. First, the writable layer is temporary: it is deleted with the container, so anything worth keeping goes outside it. Second, it is a poor place for write-heavy data such as a database. Docker’s documentation says "Volumes provide the best and most predictable performance for write-heavy workloads". A **volume** is storage that lives outside the container’s layers, covered in [Volumes and data](lesson:volumes-and-data).',
+      text: 'Two rules follow. First, the writable layer is temporary: it goes when the container goes, so anything worth keeping belongs outside it. Second, it’s a poor place for write-heavy data such as a database. Docker’s documentation says "Volumes provide the best and most predictable performance for write-heavy workloads". A **volume** is storage that lives outside the container’s layers, covered in [Volumes and data](lesson:volumes-and-data).\n\n**Read from the shared stack, write on your own sheet, and keep what matters in a volume.**',
     },
     {
       kind: 'think',
       question: 'A Dockerfile downloads a 300 MB installer in one `RUN` step, and deletes it with `rm` in the next `RUN` step. How much bigger is the image because of the installer?',
-      answer: 'About 300 MB. The first `RUN` step produced a layer that contains the installer, and layers never change. The second step can only add a layer with a whiteout that hides the file. Anyone who pulls the image still downloads the 300 MB layer. The fix is to download, use and delete the file in the same `RUN` step, so it never lands in a layer. A multi-stage build, covered in [Multi-stage builds](lesson:multi-stage-builds), solves it more cleanly.',
+      answer: 'About 300 MB. The first `RUN` step made a layer that contains the installer, and layers never change. The second step can only add a layer with a whiteout that hides the file: a label over the drawing, not an eraser. Anyone who pulls the image still downloads the 300 MB layer. The fix is to download, use and delete the file in the same `RUN` step, so it never lands in a layer. [Multi-stage builds](lesson:multi-stage-builds) solves it more cleanly.',
     },
     { kind: 'heading', text: 'Where the layers live on disk' },
     {
       kind: 'text',
-      text: 'Docker has two ways to store images, and both use OverlayFS for containers. On fresh installs of Docker Engine 29 and later, the default is the **containerd image store**: containerd keeps the images and prepares each container’s layers with its `overlayfs` **snapshotter**. Hosts that were upgraded from older versions keep the classic `overlay2` **storage driver**, which keeps layers under `/var/lib/docker/overlay2`. Each layer there is a directory, with its files in a `diff` subdirectory.\n\n`docker info` tells you which one a host uses. If it prints `io.containerd.snapshotter.v1`, the host uses the containerd image store. Either way, never change files in these directories by hand. Use Docker commands instead.',
+      text: 'Docker has two ways to store images, and both use OverlayFS for containers. On fresh installs of Docker Engine 29 and later, the default is the **containerd image store**: containerd keeps the images and prepares each container’s layers with its `overlayfs` **snapshotter**. Hosts that were upgraded from older versions keep the classic `overlay2` **storage driver**, which keeps layers under `/var/lib/docker/overlay2`. Each layer there is a directory, with its files in a `diff` subdirectory.\n\n`docker info` tells you which one a host uses. If it prints `io.containerd.snapshotter.v1`, the host uses the containerd image store. Either way, don’t change files in these directories by hand. Use Docker commands instead.',
     },
     {
       kind: 'code',
@@ -509,8 +534,7 @@ export default defineLesson({
     'Layers are named by **SHA-256 digests** of their content, so identical layers are stored and downloaded once and can be verified on arrival.',
     '**OverlayFS** joins the image layers (lowerdir) and the container’s writable layer (upperdir) into one view (merged), mounted as `/`.',
     'Changing an image file **copies the whole file up** first. Deleting one adds a **whiteout**, so the image never gets smaller.',
-    'The writable layer is **deleted with the container**. Keep data in volumes, which are also faster for heavy writes.',
-  ],
+    'The writable layer is **deleted with the container**. Keep data in volumes, which are also faster for heavy writes.',  ],
   explainIt:
     'A Docker image is a stack of read-only layers, each a tar archive of file changes, named by the SHA-256 digest of its content. Because names come from content, identical layers are stored once, shared by every image and container that uses them, and only new layers are downloaded on a pull. To run a container, Docker uses OverlayFS: the image layers are the lowerdirs, a fresh empty upperdir is the container’s writable layer, and the merged view becomes its root filesystem. Reads come straight from the lowest layer that has the file. The first write to an image file copies the whole file up, and a delete adds a whiteout. The upperdir is deleted with the container, so persistent or write-heavy data goes in volumes.',
   references: [

@@ -16,7 +16,44 @@ export interface Rect {
 const EDGE_GAP = 6;
 
 export function nodeSize(node: DiagramNode): { w: number; h: number } {
+  if (node.members) {
+    const auto = classBoxSize(node);
+    return { w: node.w ?? auto.w, h: node.h ?? auto.h };
+  }
   return { w: node.w ?? NODE_DEFAULT_WIDTH, h: node.h ?? NODE_DEFAULT_HEIGHT };
+}
+
+/** Layout of a UML class box: header height and the y of each member line and divider. */
+export const CLASS_BOX = {
+  /** Header height with and without a stereotype line. */
+  header: 32,
+  headerWithStereotype: 44,
+  /** Height of one member line and the padding around each compartment. */
+  line: 16,
+  pad: 7,
+  /** Monospace member text size and its approximate character width. */
+  memberFont: 11,
+  memberCharWidth: 6.6,
+  minWidth: 120,
+} as const;
+
+/** Width of a member line in the class box's monospace font. */
+export function memberTextWidth(text: string): number {
+  return text.length * CLASS_BOX.memberCharWidth;
+}
+
+function classBoxSize(node: DiagramNode): { w: number; h: number } {
+  const members = node.members ?? [];
+  const lines = members.filter((m) => m !== '---');
+  const compartments = members.length === 0 ? 0 : members.filter((m) => m === '---').length + 1;
+  const header = node.stereotype ? CLASS_BOX.headerWithStereotype : CLASS_BOX.header;
+  const widest = Math.max(
+    estimateTextWidth(node.label, 13) + 28,
+    node.stereotype ? estimateTextWidth(`«${node.stereotype}»`, 10.5) + 28 : 0,
+    ...lines.map((m) => memberTextWidth(m) + 24),
+  );
+  const body = lines.length * CLASS_BOX.line + compartments * CLASS_BOX.pad * 2;
+  return { w: Math.ceil(Math.max(CLASS_BOX.minWidth, widest)), h: Math.ceil(header + body) };
 }
 
 /** Top-left based rectangle for a centre-positioned node. */

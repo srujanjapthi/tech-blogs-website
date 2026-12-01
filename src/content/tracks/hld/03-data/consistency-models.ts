@@ -3,15 +3,15 @@ import type { DiagramEdge, DiagramNode } from '@/engine/diagram/types';
 
 /* ---------- Shared nodes for the replica diagrams ---------- */
 
-const mia: DiagramNode = {
-  id: 'mia',
-  label: 'Mia’s phone',
+const meera: DiagramNode = {
+  id: 'meera',
+  label: 'Meera’s phone',
   sublabel: 'one user session',
   kind: 'mobile',
   x: 100,
   y: 200,
   w: 150,
-  info: 'One user. Session guarantees are promises about what **one** user sees across their own sequence of requests.',
+  info: 'Meera, one user. Session guarantees are promises about what **one** user sees across her own sequence of requests.',
 };
 
 const app: DiagramNode = {
@@ -43,7 +43,7 @@ const f1: DiagramNode = {
   x: 600,
   y: 200,
   w: 150,
-  info: 'A follower that receives changes from the leader quickly.',
+  info: 'A follower that gets changes from the leader quickly.',
 };
 
 const f2: DiagramNode = {
@@ -54,11 +54,11 @@ const f2: DiagramNode = {
   x: 600,
   y: 330,
   w: 150,
-  info: 'A follower that is a few seconds behind, perhaps because it is busy or further away. Replication lag like this is normal with asynchronous replication.',
+  info: 'A follower a few seconds behind, perhaps because it’s busy or further away. Lag like this is normal with asynchronous replication.',
 };
 
 const replicaEdges: DiagramEdge[] = [
-  { id: 'm-a', from: 'mia', to: 'app' },
+  { id: 'm-a', from: 'meera', to: 'app' },
   { id: 'a-l', from: 'app', to: 'leader' },
   { id: 'a-f1', from: 'app', to: 'f1' },
   { id: 'a-f2', from: 'app', to: 'f2' },
@@ -75,7 +75,7 @@ const ryFollower: DiagramNode = {
 };
 
 const ryEdges: DiagramEdge[] = [
-  { id: 'm-a', from: 'mia', to: 'app' },
+  { id: 'm-a', from: 'meera', to: 'app' },
   { id: 'a-l', from: 'app', to: 'leader' },
   { id: 'a-f1', from: 'app', to: 'f1' },
   { id: 'l-f1', from: 'leader', to: 'f1', dashed: true },
@@ -91,7 +91,7 @@ const coordinator: DiagramNode = {
   x: 150,
   y: 200,
   w: 150,
-  info: 'The client of the database. In leaderless systems, the client (or a coordinator node acting for it) sends each write and read to several replicas itself and counts the replies.',
+  info: 'The client of the database. In leaderless systems, the client (or a coordinator node acting for it) sends each write and read to several replicas itself, and counts the replies.',
 };
 
 const replicas: DiagramNode[] = [1, 2, 3].map((i) => ({
@@ -102,7 +102,7 @@ const replicas: DiagramNode[] = [1, 2, 3].map((i) => ({
   x: 620,
   y: 80 + (i - 1) * 120,
   w: 160,
-  info: 'One of the N = 3 copies of the key. Every stored value carries a version number so readers can tell which copy is newer.',
+  info: 'One of the N = 3 copies of the key. Every stored value carries a version number, so a reader can tell which copy is newer.',
 }));
 
 const quorumEdges: DiagramEdge[] = [1, 2, 3].map((i) => ({ id: `c-r${i}`, from: 'coord', to: `r${i}` }));
@@ -111,7 +111,25 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Database replication](lesson:database-replication) you saw replication lag: followers can be a little behind the leader. In [CAP and PACELC](lesson:cap-theorem-and-pacelc) you saw that keeping every copy perfectly in step costs latency and, during partitions, availability. So most systems allow some lag. The question becomes: **what exactly can a user see after a write?**\n\nA **consistency model** is the answer, written as a contract between the data store and the application. Stronger contracts are easier to program against and cost more. Weaker ones are cheaper and push more surprises up to your code and your users.',
+      text: 'Meera changes her profile bio and taps Save. The app says Saved. She pulls down to refresh, and the old bio is back. Did it fail? She types the whole thing again.\n\nNothing was lost. Her write reached the leader, but the refresh read from a follower that hadn’t received it yet. That gap is the replication lag from [Database replication](lesson:database-replication). [CAP and PACELC](lesson:cap-theorem-and-pacelc) showed why most systems allow some lag: keeping every copy perfectly in step costs latency and, during a partition, availability.\n\nSo the real question is: **after a write, what is a user allowed to see?** The answer is a **consistency model**, a contract between the data store and your app. Stronger contracts are easier to build on, and cost more. Weaker ones are cheaper, and push more surprises up to your code and your users.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'The family WhatsApp group',
+      text: 'Your mother sends a photo to the family group. Your cousin’s phone shows it straight away. Your grandfather is on a train with no signal, so his phone gets it an hour later. For that hour, people in the same group see different chats.\n\nWhen you send a message yourself, it appears in your own chat the moment you tap send, before anyone else has it. At the very least, you see what you just sent. And you’d be puzzled if a reply like "Glad you found them" showed up before the message it answers.\n\nEach of those expectations is a promise about which messages can appear, and in what order. That’s all a consistency model is.',
+    },
+    {
+      kind: 'table',
+      caption: 'The family group, mapped to a replicated database.',
+      columns: ['In the family group', 'In a replicated database'],
+      rows: [
+        ['Each person’s phone', 'A replica that someone reads from'],
+        ['A message reaching some phones before others', '**Replication lag**: a write reaches some replicas before others'],
+        ['Once the messages stop and everyone has signal, every phone shows the same chat', '**Eventual consistency**: once writes stop, every replica holds the same data'],
+        ['Your own message appears in your chat at once', '**Read-your-writes**: you always see your own confirmed writes'],
+        ['A reply never shows up before the message it answers', '**Causal consistency**: a write never shows up before a write it depends on'],
+      ],
     },
     {
       kind: 'terms',
@@ -119,7 +137,7 @@ export default defineLesson({
         { term: 'Consistency model', meaning: 'The rules about which values a read may return, given the writes that have happened.' },
         { term: 'Linearizability (strong consistency)', meaning: 'The system behaves as if there were one copy of the data: once a write is confirmed, every later read, by anyone, sees it or something newer.' },
         { term: 'Eventual consistency', meaning: 'If writes stop, all replicas eventually end up with the same value. Nothing is promised about what reads return in the meantime.' },
-        { term: 'Session guarantees', meaning: 'Promises about what **one user** sees across their own requests: read-your-writes, monotonic reads, monotonic writes.' },
+        { term: 'Session guarantees', meaning: 'Promises about what **one user** sees across their own requests, such as read-your-writes, monotonic reads and monotonic writes.' },
         { term: 'Causal consistency', meaning: 'If one write could have influenced another (a reply to a message), everyone sees them in that order.' },
         { term: 'Quorum', meaning: 'The number of replicas that must take part in a read or write for it to count.' },
       ],
@@ -127,7 +145,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Strong consistency: as if there were one copy' },
     {
       kind: 'text',
-      text: '**Linearizability** is the strongest single-object model. Every operation appears to happen at one instant somewhere between when it was sent and when it was confirmed, and everyone agrees on the order. In practice: once Asha’s transfer is confirmed, no one anywhere can read her old balance.\n\nThis is what you want for bank balances, usernames, inventory with a hard limit, and locks. The cost is coordination. Reads and writes must go through a leader or a majority of replicas, which adds latency, and as CAP showed, some requests must fail during a partition.',
+      text: 'The strongest promise is that the data behaves as if there were only **one copy**. Its formal name is **linearizability**, and among models for single reads and writes, nothing is stronger. Every operation seems to take effect at one instant, somewhere between when it was sent and when it was confirmed, and everyone agrees on the order. In practice: once Asha’s transfer is confirmed, nobody anywhere can read her old balance.\n\nThis is what you want for bank balances, usernames, stock with a hard limit (the last seat on a train) and locks. The cost is coordination. Reads and writes must go through a leader or a majority of replicas, which adds latency. And as CAP showed, some requests must fail during a partition. **One copy, in effect: the easiest to reason about, and the most expensive to provide.**',
     },
     {
       kind: 'callout',
@@ -135,15 +153,15 @@ export default defineLesson({
       title: 'Three different "consistencies"',
       text: '"Strong consistency" is used loosely in the industry, so check what people mean. **Linearizability** is about how fresh single reads and writes are. **Serializability**, from [Transactions and ACID](lesson:transactions-and-acid), is about multi-step transactions behaving as if they ran one at a time. The **C in ACID** means your data always obeys its rules (such as "balance never negative"). They are separate guarantees.',
     },
-    { kind: 'heading', text: 'Eventual consistency: they will agree, someday' },
+    { kind: 'heading', text: 'Eventual consistency: they’ll agree, someday' },
     {
       kind: 'text',
-      text: 'At the other end, **eventual consistency** only promises convergence: stop writing, wait long enough, and every replica will hold the same value. It says nothing about how long "eventually" is, or what a read returns before then. DNS works like this: after you change a record, resolvers around the world keep serving the old answer until their cached copy expires.\n\nIt is a fine contract for like counts, view counters and recommendation lists, where a slightly old number hurts no one. On its own, though, it allows some genuinely confusing behavior, as the next diagram shows.',
+      text: 'At the other end, **eventual consistency** only promises that the copies converge. Stop writing, wait long enough, and every replica will hold the same value. That’s the family group: once your grandfather’s train reaches a station with signal, his phone catches up. The promise says nothing about how long "eventually" is, or what a read returns before then.\n\nDNS works like this. After you change a record, resolvers around the world keep serving the old answer until their cached copy expires.\n\nIt’s a fine contract for like counts, view counters and recommendation lists, where a slightly old number hurts nobody. On its own, though, it allows some genuinely confusing behavior, as you’re about to see.',
     },
-    { kind: 'heading', text: 'Session guarantees: making it make sense for one user' },
+    { kind: 'heading', text: 'Session guarantees: making sense for one user' },
     {
       kind: 'text',
-      text: 'Most user complaints about stale data are about **their own** experience: "I saved it and it’s gone", "the comment was there and then it vanished". A set of cheaper guarantees, scoped to one user’s session, fixes exactly these. Here is the vanishing comment.',
+      text: 'Most complaints about stale data are about **your own** experience: "I saved it and it’s gone", "the comment was there and then it vanished". A set of cheaper guarantees, scoped to one user’s session, fixes exactly these. Here’s the vanishing comment.',
     },
     {
       kind: 'diagram',
@@ -151,15 +169,15 @@ export default defineLesson({
         title: 'A comment that appears, then disappears',
         width: 800,
         height: 400,
-        nodes: [mia, app, leader, f1, f2],
+        nodes: [meera, app, leader, f1, f2],
         edges: replicaEdges,
         steps: [
           {
             title: 'A new comment reaches the leader',
-            caption: 'Leo has just posted comment #7 on a post. The leader has it; neither follower does yet.',
+            caption: 'Imran has just posted comment #7 on Meera’s photo. The leader has it. Neither follower does yet.',
             focus: ['leader', 'f1', 'f2'],
             nodeState: { leader: { tone: 'ok', badge: 'has #7' }, f1: { badge: 'no #7' }, f2: { badge: 'no #7' } },
-            inspect: [{ label: 'Write on the leader', content: "INSERT INTO comments (id, post_id, author, body)\nVALUES (7, 9, 'leo', 'Great photo');" }],
+            inspect: [{ label: 'Write on the leader', content: "INSERT INTO comments (id, post_id, author, body)\nVALUES (7, 9, 'imran', 'Great photo');" }],
           },
           {
             title: 'Follower 1 catches up, follower 2 lags',
@@ -170,11 +188,11 @@ export default defineLesson({
             packets: [{ path: ['leader', 'f1'], label: 'comment #7', tone: 'data' }],
           },
           {
-            title: 'Mia opens the post',
-            caption: 'Mia’s phone asks the app server for the post and its comments.',
-            focus: ['mia', 'app'],
+            title: 'Meera opens the post',
+            caption: 'Meera’s phone asks the app server for the post and its comments.',
+            focus: ['meera', 'app'],
             activeEdges: ['m-a'],
-            packets: [{ path: ['mia', 'app'], label: 'GET /posts/9' }],
+            packets: [{ path: ['meera', 'app'], label: 'GET /posts/9' }],
           },
           {
             title: 'The read goes to follower 1',
@@ -185,32 +203,32 @@ export default defineLesson({
             packets: [{ path: ['app', 'f1'], label: 'SELECT …' }],
           },
           {
-            title: 'Mia sees comment #7',
-            caption: 'Follower 1 has the comment, so Mia sees it on the page.',
-            focus: ['mia', 'app', 'f1'],
+            title: 'Meera sees comment #7',
+            caption: 'Follower 1 has the comment, so Meera sees it on the page.',
+            focus: ['meera', 'app', 'f1'],
             activeEdges: ['a-f1', 'm-a'],
-            nodeState: { mia: { tone: 'ok', badge: 'sees #7' }, f2: { tone: 'warn', badge: '~2 s behind' } },
-            packets: [{ path: ['f1', 'app', 'mia'], label: '7 comments', tone: 'response' }],
+            nodeState: { meera: { tone: 'ok', badge: 'sees #7' }, f2: { tone: 'warn', badge: '~2 s behind' } },
+            packets: [{ path: ['f1', 'app', 'meera'], label: '7 comments', tone: 'response' }],
           },
           {
-            title: 'Mia refreshes; the read goes to follower 2',
-            caption: 'A second later Mia pulls to refresh. This time the app sends the read to follower 2.',
-            focus: ['mia', 'app', 'f2'],
+            title: 'Meera refreshes; the read goes to follower 2',
+            caption: 'A second later, Meera pulls to refresh. This time the app sends the read to follower 2.',
+            focus: ['meera', 'app', 'f2'],
             activeEdges: ['m-a', 'a-f2'],
             nodeState: { f2: { tone: 'warn', badge: '~1 s behind' } },
-            packets: [{ path: ['mia', 'app', 'f2'], label: 'GET /posts/9' }],
+            packets: [{ path: ['meera', 'app', 'f2'], label: 'GET /posts/9' }],
           },
           {
             title: 'The comment is gone',
-            caption: 'Follower 2 has not received comment #7 yet, so Mia now sees **older** data than she saw a second ago. Time appears to go backwards. This breaks **monotonic reads**.',
-            focus: ['mia', 'app', 'f2'],
+            caption: 'Follower 2 hasn’t received comment #7 yet, so Meera now sees **older** data than she saw a second ago. Time seems to run backwards. This breaks **monotonic reads**.',
+            focus: ['meera', 'app', 'f2'],
             activeEdges: ['m-a', 'a-f2'],
-            nodeState: { mia: { tone: 'error', badge: 'no #7' }, f2: { tone: 'warn', badge: 'no #7' } },
-            packets: [{ path: ['f2', 'app', 'mia'], label: '6 comments', tone: 'error' }],
+            nodeState: { meera: { tone: 'error', badge: 'no #7' }, f2: { tone: 'warn', badge: 'no #7' } },
+            packets: [{ path: ['f2', 'app', 'meera'], label: '6 comments', tone: 'error' }],
           },
           {
             title: 'Eventually, follower 2 catches up',
-            caption: 'Moments later follower 2 receives the comment and all replicas agree. That is all eventual consistency promises. It did not stop Mia from seeing the comment vanish in between.',
+            caption: 'Moments later, follower 2 receives the comment and all replicas agree. That’s all eventual consistency promises. It didn’t stop Meera from seeing the comment vanish in between.',
             focus: ['leader', 'f2'],
             activeEdges: ['l-f2'],
             nodeState: { f2: { tone: 'ok', badge: 'has #7' } },
@@ -218,19 +236,19 @@ export default defineLesson({
           },
           {
             title: 'The fix: same user, same replica',
-            caption: 'To guarantee monotonic reads, send each user’s reads to the same replica, for example by choosing it from a hash of the user id. Mia then always reads from follower 1 and never sees time go backwards. (If that replica fails, she must be moved carefully.)',
-            focus: ['mia', 'app', 'f1'],
+            caption: 'To guarantee monotonic reads, send each user’s reads to the same replica, for example by choosing it from a hash of the user id. Meera then always reads from follower 1 and never sees time run backwards. (If that replica fails, she must be moved carefully.)',
+            focus: ['meera', 'app', 'f1'],
             activeEdges: ['m-a', 'a-f1'],
-            nodeState: { app: { tone: 'ok', badge: 'mia → f1' } },
-            packets: [{ path: ['mia', 'app', 'f1'], label: 'GET /posts/9' }],
-            inspect: [{ label: 'Sticky replica choice', content: 'replica = followers[hash(user_id) % followers.length]\n// Mia (user 1180) → follower 1, every time' }],
+            nodeState: { app: { tone: 'ok', badge: 'meera → f1' } },
+            packets: [{ path: ['meera', 'app', 'f1'], label: 'GET /posts/9' }],
+            inspect: [{ label: 'Sticky replica choice', content: 'replica = followers[hash(user_id) % followers.length]\n// Meera (user 1180) → follower 1, every time' }],
           },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'A different surprise happens when the user is the one who wrote the data. Mia updates her bio, and the very next page load reads from a follower that has not received it.',
+      text: 'Now back to Meera’s bio from the start of the lesson. This surprise is different, because Meera is the one who wrote the data. Here it is, step by step.',
     },
     {
       kind: 'diagram',
@@ -238,16 +256,16 @@ export default defineLesson({
         title: 'Read-your-writes: “I saved it and it’s gone”',
         width: 800,
         height: 400,
-        nodes: [mia, app, leader, ryFollower],
+        nodes: [meera, app, leader, ryFollower],
         edges: ryEdges,
         steps: [
           {
-            title: 'Mia saves a new bio',
-            caption: 'Mia edits her profile and taps Save.',
-            focus: ['mia', 'app'],
+            title: 'Meera saves a new bio',
+            caption: 'Meera edits her profile and taps Save.',
+            focus: ['meera', 'app'],
             activeEdges: ['m-a'],
-            packets: [{ path: ['mia', 'app'], label: 'PUT /me/bio' }],
-            inspect: [{ label: 'HTTP request', content: 'PUT /me/bio HTTP/1.1\nContent-Type: application/json\n\n{ "bio": "Climber. Coffee. Maps." }' }],
+            packets: [{ path: ['meera', 'app'], label: 'PUT /me/bio' }],
+            inspect: [{ label: 'HTTP request', content: 'PUT /me/bio HTTP/1.1\nContent-Type: application/json\n\n{ "bio": "Pune. Filter coffee. Long runs." }' }],
           },
           {
             title: 'The app writes to the leader',
@@ -255,48 +273,48 @@ export default defineLesson({
             focus: ['app', 'leader'],
             activeEdges: ['a-l'],
             packets: [{ path: ['app', 'leader'], label: 'UPDATE …' }],
-            inspect: [{ label: 'SQL', content: "UPDATE users\nSET bio = 'Climber. Coffee. Maps.'\nWHERE id = 1180;" }],
+            inspect: [{ label: 'SQL', content: "UPDATE users\nSET bio = 'Pune. Filter coffee. Long runs.'\nWHERE id = 1180;" }],
           },
           {
             title: 'Confirmed',
-            caption: 'The leader commits the change and the app tells Mia it worked.',
-            focus: ['mia', 'app', 'leader'],
+            caption: 'The leader commits the change, and the app tells Meera it worked.',
+            focus: ['meera', 'app', 'leader'],
             activeEdges: ['a-l', 'm-a'],
-            nodeState: { leader: { tone: 'ok', badge: 'new bio' }, mia: { tone: 'ok', badge: '200 OK' } },
+            nodeState: { leader: { tone: 'ok', badge: 'new bio' }, meera: { tone: 'ok', badge: '200 OK' } },
             packets: [
               { path: ['leader', 'app'], label: 'UPDATE 1', tone: 'data' },
-              { path: ['app', 'mia'], label: '200 OK', tone: 'response', delay: 1 },
+              { path: ['app', 'meera'], label: '200 OK', tone: 'response', delay: 1 },
             ],
           },
           {
             title: 'Replication is still in flight',
-            caption: 'The change is on its way to the follower, but asynchronous replication means it has not arrived yet.',
+            caption: 'The change is on its way to the follower. With asynchronous replication, it hasn’t arrived yet.',
             focus: ['leader', 'f1'],
             activeEdges: ['l-f1'],
             nodeState: { leader: { badge: 'new bio' }, f1: { tone: 'warn', badge: 'old bio' } },
           },
           {
-            title: 'Mia’s profile page reloads from the follower',
-            caption: 'The app shows Mia her profile and, as usual, reads it from a follower.',
-            focus: ['mia', 'app', 'f1'],
+            title: 'Meera’s profile page reloads from the follower',
+            caption: 'The app shows Meera her profile and, as usual, reads it from a follower.',
+            focus: ['meera', 'app', 'f1'],
             activeEdges: ['m-a', 'a-f1'],
             nodeState: { f1: { tone: 'warn', badge: 'old bio' } },
-            packets: [{ path: ['mia', 'app', 'f1'], label: 'GET /me' }],
+            packets: [{ path: ['meera', 'app', 'f1'], label: 'GET /me' }],
           },
           {
             title: 'Her edit seems to have vanished',
-            caption: 'The follower returns the **old** bio. Mia assumes the save failed and types it again. This breaks **read-your-writes**: a user should always see their own confirmed changes.',
-            focus: ['mia', 'app', 'f1'],
+            caption: 'The follower returns the **old** bio. Meera assumes the save failed and types it again. This breaks **read-your-writes**: a user should always see their own confirmed changes.',
+            focus: ['meera', 'app', 'f1'],
             activeEdges: ['m-a', 'a-f1'],
-            nodeState: { mia: { tone: 'error', badge: 'old bio?' } },
-            packets: [{ path: ['f1', 'app', 'mia'], label: 'old bio', tone: 'error' }],
+            nodeState: { meera: { tone: 'error', badge: 'old bio?' } },
+            packets: [{ path: ['f1', 'app', 'meera'], label: 'old bio', tone: 'error' }],
           },
           {
             title: 'The fix: read your own recent writes from the leader',
-            caption: 'One common approach: for data the user just changed (or for a short window after any write), the app reads from the leader. Another: remember how far the log had got at Mia’s write, and only read from a follower that has reached it.',
-            focus: ['mia', 'app', 'leader'],
+            caption: 'One common approach: for data the user just changed (or for a short window after any write), the app reads from the leader. Another: remember how far the log had got at Meera’s write, and only read from a follower that has reached it.',
+            focus: ['meera', 'app', 'leader'],
             activeEdges: ['m-a', 'a-l'],
-            nodeState: { leader: { tone: 'ok', badge: 'new bio' }, mia: { tone: 'ok', badge: 'new bio' } },
+            nodeState: { leader: { tone: 'ok', badge: 'new bio' }, meera: { tone: 'ok', badge: 'new bio' } },
             packets: [{ path: ['app', 'leader'], label: 'SELECT …' }],
             inspect: [{ label: 'Routing rule (sketch)', content: 'if (now - user.lastWriteAt < 10_000) {\n  readFrom(leader)      // recent writer: be safe\n} else {\n  readFrom(anyFollower) // cheap, maybe slightly old\n}' }],
           },
@@ -305,37 +323,41 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The main session guarantees, plus one closely related guarantee (consistent prefix) that applies to every reader:',
+      text: 'Here are the main session guarantees, plus one close relative (consistent prefix) that applies to every reader:',
     },
     {
       kind: 'list',
       items: [
-        '**Read-your-writes**: after you write something, your own later reads include it. (Other users may still see the old value for a while.)',
-        '**Monotonic reads**: once you have seen a value, you never later see an older one. Time does not go backwards for you.',
-        '**Monotonic writes**: your writes are applied in the order you made them, everywhere. If you create a document and then rename it, no replica applies the rename to a document that does not exist yet.',
-        '**Consistent prefix**: if writes happened in a certain order, readers see them in that order, never a later one without the earlier ones. In a chat, nobody sees the answer "3 pm" appear before the question "What time is the meeting?".',
+        '**Read-your-writes**: after you write something, your own later reads include it. (Other users may still see the old value for a while.) It’s your own message showing in your chat at once.',
+        '**Monotonic reads**: once you’ve seen a value, you never later see an older one. Time doesn’t run backwards for you.',
+        '**Monotonic writes**: your writes are applied in the order you made them, everywhere. If you create a document and then rename it, no replica applies the rename to a document that doesn’t exist yet.',
+        '**Consistent prefix**: if writes happened in a certain order, readers see them in that order, never a later one without the earlier ones. In the family group, nobody sees the answer "8 pm" appear before the question "What time is dinner on Sunday?".',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Session guarantees don’t make the whole system consistent. They make each user’s own view hang together.**',
     },
     { kind: 'heading', text: 'Causal consistency' },
     {
       kind: 'text',
-      text: 'Session guarantees protect one user. **Causal consistency** protects cause and effect across users. If one write could have been influenced by another, because its author had seen it, then everyone must see them in that order.\n\nAna posts "Lost my keys". Later she posts "Found them". Bo sees that and replies "Glad you found them". Under causal consistency, nobody can see Bo’s reply without also seeing "Found them", because the reply depends on it. Meanwhile, two **unrelated** posts by strangers can appear in different orders to different readers, and that is allowed.\n\nBecause it only orders writes that are related, causal consistency does not need every operation to coordinate across all replicas the way linearizability does, so it can be offered with much lower latency. The catch is that the system must track which writes depend on which, using techniques covered in [Time, clocks and ordering](lesson:time-clocks-and-ordering).',
+      text: 'Session guarantees protect one user. **Causal consistency** protects cause and effect across users. If one write could have been influenced by another, because its author had seen it, then everyone must see the two in that order.\n\nBack to the family group. Neha posts "Lost my keys". Later she posts "Found them". Her brother Arjun sees that and replies "Glad you found them". Under causal consistency, nobody can see Arjun’s reply without also seeing "Found them", because the reply depends on it. Meanwhile, two **unrelated** messages, such as two cousins’ good-morning photos, may appear in different orders on different phones. That’s allowed.\n\nBecause it only orders related writes, causal consistency doesn’t need every operation to coordinate across all replicas the way linearizability does. So it can be offered with much lower latency. The catch: the system must track which writes depend on which, using techniques covered in [Time, clocks and ordering](lesson:time-clocks-and-ordering).',
     },
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'MongoDB offers causally consistent sessions, with guarantees such as "writes follow reads": a write is ordered after the data its author had already read ([documentation](https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/)). Its docs say the full set of guarantees holds only with its "majority" settings, where most replicas must confirm the data first.',
+      text: 'MongoDB offers causally consistent sessions, with four guarantees: read your own writes, monotonic reads, monotonic writes, and "writes follow reads". The last one means a write is ordered after the data its author had already read ([documentation](https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/)). Its docs say all four hold only with its "majority" settings for both reads and writes, where most replicas must confirm the data first.',
     },
     {
       kind: 'think',
-      question: 'Is read-your-writes enough to stop Bo’s reply from appearing before Ana’s "Found them" for a third user, Cy?',
+      question: 'Is read-your-writes enough to stop Arjun’s reply from appearing before Neha’s "Found them" for a third person, Lakshmi?',
       answer:
-        'No. Read-your-writes only promises that **Bo** sees **Bo’s** writes. Cy may read Bo’s reply from a replica that has it, while that replica (or another one Cy reads from) has not yet received Ana’s post. Preventing that needs **causal** consistency, which orders related writes for every reader, not just for their author.',
+        'No. Read-your-writes only promises that **Arjun** sees **Arjun’s** writes. Lakshmi may read Arjun’s reply from a replica that has it, while that replica (or another one she reads from) hasn’t yet received Neha’s message. Preventing that needs **causal** consistency, which orders related writes for every reader, not just for their author.',
     },
     { kind: 'heading', text: 'Quorums: tuning consistency with N, W and R' },
     {
       kind: 'text',
-      text: 'Some databases, in the style of Amazon’s Dynamo design, have no single leader. The client sends every write to all the replicas of a key and every read to several of them. Three numbers control the behavior:\n\n**N** is how many replicas hold each key. **W** is how many must confirm a write before it counts. **R** is how many must answer a read. Each stored value carries a **version** so the reader can tell which reply is newest.\n\nCassandra, for example, lets the application pick per request: consistency level `ONE` waits for a single replica, and `QUORUM` waits for a majority (with N = 3, that is 2).',
+      text: 'Some databases, in the style of Amazon’s Dynamo design, have no single leader. The client sends every write to all the replicas of a key, and every read to several of them. Three numbers control the behavior:\n\n**N** is how many replicas hold each key. **W** is how many must confirm a write before it counts. **R** is how many must answer a read. Each stored value carries a **version**, so the reader can tell which reply is newest.\n\nCassandra, for example, lets the application pick per request. Consistency level `ONE` waits for a single replica, and `QUORUM` waits for a majority (with N = 3, that’s 2).',
     },
     {
       kind: 'diagram',
@@ -348,32 +370,32 @@ export default defineLesson({
         steps: [
           {
             title: 'Three copies, all at version 1',
-            caption: 'The price of product sku-7 is stored on N = 3 replicas. All of them hold version 1: $20.',
+            caption: 'An online shop stores the price of product sku-7, a steel water bottle, on N = 3 replicas. All of them hold version 1: ₹200.',
             focus: ['coord', 'r1', 'r2', 'r3'],
-            nodeState: { r1: { badge: 'v1: $20' }, r2: { badge: 'v1: $20' }, r3: { badge: 'v1: $20' } },
+            nodeState: { r1: { badge: 'v1: ₹200' }, r2: { badge: 'v1: ₹200' }, r3: { badge: 'v1: ₹200' } },
           },
           {
             title: 'Write version 2 to all three',
-            caption: 'The app writes a new price, $25, as version 2 and sends it to all three replicas at once. Replica 3 is briefly unreachable and misses it.',
+            caption: 'The app writes a new price, ₹250, as version 2 and sends it to all three replicas at once. Replica 3 is briefly unreachable and misses it.',
             focus: ['coord', 'r1', 'r2', 'r3'],
             activeEdges: ['c-r1', 'c-r2', 'c-r3'],
-            nodeState: { r3: { tone: 'warn', badge: 'v1: $20' } },
+            nodeState: { r3: { tone: 'warn', badge: 'v1: ₹200' } },
             packets: [
-              { path: ['coord', 'r1'], label: 'v2: $25' },
-              { path: ['coord', 'r2'], label: 'v2: $25' },
-              { path: ['coord', 'r3'], label: 'v2: $25', tone: 'error' },
+              { path: ['coord', 'r1'], label: 'v2: ₹250' },
+              { path: ['coord', 'r2'], label: 'v2: ₹250' },
+              { path: ['coord', 'r3'], label: 'v2: ₹250', tone: 'error' },
             ],
           },
           {
             title: 'Two confirmations: W reached',
-            caption: 'Replicas 1 and 2 store version 2 and confirm. W = 2, so the write is a success, even though replica 3 still holds the old value.',
+            caption: 'Replicas 1 and 2 store version 2 and confirm. W = 2, so the write succeeds, even though replica 3 still holds the old value.',
             focus: ['coord', 'r1', 'r2'],
             activeEdges: ['c-r1', 'c-r2'],
             nodeState: {
               coord: { tone: 'ok', badge: '2 of 2 acks' },
-              r1: { tone: 'ok', badge: 'v2: $25' },
-              r2: { tone: 'ok', badge: 'v2: $25' },
-              r3: { tone: 'warn', badge: 'v1: $20' },
+              r1: { tone: 'ok', badge: 'v2: ₹250' },
+              r2: { tone: 'ok', badge: 'v2: ₹250' },
+              r3: { tone: 'warn', badge: 'v1: ₹200' },
             },
             packets: [
               { path: ['r1', 'coord'], label: 'ok', tone: 'response' },
@@ -385,7 +407,7 @@ export default defineLesson({
             caption: 'Later, a read needs R = 2 answers. It happens to ask replicas 2 and 3, including the stale one.',
             focus: ['coord', 'r2', 'r3'],
             activeEdges: ['c-r2', 'c-r3'],
-            nodeState: { r1: { badge: 'v2: $25' }, r2: { badge: 'v2: $25' }, r3: { tone: 'warn', badge: 'v1: $20' } },
+            nodeState: { r1: { badge: 'v2: ₹250' }, r2: { badge: 'v2: ₹250' }, r3: { tone: 'warn', badge: 'v1: ₹200' } },
             packets: [
               { path: ['coord', 'r2'], label: 'get sku-7' },
               { path: ['coord', 'r3'], label: 'get sku-7' },
@@ -393,29 +415,29 @@ export default defineLesson({
           },
           {
             title: 'Pick the newest version',
-            caption: 'The replies disagree. The reader keeps the one with the higher version, so it returns $25. The stale copy was outvoted.',
+            caption: 'The replies disagree. The reader keeps the one with the higher version, so it returns ₹250. The stale copy was outvoted.',
             focus: ['coord', 'r2', 'r3'],
             activeEdges: ['c-r2', 'c-r3'],
-            nodeState: { coord: { tone: 'ok', badge: 'returns v2' }, r3: { tone: 'warn', badge: 'v1: $20' } },
+            nodeState: { coord: { tone: 'ok', badge: 'returns v2' }, r3: { tone: 'warn', badge: 'v1: ₹200' } },
             packets: [
-              { path: ['r2', 'coord'], label: 'v2: $25', tone: 'data' },
-              { path: ['r3', 'coord'], label: 'v1: $20', tone: 'data' },
+              { path: ['r2', 'coord'], label: 'v2: ₹250', tone: 'data' },
+              { path: ['r3', 'coord'], label: 'v1: ₹200', tone: 'data' },
             ],
-            inspect: [{ label: 'Replies', content: 'replica 2 → version 2, $25   ← newest, returned\nreplica 3 → version 1, $20' }],
+            inspect: [{ label: 'Replies', content: 'replica 2 → version 2, ₹250  ← newest, returned\nreplica 3 → version 1, ₹200' }],
           },
           {
             title: 'Why it always works here: overlap',
-            caption: 'W + R = 4, more than N = 3. Any 2 replicas that took the write and any 2 that answer a read must share at least one replica, so every read includes at least one copy of the latest acknowledged write.',
+            caption: 'W + R = 4, more than N = 3. Any 2 replicas that took the write and any 2 that answer a read must share at least one replica. So every read includes at least one copy of the latest acknowledged write.',
             focus: ['coord', 'r1', 'r2', 'r3'],
             inspect: [{ label: 'Every possible read set', content: 'write landed on {1, 2}\nread {1, 2} → includes 1 and 2\nread {1, 3} → includes 1\nread {2, 3} → includes 2\nNo read set misses the write.' }],
           },
           {
             title: 'Read repair',
-            caption: 'Having noticed replica 3 is behind, the reader can send it the newer value. Dynamo-style systems call this **read repair**; background processes also compare replicas to fix copies that are rarely read.',
+            caption: 'Having noticed replica 3 is behind, the reader can send it the newer value. Dynamo-style systems call this **read repair**. Background processes also compare replicas, to fix copies that are rarely read.',
             focus: ['coord', 'r3'],
             activeEdges: ['c-r3'],
-            nodeState: { r3: { tone: 'ok', badge: 'v2: $25' } },
-            packets: [{ path: ['coord', 'r3'], label: 'v2: $25', tone: 'data' }],
+            nodeState: { r3: { tone: 'ok', badge: 'v2: ₹250' } },
+            packets: [{ path: ['coord', 'r3'], label: 'v2: ₹250', tone: 'data' }],
           },
         ],
       },
@@ -435,29 +457,29 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'Simplified: the edge cases',
-      text: 'W + R > N guarantees overlap only in the simple model above. Real systems have gaps. With a **sloppy quorum**, when the usual replicas are unreachable, writes are accepted by other nodes and handed back later (hinted handoff), so the read and write sets may not overlap. Two clients writing **at the same time** can produce conflicting versions. A write that reached fewer than W replicas reports failure but may still be on some of them and show up in later reads. So quorums make stale reads much rarer, but they do not on their own make a system linearizable.',
+      text: 'W + R > N guarantees overlap only in the simple model above. Real systems have gaps. With a **sloppy quorum**, when the usual replicas are unreachable, other nodes accept the writes and hand them back later (hinted handoff), so the read and write sets may not overlap. Two clients writing **at the same time** can produce conflicting versions. And a write that reached fewer than W replicas reports failure, but may still sit on some of them and show up in later reads. So quorums make stale reads much rarer, but on their own they don’t make a system linearizable.',
     },
     { kind: 'heading', text: 'Choosing per feature' },
     {
       kind: 'text',
-      text: 'You rarely pick one model for a whole application. Different features can tolerate different surprises, and stronger guarantees cost latency and availability, so give each feature the weakest model that still feels correct to users.',
+      text: 'You rarely pick one model for a whole app. Different features can live with different surprises, and stronger guarantees cost latency and availability. So give each feature the weakest model that still feels correct to its users.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Per request, with a price tag',
-      text: 'Amazon DynamoDB reads are eventually consistent by default. Setting `ConsistentRead` to true returns the latest data but costs twice as much ([documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)).',
+      text: 'Amazon DynamoDB reads are eventually consistent by default. Set `ConsistentRead` to true and you get the latest data, but each such read costs twice as much ([documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)).',
     },
     {
       kind: 'table',
       columns: ['Feature', 'Model', 'Why'],
       rows: [
         ['Bank balance, payments', 'Strong (linearizable), with transactions', 'Showing or acting on an old balance can lose money.'],
-        ['Username sign-up', 'Strong', 'Two people must never both get "sam".'],
+        ['Username sign-up', 'Strong', 'Two people must never both get "cricket".'],
         ['Editing your own profile', 'Read-your-writes', 'You must see your change; others can see it a moment later.'],
-        ['Comment threads', 'Monotonic reads, consistent prefix', 'Comments should not vanish or appear out of order.'],
+        ['Comment threads', 'Monotonic reads, consistent prefix', 'Comments shouldn’t vanish or appear out of order.'],
         ['Chat replies', 'Causal', 'A reply must never appear before the message it answers.'],
-        ['Like counts, view counters', 'Eventual', 'Being off by a few for a second harms no one.'],
+        ['Like counts, view counters', 'Eventual', 'Being off by a few for a second harms nobody.'],
       ],
     },
     {
@@ -473,15 +495,15 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    'A consistency model is a contract about what reads may return after writes; stronger contracts cost latency and availability.',
+    'A consistency model is a contract about what reads may return after writes. Stronger contracts cost latency and availability.',
     '**Linearizability** behaves like one copy of the data; **eventual consistency** only promises that replicas converge someday.',
-    '**Session guarantees** (read-your-writes, monotonic reads, monotonic writes) and **consistent prefix** fix the most visible user-facing anomalies cheaply.',
+    '**Session guarantees** (read-your-writes, monotonic reads, monotonic writes) and **consistent prefix** fix the most visible anomalies cheaply: at the very least, you see what you just wrote.',
     '**Causal consistency** keeps cause before effect for every reader, such as replies after the messages they answer.',
-    'With quorums, **W + R > N** makes read and write sets overlap so reads see the latest acknowledged write in the simple model; sloppy quorums and concurrent writes are exceptions.',
+    'With quorums, **W + R > N** makes read and write sets overlap, so reads see the latest acknowledged write in the simple model. Sloppy quorums and concurrent writes are exceptions.',
     'Choose per feature: strong for money and uniqueness, session or causal for user-facing content, eventual for counters.',
   ],
   explainIt:
-    'With replication, the question is what a read can return after a write. Linearizability makes the system behave like a single copy, which I would use for balances and usernames, but it needs coordination and costs latency. Eventual consistency only promises that replicas converge, which is fine for like counts. In between are session guarantees. I would get read-your-writes by reading a user’s recent changes from the leader, and monotonic reads by pinning a user to one replica. Causal consistency fits things like chat replies. In a leaderless store I would tune N, W and R so that W + R > N, which makes reads overlap the latest acknowledged write in the normal case.',
+    'With replication, the question is what a read can return after a write. Linearizability makes the system behave like a single copy, which I’d use for balances and usernames, but it needs coordination and costs latency. Eventual consistency only promises that replicas converge, which is fine for like counts. In between are session guarantees: I’d get read-your-writes by reading a user’s recent changes from the leader, and monotonic reads by pinning a user to one replica. Causal consistency fits things like chat replies. In a leaderless store I’d tune N, W and R so that W + R > N, which makes reads overlap the latest acknowledged write in the normal case.',
   references: [
     {
       title: 'Consistency Models',

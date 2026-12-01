@@ -157,16 +157,29 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [ReplicaSets and Deployments](lesson:replicasets-and-deployments), Kubernetes replaced a Pod when it disappeared. In [Rolling Updates and Rollbacks](lesson:rolling-updates-and-rollbacks), it waited for new Pods to be "ready" before removing old ones. Both depend on one question: is this container actually healthy?\n\nSo far the only signal was the process itself. If notes-api exits, the kubelet notices and restarts it. But many failures do not end the process. A deadlocked Node.js server is still running while it answers nothing. A Pod that has just started may need 20 seconds to load its configuration and open database connections. In both cases the process is alive, yet sending it requests would fail.',
+      text: 'It’s 1:15 pm, the lunch-hour rush. Kabir opens the notes app to check his grocery list and taps the note. The spinner turns. Thirty seconds later: "Something went wrong." Dev looks at the cluster, and all three `notes-api` Pods say `Running`. As far as Kubernetes knows, everything is fine.\n\nIt isn’t. One of the Pods is deadlocked. The Node.js process is still there, so the kubelet sees nothing wrong, but it answers nobody. Until now, the only health signal you’ve seen is the process itself: if it exits, the kubelet restarts it. A stuck process never exits.',
     },
     {
       kind: 'text',
-      text: 'Kubernetes answers this with **probes**: small checks that the kubelet runs against each container on a timer. This lesson covers the three kinds of probe, what each one does when it fails, the restart behavior behind `CrashLoopBackOff`, and how a Pod shuts down without dropping requests.',
+      text: 'There’s a quieter version of the same problem. A Pod that has just started may need 20 seconds to load its configuration and open database connections. The process is alive, but requests sent to it now would fail. [ReplicaSets and Deployments](lesson:replicasets-and-deployments) replaced Pods that disappeared, and [Rolling Updates and Rollbacks](lesson:rolling-updates-and-rollbacks) waited for new Pods to be "ready". Both need a better answer to one question: is this container really healthy?\n\nKubernetes answers with **probes**: small checks that the kubelet runs against each container, on a timer.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of a restaurant kitchen. Before opening, the manager waits until the cook has arrived and set up (startup). During service, the manager checks that the cook still responds at all (liveness). A cook who has fainted gets replaced. A cook who is alive but swamped with orders is simply given no new tickets for a while (readiness).',
+      title: 'The guard and the manager',
+      text: 'Think of a shop with two people checking on the staff. The security guard walks past every few minutes and asks one thing: "Are you awake?" No answer three rounds in a row, and the guard sends that person home and calls in a fresh one.\n\nThe manager asks something else: "Are you ready for customers?" A counter that says "not yet" just gets a "counter closed" board. Nobody is sent home, and customers go to the other counters. And on someone’s first morning, both of them hold off until the new person has settled in.',
+    },
+    {
+      kind: 'table',
+      caption: 'The guard, the manager and the three probes.',
+      columns: ['In the shop', 'In Kubernetes'],
+      rows: [
+        ['The guard: "Are you awake?"', 'Liveness probe: failure restarts the container'],
+        ['The manager: "Ready for customers?"', 'Readiness probe: failure takes the Pod out of the Service'],
+        ['Letting a new person settle in first', 'Startup probe: the other two wait until it passes'],
+        ['Three rounds with no answer', '`failureThreshold`'],
+        ['The "counter closed" board', 'The Pod’s `Ready` condition set to `False`'],
+      ],
     },
     {
       kind: 'terms',
@@ -176,13 +189,13 @@ export default defineLesson({
         { term: 'Liveness probe', meaning: 'Asks "is the app still working?" Repeated failures make the kubelet restart the container.' },
         { term: 'Readiness probe', meaning: 'Asks "can the app take requests right now?" Failures remove the Pod from the Service’s list of targets, without restarting it.' },
         { term: 'CrashLoopBackOff', meaning: 'The status a container shows while the kubelet waits before restarting it again, after it has failed repeatedly.' },
-        { term: 'Grace period', meaning: 'The time a container gets to shut down cleanly after it is told to stop, 30 seconds by default, before it is killed.' },
+        { term: 'Grace period', meaning: 'The time a container gets to shut down cleanly after it’s told to stop, 30 seconds by default, before it’s killed.' },
       ],
     },
     { kind: 'heading', text: 'Three probes, three questions' },
     {
       kind: 'text',
-      text: 'Each probe is configured per container, in the Pod template. All three are optional. If a container has no probe of a given kind, the kubelet treats that probe as always passing.\n\nThe important difference is what happens on failure. A failed **liveness** or **startup** probe gets the container killed and restarted. A failed **readiness** probe only marks the Pod as not ready. The container keeps running, and the kubelet keeps probing it.',
+      text: 'Each probe is set per container, in the Pod template. All three are optional. If a container has no probe of a given kind, the kubelet treats that probe as always passing.\n\nThe big difference is what happens on failure. A failed **liveness** or **startup** probe gets the container killed and restarted. A failed **readiness** probe only marks the Pod as not ready. The container keeps running, and the kubelet keeps probing it.',
     },
     {
       kind: 'table',
@@ -196,7 +209,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Acme’s notes-api already had `GET /healthz`. Dev’s team adds a second endpoint, `GET /readyz`, so the two questions get different answers. `/healthz` returns `200` whenever the HTTP server can answer at all. `/readyz` also checks that the Postgres connection pool works, and returns `503 Service Unavailable` when it does not.\n\nThe diagram follows one notes-api container from start to its first request. Services, which send traffic to Pods, get their own lesson later. For now, one sentence is enough: a Service keeps a list of ready Pod IPs, called its **endpoints**, and spreads requests across them.',
+      text: 'Acme’s notes-api already had `GET /healthz`. Dev’s team adds a second endpoint, `GET /readyz`, so the guard and the manager get separate answers. `/healthz` returns `200` whenever the HTTP server can answer at all. `/readyz` also checks that the Postgres connection pool works, and returns `503 Service Unavailable` when it doesn’t.\n\nOne more piece before we follow a container from start to its first request. Services, which send traffic to Pods, get their own lesson later. For now, one sentence is enough: a Service keeps a list of ready Pod IPs, called its **endpoints**, and spreads requests across them.',
     },
     {
       kind: 'diagram',
@@ -229,7 +242,7 @@ export default defineLesson({
           },
           {
             title: 'Startup probe: not yet',
-            caption: 'Node.js is still loading, so nothing listens on port 3000 yet. The probe fails. That is fine: the startup probe may fail up to 24 times in a row, 5 seconds apart, before the kubelet gives up.',
+            caption: 'Node.js is still loading, so nothing listens on port 3000 yet. The probe fails. That’s fine: the startup probe may fail up to 24 times in a row, 5 seconds apart, before the kubelet gives up.',
             focus: ['kubelet', 'app'],
             activeEdges: ['k-app'],
             nodeState: { app: { tone: 'warn', badge: 'starting' } },
@@ -283,7 +296,7 @@ export default defineLesson({
           },
           {
             title: 'The Pod joins the Service endpoints',
-            caption: 'The EndpointSlice controller sees the change and adds the Pod’s IP to the `notes-api` Service’s endpoint list, marked ready. Until this moment, the Pod received no traffic at all.',
+            caption: 'The EndpointSlice controller sees the change and adds the Pod’s IP to the `notes-api` Service’s endpoint list, marked ready. Until this moment, the Pod got no traffic at all.',
             focus: ['api', 'eps'],
             activeEdges: ['api-eps'],
             nodeState: { eps: { tone: 'ok', badge: '+10.244.1.7' } },
@@ -318,6 +331,10 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**No traffic until ready, and the questions never stop.**',
+    },
     { kind: 'heading', text: 'The probe settings' },
     {
       kind: 'text',
@@ -337,13 +354,17 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'A useful rule of thumb: time to react ≈ `periodSeconds × failureThreshold`. With the readiness settings above, a broken Pod leaves the endpoints after about 5 × 3 = 15 seconds. The liveness probe restarts a stuck container after about 10 × 3 = 30 seconds. The startup probe allows up to 5 × 24 = 120 seconds for a slow start, while the liveness probe stays quick once the app is up.\n\nHere is notes-api’s Deployment with all three probes. The `lifecycle.preStop` part is explained in the shutdown section below.',
+      text: 'Here’s notes-api’s Deployment with all three probes.',
     },
     {
       kind: 'code',
       language: 'yaml',
       caption: 'notes-deployment.yaml: the notes-api Deployment with startup, liveness and readiness probes.',
       code: deploymentYaml,
+    },
+    {
+      kind: 'text',
+      text: 'A handy rule of thumb: time to react ≈ `periodSeconds × failureThreshold`. Run it on each probe. Readiness takes a broken Pod out of the endpoints after about 5 × 3 = 15 seconds. Liveness restarts a stuck container after about 10 × 3 = 30 seconds. And the startup probe allows up to 5 × 24 = 120 seconds for a slow start, while liveness stays quick once the app is up.\n\n`terminationGracePeriodSeconds` and `lifecycle.preStop` are about shutting down. Both come back in the shutdown section at the end.',
     },
     { kind: 'heading', text: 'Four ways to check' },
     {
@@ -369,7 +390,7 @@ export default defineLesson({
     { kind: 'heading', text: 'When readiness fails' },
     {
       kind: 'text',
-      text: 'Readiness failure is the gentle response. Kubernetes stops sending the Pod new requests and keeps checking. When the check passes again, the Pod goes back into rotation. Nothing restarts.\n\nIn the next diagram, one notes-api Pod’s connection pool breaks after a short network problem. The other two replicas are fine.',
+      text: 'Readiness failure is the gentle response: the "counter closed" board. Kubernetes stops sending the Pod new requests and keeps checking. When the check passes again, the Pod goes back into rotation. Nothing restarts.\n\nIn the next diagram, one notes-api Pod’s connection pool breaks after a short network problem. The other two replicas are fine.',
     },
     {
       kind: 'diagram',
@@ -407,7 +428,7 @@ export default defineLesson({
           },
           {
             title: 'Readiness probe fails',
-            caption: '`/readyz` checks the pool, finds it broken and returns `503`. One failure is not enough: the threshold is 3 in a row, so this Pod has about 15 seconds before it is taken out.',
+            caption: '`/readyz` checks the pool, finds it broken and returns `503`. One failure isn’t enough: the threshold is 3 in a row, so this Pod has about 15 seconds before it’s taken out.',
             focus: ['kubelet', 'app'],
             activeEdges: ['k-app'],
             nodeState: { app: { tone: 'warn', badge: 'failure 1 of 3' } },
@@ -431,7 +452,7 @@ export default defineLesson({
           },
           {
             title: 'Removed from the endpoints',
-            caption: 'The endpoint for this Pod is now marked not ready, so the Service stops sending it requests. The other two replicas carry the traffic. Users see no errors from this Pod anymore.',
+            caption: 'The endpoint for this Pod is now marked not ready, so the Service stops sending it requests. The other two replicas carry the traffic, and users stop seeing errors from this Pod.',
             focus: ['api', 'eps'],
             activeEdges: ['api-eps'],
             nodeState: { eps: { tone: 'warn', badge: '10.244.1.7 out' } },
@@ -440,7 +461,7 @@ export default defineLesson({
           },
           {
             title: 'Liveness still passes',
-            caption: 'The liveness probe calls `/healthz`, which does not depend on Postgres. It passes, so the kubelet does not restart anything. The app keeps running and keeps trying to reconnect.',
+            caption: 'The liveness probe calls `/healthz`, which doesn’t depend on Postgres. It passes, so the kubelet restarts nothing. The app keeps running and keeps trying to reconnect.',
             focus: ['kubelet', 'app'],
             activeEdges: ['k-app'],
             nodeState: { app: { tone: 'warn', badge: 'alive, not ready' } },
@@ -451,7 +472,7 @@ export default defineLesson({
           },
           {
             title: 'The pool reconnects',
-            caption: 'The app replaces its broken connections, and queries work again. This Pod still gets no traffic, because it has not passed a readiness probe yet.',
+            caption: 'The app replaces its broken connections, and queries work again. This Pod still gets no traffic, because it hasn’t passed a readiness probe yet.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { app: { tone: 'busy', badge: 'recovered' } },
@@ -489,26 +510,26 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'Why not make `/healthz`, the liveness endpoint, check Postgres too?',
-      answer: 'Because a restart cannot fix the database. If Postgres goes down for a minute, every notes-api replica would fail its liveness probe at the same time. The kubelet would restart all of them, again and again, and the restarts would add load just as the database comes back. Liveness should check only the container’s own health, such as "can the HTTP server answer?". Problems outside the container belong in readiness, which takes the Pod out of rotation without killing it.',
+      answer: 'Because a restart can’t fix the database. If Postgres goes down for a minute, every notes-api replica would fail its liveness probe at the same time. The kubelet would restart all of them, again and again, and the restarts would add load just as the database comes back. That’s the guard sending every cashier home because the supplier’s truck is late. Liveness should check only the container’s own health, such as "can the HTTP server answer?". Problems outside the container belong in readiness, which takes the Pod out of rotation without killing it.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Readiness on a shared dependency',
-      text: 'Readiness has its own trap. In the diagram, only one Pod lost its database connections. If Postgres itself goes down, every replica fails `/readyz` together, and the Service is left with no ready endpoints. Clients then get connection errors instead of a helpful `503` from the app. Some teams therefore check only things local to the Pod in readiness, and let the app report database errors per request. Choose deliberately.',
+      text: 'Readiness has its own trap. In the diagram, only one Pod lost its database connections. If Postgres itself goes down, every replica fails `/readyz` together, and the Service is left with no ready endpoints. Clients then get connection errors instead of a helpful `503` from the app. So some teams check only things local to the Pod in readiness, and let the app report database errors per request. Choose deliberately.',
     },
     { kind: 'heading', text: 'When liveness fails: restarts and CrashLoopBackOff' },
     {
       kind: 'text',
-      text: 'What the kubelet does after a container stops depends on the Pod’s **restart policy**. The `restartPolicy` field in the Pod spec applies to all its containers. It has three values. `Always`, the default, restarts the container after any exit. `OnFailure` restarts it only after a non-zero exit code. `Never` does not restart it.\n\nPods made by a Deployment must use `Always`, because a web service should never stop. `OnFailure` and `Never` are for Pods that are meant to finish, which the [next lesson](lesson:statefulsets-daemonsets-and-jobs) covers with Jobs.',
+      text: 'What the kubelet does after a container stops depends on the Pod’s **restart policy**. The `restartPolicy` field in the Pod spec applies to all its containers, and it has three values. `Always`, the default, restarts the container after any exit. `OnFailure` restarts it only after a non-zero exit code. `Never` doesn’t restart it.\n\nPods made by a Deployment must use `Always`, because a web service should never stop. `OnFailure` and `Never` are for Pods that are meant to finish, which the [next lesson](lesson:statefulsets-daemonsets-and-jobs) covers with Jobs.',
     },
     {
       kind: 'text',
-      text: 'A restart happens in place. The kubelet starts a fresh container from the same image, in the same Pod, on the same node, with the same Pod IP. The Pod object is not replaced, and its RESTARTS counter goes up by one.\n\nTo avoid hammering a broken app, the kubelet waits longer before each new restart. The Kubernetes documentation describes it this way. After the first crash, the kubelet restarts the container right away. After that it waits 10 seconds, then 20, then 40, doubling each time, up to a cap of 5 minutes. If a container then runs for 10 minutes without problems, the kubelet resets its timer.',
+      text: 'A restart happens in place. The kubelet starts a fresh container from the same image, in the same Pod, on the same node, with the same Pod IP. The Pod object isn’t replaced, and its RESTARTS counter goes up by one.\n\nWhat if the fresh container fails too? To avoid hammering a broken app, the kubelet waits longer before each new restart. The Kubernetes documentation describes it like this. After the first crash, the kubelet restarts the container right away. After that it waits 10 seconds, then 20, then 40, doubling each time, up to a cap of 5 minutes. If a container then runs for 10 minutes without problems, the kubelet resets its timer.',
     },
     {
       kind: 'text',
-      text: 'Acme ships notes-api 1.5.0 with a bug: about 20 seconds after it starts, a deadlock freezes it. The process does not exit, so only the liveness probe can notice.',
+      text: 'Now watch the guard at work. Acme ships notes-api 1.5.0 with a bug: about 20 seconds after it starts, a deadlock freezes it. The process doesn’t exit, so only the liveness probe can notice.',
     },
     {
       kind: 'diagram',
@@ -542,7 +563,7 @@ export default defineLesson({
           },
           {
             title: 'The kubelet kills the container',
-            caption: 'The kubelet stops the container the normal way: preStop hook, then `SIGTERM`, then the grace period. A frozen Node.js process cannot run its shutdown code, so after 30 seconds it gets `SIGKILL` and exits with code 137.',
+            caption: 'The kubelet stops the container the normal way: preStop hook, then `SIGTERM`, then the grace period. A frozen Node.js process can’t run its shutdown code, so after 30 seconds it gets `SIGKILL` and exits with code 137.',
             focus: ['kubelet', 'app'],
             activeEdges: ['k-app'],
             nodeState: { app: { tone: 'error', badge: 'killed' } },
@@ -560,7 +581,7 @@ export default defineLesson({
           },
           {
             title: 'It freezes again: wait 10 seconds',
-            caption: 'The same bug strikes again, and the liveness probe kills the container a second time. Now the kubelet does not restart it at once. It sets the back-off timer to 10 seconds.',
+            caption: 'The same bug strikes again, and the liveness probe kills the container a second time. This time the kubelet doesn’t restart it at once. It sets the back-off timer to 10 seconds.',
             focus: ['kubelet', 'timer'],
             activeEdges: ['k-timer'],
             nodeState: { app: { tone: 'error', badge: 'killed' }, timer: { tone: 'warn', badge: '10 s' } },
@@ -568,7 +589,7 @@ export default defineLesson({
           },
           {
             title: 'Status: CrashLoopBackOff',
-            caption: 'While the kubelet waits, the container is in the `Waiting` state with reason `CrashLoopBackOff`. It is not a Pod phase: the phase is still `Running`. It is a sign that the container keeps failing and the kubelet is pausing between attempts.',
+            caption: 'While the kubelet waits, the container is in the `Waiting` state with reason `CrashLoopBackOff`. It isn’t a Pod phase: the phase is still `Running`. It’s a sign that the container keeps failing and the kubelet is pausing between attempts.',
             focus: ['app', 'timer'],
             nodeState: { app: { tone: 'error', badge: 'waiting' }, timer: { tone: 'warn', badge: '10 s' } },
             inspect: [
@@ -587,7 +608,7 @@ export default defineLesson({
           },
           {
             title: 'Ten good minutes reset the timer',
-            caption: 'Dev rolls back to 1.4.2 with `kubectl rollout undo`, and new Pods start with fresh timers. If a container ever crashes once after running cleanly for 10 minutes, its timer has already reset, so it restarts right away again.',
+            caption: 'Dev rolls back to 1.4.2 with `kubectl rollout undo`, and new Pods start with fresh timers. And if a container ever crashes once after running cleanly for 10 minutes, its timer has already reset, so it restarts right away again.',
             focus: ['timer'],
             nodeState: { timer: { tone: 'ok', badge: 'reset' } },
             inspect: [{ label: 'Terminal', content: '$ kubectl rollout undo deployment/notes-api -n notes\ndeployment.apps/notes-api rolled back' }],
@@ -597,7 +618,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'When you meet `CrashLoopBackOff`, the question is always *why does the container stop?* Two commands answer it in most cases. `kubectl describe pod` shows the events, the last state and the exit code. `kubectl logs --previous` shows the output of the container that just died, not the new one. Exit code 137 means the process was killed with `SIGKILL`. Exit code 1 means the app exited with an error on its own. The Docker course covers exit codes in [The Container Lifecycle](lesson:docker/container-lifecycle).',
+      text: 'When you meet `CrashLoopBackOff`, the question is always *why does the container stop?* Two commands answer it most of the time. `kubectl describe pod` shows the events, the last state and the exit code. `kubectl logs --previous` shows the output of the container that just died, not the new one. Exit code 137 means the process was killed with `SIGKILL`. Exit code 1 means the app exited with an error on its own. The Docker course covers exit codes in [The Container Lifecycle](lesson:docker/container-lifecycle).',
     },
     {
       kind: 'code',
@@ -621,6 +642,10 @@ Events:
   Warning  BackOff    10s (x9 over 4m)    kubelet  Back-off restarting failed container notes-api in pod ...`,
     },
     {
+      kind: 'text',
+      text: 'Read it like a detective. The previous container’s log ends at "connected to postgres", with no error: the app went quiet rather than crashing. `describe` fills in the rest. Exit code 137 means it was killed, and the events show who did it: four kills after failed liveness probes, then back-off between restarts.',
+    },
+    {
       kind: 'callout',
       tone: 'note',
       title: 'Recent changes to the back-off',
@@ -629,12 +654,16 @@ Events:
     {
       kind: 'think',
       question: 'notes-api sometimes needs 90 seconds to start after a cold deploy. Why use a startup probe instead of simply setting `initialDelaySeconds: 90` on the liveness probe?',
-      answer: 'A fixed delay is the wrong size most of the time. When the app starts in 10 seconds, the liveness probe still waits the full 90, so a container that freezes early goes unnoticed for over a minute. When a start takes 100 seconds, liveness starts too early and kills a healthy container, which can turn into a crash loop. A startup probe adapts. It allows up to `periodSeconds × failureThreshold` (120 seconds here) but hands over to the normal liveness probe as soon as the app answers.',
+      answer: 'A fixed delay is the wrong size most of the time. When the app starts in 10 seconds, the liveness probe still waits the full 90, so a container that freezes early goes unnoticed for over a minute. When a start takes 100 seconds, liveness starts too early and kills a healthy container, which can turn into a crash loop. A startup probe adapts. It allows up to `periodSeconds × failureThreshold` (120 seconds here), but hands over to the normal liveness probe as soon as the app answers.',
     },
     { kind: 'heading', text: 'Shutting down without dropping requests' },
     {
       kind: 'text',
-      text: 'Pods end all the time: during every rolling update, every scale-down, and every node maintenance. A careless shutdown drops the requests that were in progress. Kubernetes gives each Pod a **graceful termination**: a warning, time to finish, and only then a forced stop.\n\nTwo things start at the same moment when a Pod is deleted. The control plane begins removing the Pod from Service endpoints. The kubelet begins stopping the containers. Because both happen in parallel, a few requests may still arrive just after shutdown begins. A short **preStop hook** covers that gap. It is a step that the kubelet runs inside the container before it sends the stop signal.',
+      text: 'A good shop doesn’t slam its shutter on customers at the counter. At closing time it pulls the shutter halfway down so nobody new walks in, serves the people already inside, and then locks up.\n\nPods close all the time: during every rolling update, every scale-down and every node maintenance. A careless shutdown drops the requests that were in progress. So Kubernetes gives each Pod a **graceful termination**: a warning, time to finish, and only then a forced stop.',
+    },
+    {
+      kind: 'text',
+      text: 'There’s one subtle part. When a Pod is deleted, two things start at the same moment. The control plane begins removing the Pod from Service endpoints, and the kubelet begins stopping the containers. Because both happen in parallel, a few requests may still arrive just after shutdown begins. A short **preStop hook** covers that gap. It’s a step that the kubelet runs inside the container before it sends the stop signal.',
     },
     {
       kind: 'diagram',
@@ -661,14 +690,14 @@ Events:
           },
           {
             title: 'The Pod is marked Terminating',
-            caption: 'The API server does not remove the Pod yet. It records a deletion time and the grace period, 30 seconds by default. `kubectl get pods` now shows the status `Terminating`.',
+            caption: 'The API server doesn’t remove the Pod yet. It records a deletion time and the grace period, 30 seconds by default. `kubectl get pods` now shows the status `Terminating`.',
             focus: ['api'],
             nodeState: { api: { tone: 'warn', badge: 'Terminating' } },
             inspect: [{ label: 'Pod metadata (excerpt)', language: 'yaml', content: `metadata:\n  name: ${POD}\n  deletionTimestamp: "2026-11-30T10:00:00Z"\n  deletionGracePeriodSeconds: 30` }],
           },
           {
             title: 'Endpoints: no new requests',
-            caption: 'The endpoint is marked `terminating`, and `ready` becomes `false`, so the Service stops picking this Pod for new requests. `serving` still reports the probe result, for load balancers that want to drain connections. This update takes a moment to reach every node.',
+            caption: 'The endpoint is marked `terminating`, and `ready` becomes `false`, so the Service stops picking this Pod for new requests: the shutter is halfway down. `serving` still reports the probe result, for load balancers that want to drain connections. This update takes a moment to reach every node.',
             focus: ['api', 'eps'],
             activeEdges: ['api-eps'],
             nodeState: { eps: { tone: 'warn', badge: 'terminating' } },
@@ -686,7 +715,7 @@ Events:
           },
           {
             title: 'SIGTERM',
-            caption: 'After the hook, the kubelet asks the container runtime to send `SIGTERM` to process 1 in the container. notes-api stops accepting connections, finishes the requests it is handling, and closes its Postgres pool.',
+            caption: 'After the hook, the kubelet asks the container runtime to send `SIGTERM` to process 1 in the container. notes-api stops accepting connections, finishes the requests it’s handling, and closes its Postgres pool.',
             focus: ['kubelet', 'app'],
             activeEdges: ['k-app'],
             nodeState: { app: { tone: 'busy', badge: 'draining' } },
@@ -721,13 +750,17 @@ Events:
     },
     {
       kind: 'text',
-      text: 'The app has to do its part: it must react to `SIGTERM`. A Node.js process that runs as process 1 in a container gets no default handling for `SIGTERM`. Without a handler, it ignores the signal and is killed after the full grace period. The Docker course explains why in [The Container Lifecycle](lesson:docker/container-lifecycle). Here is a minimal handler for notes-api:',
+      text: 'The app has to do its part: it must react to `SIGTERM`. A Node.js process that runs as process 1 in a container gets no default handling for `SIGTERM`. Without a handler, it ignores the signal and is killed after the full grace period. The Docker course explains why in [The Container Lifecycle](lesson:docker/container-lifecycle). Here’s a minimal handler for notes-api:',
     },
     {
       kind: 'code',
       language: 'js',
       caption: 'Graceful shutdown in notes-api. `pool` is the app’s Postgres connection pool.',
       code: sigtermCode,
+    },
+    {
+      kind: 'text',
+      text: 'That’s the shop’s closing routine in code. `server.close` pulls the shutter down: no new connections. Its callback runs once the customers inside have been served. Then the app closes its database connections and exits with code 0, long before the kubelet would reach for `SIGKILL`.',
     },
     {
       kind: 'list',
@@ -738,11 +771,15 @@ Events:
         '**`kubectl delete --grace-period=<seconds>`** overrides the grace period for one deletion. `--grace-period=0 --force` removes the Pod object without waiting for the node, which can leave the container running. Use it only when you understand the risk.',
       ],
     },
+    {
+      kind: 'text',
+      text: '**Stop new customers first, finish the ones inside, then lock up.**',
+    },
   ],
   takeaways: [
-    'The kubelet runs probes on each container on a timer: **startup** (finished starting?), **liveness** (still working?) and **readiness** (can take requests?). A missing probe counts as passing.',
+    'The kubelet runs probes on each container on a timer: **startup** (finished starting?), **liveness** (still awake?) and **readiness** (ready for customers?). A missing probe counts as passing.',
     'Failed liveness or startup probes get the container killed and restarted under the Pod’s `restartPolicy`. A failed readiness probe only takes the Pod out of the Service endpoints; nothing restarts.',
-    'Time to react is about `periodSeconds × failureThreshold`. Use a startup probe for slow starts so the liveness probe can stay quick. Keep liveness checks local; never let a shared dependency restart every replica.',
+    'Time to react is about `periodSeconds × failureThreshold`. Use a startup probe for slow starts so liveness can stay quick. Keep liveness checks local: never let a shared dependency restart every replica.',
     'Restarts happen in place with growing waits: right away, then 10 s, 20 s, 40 s and so on, capped at 5 minutes, reset after 10 minutes of healthy running. `CrashLoopBackOff` is a container waiting between those restarts.',
     'Deleting a Pod starts endpoint removal and container shutdown together. A short preStop sleep, a `SIGTERM` handler in the app and a big enough `terminationGracePeriodSeconds` (default 30) give a shutdown without dropped requests.',
   ],

@@ -254,21 +254,46 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A modern deployment platform turns `git push` into a live, global website. Connect a repository once, and every push builds automatically. Every branch and commit gets its own preview URL to review, merging to `main` updates production on your own domain with HTTPS, and if something breaks, one click rolls back in seconds.\n\nBehind that simple experience sit some serious problems: running thousands of strangers’ build scripts safely on shared machines, serving millions of sites from hundreds of locations, and switching a site to a new version atomically, everywhere at once. We will design it with the [nine-step framework](lesson:system-design-framework).',
+      text: 'It’s Friday, 5:40 pm. Asha has redesigned the pricing table on her company’s website, and she wants her manager to see it before the weekend. She types `git push`. Two minutes later, a link appears on her pull request. Her manager opens it on his phone in a cab, replies "looks good", and Asha merges. A couple of minutes after that, the new page is live on `acme.example`, with HTTPS, for visitors everywhere. And if checkout breaks on Monday morning, one click rolls it back in seconds.\n\nThat’s a modern deployment platform: it turns `git push` into a live, global website. Every push builds automatically, and every branch and commit gets its own preview URL.\n\nBehind that simple experience sit some serious problems. You have to run thousands of strangers’ build scripts safely on shared machines. You have to serve millions of sites from hundreds of locations. And you have to switch a site to a new version atomically, everywhere at once. You met pipelines in [CI/CD Pipelines and Environments](lesson:ci-cd-and-environments); this platform runs one for every customer. Let’s design it with the [nine-step framework](lesson:system-design-framework).',
     },
     {
       kind: 'callout',
       tone: 'note',
-      text: 'This is a design *in the style of* Vercel-like or Netlify-like platforms, assembled from the concepts in this course. It does not describe how any particular company builds its product.',
+      text: 'This is a design *in the style of* Vercel-like or Netlify-like platforms, assembled from the concepts in this course. It doesn’t describe how any particular company builds its product.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A cloud kitchen with many outlets',
+      text: 'Think of a cloud kitchen chain. You hand in a recipe. The central kitchen cooks it at a clean station that’s scrubbed down afterwards, so nothing from the last order gets into yours. The result is written up as a numbered recipe card that’s never edited again, so the dish comes out the same way every time. Before it goes on the menu, the owner gets a tasting plate.\n\nThe chain serves from outlets all over the city. A board in each outlet says which card is today’s menu. To launch a new recipe, head office sends the new card to every outlet, and each one swaps its board in one go. For a few seconds some outlets have the new card and some the old, but no plate is ever half of each. If customers complain, head office puts yesterday’s card back up. It’s still in the binder.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the cloud kitchen has a partner in the design.',
+      columns: ['At the cloud kitchen', 'On the platform'],
+      rows: [
+        ['Handing in a new recipe', 'Pushing a commit'],
+        ['A clean station, scrubbed after every order', 'A fresh microVM for each build, destroyed afterwards'],
+        ['Masala ground last time, reused if the recipe asks for the same', 'The build cache, keyed by the lockfile'],
+        ['A numbered recipe card that’s never edited', 'An immutable deployment with its own id'],
+        ['The owner’s tasting plate', 'A preview URL'],
+        ['The board in each outlet', 'The routing table at each edge location'],
+        ['Swapping the card on every board', 'Promoting a deployment: one pointer change'],
+        ['Putting yesterday’s card back up', 'Rollback'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**Build it once, never change it, and deploy by switching a pointer.**',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Deployment', meaning: 'The immutable result of one build: a set of files and functions for one commit, with its own id (`dep_8k2P`). It is never changed after creation.' },
+        { term: 'Deployment', meaning: 'The immutable result of one build: a set of files and functions for one commit, with its own id (`dep_8k2P`). It’s never changed after it’s created.' },
         { term: 'Preview deployment', meaning: 'A deployment of a branch or commit with its own URL, for review before merging.' },
         { term: 'Artifact', meaning: 'A file produced by a build (HTML, JavaScript, images, function bundles).' },
-        { term: 'Control plane / data plane', meaning: 'The control plane builds and configures (API, queue, workers, database). The data plane serves traffic (edge, functions). Keeping them separate means a control plane outage does not take sites down.' },
-        { term: 'microVM', meaning: 'A lightweight virtual machine that boots in a fraction of a second. A **[container](lesson:containers-and-orchestration)** shares the host’s operating-system kernel with other containers, so one kernel bug can expose them all. A virtual machine runs its own kernel on a **hypervisor**, the software that splits one physical machine into several virtual ones. A microVM keeps that strong isolation but starts almost as fast as a container.' },
+        { term: 'Control plane / data plane', meaning: 'The control plane builds and configures (API, queue, workers, database). The data plane serves traffic (edge, functions). Keeping them separate means a control plane outage doesn’t take sites down.' },
+        { term: 'microVM', meaning: 'A stripped-down virtual machine that boots in a fraction of a second. Containers share the host’s kernel, so one kernel bug can expose them all ([Containers, VMs and Orchestration](lesson:containers-and-orchestration)). A microVM runs its own kernel, as a full VM does, so it keeps that strong isolation. Yet it starts almost as fast as a container.' },
       ],
     },
     { kind: 'heading', text: 'Requirements' },
@@ -305,9 +330,9 @@ export default defineLesson({
   Edge cache hits     85% of requests
   Peak                3× the average
 
-Builds      500,000 ÷ 86,400 ≈ 5.8 per second, peak ≈ 17 per second
+Builds      500,000 ÷ 86,400 ≈ 5.8 per second, peak ≈ 17.4 per second
 Concurrent  rate × duration (Little’s law): 5.8/s × 120 s ≈ 700
-            builds running on average, peak ≈ 17 × 120 ≈ 2,100
+            builds running on average, peak ≈ 17.4 × 120 ≈ 2,100
 vCPUs       2,100 × 4 ≈ 8,400 vCPUs at peak
 Artifacts   500,000 × 50 MB = 25 TB per day produced,
             ~2.5 TB per day actually new after deduplication
@@ -318,11 +343,15 @@ Logs        10B requests × ~500 B ≈ 5 TB of request logs per day`,
     {
       kind: 'list',
       items: [
-        '**The build fleet is the main compute cost.** The concurrency line uses [Little’s law](lesson:latency-and-throughput): work in progress equals arrival rate times how long each item takes. A vCPU is one virtual processor core. The fleet must autoscale with the queue and enforce fair limits per team.',
-        '**Deduplication makes artifacts manageable.** Storing only new files cuts writes tenfold, and old preview deployments can expire.',
-        '**Serving must come from the edge.** 350,000 requests per second could not go to a central origin, and 85% never need to.',
+        '**The build fleet is the main compute cost.** The concurrency line uses [Little’s law](lesson:latency-and-throughput): work in progress equals arrival rate times how long each item takes. A vCPU is one virtual processor core. The fleet must grow and shrink with the queue, and enforce fair limits per team.',
+        '**Deduplication keeps artifacts manageable.** Storing only new files cuts writes tenfold, and old preview deployments can expire.',
+        '**Serving must come from the edge.** 350,000 requests per second couldn’t all go to one central origin, and 85% never need to.',
         '**Logs outweigh artifacts.** Request logs need a streaming pipeline and short retention.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Builds eat the compute. Serving needs the reach.**',
     },
     { kind: 'heading', text: 'API' },
     {
@@ -421,7 +450,7 @@ CREATE TABLE env_vars (
           {
             title: 'Add a build queue',
             caption:
-              'Builds take minutes and arrive in bursts: a team merging ten pull requests before lunch sends ten pushes in a minute. So the API never builds anything itself. It puts a job on a [queue](lesson:message-queues), which holds the burst until there is capacity.',
+              'Builds take minutes and arrive in bursts: a team merging ten pull requests before lunch sends ten pushes in a minute. So the API never builds anything itself. It puts a job on a [queue](lesson:message-queues), which holds the burst until there’s capacity.',
             show: ['queue'],
             focus: ['api', 'queue'],
             activeEdges: ['api-queue'],
@@ -429,7 +458,7 @@ CREATE TABLE env_vars (
           {
             title: 'Add isolated build workers',
             caption:
-              'A pool of workers takes jobs from the queue one at a time. A build runs the customer’s own scripts, which could be hostile, so each job gets a fresh, isolated **microVM** (a stripped-down virtual machine, see the terms above) that is destroyed when the build ends.',
+              'A pool of workers takes jobs from the queue one at a time. A build runs the customer’s own scripts, which could be hostile. So each job gets a fresh, isolated **microVM**, a stripped-down virtual machine with its own kernel. Like the kitchen’s clean station, it’s scrubbed away when the build ends.',
             show: ['workers'],
             focus: ['queue', 'workers'],
             activeEdges: ['queue-workers'],
@@ -461,7 +490,7 @@ CREATE TABLE env_vars (
           {
             title: 'Add a routing config',
             caption:
-              'Something must decide which deployment a hostname serves. A small, versioned routing table maps every hostname to one deployment id. Changing that mapping is how deploys and rollbacks happen.',
+              'Something must decide which deployment a hostname serves. A small, versioned routing table maps every hostname to one deployment id. It’s the board in each outlet: changing that mapping is how deploys and rollbacks happen.',
             show: ['config'],
             focus: ['api', 'config'],
             activeEdges: ['api-config'],
@@ -493,7 +522,7 @@ CREATE TABLE env_vars (
           {
             title: 'Two planes',
             caption:
-              'The top half is the **control plane**: it builds and records deployments. The bottom half is the **data plane**: it serves traffic using only the routing config and immutable artifacts. If the whole control plane went down, every site would keep serving; only new deploys would wait.',
+              'The top half is the **control plane**: it builds and records deployments. The bottom half is the **data plane**: it serves traffic using only the routing config and immutable artifacts. If the whole control plane went down, every site would keep serving; only new deploys would wait. Head office can close for the day, and every outlet still serves today’s menu.',
           },
         ],
       },
@@ -501,7 +530,7 @@ CREATE TABLE env_vars (
     { kind: 'heading', text: 'Key flow 1: from git push to a built deployment' },
     {
       kind: 'text',
-      text: 'Asha pushes a commit to the `pricing` branch of the `acme/web` project. Step through what happens until its files are safely stored. (Commit hashes are shortened, and the webhook payload is simplified: real formats vary by Git provider.)',
+      text: 'Back to Friday evening. Asha pushes a commit to the `pricing` branch of the `acme/web` project. Let’s follow it until its files are safely stored. Commit hashes are shortened here, and the webhook is simplified: real formats vary by Git provider.',
     },
     {
       kind: 'diagram',
@@ -558,7 +587,7 @@ CREATE TABLE env_vars (
           {
             title: 'Verify and create a deployment record',
             caption:
-              'The API recomputes the HMAC and compares it with the header, finds the project linked to `acme/web`, and records a new deployment in state `QUEUED`. A branch that is not the production branch means a preview deployment.',
+              'The API recomputes the HMAC and compares it with the header, finds the project linked to `acme/web`, and records a new deployment in state `QUEUED`. A branch that isn’t the production branch means a preview deployment.',
             focus: ['api', 'deploydb'],
             activeEdges: ['api-db'],
             packets: [{ path: ['api', 'deploydb'], label: 'INSERT', tone: 'data' }],
@@ -704,6 +733,10 @@ CREATE TABLE env_vars (
       },
     },
     { kind: 'heading', text: 'Key flow 2: from a built deployment to a live URL' },
+    {
+      kind: 'text',
+      text: 'The build is done, but nobody can see it yet. The new recipe card exists; now it has to go up on the boards.',
+    },
     {
       kind: 'diagram',
       diagram: {
@@ -852,7 +885,7 @@ CREATE TABLE env_vars (
     },
     {
       kind: 'text',
-      text: '**Production works the same way.** A push to `main` produces a deployment with target `production`. When it is ready, the API updates the production domains (`acme.example`, `www.acme.example`) to point at it, in one routing change. That pointer switch *is* the deploy.\n\n**Dynamic requests** follow the same lookup. When the manifest maps a path such as `/api/checkout` to a function, the edge forwards the request to a function host in a nearby region. If a warm instance of that deployment’s function is running, it handles the request immediately. Otherwise the host starts a new sandbox, loads the function bundle from artifact storage, starts the runtime and runs the code’s initialization: a **cold start**. Function code belongs to the deployment, so it is as immutable as the static files.',
+      text: '**Production works the same way.** A push to `main` produces a deployment with target `production`. When it’s ready, the API updates the production domains (`acme.example`, `www.acme.example`) to point at it, in one routing change. That pointer switch *is* the deploy.\n\n**Dynamic requests** follow the same lookup. When the manifest maps a path such as `/api/checkout` to a function, the edge forwards the request to a function host in a nearby region. If a warm instance of that deployment’s function is running, it handles the request immediately. Otherwise the host starts a new sandbox, loads the function bundle from artifact storage, starts the runtime and runs the code’s initialization: a **cold start**. Function code belongs to the deployment, so it’s as immutable as the static files.',
     },
     {
       kind: 'callout',
@@ -863,7 +896,7 @@ CREATE TABLE env_vars (
     { kind: 'heading', text: 'Atomic deploys and instant rollback' },
     {
       kind: 'text',
-      text: 'Because a deployment is immutable and complete before any hostname points at it, a deploy is a single change of pointer: "this domain now serves `dep_7Hk2`". No files are copied over the live site, so there is never a moment where half the files are old and half are new. Old HTML keeps working too: it references hashed asset names like `app.3f9a1c.js`, and those files still exist in storage, so a visitor who loaded the page just before a deploy can still fetch everything it needs.\n\nRollback is the same operation in reverse, which is why it takes seconds: nothing is rebuilt.',
+      text: 'A deployment is immutable and complete before any hostname points at it. So a deploy is a single change of pointer: "this domain now serves `dep_7Hk2`". No files are copied over the live site, so there’s never a moment when half the files are old and half are new. Old HTML keeps working too. It references hashed asset names like `app.3f9a1c.js`, and those files still exist in storage. So a visitor who loaded the page just before a deploy can still fetch everything it needs.\n\nRollback is the same move in reverse: put yesterday’s card back on the board. That’s why it takes seconds. Nothing is rebuilt.',
     },
     {
       kind: 'diagram',
@@ -914,7 +947,7 @@ CREATE TABLE env_vars (
           },
           {
             title: 'Switch the domains in the database',
-            caption: 'In one transaction, the API confirms `dep_7Hk2` is a ready production deployment of this project and points the production domains at it. Its files are untouched in storage, so there is nothing to rebuild.',
+            caption: 'In one transaction, the API confirms `dep_7Hk2` is a ready production deployment of this project and points the production domains at it. Its files are untouched in storage, so there’s nothing to rebuild.',
             focus: ['api', 'deploydb'],
             activeEdges: ['api-db'],
             packets: [
@@ -978,12 +1011,12 @@ CREATE TABLE env_vars (
       kind: 'think',
       question: 'Why does the serving path never call the Deploy API or the deployments database, even on a cache miss?',
       answer:
-        'So that the data plane keeps working when the control plane does not. Edges hold the routing table in memory and fetch only immutable files from storage. If the API, the queue or the database is down, or overloaded by a burst of builds, every site keeps serving its current deployment; only new deploys wait. This property is sometimes called **static stability**: the system keeps doing what it was doing without needing to change anything. It also keeps request latency free of an extra round trip to a central database.',
+        'So that the data plane keeps working when the control plane doesn’t. Edges hold the routing table in memory and fetch only immutable files from storage. If the API, the queue or the database is down, or swamped by a burst of builds, every site keeps serving its current deployment; only new deploys wait. This property is sometimes called **static stability**: the system keeps doing what it was doing without needing to change anything. It also keeps an extra round trip to a central database out of every request.',
     },
     { kind: 'heading', text: 'Custom domains and automatic HTTPS' },
     {
       kind: 'text',
-      text: 'A customer wants their site on `shop.acme.example`. Two things must happen: the platform must confirm the customer controls the domain, and it must obtain a TLS certificate for it ([HTTPS and TLS](lesson:https-and-tls)), all without anyone handling certificate files.\n\nOwnership is proved with DNS records ([DNS record types](lesson:ip-addresses-and-dns)). A **CNAME** record says "this name is an alias for that name". A **TXT** record holds any text. Only someone who controls the domain’s **zone**, its set of DNS records, can publish them.\n\nCertificates come from **ACME** (Automatic Certificate Management Environment). It is a protocol that lets software get a certificate from a certificate authority (CA) with no human involved. The software proves it controls the domain by passing a **challenge**. In the HTTP-01 challenge, the CA hands out a random token, then checks that a URL on the domain serves it.',
+      text: 'Asha’s company wants its shop on `shop.acme.example`. Two things must happen. The platform must confirm the company controls the domain, and it must get a TLS certificate for it ([HTTPS and TLS](lesson:https-and-tls)), all without anyone handling certificate files.\n\nOwnership is proved with DNS records ([DNS record types](lesson:ip-addresses-and-dns)). A **CNAME** record says "this name is an alias for that name". A **TXT** record holds any text. Only someone who controls the domain’s **zone**, its set of DNS records, can publish them.\n\nCertificates come from **ACME** (Automatic Certificate Management Environment). It is a protocol that lets software get a certificate from a certificate authority (CA) with no human involved. The software proves it controls the domain by passing a **challenge**. In the HTTP-01 challenge, the CA hands out a random token, then checks that a URL on the domain serves it.',
     },
     {
       kind: 'callout',
@@ -1174,7 +1207,7 @@ CREATE TABLE env_vars (
     { kind: 'heading', text: 'Cache invalidation on deploy' },
     {
       kind: 'text',
-      text: 'Caching and deploying usually fight each other: cache aggressively and visitors see stale files; cache little and everything is slow. Immutable deployments resolve most of that tension ([cache invalidation](lesson:cache-invalidation-and-eviction)):',
+      text: 'Caching and deploying usually fight each other. Cache hard, and visitors see stale files. Cache little, and everything is slow. Immutable deployments settle most of that fight ([cache invalidation](lesson:cache-invalidation-and-eviction)):',
     },
     {
       kind: 'list',
@@ -1193,16 +1226,20 @@ cache-control: public, max-age=31536000, immutable
 GET /pricing
 cache-control: public, max-age=0, s-maxage=31536000`,
     },
+    {
+      kind: 'text',
+      text: '**Put the deployment id in the cache key, and a cached copy can never be out of date.**',
+    },
     { kind: 'heading', text: 'Multi-tenancy and security' },
     {
       kind: 'text',
-      text: 'Every build runs code written by a stranger: a `postinstall` script in some dependency, or a build script written to attack you. The platform must assume every build is hostile.',
+      text: 'Every build runs code written by a stranger: a `postinstall` script in some dependency, or a build script written to attack you. So the platform assumes every build is hostile, and gives it nothing it doesn’t need.',
     },
     {
       kind: 'list',
       items: [
-        '**Isolate every build.** A fresh microVM (or a container inside a strong sandbox) per build, destroyed afterwards. CPU, memory, disk and wall-clock limits are enforced by the hypervisor (the layer that runs the virtual machines) and the kernel. The VM’s network can reach the public internet for packages but has no route to internal services or other builds. It also cannot reach the [cloud metadata endpoint](lesson:web-security-essentials) (usually `169.254.169.254`), an internal address where a cloud machine fetches its own credentials. A build that reached it could act as the platform.',
-        '**Scope every credential.** The worker gets a token that can upload artifacts for this one deployment and read this one project’s cache, and nothing else. A compromised build cannot touch another tenant’s data.',
+        '**Isolate every build.** A fresh microVM (or a container inside a strong sandbox) per build, destroyed afterwards. CPU, memory, disk and wall-clock limits are enforced by the hypervisor (the layer that runs the virtual machines) and the kernel. The VM’s network can reach the public internet for packages but has no route to internal services or other builds. It also can’t reach the [cloud metadata endpoint](lesson:web-security-essentials) (usually `169.254.169.254`), an internal address where a cloud machine fetches its own credentials. A build that reached it could act as the platform.',
+        '**Scope every credential.** The worker gets a token that can upload artifacts for this one deployment and read this one project’s cache, and nothing else. A compromised build can’t touch another tenant’s data.',
         '**Encrypt secrets.** Environment variable values are encrypted with a per-project key, which is itself encrypted by a master key in a key management service (envelope encryption). They are decrypted only at the moment they are injected into a build or function, and the API never returns them. Values are masked in logs, but masking is a safety net: a build script that wants to leak a secret can encode it first.',
         '**Separate preview from production.** Previews get their own variable values, so a preview build can never read production credentials. Builds triggered by pull requests from forks of a public repository get no secrets at all, because anyone can open one with a modified build script.',
         '**Limit abuse.** Build minutes, concurrent builds, bandwidth and function invocations are capped per plan. Free subdomains attract phishing pages, so new deployments are scanned and reported pages can be taken down by removing their routing entry.',
@@ -1222,7 +1259,7 @@ cache-control: public, max-age=0, s-maxage=31536000`,
     { kind: 'heading', text: 'Deep dives' },
     {
       kind: 'text',
-      text: '**Build cache.** What is cached: the package manager’s download cache, keyed by a hash of the lockfile, and intermediate build outputs keyed by a hash of their inputs (source files, configuration, tool versions). The worker restores the cache at the start and saves a new entry only if the key changed. Entries are scoped per project with a size cap and least-recently-used eviction ([eviction policies](lesson:cache-invalidation-and-eviction)). Scoping is also a security boundary: if a build from an untrusted branch could write cache entries that production builds later restore, it could plant malicious code in production (**cache poisoning**). So production builds only restore entries written by trusted builds.\n\n**Cold starts.** A function instance that does not exist yet must be created before it can answer: allocate a sandbox, load the bundle, start the runtime, run initialization code. In container- or VM-based runtimes this can add hundreds of milliseconds or more. There are four mitigations, and each has a cost. Keep instances warm for a while after use (costs idle memory). Keep bundles small (costs engineering effort). Keep a minimum number of instances always running for critical functions (costs money). Or run edge functions in lightweight **isolates** that start in milliseconds (costs a restricted runtime without arbitrary native code). An isolate is a small sandbox with its own memory inside a JavaScript engine that is already running. Starting one is much cheaper than booting a machine or a container.\n\n**Noisy neighbors.** One team pushing 200 commits in a minute must not delay everyone else’s builds. The queue schedules fairly across teams (per-team queues served in turn rather than one global first-in-first-out line), each team has a concurrency limit, and production builds take priority over previews. At serving time, per-project rate limits and function concurrency caps act as [bulkheads](lesson:circuit-breakers-and-bulkheads), so one viral site cannot exhaust a shared function host.\n\n**Edge config propagation.** The routing table must reach hundreds of locations within seconds and must never be applied out of order. The control plane writes each change as a new version. Edges subscribe to a change stream and apply versions strictly in sequence; if an edge detects a gap or restarts, it downloads a full snapshot and then resumes from the stream. Edges always serve from their last applied version, so a propagation problem delays new deploys but never breaks existing sites. The cost is a few seconds during which different locations may serve different versions of a site.',
+      text: '**Build cache.** What is cached: the package manager’s download cache, keyed by a hash of the lockfile, and intermediate build outputs keyed by a hash of their inputs (source files, configuration, tool versions). The worker restores the cache at the start and saves a new entry only if the key changed. Entries are scoped per project with a size cap and least-recently-used eviction ([eviction policies](lesson:cache-invalidation-and-eviction)). Scoping is also a security boundary: if a build from an untrusted branch could write cache entries that production builds later restore, it could plant malicious code in production (**cache poisoning**). So production builds only restore entries written by trusted builds.\n\n**Cold starts.** A function instance that doesn’t exist yet must be created before it can answer: allocate a sandbox, load the bundle, start the runtime, run initialization code. In container- or VM-based runtimes this can add hundreds of milliseconds or more. There are four mitigations, and each has a cost. Keep instances warm for a while after use (costs idle memory). Keep bundles small (costs engineering effort). Keep a minimum number of instances always running for critical functions (costs money). Or run edge functions in lightweight **isolates** that start in milliseconds (costs a restricted runtime without arbitrary native code). An isolate is a small sandbox with its own memory inside a JavaScript engine that is already running. Starting one is much cheaper than booting a machine or a container.\n\n**Noisy neighbors.** One team pushing 200 commits in a minute must not delay everyone else’s builds. The queue schedules fairly across teams (per-team queues served in turn rather than one global first-in-first-out line), each team has a concurrency limit, and production builds take priority over previews. At serving time, per-project rate limits and function concurrency caps act as [bulkheads](lesson:circuit-breakers-and-bulkheads), so one viral site can’t exhaust a shared function host.\n\n**Edge config propagation.** The routing table must reach hundreds of locations within seconds and must never be applied out of order. The control plane writes each change as a new version. Edges subscribe to a change stream and apply versions strictly in sequence; if an edge detects a gap or restarts, it downloads a full snapshot and then resumes from the stream. Edges always serve from their last applied version, so a propagation problem delays new deploys but never breaks existing sites. The cost is a few seconds during which different locations may serve different versions of a site.',
     },
     { kind: 'heading', text: 'Bottlenecks and optimizations' },
     {
@@ -1251,12 +1288,12 @@ cache-control: public, max-age=0, s-maxage=31536000`,
     },
   ],
   takeaways: [
-    'A push becomes a webhook, a queued job, an isolated build in a fresh microVM, and immutable, content-addressed artifacts plus a manifest.',
-    'A deployment is immutable; deploying and rolling back are both a single change to which deployment a hostname points at.',
+    'A push becomes a signed webhook, a queued job, an isolated build in a fresh microVM, and immutable, content-addressed artifacts plus a manifest.',
+    'A deployment never changes. Deploying and rolling back are both one change to which deployment a hostname points at.',
     'Edges serve from a local copy of the routing table and immutable files, so sites keep serving even when the control plane is down.',
-    'Custom domains are verified through DNS, and certificates are issued automatically over ACME, stored encrypted and selected at the edge by SNI.',
+    'Custom domains are verified through DNS. Certificates are issued automatically over ACME, stored encrypted and picked at the edge by SNI.',
     'Treat every build as hostile: isolate it, scope its credentials, encrypt secrets and never give secrets to untrusted builds.',
-    'Versioned asset names, revalidated HTML and deployment-scoped cache keys remove the need to purge caches on deploy.',
+    'Hashed asset names, revalidated HTML and cache keys that include the deployment id remove the need to purge caches on deploy.',
   ],
   references: [
     {

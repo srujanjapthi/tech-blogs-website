@@ -1,0 +1,65 @@
+import type { Module } from '@/content/types';
+
+export const structuralPatterns: Module = {
+  id: 'structural-patterns',
+  title: "Structural Patterns",
+  summary: "Seven patterns for putting classes and objects together into larger structures.",
+  lessons: [
+    {
+      slug: 'adapter',
+      title: "Adapter",
+      summary: "Make a class with the wrong interface fit the interface your code expects.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./adapter'),
+    },
+    {
+      slug: 'decorator',
+      title: "Decorator",
+      summary: "Add behavior to an object by wrapping it, without changing its class.",
+      level: 'intermediate',
+      minutes: 16,
+      load: () => import('./decorator'),
+    },
+    {
+      slug: 'facade',
+      title: "Facade",
+      summary: "One simple entry point in front of a complicated set of classes.",
+      level: 'intermediate',
+      minutes: 15,
+      load: () => import('./facade'),
+    },
+    {
+      slug: 'proxy',
+      title: "Proxy",
+      summary: "A stand-in object that controls access to the real one: lazy loading, caching and access checks.",
+      level: 'intermediate',
+      minutes: 17,
+      load: () => import('./proxy'),
+    },
+    {
+      slug: 'composite',
+      title: "Composite",
+      summary: "Treat a single object and a group of objects the same way, using a tree.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./composite'),
+    },
+    {
+      slug: 'bridge',
+      title: "Bridge",
+      summary: "Split one large class tree into two independent ones that can change separately.",
+      level: 'advanced',
+      minutes: 13,
+      load: () => import('./bridge'),
+    },
+    {
+      slug: 'flyweight',
+      title: "Flyweight",
+      summary: "Save memory by sharing the parts that many objects have in common.",
+      level: 'advanced',
+      minutes: 14,
+      load: () => import('./flyweight'),
+    },
+  ],
+};

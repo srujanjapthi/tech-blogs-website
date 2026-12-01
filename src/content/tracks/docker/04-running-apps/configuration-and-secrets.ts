@@ -14,7 +14,7 @@ const cDockerfile: DiagramNode = {
   x: 90,
   y: 90,
   w: 140,
-  info: 'The image recipe. `ENV` lines set default values that are safe to share with everyone who can pull the image.',
+  info: 'The image recipe. `ENV` lines set default values that are safe to share with everyone who can pull the image: the house way.',
 };
 
 const cImage: DiagramNode = {
@@ -36,7 +36,7 @@ const cEnvFile: DiagramNode = {
   x: 90,
   y: 250,
   w: 150,
-  info: 'An env file: one `NAME=value` per line. Maya keeps a different one for her laptop, staging and production. It never goes into the image.',
+  info: 'An env file: one `NAME=value` per line, like an order slip. Maya keeps a different one for her laptop, staging and production. It never goes into the image.',
 };
 
 const cCli: DiagramNode = {
@@ -70,7 +70,7 @@ const cContainer: DiagramNode = {
   y: 170,
   w: 130,
   hidden: true,
-  info: 'The running container. Its main process starts with the merged environment. Node.js reads it through `process.env`.',
+  info: 'The running container. Its main process starts with the merged environment, and Node.js reads it through `process.env`.',
 };
 
 /* ---------- Diagram 2: a token leaks through history ---------- */
@@ -142,7 +142,7 @@ const sFile: DiagramNode = {
   x: 100,
   y: 90,
   w: 170,
-  info: 'Maya’s own npm config file, which holds her access token. It stays on her machine. It is not inside the build context folder.',
+  info: 'Maya’s own npm config file, which holds her access token. It stays on her machine, outside the build context folder.',
 };
 
 const sCli: DiagramNode = {
@@ -176,7 +176,7 @@ const sMount: DiagramNode = {
   y: 270,
   w: 160,
   hidden: true,
-  info: 'A temporary file inside the build container, present only while that one `RUN` instruction runs. It is not written into the layer.',
+  info: 'A temporary file inside the build container, present only while that one `RUN` instruction runs. It isn’t written into the layer.',
 };
 
 const sImage: DiagramNode = {
@@ -194,7 +194,26 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Acme runs the same `notes-api:1.4.2` image in three places: Maya’s laptop, staging and production. Each needs different settings: a different database host, a different log level and, above all, a different database password.\n\nYou could build one image per environment, but then the image you tested in staging is not the image you ship. The better rule is to build **one** image and pass the settings in when the container starts. Passwords and keys need extra care, because anything baked into an image can be read by everyone who can pull it.',
+      text: 'Acme runs the same image, `notes-api:1.4.2`, in three places: Maya’s laptop, staging and production. On her laptop the database is a container called `postgres`; production uses another host, with a password only a few people know. Staging wants chatty `debug` logs, while production wants plain `info`.\n\nThe quick fix is tempting: build one image per place, with its settings baked in. Two things go wrong. The image you tested in staging is no longer the image you ship. And the production password now sits inside an image that anyone with pull access can open.\n\nThe better rule is to build **one** image and hand it the settings when the container starts. Passwords and keys need extra care on top of that.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'One batter, many order slips',
+      text: 'Picture a dosa counter at lunchtime. There’s one batch of batter, made in the morning, the same for every order. What changes is written on the order slip: extra spicy, less oil, no onion. If the slip says nothing about spice, the cook makes it the house way, medium.\n\nOnce the dosa is on the tawa, the slip can’t change it. Want it spicier? Order a new one.\n\nAnd one thing never goes on the slip: the key to your safe deposit box. The slip passes through the cashier, the cook and the counter, then sits on a spike all day.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the dosa counter has a partner in Docker.',
+      columns: ['At the dosa counter', 'In Docker'],
+      rows: [
+        ['One batch of batter for every order', 'One image for every environment'],
+        ['The house way: medium spice', '`ENV` defaults in the Dockerfile'],
+        ['The order slip', '`-e` and `--env-file` at `docker run`'],
+        ['The slip beats the house way', 'Run-time values override the image’s defaults'],
+        ['A cooked dosa can’t change; you order a new one', 'Settings are fixed when the container is created'],
+        ['The safe deposit key, kept off the slip', 'Secrets, which need a path of their own'],
+      ],
     },
     {
       kind: 'terms',
@@ -209,7 +228,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Config belongs outside the image' },
     {
       kind: 'text',
-      text: 'The Twelve-Factor App, a widely used set of guidelines for web services, defines config as everything likely to vary between deploys. It proposes a simple test: could you make the code public right now without leaking any credentials? If not, config is mixed into the code.\n\nContainers make this natural. The image holds code and safe defaults. Each environment supplies its own values at `docker run` time. Here is how a setting travels from those sources into the running process.',
+      text: 'The Twelve-Factor App, a widely used set of guidelines for web services, defines config as everything likely to vary between deploys. It offers a quick test: could you make the code public right now without leaking a single credential? If not, config is mixed into the code.\n\nContainers make this natural. The image holds the code and safe defaults. Each environment brings its own values at `docker run` time. Let’s follow one setting from those sources into the running process.',
     },
     {
       kind: 'diagram',
@@ -228,7 +247,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The Dockerfile sets defaults',
-            caption: '`ENV` lines give every container from this image a starting value. These are safe, non-secret defaults: the mode, the port, a normal log level.',
+            caption: '`ENV` lines give every container from this image a starting value: the house way. These are safe, non-secret defaults: the mode, the port, a normal log level.',
             focus: ['dockerfile'],
             inspect: [
               {
@@ -252,7 +271,7 @@ export default defineLesson({
           },
           {
             title: 'An env file holds this environment’s values',
-            caption: 'For staging, Maya writes `notes.env`. Lines starting with `#` are comments. It sets the database host and name, and raises the log level to `debug`.',
+            caption: 'For staging, Maya writes `notes.env`: the order slip. Lines starting with `#` are comments. It sets the database host and name, and raises the log level to `debug`.',
             focus: ['envfile'],
             inspect: [
               { label: 'notes.env', language: 'ini', content: '# staging settings for notes-api\nDB_HOST=postgres\nDB_NAME=notes\nLOG_LEVEL=debug' },
@@ -273,7 +292,7 @@ export default defineLesson({
           },
           {
             title: 'The CLI asks the Engine to create the container',
-            caption: 'The variables travel to the Engine as a plain list inside the create request. Comments are gone; only `NAME=value` pairs remain.',
+            caption: 'The variables travel to the Engine as a plain list inside the create request. The comment is gone; only `NAME=value` pairs remain.',
             focus: ['cli', 'engine'],
             activeEdges: ['c-e'],
             packets: [{ path: ['cli', 'engine'], label: 'create container' }],
@@ -286,7 +305,7 @@ export default defineLesson({
           },
           {
             title: 'The Engine merges the two lists',
-            caption: 'The Engine starts from the image’s variables and applies the run-time ones on top. `LOG_LEVEL` exists in both, so the run-time value, `debug`, wins. New names are added.',
+            caption: 'The Engine starts from the image’s variables and lays the run-time ones on top. `LOG_LEVEL` is in both, so the run-time value, `debug`, wins, just as the slip beats the house way. New names are simply added.',
             focus: ['image', 'engine'],
             activeEdges: ['i-e'],
             nodeState: { engine: { tone: 'busy', badge: 'merging' } },
@@ -312,7 +331,7 @@ export default defineLesson({
           },
           {
             title: 'Values are fixed at creation',
-            caption: 'Maya changes `LOG_LEVEL` back to `info` in the file and restarts the container. Nothing changes: the environment was saved when the container was created. To apply new values, remove the container and run it again.',
+            caption: 'Maya sets `LOG_LEVEL` back to `info` in the file and restarts the container. Nothing changes: the environment was saved when the container was created, like a dosa already off the tawa. To apply new values, remove the container and run it again.',
             focus: ['envfile', 'ctr'],
             nodeState: { ctr: { tone: 'warn', badge: 'still debug' } },
             inspect: [
@@ -324,12 +343,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Two shortcuts are worth knowing. `-e NAME` without a value copies `NAME` from your own shell, and leaves it unset in the container if your shell does not have it. A line with only a name in an env file does the same. A `#` only starts a comment at the beginning of a line; elsewhere it is part of the value.',
+      text: 'Two shortcuts are worth knowing. `-e NAME` without a value copies `NAME` from your own shell, and leaves it unset in the container if your shell doesn’t have it. A line with only a name in an env file does the same. And watch the `#`: it starts a comment only at the beginning of a line. Anywhere else, it’s part of the value.\n\n**One batter, many slips: build one image, and let each environment pass its own settings at `docker run`.**',
     },
-    { kind: 'heading', text: 'Secrets do not belong in images' },
+    { kind: 'heading', text: 'Secrets don’t belong in images' },
     {
       kind: 'text',
-      text: 'A secret in an image is a secret shared with everyone who can pull that image, forever. The obvious mistakes are `ENV DB_PASSWORD=...` or copying a `.env` file into the image. The subtle mistakes are build arguments and files deleted in a later step.\n\nHere is a subtle one. `notes-api` depends on a private npm package, `@acme/notes-shared`. Installing it needs an npm access token during the build. Maya passes the token as a build argument and deletes the token file right after use.',
+      text: 'A secret in an image is shared with everyone who can pull that image, forever. It’s like stirring your safe deposit key into the batter: every plate from that batch carries it. The obvious mistakes are `ENV DB_PASSWORD=...` or copying a `.env` file into the image. The sneaky ones are build arguments, and files deleted in a later step.\n\nHere’s a sneaky one. `notes-api` depends on a private npm package, `@acme/notes-shared`. Installing it needs an npm access token during the build. Maya passes the token as a build argument and deletes the token file right after use. Watch what happens.',
     },
     {
       kind: 'diagram',
@@ -347,7 +366,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A careful-looking Dockerfile',
-            caption: 'The `RUN` step writes the token into `.npmrc`, npm’s config file, installs the packages, then deletes `.npmrc`. All three happen in one instruction, so the file never exists in any layer.',
+            caption: 'The `RUN` step writes the token into `.npmrc`, npm’s config file, installs the packages, then deletes `.npmrc`. All three happen in one instruction, so the file never lands in any layer.',
             focus: ['dockerfile'],
             inspect: [
               {
@@ -372,13 +391,13 @@ export default defineLesson({
           },
           {
             title: 'The RUN step uses the token',
-            caption: 'BuildKit runs the shell command with `NPM_TOKEN` set. npm downloads the private package. The file is deleted before the step ends, so the new layer holds only `node_modules`.',
+            caption: 'BuildKit runs the shell command with `NPM_TOKEN` set, and npm downloads the private package. The file is deleted before the step ends, so the new layer holds only `node_modules`. So far, so good.',
             focus: ['builder'],
             nodeState: { builder: { tone: 'busy', badge: 'npm ci' } },
           },
           {
             title: 'BuildKit records the step in the history',
-            caption: 'For each step, BuildKit also writes a line of history into the image config. For a `RUN` step, that line lists every build argument in scope, **with its value**.',
+            caption: 'Here’s the catch. For each step, BuildKit also writes a line of history into the image config. For a `RUN` step, that line lists every build argument in scope, **with its value**.',
             focus: ['builder', 'image'],
             activeEdges: ['b-i'],
             packets: [{ path: ['builder', 'image'], label: 'layers + config', tone: 'data' }],
@@ -386,7 +405,7 @@ export default defineLesson({
           },
           {
             title: 'The image is pushed',
-            caption: 'Maya pushes the image. The history travels with it, because it is part of the image config.',
+            caption: 'Maya pushes the image. The history goes with it, because it’s part of the image config.',
             show: ['registry', 'i-r'],
             focus: ['image', 'registry'],
             activeEdges: ['i-r'],
@@ -395,7 +414,7 @@ export default defineLesson({
           },
           {
             title: 'Anyone who pulls can read the token',
-            caption: 'One `docker history` command prints the token in plain text. No layer had to be unpacked.',
+            caption: 'One `docker history` command prints the token in plain text. Nobody had to unpack a single layer.',
             show: ['reader', 'r-u'],
             focus: ['registry', 'reader'],
             activeEdges: ['r-u'],
@@ -413,7 +432,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Deleting in a later step is no better. If one instruction copies `.npmrc` in and a later `RUN rm .npmrc` deletes it, the file is still inside the earlier layer, as you saw in [Image layers and storage](lesson:image-layers-and-storage). Anyone can extract that layer and read it. Docker’s documentation states the rule plainly: build arguments and environment variables are inappropriate for secrets, because they persist in the final image.',
+      text: 'Deleting in a later step is no better. If one instruction copies `.npmrc` in and a later `RUN rm .npmrc` deletes it, the file is still inside the earlier layer, as you saw in [Image layers and storage](lesson:image-layers-and-storage). Anyone can extract that layer and read it. Docker’s documentation states the rule plainly: build arguments and environment variables are inappropriate for secrets, because they persist in the final image.\n\n**If a build argument, an `ENV` line or a copied file carries a secret, everyone who pulls the image has it.**',
     },
     {
       kind: 'callout',
@@ -423,7 +442,7 @@ export default defineLesson({
     { kind: 'heading', text: 'The fix: build secret mounts' },
     {
       kind: 'text',
-      text: 'BuildKit has a mount type made for this. `RUN --mount=type=secret` makes a secret available as a file for the duration of that one instruction. You pass the secret with `docker build --secret`. It travels separately from the build context and the build arguments, and it is not written into a layer or into the history.',
+      text: 'What the build needs is a way to hand the cook the key for one step and take it straight back. BuildKit has a mount type made for this. `RUN --mount=type=secret` makes a secret available as a file for the length of that one instruction. You pass the secret with `docker build --secret`. It travels separately from the build context and the build arguments, and it’s never written into a layer or into the history.',
     },
     {
       kind: 'diagram',
@@ -441,7 +460,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The Dockerfile asks for a secret',
-            caption: 'The `RUN` step requests the secret with id `npmrc` and asks for it as a file at `/root/.npmrc`, where npm looks for the build user’s config. There is no `ARG` and no `rm`.',
+            caption: 'The `RUN` step asks for the secret with id `npmrc`, as a file at `/root/.npmrc`, where npm looks for the build user’s config. There’s no `ARG` and no `rm`.',
             focus: ['builder'],
             inspect: [
               {
@@ -452,7 +471,7 @@ export default defineLesson({
           },
           {
             title: 'The token stays in Maya’s own file',
-            caption: 'The token lives in `~/.npmrc` in Maya’s home folder, outside the project. So `COPY . .` cannot pick it up by accident.',
+            caption: 'The token lives in `~/.npmrc` in Maya’s home folder, outside the project, so `COPY . .` can’t pick it up by accident.',
             focus: ['file'],
             inspect: [{ label: 'The secret file', content: `$ cat ~/.npmrc\n//registry.npmjs.org/:_authToken=${TOKEN}` }],
           },
@@ -466,7 +485,7 @@ export default defineLesson({
           },
           {
             title: 'The CLI hands the secret to BuildKit',
-            caption: 'The secret goes to BuildKit on its own channel. It is not part of the build context, and it is not a build argument.',
+            caption: 'The secret goes to BuildKit on its own channel. It isn’t part of the build context, and it isn’t a build argument.',
             focus: ['cli', 'builder'],
             activeEdges: ['c-b'],
             packets: [{ path: ['cli', 'builder'], label: 'secret npmrc', tone: 'data' }],
@@ -482,7 +501,7 @@ export default defineLesson({
           },
           {
             title: 'The step ends, the secret is gone',
-            caption: 'When the instruction finishes, BuildKit removes the mount. The layer it saves holds `node_modules`, and nothing of the token.',
+            caption: 'When the instruction finishes, BuildKit removes the mount. The layer it saves holds `node_modules`, and nothing of the token. The key went back to Maya.',
             focus: ['builder', 'mount'],
             nodeState: { mount: { tone: 'warn', badge: 'unmounted' } },
           },
@@ -506,17 +525,17 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'A secret can also come from an environment variable on the build machine, which suits CI systems that provide tokens that way. `docker build --secret id=npm_token,env=NPM_TOKEN` reads it from `NPM_TOKEN`. In the Dockerfile, `RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN` exposes it to that one step as an environment variable instead of a file.',
+      text: 'A secret can also come from an environment variable on the build machine, which suits CI systems that provide tokens that way. `docker build --secret id=npm_token,env=NPM_TOKEN` reads it from `NPM_TOKEN`. In the Dockerfile, `RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN` exposes it to that one step as an environment variable instead of a file.\n\n**A build secret is lent to one step and taken back. Nothing in the image remembers it.**',
     },
     {
       kind: 'think',
       question: 'Maya finds that she pushed the leaky image a week ago. She deletes the tag from the registry and pushes a fixed build. Is the problem solved?',
-      answer: 'No. Anyone who pulled the image in that week has the token, and so does every machine that cached it. The image may also still be pullable by its digest.\n\nThe only real fix for a leaked secret is to **revoke it** and issue a new one. In npm’s case that means deleting the token and creating a fresh one. Cleaning up the image comes second.',
+      answer: 'No. Anyone who pulled the image in that week has the token, and so does every machine that cached it. The image may also still be pullable by its digest.\n\nThe only real fix for a leaked secret is to **revoke it** and issue a new one. In npm’s case that means deleting the token and creating a fresh one. Cleaning up the image comes second. If a copy of your safe deposit key is out there, you change the lock.',
     },
     { kind: 'heading', text: 'Secrets at run time' },
     {
       kind: 'text',
-      text: 'The database password is needed while the container runs, not while it builds. Passing it with `-e DB_PASSWORD=...` works, but environment variables leak easily. Anyone who can run `docker inspect` on the host can read them. Every child process inherits them. Debug output and error reports can print the whole environment.\n\nA safer pattern is a **secret file**. Mount the password as a read-only file, and pass only the file’s path in an environment variable. The official `postgres` image supports this directly: `POSTGRES_PASSWORD_FILE` instead of `POSTGRES_PASSWORD`.',
+      text: 'The database password is needed while the container runs, not while it builds. Passing it with `-e DB_PASSWORD=...` works, but that’s writing the secret on the order slip. Environment variables leak easily. Anyone who can run `docker inspect` on the host can read them. Every child process inherits them. Debug output and error reports can print the whole environment.\n\nA safer pattern is a **secret file**. Mount the password as a read-only file, and pass only the file’s path in an environment variable. The slip now names the drawer where the key is kept, not the key itself. The official `postgres` image supports this directly: `POSTGRES_PASSWORD_FILE` instead of `POSTGRES_PASSWORD`.',
     },
     {
       kind: 'code',
@@ -539,6 +558,10 @@ docker run -d --name notes-api --network notes-net \\
   -p 8080:3000 registry.example.com/acme/notes-api:1.4.2`,
     },
     {
+      kind: 'text',
+      text: '`openssl` writes a random password into `secrets/db_password.txt`. Both containers then mount that one file, read-only, at `/run/secrets/db_password`, and each gets the path in a `*_FILE` variable. Here’s the `notes-api` side.',
+    },
+    {
       kind: 'code',
       language: 'ts',
       caption: 'In notes-api: read the password from the file, once, at startup.',
@@ -552,7 +575,7 @@ const dbPassword = readFileSync(passwordFile, 'utf8').trim();`,
     },
     {
       kind: 'text',
-      text: 'Now `docker inspect` shows only a path, and the password never appears in the environment. The image’s setup script reads `POSTGRES_PASSWORD_FILE` only on first start, when the data directory is empty. After that, changing the file does not change the database password; you change it with SQL.\n\nKeep secret files out of the image too. Add `secrets/`, `.env` files and `.npmrc` to `.dockerignore` (from [Build cache and layer order](lesson:build-cache-and-layer-order)), so `COPY . .` can never pick them up. In [Docker Compose](lesson:docker-compose), a `secrets:` section does this same file mounting for you, at `/run/secrets/<name>`.',
+      text: 'Now `docker inspect` shows only a path, and the password never appears in the environment. One catch: the image’s setup script reads `POSTGRES_PASSWORD_FILE` only on first start, when the data directory is empty. After that, changing the file doesn’t change the database password; you change it with SQL.\n\nKeep secret files out of the image too. Add `secrets/`, `.env` files and `.npmrc` to `.dockerignore` (from [Build cache and layer order](lesson:build-cache-and-layer-order)), so `COPY . .` can never pick them up. In [Docker Compose](lesson:docker-compose), a `secrets:` section does this same file mounting for you, at `/run/secrets/<name>`.',
     },
     {
       kind: 'table',
@@ -566,17 +589,21 @@ const dbPassword = readFileSync(passwordFile, 'utf8').trim();`,
         ['Never', 'Any secret', '`ENV`, `ARG`, a copied file, or a file deleted in a later step'],
       ],
     },
+    {
+      kind: 'text',
+      text: '**Settings ride on the slip. Secrets never do: they take their own path, only to the steps and containers that need them.**',
+    },
   ],
   takeaways: [
     'Build **one** image and pass configuration in at run time with `-e` and `--env-file`. `ENV` in the Dockerfile is for safe defaults only.',
-    'Run-time values override image defaults, and they are fixed when the container is created: restart does not reload them.',
+    'Run-time values override image defaults, and they’re fixed when the container is created: a restart doesn’t reload them.',
     'Secrets baked into an image are readable by anyone who can pull it. `docker history` shows build arguments in plain text.',
     'Use `RUN --mount=type=secret` with `docker build --secret` for secrets the build needs. They never reach a layer or the history.',
     'At run time, prefer a read-only secret file plus a `*_FILE` path variable over putting the secret itself in an environment variable.',
-    'If a secret leaks, revoke and replace it. Deleting the image is not enough.',
+    'If a secret leaks, revoke and replace it. Deleting the image isn’t enough.',
   ],
   explainIt:
-    'I build one image and supply configuration when the container starts. Safe defaults go in `ENV` in the Dockerfile, and each environment passes its own values with `--env-file` or `-e`, which override the defaults. Secrets never go into the image: build arguments and `ENV` values are visible to anyone with `docker history`, and deleted files survive in earlier layers. If the build needs a token, I use a BuildKit secret mount, which exists only for one `RUN` step. At run time I mount secrets as read-only files and pass their path, so they do not show up in `docker inspect` or in logs.',
+    'I build one image and supply configuration when the container starts. Safe defaults go in `ENV` in the Dockerfile, and each environment passes its own values with `--env-file` or `-e`, which override the defaults. Secrets never go into the image: build arguments and `ENV` values are visible to anyone with `docker history`, and deleted files survive in earlier layers. If the build needs a token, I use a BuildKit secret mount, which exists only for one `RUN` step. At run time I mount secrets as read-only files and pass their path, so they don’t show up in `docker inspect` or in logs.',
   references: [
     {
       title: 'The Twelve-Factor App: Config',

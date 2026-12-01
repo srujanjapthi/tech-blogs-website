@@ -11,7 +11,7 @@ const rangeApp: DiagramNode = {
   x: 130,
   y: 200,
   w: 160,
-  info: 'Your application. In this design the app itself holds the **shard map** and decides which shard to query. A separate router or proxy can do the same job.',
+  info: 'Your application. Here the app itself holds the **shard map** and decides which shard to query. A separate router or proxy can do the same job.',
 };
 
 const rangeShards: DiagramNode[] = [
@@ -43,7 +43,7 @@ const rangeShards: DiagramNode[] = [
     x: 620,
     y: 320,
     w: 170,
-    info: 'Holds users from 2,000,001 upwards. Because ids are handed out in increasing order, every new user lands here.',
+    info: 'Holds users from 2,000,001 upwards. Ids are handed out in increasing order, so every new user lands here.',
   },
 ];
 
@@ -58,7 +58,7 @@ const rangeEdges: DiagramEdge[] = [
 const hashApp: DiagramNode = {
   ...rangeApp,
   sublabel: 'hash(id) mod 4',
-  info: 'The app hashes the shard key and takes the result modulo the number of shards. No map to store: the formula is the map.',
+  info: 'The app hashes the shard key and takes the result modulo the number of shards. There’s no map to store: the formula is the map.',
 };
 
 const hashShards: DiagramNode[] = [0, 1, 2, 3].map((i) => ({
@@ -69,7 +69,7 @@ const hashShards: DiagramNode[] = [0, 1, 2, 3].map((i) => ({
   x: 620,
   y: 60 + i * 100,
   w: 170,
-  info: `Holds every user whose hashed id, modulo 4, equals ${i}. Shards are numbered from 0 because that is what the modulo operation returns.`,
+  info: `Holds every user whose hashed id, modulo 4, equals ${i}. Shards are numbered from 0 because that’s what the modulo operation returns.`,
 }));
 
 const hashEdges: DiagramEdge[] = [0, 1, 2, 3].map((i) => ({ id: `a-h${i}`, from: 'app', to: `h${i}` }));
@@ -83,7 +83,7 @@ const dirApp: DiagramNode = {
   x: 120,
   w: 150,
   sublabel: 'asks directory',
-  info: 'The app does not compute the shard. It asks the directory, and usually keeps a copy of the answer in memory for a while.',
+  info: 'The app doesn’t compute the shard. It asks the directory, and usually keeps a copy of the answer in memory for a while.',
 };
 
 const directory: DiagramNode = {
@@ -94,13 +94,13 @@ const directory: DiagramNode = {
   x: 380,
   y: 70,
   w: 150,
-  info: 'A small, heavily read lookup table that maps each key (here, each customer company) to the shard that holds its data. It must be highly available: if it is down, nobody can find their data.',
+  info: 'A small lookup table that maps each key (here, each customer company) to the shard that holds its data. Everyone reads it, so it must stay up: if it’s down, nobody can find their data.',
 };
 
 const dirShards: DiagramNode[] = [
   { id: 'd1', label: 'Shard 1', sublabel: 'many small tenants', kind: 'database', x: 650, y: 140, w: 170, info: 'Holds lots of small customers side by side.' },
   { id: 'd2', label: 'Shard 2', sublabel: 'medium tenants', kind: 'database', x: 650, y: 240, w: 170, info: 'Holds a few medium-sized customers. It has spare room.' },
-  { id: 'd3', label: 'Shard 3', sublabel: 'acme only', kind: 'database', x: 650, y: 340, w: 170, info: 'A very large customer can be given a shard of its own. The directory makes this possible because placement is a choice, not a formula.' },
+  { id: 'd3', label: 'Shard 3', sublabel: 'acme only', kind: 'database', x: 650, y: 340, w: 170, info: 'A very large customer can get a shard of its own. The directory makes this possible, because placement is a choice, not a formula.' },
 ];
 
 const dirEdges: DiagramEdge[] = [
@@ -138,33 +138,46 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Database replication](lesson:database-replication) you added copies of your database so more machines could answer reads. That helps until one of two things happens. The data no longer fits comfortably on one machine, or there are more **writes** than one machine can handle. Replication cannot fix either: every replica holds **all** of the data, and every write still has to be applied on every replica.\n\nThe fix is to split the data itself, so each machine holds only part of it and handles only the writes for that part. This is called **sharding**, also known as **partitioning**.',
+      text: 'It’s 12:00 on the first day of Ravi’s Diwali sale, and orders pour in by the hundreds every second. Last year he added read replicas, as in [Database replication](lesson:database-replication), so product pages still load fast. But every order is a **write**, and every write still lands on the one leader. Its CPU sits at 100%, and checkout starts timing out. Meanwhile its disk is 85% full and filling up every day.\n\nMore replicas won’t help. Every replica holds **all** of the data, and every write still has to be applied on every replica. Copies share the reading, never the writing.\n\nThe fix is to split the data itself, so each machine holds only part of it and handles only the writes for that part. This is called **sharding**, also known as **partitioning**.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'An encyclopedia too big for one book is printed as volumes: A–C, D–F, and so on. Each volume holds only some of the entries, and the letter on the spine tells you which volume to open. Sharding does the same with rows, and the "letter on the spine" is the shard key.',
+      title: 'One exam list, split across rooms',
+      text: 'On exam day, a college with 3,000 students doesn’t put everyone in one hall with one long list. That hall would be packed, and the crowd around the list would block the door. So the exam office splits the students by roll number: 1 to 1,000 in Room 101, 1,001 to 2,000 in Room 102, 2,001 to 3,000 in Room 103. A notice at the gate shows the ranges.\n\nEvery room has the same kind of list, just with fewer names. Nobody searches every room: your roll number tells you exactly where to go. And each invigilator looks after one room only.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of exam day has a partner in a sharded database.',
+      columns: ['On exam day', 'In a sharded database'],
+      rows: [
+        ['One student', 'One row'],
+        ['A room with its own list', 'A **shard**: one database server holding some of the rows'],
+        ['The roll number', 'The **shard key**, such as `user_id`'],
+        ['The notice at the gate', 'The **shard map**: which range lives on which shard'],
+        ['Every list has the same columns', 'Every shard has the same schema'],
+      ],
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Shard (partition)', meaning: 'One piece of the data, stored on its own database server. Different products use different words: MongoDB and Elasticsearch say shard, Cassandra and DynamoDB say partition.' },
-        { term: 'Shard key (partition key)', meaning: 'The column used to decide which shard a row lives on, for example `user_id`.' },
+        { term: 'Shard (partition)', meaning: 'One piece of the data, on its own database server. MongoDB and Elasticsearch say shard; Cassandra and DynamoDB say partition.' },
+        { term: 'Shard key (partition key)', meaning: 'The column that decides which shard a row lives on, for example `user_id`.' },
         { term: 'Horizontal partitioning', meaning: 'Splitting a table by **rows**: every shard has the same columns but different rows. This is what "sharding" usually means.' },
         { term: 'Vertical partitioning', meaning: 'Splitting by **columns or features**: different tables, or different groups of columns, go to different databases.' },
-        { term: 'Hot spot', meaning: 'A shard that receives far more traffic than the others, so it becomes the bottleneck.' },
+        { term: 'Hot spot', meaning: 'A shard that gets far more traffic than the others, so it becomes the bottleneck.' },
         { term: 'Resharding (rebalancing)', meaning: 'Moving data between shards, for example when you add a new shard.' },
       ],
     },
     {
       kind: 'callout',
       tone: 'note',
-      text: 'Some databases also use "partitioning" for splitting one table into pieces on the **same** server, mainly to make maintenance and some queries cheaper. In this lesson we mean splitting data across **different** machines.',
+      text: 'Some databases also use "partitioning" for splitting one table into pieces on the **same** server, mainly to make maintenance and some queries cheaper. Here we mean splitting data across **different** machines.',
     },
     { kind: 'heading', text: 'Two ways to split: vertical and horizontal' },
     {
       kind: 'text',
-      text: '**Vertical partitioning** splits by what the data *is*. You might move the `orders` and `payments` tables to one database and `users` and `profiles` to another, or move a large, rarely read column (like a long `bio`) into its own table. It is simple and often a good first step, but each piece must still fit on one machine, and one busy table is still one bottleneck.\n\n**Horizontal partitioning** splits by *which rows*. The `users` table exists on every shard with the same columns, but users 1 to 1,000,000 live on shard 1, the next million on shard 2, and so on. Because you can keep adding shards, this is the approach that scales without a fixed limit, and it is what the rest of this lesson is about.',
+      text: 'There are two ways to cut a database, and only one of them keeps scaling.\n\n**Vertical partitioning** splits by what the data *is*. You might move the `orders` and `payments` tables to one database and `users` and `profiles` to another. Or you might move a large, rarely read column, like a long `bio`, into its own table. It’s simple and often a good first step. But each piece must still fit on one machine, and one busy table is still one bottleneck.\n\n**Horizontal partitioning** splits by *which rows*. The `users` table exists on every shard with the same columns, but users 1 to 1,000,000 live on shard 1, the next million on shard 2, and so on. That’s the exam-day split. You can keep adding shards, so this approach has no fixed limit, and it’s the one we’ll follow from here.',
     },
     {
       kind: 'table',
@@ -179,7 +192,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Range-based sharding' },
     {
       kind: 'text',
-      text: 'The simplest rule: give each shard a continuous **range** of shard key values. To find a row, look up which range its key falls into. In these diagrams the app server holds the routing logic; we look at other places to put it later.',
+      text: 'The simplest rule is the exam-day rule: give each shard a continuous **range** of shard key values. To find a row, check which range its key falls into. For now, the app server does the routing itself. Other places to put that logic come later.',
     },
     {
       kind: 'diagram',
@@ -192,7 +205,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Three shards, three ranges',
-            caption: 'The users table is split by `user_id` into three ranges. Each shard is a normal database with the same schema; it simply holds fewer rows. The **shard map** records which range lives where.',
+            caption: 'The users table is split by `user_id` into three ranges. Each shard is a normal database with the same schema. It just holds fewer rows. The **shard map** records which range lives where, like the notice at the exam gate.',
             focus: ['app', 's1', 's2', 's3'],
             inspect: [{ label: 'Shard map', content: 'user_id range          → shard\n1         – 1,000,000  → shard 1\n1,000,001 – 2,000,000  → shard 2\n2,000,001 – ∞          → shard 3' }],
           },
@@ -205,14 +218,14 @@ export default defineLesson({
           },
           {
             title: 'Look up the range',
-            caption: '1,500,042 falls between 1,000,001 and 2,000,000, so the row is on **shard 2**. This is a cheap in-memory lookup, no network call.',
+            caption: '1,500,042 falls between 1,000,001 and 2,000,000, so the row is on **shard 2**. That’s a quick lookup in memory, with no network call.',
             focus: ['app', 's2'],
             nodeState: { app: { tone: 'busy', badge: '→ shard 2' } },
             inspect: [{ label: 'Routing decision', content: '1,000,001 ≤ 1,500,042 ≤ 2,000,000\n→ shard 2' }],
           },
           {
             title: 'Query only shard 2',
-            caption: 'The app sends the query to shard 2 alone. Shards 1 and 3 never see this request, which is exactly why sharding spreads the load.',
+            caption: 'The app sends the query to shard 2 alone. Shards 1 and 3 never see this request, and that’s exactly how sharding spreads the load.',
             focus: ['app', 's2'],
             activeEdges: ['a-s2'],
             packets: [{ path: ['app', 's2'], label: 'SELECT …' }],
@@ -220,7 +233,7 @@ export default defineLesson({
           },
           {
             title: 'Shard 2 returns the row',
-            caption: 'Shard 2 finds the row with its own index and replies. From the database’s point of view this was an ordinary query.',
+            caption: 'Shard 2 finds the row with its own index and replies. As far as the database knows, this was an ordinary query.',
             focus: ['app', 's2'],
             activeEdges: ['a-s2'],
             nodeState: { s2: { tone: 'ok', badge: '1 row' } },
@@ -229,7 +242,7 @@ export default defineLesson({
           },
           {
             title: 'Range queries stay on one shard',
-            caption: 'A strength of ranges: neighboring keys live together. "Users 1,000,001 to 1,000,500" is answered by shard 2 alone, as one efficient scan.',
+            caption: 'Here’s a strength of ranges: neighboring keys live together. "Users 1,000,001 to 1,000,500" is answered by shard 2 alone, in one efficient scan.',
             focus: ['app', 's2'],
             activeEdges: ['a-s2'],
             packets: [{ path: ['app', 's2'], label: 'id BETWEEN …' }],
@@ -237,7 +250,7 @@ export default defineLesson({
           },
           {
             title: 'The weakness: every new user hits shard 3',
-            caption: 'New users get the next id, and the next id is always in the last range. So **all** sign-up writes go to shard 3 while shards 1 and 2 get none. Shard 3 is a **hot spot**. The same happens when you shard by timestamp: "now" is always in the newest range.',
+            caption: 'New users get the next id, and the next id always falls in the last range. So **every** sign-up goes to shard 3, while shards 1 and 2 get none. Shard 3 is a **hot spot**, like the last exam room that takes every late registration. Sharding by timestamp does the same: "now" is always in the newest range.',
             focus: ['app', 's1', 's2', 's3'],
             activeEdges: ['a-s3'],
             nodeState: {
@@ -258,7 +271,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Hash-based sharding' },
     {
       kind: 'text',
-      text: 'To spread keys evenly, run the shard key through a **hash function** first. A hash function turns any input into a number that looks random but is always the same for the same input. Then take that number modulo the number of shards (`hash mod N`, the remainder after dividing by N) to pick one.',
+      text: 'Ranges keep neighbors together. That’s their strength, and it’s also why new keys pile up in one place.\n\nTo spread keys evenly, run the shard key through a **hash function** first. A hash function turns any input into a number that looks random but is always the same for the same input. Then take that number modulo the number of shards to pick one. `hash mod N` is simply the remainder after dividing by N.',
     },
     {
       kind: 'diagram',
@@ -271,14 +284,14 @@ export default defineLesson({
         steps: [
           {
             title: 'Hash the shard key',
-            caption: 'The app needs user 42. It hashes the id. The exact number does not matter; what matters is that `hash(42)` is the same every time, on every server.',
+            caption: 'The app needs user 42, so it hashes the id. The exact number doesn’t matter. What matters is that `hash(42)` gives the same answer every time, on every server.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'hashing' } },
             inspect: [{ label: 'Hash (illustrative value)', content: 'hash(42) = 2,953,115,094' }],
           },
           {
             title: 'Take the remainder',
-            caption: 'There are 4 shards, so the app divides by 4 and keeps the remainder. The remainder is always 0, 1, 2 or 3: a shard number.',
+            caption: 'There are 4 shards, so the app divides by 4 and keeps the remainder. A remainder is always 0, 1, 2 or 3: a shard number.',
             focus: ['app', 'h2'],
             nodeState: { app: { tone: 'busy', badge: '→ shard 2' } },
             inspect: [{ label: 'Routing decision', content: '2,953,115,094 mod 4 = 2\n→ shard 2' }],
@@ -293,7 +306,7 @@ export default defineLesson({
           },
           {
             title: 'The row comes back',
-            caption: 'Shard 2 answers. A single-key lookup costs the same as with range sharding: one shard, one query.',
+            caption: 'Shard 2 answers. A single-key lookup costs the same as with ranges: one shard, one query.',
             focus: ['app', 'h2'],
             activeEdges: ['a-h2'],
             nodeState: { h2: { tone: 'ok', badge: '1 row' } },
@@ -301,7 +314,7 @@ export default defineLesson({
           },
           {
             title: 'New users spread out evenly',
-            caption: 'Consecutive ids produce unrelated hashes, so sign-ups land on all four shards in roughly equal numbers. The hot spot from range sharding is gone.',
+            caption: 'Neighboring ids produce unrelated hashes, so sign-ups land on all four shards in roughly equal numbers. The hot spot from range sharding is gone.',
             focus: ['app', ...allHashShards],
             activeEdges: allHashEdges,
             nodeState: {
@@ -320,7 +333,7 @@ export default defineLesson({
           },
           {
             title: 'The price: range queries ask everyone',
-            caption: 'Because neighbors scatter, "users 1,000 to 2,000" could be on any shard. The app has to send the query to **all four** and combine the answers. Hashing trades range queries for even spread.',
+            caption: 'Because neighbors scatter, "users 1,000 to 2,000" could be on any shard. The app has to ask **all four** and combine the answers. Hashing trades range queries for an even spread.',
             focus: ['app', ...allHashShards],
             activeEdges: allHashEdges,
             packets: allHashShards.map((id) => ({ path: ['app', id], label: 'id BETWEEN …' })),
@@ -332,12 +345,12 @@ export default defineLesson({
       kind: 'think',
       question: 'With 4 shards and `hash(id) mod 4`, what happens to existing rows when you add a fifth shard and switch to `mod 5`?',
       answer:
-        'Most rows now compute a different shard number. For a key to stay put, `hash mod 4` and `hash mod 5` must give the same answer, which is true for only about 1 key in 5. So roughly **80%** of all rows would have to be copied to a new shard. In general, going from N to N+1 shards moves about N/(N+1) of the keys. The next lesson, [Consistent hashing](lesson:consistent-hashing), is the standard fix.',
+        'Most rows now get a different shard number. For a key to stay put, `hash mod 4` and `hash mod 5` must give the same answer, and that’s true for only about 1 key in 5. So roughly **80%** of all rows must be copied to a new shard. In general, going from N to N+1 shards moves about N/(N+1) of the keys. The next lesson, [Consistent hashing](lesson:consistent-hashing), is the standard fix.',
     },
     { kind: 'heading', text: 'Directory-based sharding' },
     {
       kind: 'text',
-      text: 'Instead of a formula, keep an explicit **lookup table** (a directory) that records which shard holds each key or group of keys. This is common in multi-tenant software, where each customer company (a **tenant**) is placed on a shard as a unit.',
+      text: 'Sometimes you don’t want a formula at all. You want to *choose* where each key lives. Then keep an explicit **lookup table**, called a directory, that records which shard holds each key or group of keys.\n\nOn exam day, it’s the desk at the gate with a printed sheet: "Mechanical, Room 101. Civil, Room 102." The office can move a whole department to a bigger room by changing one line. Software sold to many companies works the same way. Each customer company, called a **tenant**, is placed on a shard as one unit.',
     },
     {
       kind: 'diagram',
@@ -350,19 +363,19 @@ export default defineLesson({
         steps: [
           {
             title: 'Ask the directory',
-            caption: 'A user from the company "acme" loads their projects. The app does not know where acme’s data lives, so it asks the directory.',
+            caption: 'Someone at the company "acme" opens their projects. The app doesn’t know where acme’s data lives, so it asks the directory.',
             focus: ['app', 'dir'],
             activeEdges: ['a-dir'],
             packets: [{ path: ['app', 'dir'], label: 'where is acme?' }],
           },
           {
             title: 'The directory answers',
-            caption: 'The directory looks up acme and replies "shard 3". Most apps **cache** this answer, which means keeping a copy in memory for a while. Otherwise the directory would be on the path of every single request.',
+            caption: 'The directory looks up acme and replies "shard 3". Most apps **cache** this answer, which means keeping a copy in memory for a while. Otherwise the directory would sit on the path of every single request.',
             focus: ['app', 'dir'],
             activeEdges: ['a-dir'],
             nodeState: { dir: { tone: 'ok', badge: 'acme → 3' } },
             packets: [{ path: ['dir', 'app'], label: 'shard 3', tone: 'response' }],
-            inspect: [{ label: 'Directory table', content: 'tenant   | shard\n---------+------\nacme     | 3\nglobex   | 1\ninitech  | 1\numbrella | 2' }],
+            inspect: [{ label: 'Directory table', content: 'tenant   | shard\n---------+------\nacme     | 3\nkaveri   | 1\nnilgiri  | 1\nsahyadri | 2' }],
           },
           {
             title: 'Query shard 3',
@@ -382,7 +395,7 @@ export default defineLesson({
           },
           {
             title: 'Moving a tenant: copy the data',
-            caption: 'Suppose acme shrinks and shard 2 has room. You copy acme’s rows from shard 3 to shard 2 while shard 3 keeps serving them. (Simplified: real migrations also copy the writes that arrive during the move.)',
+            caption: 'Say acme shrinks and shard 2 has room. You copy acme’s rows from shard 3 to shard 2 while shard 3 keeps serving them. (Simplified: real migrations also copy the writes that arrive during the move.)',
             show: ['d3-d2'],
             focus: ['d3', 'd2'],
             activeEdges: ['d3-d2'],
@@ -391,7 +404,7 @@ export default defineLesson({
           },
           {
             title: 'Moving a tenant: flip one entry',
-            caption: 'Once shard 2 has a complete copy, you change **one row** in the directory. New requests for acme go to shard 2. No other tenant moved, and no formula changed. This flexibility is the main reason to pay for a directory.',
+            caption: 'Once shard 2 has a full copy, you change **one row** in the directory. New requests for acme go to shard 2. No other tenant moved, and no formula changed. That flexibility is the main reason to pay for a directory.',
             focus: ['dir', 'd2'],
             nodeState: { dir: { tone: 'ok', badge: 'acme → 2' }, d2: { tone: 'ok', badge: 'now has acme' } },
             inspect: [{ label: 'Directory update', content: "UPDATE shard_directory\nSET shard = 2\nWHERE tenant = 'acme';" }],
@@ -410,6 +423,10 @@ export default defineLesson({
       ],
     },
     {
+      kind: 'text',
+      text: '**A formula costs nothing but decides for you. A directory costs a lookup but lets you choose.**',
+    },
+    {
       kind: 'callout',
       tone: 'real-world',
       title: 'Where the routing lives',
@@ -418,21 +435,21 @@ export default defineLesson({
     { kind: 'heading', text: 'Choosing a shard key' },
     {
       kind: 'text',
-      text: 'The shard key is the most important decision in a sharded design, and the hardest to change later. A good one has three properties:',
+      text: 'The shard key is the biggest decision in a sharded design, and the hardest to change later. Imagine the exam office splitting rooms by the first letter of each name instead of roll number. The S room overflows while the Q room sits nearly empty. A good shard key has three properties:',
     },
     {
       kind: 'list',
       items: [
         '**High cardinality**: many distinct values. You can never have more useful shards than you have distinct key values. `user_id` has millions; `country` has about two hundred; `is_premium` has two.',
-        '**Even distribution**: both the data and the traffic spread roughly evenly across values. A key where 40% of rows share one value creates a giant shard.',
-        '**Matches your queries**: most queries should include the shard key, so they can go to one shard. If your app mostly asks "show this user’s orders", sharding orders by `user_id` keeps each user’s orders together on one shard.',
+        '**Even distribution**: both the data and the traffic spread roughly evenly across values. If 40% of rows share one value, one shard ends up giant.',
+        '**Matches your queries**: most queries should include the shard key, so each one goes to one shard. If your app mostly asks "show this user’s orders", sharding orders by `user_id` keeps each user’s orders together on one shard.',
       ],
     },
     {
       kind: 'think',
       question: 'An online store shards its `orders` table by `order_id` using hashing. Data is perfectly even. What goes wrong with the most common page, "My orders"?',
       answer:
-        'One user’s orders have unrelated `order_id`s, so they are scattered across every shard. Showing "My orders" now means asking **all** shards and merging the results, for every page view. Sharding by `user_id` instead keeps a user’s orders on one shard, so the common query touches a single machine. The shard key should follow the access pattern, not just spread data evenly.',
+        'One user’s orders have unrelated `order_id`s, so they’re scattered across every shard. Showing "My orders" now means asking **all** shards and merging the results, on every page view. Sharding by `user_id` instead keeps a user’s orders on one shard, so the common query touches a single machine. The shard key should follow the access pattern, not just spread data evenly.',
     },
     {
       kind: 'callout',
@@ -443,7 +460,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Hot spots' },
     {
       kind: 'text',
-      text: 'Even a good shard key can produce a hot spot when **one key** is far more popular than the rest. If posts are sharded by `author_id`, a celebrity with tens of millions of followers puts all the reads and likes for their posts on one shard. No choice of shard function helps, because the problem is a single key.\n\nA common workaround is to split just the hot keys. Add a small suffix (for example `celebrity_id:0` to `celebrity_id:9`) so writes spread over ten shards. The cost is that reads must fetch all ten and combine them. You only want to do this for the few keys that need it, so the application has to know which keys are hot.',
+      text: 'Even a good shard key can produce a hot spot when **one key** is far more popular than the rest. Say posts are sharded by `author_id`, and a film star with tens of millions of followers posts a photo. Every read and like on that post lands on one shard. No shard function helps, because the problem is a single key.\n\nA common workaround is to split just the hot keys. Add a small suffix, from `celebrity_id:0` to `celebrity_id:9`, so writes spread over ten shards. The cost is that reads must fetch all ten and combine them. You only want that for the few keys that need it, so the application has to know which keys are hot.',
     },
     {
       kind: 'callout',
@@ -453,7 +470,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Queries that cross shards' },
     {
       kind: 'text',
-      text: 'Anything that does not include the shard key has to visit every shard. This pattern is called **scatter-gather**.',
+      text: 'Back to exam day. The principal asks for the ten highest marks in the whole college. No single room knows that. Someone has to collect the top ten from every room, then pick the overall top ten from those. A query that doesn’t include the shard key works the same way: it has to visit every shard. This pattern is called **scatter-gather**.',
     },
     {
       kind: 'diagram',
@@ -466,14 +483,14 @@ export default defineLesson({
         steps: [
           {
             title: 'A query with no shard key',
-            caption: 'An admin page wants "the 10 most recent orders over $500, from any user". The query does not mention `user_id`, so the app cannot pick a shard.',
+            caption: 'An admin page wants "the 10 most recent orders over ₹5,000, from any user". The query doesn’t mention `user_id`, so the app can’t pick a shard.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'no shard key' } },
-            inspect: [{ label: 'Query', content: 'SELECT id, user_id, total, created_at\nFROM orders\nWHERE total > 500\nORDER BY created_at DESC\nLIMIT 10;' }],
+            inspect: [{ label: 'Query', content: 'SELECT id, user_id, total, created_at\nFROM orders\nWHERE total > 5000\nORDER BY created_at DESC\nLIMIT 10;' }],
           },
           {
             title: 'Scatter: ask every shard',
-            caption: 'The app sends the same query to all three shards in parallel.',
+            caption: 'The app sends the same query to all three shards at the same time.',
             focus: ['app', ...allScatter],
             activeEdges: allScatterEdges,
             packets: allScatter.map((id) => ({ path: ['app', id], label: 'top 10 …' })),
@@ -488,53 +505,53 @@ export default defineLesson({
           },
           {
             title: 'Gather: merge and cut',
-            caption: 'The app merges 30 rows, sorts them by date, and keeps the top 10. The request is only as fast as the **slowest** shard, and every shard did work for it. Fine for a rare admin page; expensive for a hot path.',
+            caption: 'The app merges 30 rows, sorts them by date and keeps the top 10. The request is only as fast as the **slowest** shard, and every shard did work for it. Fine for a rare admin page. Expensive for a page everyone opens.',
             focus: ['app'],
             nodeState: { app: { tone: 'ok', badge: '30 → 10 rows' } },
-            inspect: [{ label: 'Merged result (first rows)', content: 'id     | user_id | total | created_at\n-------+---------+-------+-----------\n981233 | 5521    | 742   | 10:42:07\n981230 | 17      | 515   | 10:41:55\n…' }],
+            inspect: [{ label: 'Merged result (first rows)', content: 'id     | user_id | total | created_at\n-------+---------+-------+-----------\n981233 | 5521    | 7420  | 10:42:07\n981230 | 17      | 5150  | 10:41:55\n…' }],
           },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'Other things that were easy on one database also get harder:\n\n**Joins** across shards are not done by the database any more. Teams either keep related data on the same shard (shard `users`, `orders` and `addresses` all by `user_id`), copy small reference tables to every shard, or join in application code.\n\n**Transactions** that touch two shards lose the simple all-or-nothing guarantee from [Transactions and ACID](lesson:transactions-and-acid), because each shard commits on its own. Getting it back needs a coordination protocol or a different design, covered in [Distributed transactions and sagas](lesson:distributed-transactions-and-sagas).\n\n**Uniqueness and ids** need care too. On one database, an auto-increment counter hands out 1, 2, 3 and never repeats. With a separate counter on each shard, two shards would both create order 1. So sharded systems use [ids that are unique without coordination](lesson:unique-id-generation). One option is a random **UUID**, a long id such as `3f2b9c1e-7a4d-4c1e-9b0a-5d6e2f8a1c34` that is almost never repeated. Another is to build the shard number into each id.',
+      text: 'Other things that were easy on one database get harder too.\n\n**Joins** across shards aren’t done by the database any more. Teams either keep related data on the same shard (shard `users`, `orders` and `addresses` all by `user_id`), copy small reference tables to every shard, or join in application code.\n\n**Transactions** that touch two shards lose the simple all-or-nothing guarantee from [Transactions and ACID](lesson:transactions-and-acid), because each shard commits on its own. Getting it back needs a coordination protocol or a different design, covered in [Distributed transactions and sagas](lesson:distributed-transactions-and-sagas).\n\n**Uniqueness and ids** need care as well. On one database, an auto-increment counter hands out 1, 2, 3 and never repeats. Give each shard its own counter, and two shards will both create order 1. So sharded systems use [ids that are unique without coordination](lesson:unique-id-generation). One option is a random **UUID**, a long id such as `3f2b9c1e-7a4d-4c1e-9b0a-5d6e2f8a1c34` that is almost never repeated. Another is to build the shard number into each id.',
     },
     { kind: 'heading', text: 'Resharding is the painful part' },
     {
       kind: 'text',
-      text: 'Sooner or later a shard fills up and you need more. Moving data while the system keeps serving traffic is one of the hardest operations in this whole area. You copy rows to their new home and keep copying the writes that arrive in the meantime. Then you switch traffic over, all without losing or duplicating anything.\n\nThe shard function decides how much has to move. With `hash mod N`, changing N moves most keys, as the think block above showed. Two common ways out:',
+      text: 'Sooner or later a shard fills up and you need more. Moving data while the system keeps serving traffic is one of the hardest jobs in this whole area. Picture moving students to a new exam room halfway through the paper, without anyone losing an answer sheet. You copy rows to their new home and keep copying the writes that arrive meanwhile. Then you switch traffic over, without losing or duplicating anything.\n\nThe shard function decides how much has to move. With `hash mod N`, changing N moves most keys, as the think block above showed. Two common ways out:',
     },
     {
       kind: 'list',
       items: [
-        '**Consistent hashing**, where adding a shard moves only a small fraction of the keys. It is the next lesson: [Consistent hashing](lesson:consistent-hashing).',
-        '**Many fixed logical partitions.** Split the key space into many more partitions than you have machines, and assign several partitions to each machine. Adding a machine means moving a few whole partitions; a key never changes partition. Redis Cluster works this way. Its [specification](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/) maps every key to one of 16,384 hash slots, using the hash function CRC16: `CRC16(key) mod 16384`. Each slot belongs to one node, so adding a node means moving some slots to it.',
+        '**Consistent hashing**, where adding a shard moves only a small fraction of the keys. It’s the next lesson: [Consistent hashing](lesson:consistent-hashing).',
+        '**Many fixed logical partitions.** Split the key space into many more partitions than you have machines, and give each machine several partitions. Adding a machine means moving a few whole partitions; a key never changes partition. Redis Cluster works this way. Its [specification](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/) maps every key to one of 16,384 hash slots, using the hash function CRC16: `CRC16(key) mod 16384`. Each slot belongs to one node, so adding a node means moving some slots to it.',
       ],
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Each shard is usually replicated too',
-      text: 'Sharding and replication solve different problems, so real systems use both. Each shard is typically its own small replicated group, for example one leader and two followers. Sharding spreads the data and the writes; replication within each shard keeps it available when a machine fails and adds read capacity.',
+      text: 'Sharding and replication solve different problems, so real systems use both. Each shard is typically its own small replicated group, for example one leader and two followers. Sharding spreads the data and the writes. Replication within each shard keeps it available when a machine fails, and adds read capacity.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Shard last, not first',
-      text: 'Sharding adds permanent complexity to every query, migration and incident. Before you shard, make sure a bigger machine, better indexes, read replicas and caching (coming up in [Caching fundamentals](lesson:caching-fundamentals)) are not enough. Many successful products run on a single well-tuned primary database for a long time.',
+      text: 'Sharding adds permanent complexity to every query, migration and incident. Before you shard, make sure a bigger machine, better indexes, read replicas and caching (coming up in [Caching fundamentals](lesson:caching-fundamentals)) aren’t enough. Many successful products run on a single well-tuned primary database for a long time. Shard because you must, not because you can.',
     },
   ],
   takeaways: [
-    'Replication copies **all** the data to every node; **sharding** splits the data so each node holds part of it and takes only part of the writes.',
-    '**Range** sharding keeps neighbors together, which suits range scans, but can create hot spots. **Hash** sharding spreads load evenly but scatters range queries. A **directory** gives flexible placement at the cost of an extra lookup.',
+    'Replication copies **all** the data to every node. **Sharding** splits the data so each node holds part of it and takes only part of the writes.',
+    '**Range** sharding keeps neighbors together, which suits range scans, but can create hot spots. **Hash** sharding spreads load evenly but scatters range queries. A **directory** lets you choose placement, at the cost of an extra lookup.',
     'A good **shard key** has many distinct values, spreads data and traffic evenly, and appears in your most common queries.',
     'Queries without the shard key, cross-shard joins and cross-shard transactions all become harder and slower.',
     'With `hash mod N`, adding a shard moves most keys; consistent hashing or fixed logical partitions make resharding cheaper.',
-    'Each shard is normally replicated, and sharding should come after simpler options are exhausted.',
+    'Each shard is normally replicated, and you shard only after simpler options run out.',
   ],
   explainIt:
-    'Replication lets more machines serve reads, but every replica still stores all the data and applies every write, so it cannot help when the data or the write rate outgrows one machine. Sharding splits the rows across machines by a shard key, like `user_id`, so each shard holds and writes only its part. The key can be mapped in three ways. Ranges keep neighbors together but can create hot spots. Hashing spreads load but scatters range queries. A directory is flexible but adds a lookup. I would pick a shard key with high cardinality that matches the main queries, and replicate each shard. Cross-shard queries, joins and resharding all get harder, which is why I would only shard once simpler options run out.',
+    'Replication lets more machines serve reads, but every replica still stores all the data and applies every write, so it can’t help when the data or the write rate outgrows one machine. Sharding splits the rows across machines by a shard key, like `user_id`, so each shard holds and writes only its part. The key can be mapped in three ways. Ranges keep neighbors together but can create hot spots. Hashing spreads load but scatters range queries. A directory is flexible but adds a lookup. I’d pick a shard key with high cardinality that matches the main queries, and replicate each shard. Cross-shard queries, joins and resharding all get harder, which is why I’d only shard once simpler options run out.',
   references: [
     {
       title: 'Herding elephants: Lessons learned from sharding Postgres at Notion',

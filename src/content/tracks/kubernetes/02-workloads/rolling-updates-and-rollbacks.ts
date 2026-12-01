@@ -135,7 +135,7 @@ const fBadPod: DiagramNode = {
   y: 300,
   w: 170,
   hidden: true,
-  info: 'The one surge Pod of revision 3. Its image cannot be pulled, so its container never starts and the Pod never becomes ready.',
+  info: 'The one surge Pod of revision 3. Its image can’t be pulled, so its container never starts and the Pod never becomes ready.',
 };
 
 const fRegistry: DiagramNode = {
@@ -184,7 +184,26 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Acme’s `notes-api` runs as a Deployment with 4 replicas of version 1.4.2. Version 1.5.0 is ready. Dev wants to ship it with no downtime: users should never see an error or a closed connection because of the deploy. And if 1.5.0 turns out to be broken, going back must be quick.\n\nThe System Design course compares the main strategies in [Deployment Strategies](lesson:system-design/deployment-strategies). This lesson shows how a Kubernetes Deployment does a **rolling update**: it replaces old Pods with new ones a few at a time. You will see exactly how far it may go at each moment, and how to undo it.',
+      text: 'It’s Thursday, 4 pm. Version 1.5.0 of `notes-api` is ready, with the dark mode users keep asking for. The notes app is busy all day, so Dev can’t put up a "back in 10 minutes" page. Nobody should see an error or a dropped connection because of the deploy. And if 1.5.0 turns out to be broken, going back has to be quick.\n\nToday, 4 Pods run version 1.4.2. Swap them all at once, and for a few seconds nothing is serving. Swap them a few at a time, and the app stays up the whole way through. That second idea is a **rolling update**, and it’s what a Kubernetes Deployment does by default. [Deployment Strategies](lesson:system-design/deployment-strategies) in the System Design course compares it with the other strategies.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A new menu, one counter at a time',
+      text: 'Back to the canteen with its counters. A new menu is ready, and the owner won’t pull down the shutter for an afternoon to switch. Instead, the manager opens one extra counter at the side with the new menu. Once that counter is ready and serving, one old counter closes. Then the next. Customers are served the whole time, and the old menu cards go in a drawer, just in case.',
+    },
+    {
+      kind: 'table',
+      caption: 'The menu change, mapped to a rolling update.',
+      columns: ['At the canteen', 'In the Deployment'],
+      rows: [
+        ['The old menu and the new menu', 'Image 1.4.2 and image 1.5.0: two Pod templates'],
+        ['The extra counter at the side', '`maxSurge`: Pods allowed above `replicas`'],
+        ['Counters allowed to be closed at once', '`maxUnavailable`'],
+        ['An old counter closes only when a new one is serving', 'An old Pod goes only after a new Pod is ready'],
+        ['Old menu cards kept in a drawer', 'Old ReplicaSets kept with 0 replicas, for a rollback'],
+        ['Pulling down the shutter to change everything', 'The `Recreate` strategy'],
+      ],
     },
     {
       kind: 'terms',
@@ -200,11 +219,11 @@ export default defineLesson({
     { kind: 'heading', text: 'What starts a rollout' },
     {
       kind: 'text',
-      text: 'A rollout starts when, and only when, the Deployment’s Pod template (`spec.template`) changes. A new image tag, a new environment variable or a new label inside the template all count. Changing `replicas` does not: scaling never creates a new revision.\n\nWhen the template changes, its hash changes too. You met this hash in [ReplicaSets and Deployments](lesson:replicasets-and-deployments). A new hash means a new ReplicaSet. So a rollout is really the Deployment controller moving Pods from the old ReplicaSet to the new one.',
+      text: 'A rollout starts when, and only when, the Deployment’s Pod template (`spec.template`) changes. A new image tag, a new environment variable, a new label inside the template: all of them count. Changing `replicas` doesn’t. Scaling never creates a new revision.\n\nWhy the template? Because a changed template has a new hash, the one you met in [ReplicaSets and Deployments](lesson:replicasets-and-deployments). A new hash means a new ReplicaSet. So a rollout is really the Deployment controller moving Pods from the old ReplicaSet to the new one.',
     },
     {
       kind: 'text',
-      text: 'Dev changes the image in `deployment.yaml` and applies it. The same file also sets the two limits that control the pace:',
+      text: 'Dev changes the image in `deployment.yaml` and applies it. The same file sets the two limits that control the pace:',
     },
     {
       kind: 'code',
@@ -214,12 +233,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'There is also an imperative shortcut. `kubectl set image deployment/notes-api notes-api=registry.example.com/acme/notes-api:1.5.0 -n notes` changes the image on the live object. As with `kubectl scale`, your file no longer matches the cluster afterward, so most teams change the file instead.',
+      text: 'The image line is the change that starts everything: `1.4.2` became `1.5.0`. The `strategy` block sets the pace, and the next section explains its two numbers. `revisionHistoryLimit` and `progressDeadlineSeconds` come back later, when things go wrong.\n\nThere’s also an imperative shortcut. `kubectl set image deployment/notes-api notes-api=registry.example.com/acme/notes-api:1.5.0 -n notes` changes the image on the live object. As with `kubectl scale`, your file no longer matches the cluster afterward, so most teams change the file instead.',
     },
     { kind: 'heading', text: 'maxSurge and maxUnavailable' },
     {
       kind: 'text',
-      text: 'Two numbers set the limits of a rolling update. **maxSurge** is how many extra Pods may exist above `replicas`. **maxUnavailable** is how many Pods below `replicas` may be unavailable. Each can be a count, such as 1, or a percentage of `replicas`.\n\nPercentages are rounded in the safe direction. maxSurge rounds **up**, and maxUnavailable rounds **down**. Both default to 25%. With 10 replicas, that means up to 13 Pods (10 + 3) and at least 8 available (10 − 2). The two cannot both be 0, or the rollout could never take a step.',
+      text: 'Two numbers decide how far a rolling update may go at any moment. **maxSurge** is how many extra Pods may exist above `replicas`: the extra counter at the side. **maxUnavailable** is how many Pods below `replicas` may be unavailable: the counters allowed to be closed. Each can be a count, such as 1, or a percentage of `replicas`.\n\nPercentages round in the direction that protects capacity: maxSurge rounds **up**, and maxUnavailable rounds **down**. Both default to 25%. With 10 replicas, that means up to 13 Pods (10 + 3) and at least 8 available (10 − 2). The two can’t both be 0, or the rollout could never take a step.',
     },
     {
       kind: 'table',
@@ -234,7 +253,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Dev chose `maxSurge: 1` and `maxUnavailable: 0`. The cluster has room for one extra Pod, and the notes app needs all 4 Pods at busy times. Here is that rollout, one change at a time. The panel under each step shows `kubectl get rs`. DESIRED is what the controller asked for, CURRENT is how many Pods exist, and READY is how many are ready.',
+      text: 'Dev chose `maxSurge: 1` and `maxUnavailable: 0`. The cluster has room for one extra Pod, and the notes app needs all 4 Pods at busy times. Here’s that rollout, one change at a time. Keep an eye on the `kubectl get rs` output as it goes: DESIRED is what the controller asked for, CURRENT is how many Pods exist, and READY is how many are ready.',
     },
     {
       kind: 'diagram',
@@ -261,7 +280,7 @@ export default defineLesson({
           },
           {
             title: 'The Pod template changes',
-            caption: 'Dev applies the file with image 1.5.0. The API server stores the new template. The Deployment controller sees that the template hash no longer matches its current ReplicaSet. A rollout begins.',
+            caption: 'Dev applies the file with image 1.5.0, and the API server stores the new template. The Deployment controller sees that the template hash no longer matches its current ReplicaSet. A rollout begins.',
             focus: ['deploy'],
             nodeState: { deploy: { tone: 'busy', badge: 'new template' } },
             inspect: [
@@ -280,7 +299,7 @@ export default defineLesson({
           },
           {
             title: 'Surge: one extra Pod',
-            caption: 'maxSurge 1 allows 4 + 1 = 5 Pods, so the controller scales the new ReplicaSet to 1. No old Pod can go yet: with maxUnavailable 0, all 4 old Pods must stay until a new one is ready.',
+            caption: 'maxSurge 1 allows 4 + 1 = 5 Pods, so the controller scales the new ReplicaSet to 1: the extra counter opens. No old Pod can go yet. With maxUnavailable 0, all 4 old Pods must stay until a new one is ready.',
             show: ['n1'],
             focus: ['deploy', 'newrs', 'n1'],
             activeEdges: ['d-new'],
@@ -315,7 +334,7 @@ export default defineLesson({
           },
           {
             title: 'Third new Pod',
-            caption: 'The new ReplicaSet goes to 3. For a while, versions 1.4.2 and 1.5.0 both serve users. Both versions must work with the same database and the same clients.',
+            caption: 'The new ReplicaSet goes to 3. For a while, versions 1.4.2 and 1.5.0 both serve users, so both must work with the same database and the same clients.',
             hide: ['o2'],
             show: ['n3'],
             focus: ['deploy', 'newrs', 'n3'],
@@ -351,7 +370,7 @@ export default defineLesson({
           },
           {
             title: 'Rollout complete',
-            caption: 'All 4 Pods run 1.5.0. The old ReplicaSet is not deleted. It stays with 0 replicas and still holds the 1.4.2 template, so a rollback is just another rollout in the opposite direction.',
+            caption: 'All 4 Pods run 1.5.0. The old ReplicaSet isn’t deleted. It stays with 0 replicas and still holds the 1.4.2 template, like the old menu in the drawer. So a rollback is just another rollout in the opposite direction.',
             hide: ['o4'],
             focus: ['deploy', 'oldrs', 'newrs', 'n1', 'n2', 'n3', 'n4'],
             nodeState: { deploy: { tone: 'ok', badge: 'complete' }, oldrs: { badge: '0 replicas' }, n1: ok, n2: ok, n3: ok, n4: ok },
@@ -362,7 +381,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'While this happens, `kubectl rollout status` follows along and exits when the rollout is done. That makes it useful at the end of a CI/CD pipeline. It exits with an error if the rollout fails.',
+      text: 'You don’t have to watch the ReplicaSets by hand. `kubectl rollout status` follows along and exits when the rollout is done, or with an error if it fails. That makes it a natural last step in a CI/CD pipeline.',
     },
     {
       kind: 'code',
@@ -379,22 +398,22 @@ deployment "notes-api" successfully rolled out`,
       kind: 'callout',
       tone: 'warning',
       title: '"Ready" decides everything',
-      text: 'The controller removes an old Pod only after a new one is ready. Without a **readiness probe**, a Pod counts as ready as soon as its containers have started. Your app might still be loading, or failing every request. The rollout would happily replace every working Pod with a broken one. Readiness probes tell Kubernetes when a Pod can really serve traffic ([Probes and Pod Health](lesson:probes-and-pod-health)).',
+      text: 'An old counter closes only when the new one says it’s serving. So the whole rollout trusts one signal: ready. Without a **readiness probe**, a Pod counts as ready as soon as its containers have started. Your app might still be loading, or failing every request. The rollout would happily replace every working Pod with a broken one. Readiness probes tell Kubernetes when a Pod can really serve traffic ([Probes and Pod Health](lesson:probes-and-pod-health)).',
     },
     {
       kind: 'text',
-      text: 'Try different values of maxSurge and maxUnavailable in the lab below, and watch how the pace and the capacity change. You can also mark 1.5.0 as broken, so its Pods never pass their readiness check, and then roll back.',
+      text: 'Now run the rollout yourself. Try different values of maxSurge and maxUnavailable in the lab below, and watch the pace and the capacity change. Then mark 1.5.0 as broken, so its Pods never pass their readiness check, and roll back.',
     },
     { kind: 'lab', lab: 'k8s-rolling-update' },
     { kind: 'heading', text: 'The other strategy: Recreate' },
     {
       kind: 'text',
-      text: 'A Deployment’s `spec.strategy.type` is either `RollingUpdate`, the default, or `Recreate`. With `Recreate`, the controller stops every old Pod first. It waits until they are all gone, and only then creates the new ones. Users see downtime for the whole gap.\n\nThat sounds bad, and for a web API it usually is. But some apps cannot run two versions at once. One example is an app that holds an exclusive lock on a file or disk. Another is a new version that changes stored data in a way the old version cannot read. For those, a short planned outage is better than two versions fighting.',
+      text: 'A Deployment’s `spec.strategy.type` is either `RollingUpdate`, the default, or `Recreate`. `Recreate` is the canteen pulling down its shutter. The controller stops every old Pod, waits until they’re all gone, and only then creates the new ones. Users see downtime for the whole gap.\n\nThat sounds bad, and for a web API it usually is. But some apps can’t run two versions side by side. One example is an app that holds an exclusive lock on a file or disk. Another is a new version that changes stored data in a way the old version can’t read. For those, a short planned outage beats two versions fighting.',
     },
     { kind: 'heading', text: 'Revisions and rollout history' },
     {
       kind: 'text',
-      text: 'Each rollout creates a **revision**, numbered 1, 2, 3 and so on. The number is stored on each ReplicaSet. That is why the Deployment keeps old ReplicaSets around with 0 replicas: each one is a saved Pod template that you can return to.\n\nBy default the Deployment keeps 10 old ReplicaSets. You can change that with `spec.revisionHistoryLimit`. Older ones are deleted. If you set the limit to 0, you can never roll back.',
+      text: 'Each rollout creates a **revision**, numbered 1, 2, 3 and so on, and the number is stored on its ReplicaSet. That’s why the Deployment keeps old ReplicaSets around with 0 replicas. They’re the menu cards in the drawer: each one is a saved Pod template you can go back to.\n\nBy default the Deployment keeps 10 old ReplicaSets and deletes older ones. `spec.revisionHistoryLimit` changes that number. Set it to 0, and you can never roll back.',
     },
     {
       kind: 'code',
@@ -417,6 +436,10 @@ Pod Template:
     Port:       3000/TCP`,
     },
     {
+      kind: 'text',
+      text: 'Two revisions so far, one per rollout. `--revision=2` shows that revision’s Pod template, including the `pod-template-hash` that names its ReplicaSet. The empty CHANGE-CAUSE column is worth fixing.',
+    },
+    {
       kind: 'callout',
       tone: 'tip',
       title: 'Fill in CHANGE-CAUSE',
@@ -425,7 +448,7 @@ Pod Template:
     { kind: 'heading', text: 'When a rollout fails' },
     {
       kind: 'text',
-      text: 'A few days later, Dev ships 1.5.1. But the CI build failed before it pushed the image, so the tag `1.5.1` does not exist in the registry. The kubelet will try to download, or **pull**, an image that is not there. Step through what Kubernetes does about it, and what it does not do.',
+      text: 'A few days later, Dev ships 1.5.1. But the CI build failed before it pushed the image, so the tag `1.5.1` doesn’t exist in the registry. The kubelet will try to download, or **pull**, an image that isn’t there. Here’s what Kubernetes does about it, and what it doesn’t.',
     },
     {
       kind: 'diagram',
@@ -477,7 +500,7 @@ Pod Template:
           },
           {
             title: 'The image pull fails',
-            caption: 'The kubelet on that node asks the container runtime to pull `notes-api:1.5.1`. The registry has no such tag and answers "not found". The container cannot be created. Its state is `Waiting` with reason `ErrImagePull`.',
+            caption: 'The kubelet on that node asks the container runtime to pull `notes-api:1.5.1`. The registry has no such tag and answers "not found". The container can’t be created. Its state is `Waiting` with reason `ErrImagePull`.',
             show: ['registry', 'pod-reg'],
             focus: ['badpod', 'registry'],
             activeEdges: ['pod-reg'],
@@ -496,7 +519,7 @@ Pod Template:
           },
           {
             title: 'The kubelet backs off: ImagePullBackOff',
-            caption: 'The kubelet keeps retrying, but waits longer after each failure so it does not hammer the registry. While it waits, the reason shows as `ImagePullBackOff`. The Pod will never become ready.',
+            caption: 'The kubelet keeps retrying, but waits longer after each failure so it doesn’t hammer the registry. While it waits, the reason shows as `ImagePullBackOff`. This Pod will never become ready.',
             focus: ['badpod'],
             nodeState: { badpod: { tone: 'error', badge: 'ImagePullBackOff' }, goodpods: { tone: 'ok', badge: '4 ready' } },
             inspect: [
@@ -515,7 +538,7 @@ Pod Template:
           },
           {
             title: 'Ten minutes later: ProgressDeadlineExceeded',
-            caption: 'After `progressDeadlineSeconds` (600 by default) without progress, the controller sets the `Progressing` condition to `False`. `kubectl rollout status` exits with an error. That is all. Kubernetes does **not** roll back on its own. It reports the problem and keeps retrying.',
+            caption: 'After `progressDeadlineSeconds` (600 by default) without progress, the controller sets the `Progressing` condition to `False`, and `kubectl rollout status` exits with an error. That’s all. Kubernetes does **not** roll back on its own. It reports the problem and keeps retrying.',
             focus: ['deploy'],
             nodeState: { deploy: { tone: 'error', badge: 'deadline passed' }, goodpods: { tone: 'ok', badge: '4 ready' }, badpod: { tone: 'error', badge: 'ImagePullBackOff' } },
             inspect: [
@@ -538,7 +561,7 @@ Pod Template:
           },
           {
             title: 'The 1.5.0 template is current again',
-            caption: 'The Deployment’s template now matches ReplicaSet `5f7d6c8b49` again. That ReplicaSet becomes the current one and gets a new revision number, 4. It already has 4 ready Pods, so nothing needs to start. The broken ReplicaSet is scaled to 0 and its Pod is deleted.',
+            caption: 'The Deployment’s template matches ReplicaSet `5f7d6c8b49` again, so that ReplicaSet becomes the current one and gets a new revision number, 4. It already has 4 ready Pods, so nothing needs to start. The broken ReplicaSet is scaled to 0 and its Pod is deleted.',
             hide: ['badpod', 'bad-pod', 'pod-reg', 'registry'],
             focus: ['deploy', 'goodrs', 'goodpods', 'badrs'],
             activeEdges: ['dep-good', 'good-pods'],
@@ -570,20 +593,24 @@ Pod Template:
       },
     },
     {
+      kind: 'text',
+      text: 'Notice what saved the day. With `maxUnavailable: 0`, the broken version never got to replace a single working Pod. **A rolling update can only go as fast as new Pods prove they’re ready, and a version that never gets ready never takes over.**',
+    },
+    {
       kind: 'think',
       question: 'Suppose Dev had kept the default settings, 25% for both limits, during the failed 1.5.1 rollout. With 4 replicas, what would users have experienced?',
-      answer: 'For 4 replicas, 25% gives maxSurge 1 (rounded up) and maxUnavailable 1 (rounded down). At the start, the controller may remove one old Pod at once, because one Pod is allowed to be unavailable. It scales the old ReplicaSet to 3 and the new one to 2, for 5 Pods in total. Neither new Pod can pull its image. So the app runs on 3 Pods instead of 4 until someone rolls back, which is 25% less capacity, perhaps for a long time. With `maxUnavailable: 0`, the failure cost nothing but one stuck Pod.',
+      answer: 'For 4 replicas, 25% gives maxSurge 1 (rounded up) and maxUnavailable 1 (rounded down). At the start, the controller may remove one old Pod at once, because one Pod is allowed to be unavailable. It scales the old ReplicaSet to 3 and the new one to 2, for 5 Pods in total. Neither new Pod can pull its image. So the app runs on 3 Pods instead of 4 until someone rolls back: 25% less capacity, perhaps for a long time. With `maxUnavailable: 0`, the failure cost nothing but one stuck Pod.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'A rollback only rolls back the Pod template',
-      text: '`kubectl rollout undo` restores the image, environment variables and everything else inside `spec.template`. It does not undo anything outside it. Database migrations that 1.5.1 ran stay applied. Changes to a separate config object stay changed. Data written by the new version stays written. So keep each release compatible with the one before it, for example with expand-and-contract database changes ([Deployment Strategies](lesson:system-design/deployment-strategies)).',
+      text: '`kubectl rollout undo` restores the image, environment variables and everything else inside `spec.template`. Nothing outside it changes back. If a release ran a database migration, it stays applied. Changes to a separate config object stay changed. Data written by the new version stays written. So keep each release compatible with the one before it, for example with expand-and-contract database changes ([Deployment Strategies](lesson:system-design/deployment-strategies)).',
     },
     { kind: 'heading', text: 'More rollout commands' },
     {
       kind: 'text',
-      text: 'You can **pause** a Deployment to make several template changes without starting a rollout for each one. While it is paused, changes are saved but nothing rolls out. The progress deadline is not checked either. When you **resume**, a single rollout applies all the changes. You cannot roll back a paused Deployment until you resume it.',
+      text: 'Sometimes you want two changes in one go, say a new image and a new log level, without two rollouts. **Pause** the Deployment first. While it’s paused, changes are saved but nothing rolls out, and the progress deadline isn’t checked. **Resume** it, and a single rollout applies everything. One catch: you can’t roll back a paused Deployment until you resume it.',
     },
     {
       kind: 'code',
@@ -597,6 +624,10 @@ $ kubectl set env deployment/notes-api -n notes LOG_LEVEL=info
 deployment.apps/notes-api env updated
 $ kubectl rollout resume deployment/notes-api -n notes
 deployment.apps/notes-api resumed`,
+    },
+    {
+      kind: 'text',
+      text: 'Two changes went in while the Deployment was paused, and no Pod moved. `resume` started one rollout carrying both.',
     },
     {
       kind: 'table',
@@ -613,15 +644,15 @@ deployment.apps/notes-api resumed`,
     {
       kind: 'callout',
       tone: 'note',
-      text: 'Kubernetes reports a stuck rollout but leaves the decision to you or to your tools. The documentation notes that higher-level tools can watch the `ProgressDeadlineExceeded` condition and roll back automatically. Delivery tools that do this, and that send a small share of traffic to a new version first, come later in [GitOps and Continuous Delivery](lesson:gitops-and-delivery).',
+      text: 'Kubernetes tells you a rollout is stuck, then leaves the decision to you or your tools. The documentation notes that higher-level tools can watch the `ProgressDeadlineExceeded` condition and roll back automatically. Delivery tools that do this, and that send a small share of traffic to a new version first, come later in [GitOps and Continuous Delivery](lesson:gitops-and-delivery).',
     },
   ],
   takeaways: [
-    'A rollout starts only when the Pod template changes. The Deployment creates a new ReplicaSet and moves Pods to it, while scaling never creates a revision.',
+    'A rollout starts only when the Pod template changes. The Deployment creates a new ReplicaSet and moves Pods to it. Scaling never creates a revision.',
     '**maxSurge** (rounded up) limits extra Pods and **maxUnavailable** (rounded down) limits missing ones. Both default to 25%. `maxSurge: 1` with `maxUnavailable: 0` never drops below full capacity.',
-    'The controller removes old Pods only as new ones become ready, so readiness must mean "can really serve traffic".',
-    'Old ReplicaSets are kept (10 by default) as revisions. `kubectl rollout undo` restores an earlier Pod template as a new revision.',
-    'A stuck rollout reports `ProgressDeadlineExceeded` after 600 seconds by default. Kubernetes does not roll back by itself.',
+    'An old Pod goes only when a new one is ready, so readiness must mean "can really serve traffic".',
+    'Old ReplicaSets are kept (10 by default) as revisions, like old menus in a drawer. `kubectl rollout undo` restores an earlier Pod template as a new revision.',
+    'A stuck rollout reports `ProgressDeadlineExceeded` after 600 seconds by default. Kubernetes doesn’t roll back by itself.',
   ],
   explainIt:
     'When I change a Deployment’s Pod template, for example the image tag, the Deployment controller creates a new ReplicaSet and shifts Pods to it a few at a time. The maxSurge setting says how many extra Pods may exist, and maxUnavailable says how many may be missing. Both default to 25%. For an API that must keep full capacity I use maxSurge 1 and maxUnavailable 0, so each old Pod goes only after a new one is ready.\n\nOld ReplicaSets stay around with zero replicas as revisions, so kubectl rollout undo can return to the previous template quickly. If a rollout gets stuck, say on a missing image, Kubernetes marks it ProgressDeadlineExceeded after 10 minutes but does not roll back on its own, so a person or a delivery tool has to.',

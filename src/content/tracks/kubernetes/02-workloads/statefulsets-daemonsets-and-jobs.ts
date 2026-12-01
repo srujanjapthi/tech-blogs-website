@@ -246,19 +246,37 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A Deployment treats its Pods as interchangeable. They have random names like `notes-api-7c9d6b8f5-x2k4p`. Any replica can serve any request. When one dies, a new one with a new name and a new IP takes its place, and nobody minds. The scheduler puts them wherever there is room, and they are meant to run forever.\n\nThat fits notes-api, a stateless web service. Three other kinds of work do not fit:',
+      text: 'Before notes-api 1.4.2 can serve traffic, Acme has to add a column to the `notes` table. Dev has a migration script and a Deployment habit, so the first try is a Deployment with one replica. The script runs, prints `done` and exits with code 0. Then the kubelet starts it again. And again. A Deployment’s Pods must use `restartPolicy: Always`, so a program that finished counts as one that needs restarting. RESTARTS climbs, and soon the Pod shows `CrashLoopBackOff`, for a script that worked.\n\nA Deployment assumes every Pod is an interchangeable copy that should run forever. Pods get random names like `notes-api-7c9d6b8f5-x2k4p`, land wherever there’s room, and come back with a new name and IP after every replacement. That suits a stateless web service like notes-api. Three other kinds of work don’t fit:',
     },
     {
       kind: 'list',
       items: [
         '**A database** such as Acme’s Postgres. Each copy has its own data on its own disk, and other programs need to reach a specific copy by name.',
         '**A node agent**, such as a log collector. It must run exactly once on every node, including nodes that join later.',
-        '**A task that finishes**, such as a database migration or a nightly cleanup. It should run until it succeeds and then stop, not be restarted forever.',
+        '**A task that finishes**, such as that migration or a nightly cleanup. It should run until it succeeds and then stop, not be restarted forever.',
       ],
     },
     {
       kind: 'text',
-      text: 'Kubernetes has a workload type for each: the **StatefulSet**, the **DaemonSet**, and the **Job**, plus the **CronJob**, which runs Jobs on a schedule. All of them are controllers, as in [Desired State and Controllers](lesson:desired-state-and-controllers). Each one watches its objects and creates or deletes Pods to match a spec. What differs is the rule each one follows.',
+      text: 'Kubernetes has a workload type for each: the **StatefulSet**, the **DaemonSet** and the **Job**, plus the **CronJob**, which runs Jobs on a schedule. All of them are controllers, like the ones in [Desired State and Controllers](lesson:desired-state-and-controllers): each watches its objects and creates or deletes Pods to match a spec. What changes is the rule each one follows.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'The people who keep a housing society running',
+      text: 'Think of an apartment society. Delivery riders come and go: any rider can bring any order, and nobody minds which one shows up. The flats are different. Flat 1 always has the same number, the same address and its own storeroom. When one tenant moves out, the next moves into flat 1 and finds flat 1’s storeroom just as it was.\n\nEvery tower has its own guard at the gate, and a newly built tower gets a guard too. The plumber comes to fix a leak and leaves once it’s fixed. And the garbage van comes at 7 every morning, whether anyone calls it or not.',
+    },
+    {
+      kind: 'table',
+      caption: 'Five kinds of workers, five workload types.',
+      columns: ['In the society', 'In Kubernetes', 'Its rule'],
+      rows: [
+        ['Delivery riders: any one will do', 'Deployment', 'Interchangeable copies that run forever'],
+        ['Numbered flats, each with an address and a storeroom', 'StatefulSet', 'A fixed identity and its own storage, in order'],
+        ['A guard at every tower gate, new towers included', 'DaemonSet', 'One Pod on every node'],
+        ['The plumber who leaves when the leak is fixed', 'Job', 'Run until done'],
+        ['The garbage van at 7 every morning', 'CronJob', 'A new Job on a schedule'],
+      ],
     },
     {
       kind: 'terms',
@@ -273,19 +291,19 @@ export default defineLesson({
     { kind: 'heading', text: 'StatefulSet: Pods with a stable identity' },
     {
       kind: 'text',
-      text: 'Acme wants to run Postgres in the cluster. Two needs make a Deployment the wrong tool. First, storage: each database copy needs its own disk that survives Pod restarts and replacements. Second, identity: if Postgres runs as a primary with replicas, the replicas must connect to *the primary*, by a name that does not change.\n\nA StatefulSet gives each Pod a sticky identity made of three parts. The Kubernetes documentation puts it this way: "The identity sticks to the Pod, regardless of which node it’s (re)scheduled on."',
+      text: 'Acme wants Postgres inside the cluster. Two needs rule out a Deployment. First, storage: each database copy needs its own disk that survives Pod restarts and replacements. Second, identity: if Postgres runs as a primary with replicas, the replicas must connect to *the primary*, by a name that never changes.\n\nA StatefulSet gives each Pod a sticky identity, like a flat number. In the documentation’s words: "The identity sticks to the Pod, regardless of which node it’s (re)scheduled on." The identity has three parts.',
     },
     {
       kind: 'list',
       items: [
         '**A stable name.** Pods are named `<statefulset name>-<ordinal>`: `postgres-0`, `postgres-1`, `postgres-2`. A replacement for `postgres-1` is again called `postgres-1`.',
-        '**A stable DNS name.** A StatefulSet is paired with a **headless Service**. That is a Service with `clusterIP: None`: instead of one shared address, it gives each Pod its own DNS name, such as `postgres-0.postgres.notes.svc.cluster.local`. Services and DNS are covered fully in [Services](lesson:services).',
+        '**A stable DNS name.** A StatefulSet is paired with a **headless Service**. That’s a Service with `clusterIP: None`: instead of one shared address, it gives each Pod its own DNS name, such as `postgres-0.postgres.notes.svc.cluster.local`. Services and DNS are covered fully in [Services](lesson:services).',
         '**Its own storage.** Each Pod gets its own **PersistentVolumeClaim** (PVC). A PVC is a request for storage, such as "10 GiB of disk". The cluster finds or creates a disk to match, and the claim lives on separately from any Pod. Storage gets a full lesson in [Persistent Volumes and Storage Classes](lesson:persistent-volumes).',
       ],
     },
     {
       kind: 'text',
-      text: 'The `volumeClaimTemplates` field holds the claim template. For each Pod, the controller makes a claim named `<template name>-<pod name>`, so the template `data` produces `data-postgres-0`, `data-postgres-1` and `data-postgres-2`. This manifest leaves out a storage class, so the cluster’s default storage class provides the disks.\n\nThe Postgres password comes from a **Secret**, a Kubernetes object for sensitive values, covered in [ConfigMaps and Secrets](lesson:configmaps-and-secrets). Create it first with `kubectl create secret generic notes-db -n notes --from-literal=PGPASSWORD=<choose one>`.',
+      text: 'Here’s the manifest: a headless Service and a StatefulSet.',
     },
     {
       kind: 'code',
@@ -295,7 +313,11 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'By default a StatefulSet works strictly in order. It creates `postgres-0` first and waits until that Pod is Running and Ready, meaning its readiness probe passes, as in [Probes and Pod Health](lesson:probes-and-pod-health). Only then does it create `postgres-1`, and so on. Scaling down goes the other way: the highest ordinal goes first.',
+      text: 'Three parts are new. `clusterIP: None` makes the Service headless, so each Pod gets its own DNS name. `serviceName: postgres` ties the StatefulSet to that Service. And `volumeClaimTemplates` is the plan for the storerooms. For each Pod, the controller makes a claim named `<template name>-<pod name>`, so the template `data` produces `data-postgres-0`, `data-postgres-1` and `data-postgres-2`. No storage class is named, so the cluster’s default storage class provides the disks.\n\nThe Postgres password comes from a **Secret**, a Kubernetes object for sensitive values, covered in [ConfigMaps and Secrets](lesson:configmaps-and-secrets). Create it before you apply the file, with `kubectl create secret generic notes-db -n notes --from-literal=PGPASSWORD=<choose one>`.',
+    },
+    {
+      kind: 'text',
+      text: 'By default a StatefulSet works strictly in order, the way flats are handed over one at a time. It creates `postgres-0` first and waits until that Pod is Running and Ready, meaning its readiness probe passes, as in [Probes and Pod Health](lesson:probes-and-pod-health). Only then does it create `postgres-1`, and so on. Scaling down goes the other way: the highest ordinal goes first.',
     },
     {
       kind: 'diagram',
@@ -331,14 +353,14 @@ export default defineLesson({
           },
           {
             title: 'Wait for postgres-0 to be Ready',
-            caption: 'Postgres initializes its data folder and starts. The `pg_isready` readiness probe passes, so the Pod becomes Ready. Until now, the controller did nothing else.',
+            caption: 'Postgres sets up its data folder and starts. The `pg_isready` readiness probe passes, so the Pod becomes Ready. Until now, the controller has done nothing else.',
             focus: ['p0'],
             nodeState: { p0: { tone: 'ok', badge: 'Ready' } },
             inspect: [{ label: 'kubectl get pods -n notes', content: '$ kubectl get pods -n notes -l app=postgres\nNAME         READY   STATUS    RESTARTS   AGE\npostgres-0   1/1     Running   0          31s' }],
           },
           {
             title: 'Then postgres-1',
-            caption: 'With its predecessor Ready, the controller creates `data-postgres-1` and `postgres-1`. The Pod gets its own new, empty disk. It does not share postgres-0’s.',
+            caption: 'With its predecessor Ready, the controller creates `data-postgres-1` and `postgres-1`. The Pod gets its own new, empty disk. It doesn’t share postgres-0’s.',
             show: ['p1', 'v1', 'c-p1', 'p1-v1'],
             focus: ['ctrl', 'p1', 'v1'],
             activeEdges: ['c-p1', 'p1-v1'],
@@ -362,7 +384,7 @@ export default defineLesson({
           },
           {
             title: 'All three are Ready',
-            caption: 'Desired state reached: 3 Pods, each with its own claim. Every claim is `Bound`, which means it is attached to a real disk.',
+            caption: 'Desired state reached: 3 Pods, each with its own claim. Every claim is `Bound`, which means it’s attached to a real disk.',
             focus: ['p0', 'p1', 'p2', 'v0', 'v1', 'v2'],
             nodeState: { p0: { tone: 'ok', badge: 'Ready' }, p1: { tone: 'ok', badge: 'Ready' }, p2: { tone: 'ok', badge: 'Ready' } },
             inspect: [
@@ -372,14 +394,14 @@ export default defineLesson({
           },
           {
             title: 'postgres-1 is deleted',
-            caption: 'Dev deletes postgres-1, as a node drain or eviction might. The Pod goes away, but its claim stays. A StatefulSet never deletes claims when a Pod is replaced.',
+            caption: 'Dev deletes postgres-1, as a node drain or an eviction might. The Pod goes away, but its claim stays. A StatefulSet never deletes claims when a Pod is replaced.',
             focus: ['p1', 'v1'],
             nodeState: { p1: { tone: 'error', badge: 'deleted' }, v1: { tone: 'ok', badge: 'kept' } },
             inspect: [{ label: 'Command', language: 'bash', content: 'kubectl delete pod postgres-1 -n notes' }],
           },
           {
             title: 'Same name, same disk',
-            caption: 'The controller creates a new Pod named `postgres-1`, mounting the same claim `data-postgres-1`. Its Pod IP may differ, possibly on another node, but its name, DNS name and data are unchanged.',
+            caption: 'The controller creates a new Pod named `postgres-1`, mounting the same claim `data-postgres-1`. Its Pod IP may differ, and it may land on another node, but its name, DNS name and data are unchanged. New tenant, same flat, same storeroom.',
             focus: ['ctrl', 'p1', 'v1'],
             activeEdges: ['c-p1', 'p1-v1'],
             nodeState: { p1: { tone: 'ok', badge: 'back' } },
@@ -393,7 +415,7 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'A StatefulSet does not make Postgres replicate',
-      text: 'Kubernetes gave Acme three Postgres servers with stable names and separate disks. It did not make them a cluster. Each Pod is an independent, empty database. Streaming changes from a primary to replicas, failover and backups are the database’s job. You configure them yourself, or use a Kubernetes operator built for that database. Many teams use a managed database from their cloud provider instead. The project at the end of the course discusses that choice in [Project: Deploy a Web App](lesson:project-deploy-a-web-app).',
+      text: 'Kubernetes gave Acme three Postgres servers with stable names and separate disks. It didn’t make them a cluster. Each Pod is an independent, empty database. Streaming changes from a primary to replicas, failover and backups are the database’s job. You configure them yourself, or use a Kubernetes operator built for that database. Many teams use a managed database from their cloud provider instead. The project at the end of the course discusses that choice in [Project: Deploy a Web App](lesson:project-deploy-a-web-app).',
     },
     {
       kind: 'text',
@@ -411,12 +433,16 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'The node running postgres-1 loses its network connection. Its Pod shows as `Terminating` or `Unknown`. Why doesn’t the StatefulSet start a new postgres-1 on a healthy node right away?',
-      answer: 'Because the old postgres-1 might still be running. The control plane cannot reach the node, so it cannot tell a dead Pod from a cut-off one. A StatefulSet promises that at most one Pod with a given identity runs at a time. Two Postgres servers writing to what they both think is postgres-1’s data could corrupt it. So the old Pod object keeps its name until the node comes back, the Node object is deleted, or someone force-deletes the Pod. A Deployment has no such rule, because its Pods share no identity.',
+      answer: 'Because the old postgres-1 might still be running. The control plane can’t reach the node, so it can’t tell a dead Pod from a cut-off one. A StatefulSet promises that at most one Pod with a given identity runs at a time: two tenants in flat 1 is a disaster. Two Postgres servers writing to what they both think is postgres-1’s data could corrupt it. So the old Pod object keeps its name until the node comes back, the Node object is deleted, or someone force-deletes the Pod. A Deployment has no such rule, because its Pods share no identity.',
+    },
+    {
+      kind: 'text',
+      text: '**Deployment Pods are delivery riders. StatefulSet Pods are flats: same number, same address, same storeroom.**',
     },
     { kind: 'heading', text: 'DaemonSet: one Pod on every node' },
     {
       kind: 'text',
-      text: 'Some software belongs to the machine, not to an app. A log collector reads the log files on its node. A monitoring agent measures that node’s CPU and disk. Network plugins often run a component on every node to set up Pod networking there. For these, the question is not "how many replicas?" but "one on each node".\n\nA **DaemonSet** does exactly that. When a node joins the cluster, the DaemonSet controller adds a Pod to it. When a node is removed, that Pod is cleaned up with it. There is no `replicas` field: the number of Pods equals the number of eligible nodes.',
+      text: 'Some software belongs to the machine, not to an app. A log collector reads the log files on its node. A monitoring agent measures that node’s CPU and disk. Network plugins often run a component on every node to set up Pod networking there. For these, the question isn’t "how many replicas?" but "one on each node".\n\nThat’s the guard at every gate, and a **DaemonSet** does exactly that. When a node joins the cluster, the DaemonSet controller adds a Pod to it. When a node is removed, that Pod is cleaned up with it.',
     },
     {
       kind: 'code',
@@ -426,7 +452,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The `hostPath` volume mounts a directory from the node itself into the container, here `/var/log`, read-only. That is how an agent sees the node’s files. Because a `hostPath` volume exposes the host, use it only for node agents like this one.',
+      text: 'Look for what’s missing: there’s no `replicas` field. The number of Pods equals the number of eligible nodes. The `hostPath` volume mounts a directory from the node itself into the container, here `/var/log`, read-only. That’s how the agent sees the node’s files. A `hostPath` volume exposes the host, so keep it for node agents like this one.',
     },
     {
       kind: 'diagram',
@@ -483,7 +509,7 @@ export default defineLesson({
           },
           {
             title: 'A new node joins',
-            caption: 'Traffic grows, and a third node joins the cluster. Nothing runs on it yet. Dev does not change the DaemonSet at all.',
+            caption: 'Traffic grows, and a third node joins the cluster. Nothing runs on it yet. Dev doesn’t touch the DaemonSet at all.',
             show: ['g3'],
             focus: ['ctrl'],
             nodeState: { ctrl: { tone: 'busy', badge: '3 nodes, 2 Pods' } },
@@ -491,7 +517,7 @@ export default defineLesson({
           },
           {
             title: 'The controller adds a Pod there',
-            caption: 'The DaemonSet controller watches nodes, so it sees node-3 and creates a log-agent Pod for it. No human action was needed.',
+            caption: 'The DaemonSet controller watches nodes, so it sees node-3 and creates a log-agent Pod for it. The new tower gets its guard, and nobody had to ask.',
             show: ['a3', 'c-a3'],
             focus: ['ctrl', 'a3'],
             activeEdges: ['c-a3'],
@@ -519,20 +545,24 @@ export default defineLesson({
       kind: 'list',
       items: [
         '**Some nodes only.** A `nodeSelector` in the Pod template limits the DaemonSet to matching nodes, for example only nodes with GPUs. Node selection is covered in [Scheduling in Depth](lesson:scheduling-in-depth).',
-        '**It runs even on troubled nodes.** The controller adds tolerations to DaemonSet Pods automatically. A toleration lets a Pod run on a node that has been marked to repel Pods, for example one that is not ready yet. That matters for network plugins, which must run before a node can become ready.',
+        '**It runs even on troubled nodes.** The controller adds tolerations to DaemonSet Pods automatically. A toleration lets a Pod run on a node that has been marked to repel Pods, for example one that isn’t ready yet. That matters for network plugins, which must run before a node can become ready.',
         '**Updates roll node by node.** The default `RollingUpdate` strategy replaces one Pod at a time (`maxUnavailable: 1`). `OnDelete` updates a node’s Pod only when you delete it.',
       ],
     },
     { kind: 'heading', text: 'Job: run until done' },
     {
       kind: 'text',
-      text: 'Before notes-api 1.4.2 can serve traffic, Acme must run a database migration: a script that adds a column to the `notes` table. Running it in a Deployment would be wrong. When the script exits with code 0, the Deployment would restart it, forever.\n\nA **Job** creates Pods and tracks how many of them **succeed**, meaning they exit with code 0. When enough have succeeded, the Job is complete and creates no more Pods. A Job’s Pod template must use `restartPolicy: Never` or `OnFailure`, the two policies from the [previous lesson](lesson:probes-and-pod-health) that let a container stay finished.',
+      text: 'Back to the migration that kept restarting. It needs a plumber, not a resident. A **Job** creates Pods and tracks how many of them **succeed**, meaning they exit with code 0. When enough have succeeded, the Job is complete and creates no more Pods. A Job’s Pod template must use `restartPolicy: Never` or `OnFailure`, the two policies from the [previous lesson](lesson:probes-and-pod-health) that let a container stay finished.',
     },
     {
       kind: 'code',
       language: 'yaml',
       caption: 'migrate-job.yaml: run the database migration once.',
       code: jobYaml,
+    },
+    {
+      kind: 'text',
+      text: '`restartPolicy: Never` is what ends the restart loop. The other three fields are guard rails: give up after 3 retries, give up after 10 minutes whatever happens, and clean up the finished Job a day later.',
     },
     {
       kind: 'code',
@@ -548,8 +578,12 @@ applying migration 0007_add_notes_pinned
 done`,
     },
     {
+      kind: 'text',
+      text: '**What just happened.** COMPLETIONS reads `1/1`: one Pod exited with code 0, so the Job is `Complete` and nothing restarts. `kubectl logs job/...` reads the output of the Job’s Pod, so you don’t need its random name.',
+    },
+    {
       kind: 'table',
-      caption: 'The Job fields you will use most.',
+      caption: 'The Job fields you’ll use most.',
       columns: ['Field', 'Meaning', 'Default'],
       rows: [
         ['`completions`', 'How many Pods must succeed for the Job to be complete', '1, when `parallelism` is not set either'],
@@ -562,12 +596,12 @@ done`,
     },
     {
       kind: 'text',
-      text: 'Failures work differently with the two restart policies. With `Never`, a failed Pod stays failed and the Job controller creates a new Pod to replace it. Each new attempt waits longer: 10 seconds, 20, 40 and so on, capped at 10 minutes. With `OnFailure`, the kubelet restarts the container inside the same Pod instead. Either way, once the retries reach `backoffLimit`, the Job is marked `Failed`.\n\nThe documentation warns that the same program may sometimes run twice, even with `parallelism: 1`. For example, a node may fail after the work is done but before its success is recorded. So a Job’s work should be **idempotent**: running it twice must give the same result as running it once.',
+      text: 'Failures work differently with the two restart policies. With `Never`, a failed Pod stays failed and the Job controller creates a new Pod to replace it. Each new attempt waits longer: 10 seconds, 20, 40 and so on, capped at 10 minutes. With `OnFailure`, the kubelet restarts the container inside the same Pod instead. Either way, once the retries reach `backoffLimit`, the Job is marked `Failed`.\n\nOne warning from the documentation: the same program may sometimes run twice, even with `parallelism: 1`. For example, a node may fail after the work is done but before its success is recorded. So a Job’s work should be **idempotent**: running it twice must give the same result as running it once.',
     },
     { kind: 'heading', text: 'CronJob: Jobs on a schedule' },
     {
       kind: 'text',
-      text: 'Every night, Acme rebuilds the search index for notes. A **CronJob** handles this. In the documentation’s words, one CronJob object "is like one line of a *crontab* (cron table) file on a Unix system". At each scheduled time, it creates a Job from its `jobTemplate`. The Job then creates the Pods, as above.\n\nThe `schedule` field uses the five-field cron format: minute, hour, day of the month, month, and day of the week.',
+      text: 'Every night, Acme rebuilds the search index for notes. That’s the garbage van of this story: the same job at the same time, without anyone asking. A **CronJob** handles it. In the documentation’s words, one CronJob object "is like one line of a *crontab* (cron table) file on a Unix system". At each scheduled time, it creates a Job from its `jobTemplate`, and the Job creates the Pods, as above.\n\nThe `schedule` field uses the five-field cron format: minute, hour, day of the month, month, and day of the week.',
     },
     {
       kind: 'code',
@@ -586,13 +620,17 @@ done`,
     },
     {
       kind: 'text',
-      text: 'The reindex splits the work into 4 shards. With `completionMode: Indexed`, each Pod gets a number from 0 to 3 in the environment variable `JOB_COMPLETION_INDEX`, and rebuilds that shard. `parallelism: 2` lets two shards run at once, so the database is not overloaded.\n\nWithout `timeZone`, the schedule follows the time zone of the kube-controller-manager, so Acme sets it explicitly.',
+      text: 'Here’s the nightly reindex.',
     },
     {
       kind: 'code',
       language: 'yaml',
       caption: 'reindex-cronjob.yaml: rebuild the search index at 03:00 UTC, in 4 indexed shards, 2 at a time.',
       code: cronJobYaml,
+    },
+    {
+      kind: 'text',
+      text: 'Read it in two halves. The top half is about *when*: `0 3 * * *` means 03:00 every day, and `timeZone` pins that to UTC. Without it, the schedule follows the time zone of the kube-controller-manager. `concurrencyPolicy` and `startingDeadlineSeconds` handle late and overlapping runs, which come up just below.\n\nThe `jobTemplate` half is about *what*. The reindex splits the work into 4 shards. With `completionMode: Indexed`, each Pod gets a number from 0 to 3 in the environment variable `JOB_COMPLETION_INDEX`, and rebuilds that shard. `parallelism: 2` lets two shards run at once, so the database isn’t overloaded.',
     },
     {
       kind: 'diagram',
@@ -704,12 +742,12 @@ done`,
     },
     {
       kind: 'text',
-      text: 'What if a run is still going when the next one is due? The `concurrencyPolicy` field decides. `Allow`, the default, starts the new Job anyway, so runs can overlap. `Forbid` skips the new run. `Replace` stops the running Job and starts the new one.\n\nTwo more fields guard against surprises. `startingDeadlineSeconds` says how late a run may start, for example after the controller was down. A run that misses it is skipped. The documentation also notes that a CronJob creates a Job "approximately once" per scheduled time: rarely two, rarely none. That is one more reason to make scheduled work idempotent.',
+      text: 'What if a run is still going when the next one is due? The `concurrencyPolicy` field decides. `Allow`, the default, starts the new Job anyway, so runs can overlap. `Forbid` skips the new run. `Replace` stops the running Job and starts the new one.\n\nTwo more things guard against surprises. `startingDeadlineSeconds` says how late a run may start, for example after the controller was down. A run that misses it is skipped. And the documentation notes that a CronJob creates a Job "approximately once" per scheduled time: rarely two, rarely none. That’s one more reason to make scheduled work idempotent.',
     },
     {
       kind: 'think',
       question: 'Acme’s hourly export Job usually takes 20 minutes. One night the database is slow, and it takes 90 minutes. What happens with the default `concurrencyPolicy`, and what would you choose?',
-      answer: 'With `Allow`, the next hour’s Job starts while the first is still running, and possibly a third one after that. All of them compete for the same slow database, which makes each one slower still. Runs can pile up. `Forbid` is usually right for this kind of work: if the previous run has not finished, the new one is skipped, and the export catches up at the next run. `Replace` suits work where only the newest run matters.',
+      answer: 'With `Allow`, the next hour’s Job starts while the first is still running, and possibly a third one after that. All of them compete for the same slow database, which makes each one slower still, so runs can pile up. `Forbid` is usually right for this kind of work: if the previous run hasn’t finished, the new one is skipped, and the export catches up at the next run. `Replace` suits work where only the newest run matters.',
     },
     { kind: 'heading', text: 'Choosing a workload type' },
     {
@@ -723,12 +761,16 @@ done`,
         ['CronJob', 'Repeating tasks: cleanups, reports, backups', 'From the Jobs it creates', 'Usually none', 'Each run ends; the schedule repeats'],
       ],
     },
+    {
+      kind: 'text',
+      text: '**Ask what the work needs: any copy, a fixed identity, one per node, or a finish line. The answer picks the workload.**',
+    },
   ],
   takeaways: [
     'A **StatefulSet** gives each Pod a stable name (`postgres-0`), a stable DNS name through a headless Service, and its own PersistentVolumeClaim from `volumeClaimTemplates`. It creates Pods in order, each one waiting for the previous to be Ready.',
-    'A replaced StatefulSet Pod keeps its name and its claim, and claims survive scale-down by default. Kubernetes does not replicate the database for you: that is the database’s job, or a managed service’s.',
+    'A replaced StatefulSet Pod keeps its name and its claim, and claims survive scale-down by default. Kubernetes doesn’t replicate the database for you: that’s the database’s job, or a managed service’s.',
     'A **DaemonSet** runs one Pod on every eligible node and adds one automatically when a node joins. It suits log collectors, monitoring agents and network plugins.',
-    'A **Job** runs Pods until `completions` have succeeded, `parallelism` at a time, retrying up to `backoffLimit` (default 6). Its Pods use `restartPolicy: Never` or `OnFailure`.',
+    'A **Job** runs Pods until `completions` have succeeded, `parallelism` at a time, retrying up to `backoffLimit` (default 6). Its Pods use `restartPolicy: Never` or `OnFailure`, so finished work stays finished.',
     'A **CronJob** creates a Job on a cron schedule. Set `timeZone`, choose a `concurrencyPolicy` (`Allow`, `Forbid` or `Replace`), and make the work idempotent, because a run can occasionally happen twice.',
   ],
   explainIt:

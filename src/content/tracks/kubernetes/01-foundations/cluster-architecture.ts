@@ -11,7 +11,7 @@ const kubectl: DiagramNode = {
   x: 75,
   y: 230,
   w: 110,
-  info: 'Dev using `kubectl`, the Kubernetes command-line tool. It turns each command into an HTTPS request to the API server. Dashboards, CI pipelines and scripts are clients of the API server in the same way.',
+  info: 'Dev using `kubectl`, the Kubernetes command-line tool. It turns each command into an HTTPS request to the API server. Dashboards, CI pipelines and scripts talk to the API server the same way.',
 };
 
 const api: DiagramNode = {
@@ -22,7 +22,7 @@ const api: DiagramNode = {
   x: 325,
   y: 230,
   w: 170,
-  info: 'Serves the Kubernetes API over HTTPS. Every request from people, tools and the other components comes here. It checks who is asking and whether they may, validates the object, stores it in etcd and notifies watchers. It is the only component that talks to etcd.',
+  info: 'The manager at the front desk. It serves the Kubernetes API over HTTPS, and every request from people, tools and other components lands here. It checks who’s asking and whether they may, validates the object, stores it in etcd and tells the watchers. It’s the only component that talks to etcd.',
 };
 
 const etcd: DiagramNode = {
@@ -33,7 +33,7 @@ const etcd: DiagramNode = {
   x: 325,
   y: 80,
   w: 150,
-  info: 'A consistent, replicated key-value store that holds every object in the cluster: nodes, Pods, Deployments, Secrets. Only the API server reads and writes it. It stays correct when a member fails by using the Raft consensus algorithm.',
+  info: 'The order book: a consistent, replicated key-value store that holds every object in the cluster, from nodes and Pods to Deployments and Secrets. Only the API server reads and writes it. It stays correct when a member fails by using the Raft consensus algorithm.',
 };
 
 const sched: DiagramNode = {
@@ -44,7 +44,7 @@ const sched: DiagramNode = {
   x: 225,
   y: 380,
   w: 155,
-  info: 'Watches for Pods that have no node yet. For each one it filters out nodes that cannot run it, scores the rest, and writes its choice back to the API server as a **binding**. It never starts containers itself.',
+  info: 'The planner. It watches for Pods that have no node yet. For each one it filters out nodes that can’t run it, scores the rest, and writes its choice back to the API server as a **binding**. It never starts containers itself.',
 };
 
 const ctrl: DiagramNode = {
@@ -55,7 +55,7 @@ const ctrl: DiagramNode = {
   x: 425,
   y: 380,
   w: 165,
-  info: 'The **kube-controller-manager**: one program that runs many control loops, such as the node, Job, ReplicaSet and EndpointSlice controllers. Each watches some objects through the API server and changes others to match what was asked for.',
+  info: 'The **kube-controller-manager**: one program that runs many control loops, such as the node, Job, ReplicaSet and EndpointSlice controllers. Each one watches some objects through the API server and changes others to match what was asked for.',
 };
 
 const ccm: DiagramNode = {
@@ -66,7 +66,7 @@ const ccm: DiagramNode = {
   x: 325,
   y: 470,
   w: 180,
-  info: 'The **cloud-controller-manager**: control loops that talk to a cloud provider’s API, for example to create a cloud load balancer or to check whether a silent node’s VM still exists. Clusters on your own hardware or laptop do not have one.',
+  info: 'The **cloud-controller-manager**: control loops that talk to a cloud provider’s API, for example to create a cloud load balancer, or to check whether a silent node’s VM still exists. Clusters on your own hardware or laptop don’t have one.',
 };
 
 const proxy: DiagramNode = {
@@ -77,7 +77,7 @@ const proxy: DiagramNode = {
   x: 657,
   y: 90,
   w: 150,
-  info: 'Runs on every node. It watches Services and their endpoints through the API server and writes packet-forwarding rules into the node’s kernel, so traffic for a Service reaches a Pod. It is optional: some network plugins do this job themselves.',
+  info: 'Runs on every node. It watches Services and their endpoints through the API server, and writes packet-forwarding rules into the node’s kernel so traffic for a Service reaches a Pod. It’s optional: some network plugins do this job themselves.',
 };
 
 const kubelet: DiagramNode = {
@@ -88,7 +88,7 @@ const kubelet: DiagramNode = {
   x: 657,
   y: 210,
   w: 150,
-  info: 'The agent on every node. It registers the node, sends heartbeats, watches the API server for Pods assigned to its node, asks the container runtime to run them, and reports their status. It ignores containers that Kubernetes did not create.',
+  info: 'The branch kitchen’s manager, one on every node. It registers the node, sends heartbeats, watches the API server for Pods assigned to its node, asks the container runtime to run them, and reports their status. It ignores containers that Kubernetes didn’t create.',
 };
 
 const runtime: DiagramNode = {
@@ -99,7 +99,7 @@ const runtime: DiagramNode = {
   x: 657,
   y: 330,
   w: 170,
-  info: 'The **container runtime**: pulls images and runs containers. The kubelet talks to it through the **Container Runtime Interface (CRI)**, a gRPC API on a local socket. containerd and CRI-O are the common choices.',
+  info: 'The **container runtime**: it pulls images and runs containers. The kubelet talks to it through the **Container Runtime Interface (CRI)**, a gRPC API on a local socket. containerd and CRI-O are the common choices.',
 };
 
 const ctr: DiagramNode = {
@@ -110,7 +110,7 @@ const ctr: DiagramNode = {
   x: 657,
   y: 450,
   w: 170,
-  info: 'Acme’s API running as a container inside a Pod. To the Linux kernel it is an isolated process, the same kind of thing `docker run` creates.',
+  info: 'Acme’s API running as a container inside a Pod. To the Linux kernel it’s an isolated process, the same kind of thing `docker run` creates.',
 };
 
 const hide = (n: DiagramNode): DiagramNode => ({ ...n, hidden: true });
@@ -151,12 +151,31 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Why Kubernetes](lesson:why-kubernetes), the control plane was one box that "decided things". This lesson opens that box and the nodes too. You will see each program in a cluster, what it is responsible for, and exactly how they talk to each other.\n\nOne rule explains most of the design: **every component talks to the API server, and only the API server talks to the database**. The scheduler, the controllers and the agents on each node never call each other. They watch the API server for changes and write their results back to it.',
+      text: 'One evening Dev types `kubectl get pods` and gets "connection refused". Yet the notes app is still serving users, and nobody has complained. So what exactly is broken, and what still works?\n\nIn [Why Kubernetes](lesson:why-kubernetes), the control plane was a single box that "decided things", like a head office nobody had been inside. That’s fine until an evening like this one. To make sense of it, you need to know which program does which job, and who talks to whom. So let’s open the box, and the nodes too.\n\nOne rule explains most of what you’ll see: **every component talks to the API server, and only the API server talks to the database**. The scheduler, the controllers and the agents on each node never call each other. They watch the API server for changes and write their results back to it.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Picture a team that coordinates only through one shared ticket board. Nobody phones anyone. Each person watches the board for tickets that concern them, does the work, and updates the ticket. One clerk is the only person allowed to write in the archive behind the board. In Kubernetes, the board and its clerk are the API server, and the archive is etcd.',
+      title: 'The head office and its order book',
+      text: 'Picture the head office of a big restaurant chain. At the front desk sits a manager who keeps the **order book**. Every request goes through that desk: a new catering order, a branch saying "we’re open", a planner deciding which branch cooks what. Only the manager writes in the book, and anyone allowed can ask to see the pages that concern them.\n\nNobody phones anyone. The planner checks the book for orders with no branch yet and writes one in. Supervisors check that each branch has what the standing orders promise. In each branch kitchen, the kitchen manager watches the book for orders marked for that branch, gets the stoves going, and writes back "cooking", then "ready".',
+    },
+    {
+      kind: 'table',
+      caption: 'Every person in the restaurant chain has a partner in the cluster.',
+      columns: ['At the restaurant chain', 'In the cluster'],
+      rows: [
+        ['The manager at the front desk', '**kube-apiserver**'],
+        ['The order book', '**etcd**'],
+        ['The planner who picks a branch for each order', '**kube-scheduler**'],
+        ['Supervisors who keep checking the standing orders', '**Controllers** in kube-controller-manager'],
+        ['A branch kitchen', 'A **worker node**'],
+        ['The branch’s kitchen manager', 'The **kubelet**'],
+        ['The stoves that do the actual cooking', 'The **container runtime**'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**Nobody phones anyone. Everyone reads and writes the book through the front desk.**',
     },
     {
       kind: 'terms',
@@ -172,7 +191,7 @@ export default defineLesson({
     { kind: 'heading', text: 'The cluster, one component at a time' },
     {
       kind: 'text',
-      text: 'Step through the diagram to build a cluster from nothing. Each step adds one component and shows the first thing it says to the API server.',
+      text: 'Let’s build a cluster from nothing. Each step adds one component and shows the first thing it says to the API server.',
     },
     {
       kind: 'diagram',
@@ -189,7 +208,7 @@ export default defineLesson({
         steps: [
           {
             title: 'kube-apiserver: the front door',
-            caption: 'The API server serves the Kubernetes API: HTTPS requests to URLs that name objects, such as the Pods in namespace `notes`. Every request, from people or programs, comes here. It checks who is asking and whether they are allowed.',
+            caption: 'The API server serves the Kubernetes API: HTTPS requests to URLs that name objects, such as the Pods in namespace `notes`. Every request, from a person or a program, arrives here first. It checks who’s asking and whether they’re allowed.',
             focus: ['kubectl', 'api'],
             activeEdges: ['k-api'],
             packets: [{ path: ['kubectl', 'api'], label: 'GET pods' }],
@@ -202,7 +221,7 @@ export default defineLesson({
           },
           {
             title: 'etcd: where every object lives',
-            caption: 'The API server keeps all objects in **etcd**, a consistent key-value store. It is the only component that connects to etcd. Every other component sees the data through the API server.',
+            caption: 'The API server keeps every object in **etcd**, a consistent key-value store. This is the order book. The API server is the only component that connects to it, so everyone else sees the data through the API server.',
             show: ['etcd', 'api-etcd'],
             focus: ['api', 'etcd'],
             activeEdges: ['api-etcd'],
@@ -220,7 +239,7 @@ export default defineLesson({
           },
           {
             title: 'kube-scheduler: a node for each new Pod',
-            caption: 'The scheduler watches Pods through the API server. When a Pod has no node, it filters out nodes that cannot run it and scores the rest. It then writes its choice, a **binding**, back through the API server. It starts nothing itself.',
+            caption: 'The scheduler watches Pods through the API server. When a Pod has no node yet, it drops the nodes that can’t run it and scores the rest. Then it writes its choice, a **binding**, back through the API server. Like the planner, it only writes a name. It starts nothing.',
             show: ['sched', 'sched-api'],
             focus: ['sched', 'api'],
             activeEdges: ['sched-api'],
@@ -237,7 +256,7 @@ export default defineLesson({
           },
           {
             title: 'kube-controller-manager: many control loops',
-            caption: 'This one program runs many **controllers**. Each controller watches some objects and creates or changes others so the cluster matches what was asked for. All of their reads and writes go through the API server too.',
+            caption: 'This one program runs many **controllers**. Each one watches some objects, then creates or changes others so the cluster matches what was asked for. Like the supervisors, they read and write only through the API server.',
             show: ['ctrl', 'ctrl-api'],
             focus: ['ctrl', 'api'],
             activeEdges: ['ctrl-api'],
@@ -255,7 +274,7 @@ export default defineLesson({
           },
           {
             title: 'cloud-controller-manager: talks to the cloud',
-            caption: 'On a cloud provider, a separate program runs the controllers that need the cloud’s own API. It watches the API server like the others, then calls the provider. On your own hardware or laptop, it does not exist.',
+            caption: 'On a cloud provider, a separate program runs the controllers that need the cloud’s own API. It watches the API server like everyone else, then calls the provider. On your own hardware or laptop, it doesn’t exist.',
             show: ['ccm', 'ccm-api'],
             focus: ['ccm', 'api'],
             activeEdges: ['ccm-api'],
@@ -270,7 +289,7 @@ export default defineLesson({
           },
           {
             title: 'A worker node joins',
-            caption: 'A new machine starts its **kubelet**. The kubelet registers a Node object through the API server. From then on it renews a heartbeat record, called a Lease, every 10 seconds by default, so the control plane knows the node is alive.',
+            caption: 'A new machine starts its **kubelet**, and the kubelet registers a Node object through the API server. From then on it renews a heartbeat record, called a Lease, every 10 seconds by default. That’s how the control plane knows the node is alive.',
             show: ['wg', 'kubelet', 'kubelet-api'],
             focus: ['kubelet', 'api'],
             activeEdges: ['kubelet-api'],
@@ -293,7 +312,7 @@ export default defineLesson({
           },
           {
             title: 'The container runtime, through CRI',
-            caption: 'The kubelet does not run containers itself. It calls the **container runtime**, here containerd, through the **Container Runtime Interface (CRI)**. CRI is a gRPC API: typed function calls sent over a local Unix socket.',
+            caption: 'The kubelet doesn’t run containers itself. It calls the **container runtime**, here containerd, through the **Container Runtime Interface (CRI)**. CRI is a gRPC API: typed function calls sent over a local Unix socket.',
             show: ['runtime', 'kubelet-rt'],
             focus: ['kubelet', 'runtime'],
             activeEdges: ['kubelet-rt'],
@@ -326,7 +345,7 @@ export default defineLesson({
           },
           {
             title: 'kube-proxy: Service rules on every node',
-            caption: '**kube-proxy** watches Services and the Pods behind them. It writes packet-forwarding rules into the node’s kernel, such as iptables or nftables rules, so traffic to a Service address reaches a Pod.',
+            caption: '**kube-proxy** watches Services and the Pods behind them. It writes packet-forwarding rules into the node’s kernel, such as iptables or nftables rules, so traffic sent to a Service address reaches a Pod.',
             show: ['proxy', 'proxy-api'],
             focus: ['proxy', 'api'],
             activeEdges: ['proxy-api'],
@@ -334,7 +353,7 @@ export default defineLesson({
           },
           {
             title: 'Every arrow points at the API server',
-            caption: 'The finished picture is a hub and spokes. No control plane component calls another one. Each reads and writes objects through the API server. The kubelet talks to its local runtime through CRI, and only the API server touches etcd.',
+            caption: 'The finished picture is a hub with spokes. No control plane component calls another. Each one reads and writes objects through the API server. The kubelet talks to its local runtime through CRI, and only the API server touches etcd.',
             focus: ['kubectl', 'api', 'etcd', 'sched', 'ctrl', 'ccm', 'proxy', 'kubelet', 'runtime', 'ctr'],
             activeEdges: ['k-api', 'api-etcd', 'sched-api', 'ctrl-api', 'ccm-api', 'kubelet-api', 'proxy-api'],
             inspect: [
@@ -351,11 +370,11 @@ export default defineLesson({
     { kind: 'heading', text: 'The control plane' },
     {
       kind: 'text',
-      text: '**kube-apiserver** is the core. It serves a REST API over HTTPS, on port 6443 by default. Each request passes through **authentication** (who are you?), **authorization** (may you do this?) and **admission** (should this change be accepted or adjusted?). Then the object is validated and written to etcd. [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod) follows one request through every stage.\n\nThe API server also serves **watches**, and it keeps an in-memory watch cache so most reads never reach etcd. It holds no state of its own beyond that cache. You can run several copies behind a load balancer, and the documentation says it is "designed to scale horizontally".',
+      text: '**kube-apiserver** is the front desk. It serves a REST API over HTTPS, on port 6443 by default. Every request passes three checks before anything is stored: **authentication** (who are you?), **authorization** (may you do this?) and **admission** (should this change be accepted, or adjusted first?). Then the object is validated and written to etcd. [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod) follows one request through every stage.\n\nThe API server also serves **watches**, and it keeps an in-memory watch cache so most reads never reach etcd. Apart from that cache, it holds no state of its own. So you can run several copies behind a load balancer: the documentation says it’s "designed to scale horizontally".',
     },
     {
       kind: 'text',
-      text: '**etcd** stores every object in the cluster. It is a separate open source project: a strongly consistent, distributed key-value store. Production clusters run three or five etcd members, which agree on every write using the **Raft** consensus algorithm. A write succeeds only when a majority of members has it. That is why an odd number of members is used.\n\nThe Kubernetes documentation says that access to etcd "is equivalent to root permission in the cluster", so ideally only the API server should have it. Losing etcd means losing the cluster’s state, so it needs regular backups.',
+      text: 'Now the order book. **etcd** stores every object in the cluster. It’s a separate open source project: a strongly consistent, distributed key-value store. Production clusters run three or five etcd members, which agree on every write using the **Raft** consensus algorithm. A write succeeds only once a majority of the members has it.\n\nThat rule explains the odd numbers. Three members need two to agree, so one can fail. A fourth member doesn’t help: four need three to agree, so you can still lose only one.\n\nThe Kubernetes documentation says that access to etcd "is equivalent to root permission in the cluster", so ideally only the API server has it. Lose etcd and you lose the cluster’s state, so back it up regularly.',
     },
     {
       kind: 'table',
@@ -364,37 +383,38 @@ export default defineLesson({
       rows: [
         ['1', '1', '0'],
         ['3', '2', '1'],
+        ['4', '3', '1'],
         ['5', '3', '2'],
       ],
     },
     {
       kind: 'text',
-      text: '**kube-scheduler** assigns new Pods to nodes. It first **filters**: a node without enough free CPU and memory for the Pod’s requests, for example, is dropped. Then it **scores** the nodes that remain and picks the highest. The documentation calls the final write **binding**. [Scheduling in Depth](lesson:scheduling-in-depth) covers the rules.\n\n**kube-controller-manager** runs the built-in controllers. The documentation explains that each controller is logically a separate process, but "they are all compiled into a single binary and run in a single process" to keep things simple. [Desired State and Controllers](lesson:desired-state-and-controllers) shows how a controller works.\n\n**cloud-controller-manager** is optional. It runs only the controllers that need a cloud provider’s API, such as the one that creates cloud load balancers.',
+      text: '**kube-scheduler** is the planner. It assigns each new Pod to a node in two passes. First it **filters**: a node without enough free CPU and memory for the Pod’s requests, for example, is dropped. Then it **scores** the nodes that remain and picks the highest. The documentation calls the final write **binding**. [Scheduling in Depth](lesson:scheduling-in-depth) covers the rules.\n\n**kube-controller-manager** runs the built-in controllers. Each controller is logically a separate process, but the documentation explains that "they are all compiled into a single binary and run in a single process" to keep things simple. [Desired State and Controllers](lesson:desired-state-and-controllers) shows how a controller works.\n\n**cloud-controller-manager** is optional. It runs only the controllers that need a cloud provider’s API, such as the one that creates cloud load balancers.',
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where the control plane runs',
-      text: 'The documentation notes that control plane components "can be run on any machine in the cluster". Setup tools usually put them all on dedicated machines that run no user containers. Production clusters spread them over three or more machines.\n\nThe kubeadm setup tool runs them as **static Pods**: the kubelet on each control plane machine starts them from files on its own disk. With a managed service such as EKS, GKE or AKS, the provider runs the control plane, and you never see those machines.',
+      text: 'The documentation notes that control plane components "can be run on any machine in the cluster". Setup tools usually put them on dedicated machines that run no user containers. Production clusters spread them over three or more machines.\n\nThe kubeadm setup tool runs them as **static Pods**: the kubelet on each control plane machine starts them from files on its own disk. With a managed service such as EKS, GKE or AKS, the provider runs the control plane, and you never see those machines.',
     },
     { kind: 'heading', text: 'On every worker node' },
     {
       kind: 'text',
-      text: 'The **kubelet** is the node’s agent. It registers the node, renews its heartbeat Lease, and watches the API server for Pods assigned to the node. For each Pod, it makes sure the containers described are running and healthy, restarts them when they crash, and reports their status. The documentation adds that the kubelet "doesn’t manage containers which were not created by Kubernetes".\n\nThe API server also opens connections to the kubelet, on port 10250. It does this when you fetch a container’s logs, open a shell inside it or forward a port to it.',
+      text: 'The **kubelet** is the branch kitchen’s manager. It registers the node, renews its heartbeat Lease, and watches the API server for Pods assigned to the node. For each Pod, it makes sure the containers described are running and healthy, restarts them when they crash, and reports their status. The documentation adds that the kubelet "doesn’t manage containers which were not created by Kubernetes".\n\nTraffic also flows the other way, on port 10250. The API server opens a connection to the kubelet when you fetch a container’s logs, open a shell inside it or forward a port to it.',
     },
     {
       kind: 'text',
-      text: 'The **container runtime** pulls images and runs containers. The kubelet talks to it only through the **Container Runtime Interface (CRI)**. It is a gRPC protocol, so any runtime that implements it works without changing Kubernetes. containerd and CRI-O are the most common. Since Kubernetes 1.26, the kubelet requires the `v1` version of CRI.\n\nUnder the runtime sits a low-level OCI runtime, usually runc, which asks the Linux kernel to create the isolated process. That stack is the same one Docker uses, as described in [Docker Architecture](lesson:docker/docker-architecture).',
+      text: 'The **container runtime** is the stove: it pulls images and runs containers. The kubelet talks to it only through the **Container Runtime Interface (CRI)**. CRI is a gRPC protocol, so any runtime that implements it works without changing Kubernetes. containerd and CRI-O are the most common. Since Kubernetes 1.26, the kubelet requires the `v1` version of CRI.\n\nUnder the runtime sits a low-level OCI runtime, usually runc, which asks the Linux kernel to create the isolated process. That’s the same stack Docker uses, as described in [Docker Architecture](lesson:docker/docker-architecture).',
     },
     {
       kind: 'callout',
       tone: 'note',
-      title: 'Kubernetes does not need Docker',
-      text: 'Kubernetes releases before 1.24 had built-in code, called dockershim, to drive Docker Engine directly. It was removed in 1.24. Clusters now use a CRI runtime such as containerd. Images built with Docker still run unchanged, because they follow the same open OCI image format.',
+      title: 'Kubernetes doesn’t need Docker',
+      text: 'Kubernetes releases before 1.24 had built-in code, called dockershim, to drive Docker Engine directly. It was removed in 1.24, and clusters now use a CRI runtime such as containerd. Images built with Docker still run unchanged, because they follow the same open OCI image format.',
     },
     {
       kind: 'text',
-      text: '**kube-proxy** makes Services work. A Service is a stable address in front of a changing set of Pods, covered in [Services](lesson:services). kube-proxy watches Services and their endpoints and keeps the node’s packet-forwarding rules up to date. It is marked optional: some network plugins replace it with their own implementation.',
+      text: '**kube-proxy** makes Services work. A Service is a stable address in front of a changing set of Pods, covered in [Services](lesson:services). kube-proxy watches Services and their endpoints, and keeps the node’s packet-forwarding rules up to date. It’s marked optional, because some network plugins replace it with their own implementation.',
     },
     { kind: 'heading', text: 'Add-ons' },
     {
@@ -404,8 +424,12 @@ export default defineLesson({
     {
       kind: 'code',
       language: 'bash',
-      caption: 'On a cluster built with kubeadm, most components are visible as Pods. The control plane static Pods are named after their machine, `cp-1`. kube-proxy runs once per node. The network plugin’s Pods are left out here.',
+      caption: 'On a cluster built with kubeadm, you can see most components as Pods. The network plugin’s Pods are left out here.',
       code: systemPods,
+    },
+    {
+      kind: 'text',
+      text: 'Read the names and you’ll find the whole cast. The control plane static Pods carry their machine’s name, `cp-1`: etcd, the API server, the controller manager and the scheduler. kube-proxy appears four times, once per node. CoreDNS runs two copies, so cluster DNS survives losing one. The kubelet isn’t in the list at all: it runs directly on each machine, because it’s the thing that starts Pods.',
     },
     {
       kind: 'table',
@@ -426,7 +450,7 @@ export default defineLesson({
     { kind: 'heading', text: 'When the API server goes down' },
     {
       kind: 'text',
-      text: 'The hub-and-spokes design has a clear consequence. If the API server is unreachable, the other components lose their only way to see and change the cluster. Step through what keeps working and what does not.',
+      text: 'Back to Dev’s evening. Hub and spokes has one clear consequence: if the front desk closes, nobody can read or write the book. So what keeps working, and what stops?',
     },
     {
       kind: 'diagram',
@@ -452,7 +476,7 @@ export default defineLesson({
           },
           {
             title: 'The API server process crashes',
-            caption: 'The kube-apiserver process on the control plane machine stops. etcd still holds every object, but nothing else can reach it, because only the API server talks to etcd.',
+            caption: 'The kube-apiserver process on the control plane machine stops. etcd still holds every object, but nothing else can reach it, because only the API server talks to etcd. The book is safe, and the desk is closed.',
             focus: ['api', 'etcd'],
             nodeState: { api: { tone: 'error', badge: 'down' }, ctr: { tone: 'ok', badge: 'running' } },
           },
@@ -472,7 +496,7 @@ export default defineLesson({
           },
           {
             title: 'The scheduler and controllers go blind',
-            caption: 'Both are still running, but their watches have dropped. They keep retrying. Until the API server returns, they cannot see new objects or write any decisions.',
+            caption: 'Both are still running, but their watches have dropped, so they keep retrying. Until the API server returns, they can’t see new objects or write any decisions.',
             focus: ['sched', 'ctrl', 'api'],
             activeEdges: ['sched-api', 'ctrl-api'],
             nodeState: {
@@ -484,14 +508,14 @@ export default defineLesson({
           },
           {
             title: 'Running containers keep serving',
-            caption: 'The container on node-2 is a process managed by containerd. It does not need the API server to keep running, so users of notes-api notice nothing.',
+            caption: 'The container on node-2 is a process managed by containerd. It doesn’t need the API server to keep running, so users of notes-api notice nothing.',
             focus: ['runtime', 'ctr'],
             activeEdges: ['rt-ctr'],
             nodeState: { api: { tone: 'error', badge: 'down' }, ctr: { tone: 'ok', badge: 'serving' } },
           },
           {
             title: 'A crash is still restarted locally',
-            caption: 'notes-api crashes. The kubelet still knows this node’s Pods from before, so it restarts the container through CRI on its own. Components keep doing what they were last told.',
+            caption: 'notes-api crashes. The kubelet still knows this node’s Pods from before, so it restarts the container through CRI on its own. Every component keeps doing what it was last told.',
             focus: ['kubelet', 'runtime', 'ctr'],
             activeEdges: ['kubelet-rt', 'rt-ctr'],
             nodeState: { api: { tone: 'error', badge: 'down' }, ctr: { tone: 'warn', badge: 'restarted' } },
@@ -499,7 +523,7 @@ export default defineLesson({
           },
           {
             title: 'Nothing new can happen',
-            caption: 'The kubelet cannot report status or renew its heartbeat. No new Pods can be created or scheduled. If a node died now, nothing would replace its Pods until the API server returned.',
+            caption: 'The kubelet can’t report status or renew its heartbeat. No new Pods can be created or scheduled. If a node died now, nothing would replace its Pods until the API server returned.',
             focus: ['kubelet', 'api'],
             activeEdges: ['kubelet-api'],
             nodeState: { api: { tone: 'error', badge: 'down' }, kubelet: { tone: 'warn', badge: 'can’t report' }, ctr: { tone: 'ok', badge: 'running' } },
@@ -522,7 +546,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'This is why production clusters run three or more API servers behind a load balancer, and three or five etcd members. Only one scheduler and one controller manager are active at a time. The others wait on standby and take over through a leader election, which also uses a Lease object.',
+      text: 'That explains Dev’s evening: kubectl was refused, yet users noticed nothing. It’s also why production clusters run three or more API servers behind a load balancer, and three or five etcd members. The scheduler and the controller manager run in several copies too, but only one of each is active at a time. The others wait on standby and take over through a leader election, which also uses a Lease object.\n\n**When the front desk closes, the kitchens keep cooking what they already have. Nothing new comes in.**',
     },
     {
       kind: 'think',
@@ -532,18 +556,18 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'A worker node loses its network connection to the control plane for two minutes. What happens to the Pods already running on it?',
-      answer: 'They keep running. The kubelet and the container runtime are on the node itself, so the containers stay up and crashed ones are still restarted. What stops is reporting: the node’s heartbeat Lease is not renewed, so after a grace period (50 seconds by default) the control plane marks the node’s status as unknown. Whether its Pods get replaced elsewhere depends on how long the outage lasts, which [Desired State and Controllers](lesson:desired-state-and-controllers) and later lessons explain.',
+      answer: 'They keep running. The kubelet and the container runtime are on the node itself, so the containers stay up and crashed ones still get restarted. What stops is reporting. The node’s heartbeat Lease isn’t renewed, so after a grace period (50 seconds by default) the control plane marks the node’s status as unknown. Whether its Pods get replaced elsewhere depends on how long the outage lasts, which [Desired State and Controllers](lesson:desired-state-and-controllers) and later lessons explain.',
     },
   ],
   takeaways: [
     'A cluster has a **control plane** (kube-apiserver, etcd, kube-scheduler, kube-controller-manager, optional cloud-controller-manager) and **worker nodes** (kubelet, container runtime, usually kube-proxy).',
-    'Every component talks to the **API server**, and only the API server talks to **etcd**. Components watch for changes instead of calling each other.',
+    'Every component talks to the **API server**, and only the API server talks to **etcd**. Like staff working from one order book, components watch for changes instead of calling each other.',
     'etcd stores all cluster state and uses **Raft**, so it needs a majority of its members. Run an odd number and back it up.',
     'The scheduler only writes a **binding**. The **kubelet** on that node starts the containers by calling the container runtime through **CRI**.',
     'If the API server is down, running containers keep running, but nothing new can be scheduled, replaced or changed.',
   ],
   explainIt:
-    'A Kubernetes cluster has a control plane and worker nodes. The API server is the hub: kubectl, the scheduler, the controllers and every kubelet read and write objects through it, and it is the only component that talks to etcd. etcd uses Raft to store the cluster state. The scheduler watches for Pods without a node and writes a binding. Controllers in the controller manager watch objects and create others to match what was asked. On each node, the kubelet watches for Pods bound to it and starts their containers through a CRI runtime such as containerd. kube-proxy programs the rules that make Services work.',
+    'A Kubernetes cluster has a control plane and worker nodes. The API server is the hub: kubectl, the scheduler, the controllers and every kubelet read and write objects through it, and it’s the only component that talks to etcd. etcd stores the cluster state and uses Raft to stay consistent. The scheduler watches for Pods without a node and writes a binding. Controllers in the controller manager watch objects and create others to match what was asked. On each node, the kubelet watches for Pods bound to it and starts their containers through a CRI runtime such as containerd. kube-proxy programs the rules that make Services work.',
   references: [
     {
       title: 'Cluster Architecture',

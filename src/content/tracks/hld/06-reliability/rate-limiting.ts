@@ -11,7 +11,7 @@ const client: DiagramNode = {
   x: 110,
   y: 150,
   w: 150,
-  info: 'A program calling the API with its API key. The limit applies per key, so other clients are not affected by this one.',
+  info: 'A program calling the API with its API key, `k_42`. Limits are counted per key, so this client’s bursts don’t eat into anyone else’s share.',
 };
 
 const limiter: DiagramNode = {
@@ -21,7 +21,7 @@ const limiter: DiagramNode = {
   x: 400,
   y: 150,
   w: 160,
-  info: 'Decides for every request whether to pass it on or reject it with `429 Too Many Requests`. It usually runs in the API gateway, or as middleware in front of the application. Middleware is code that runs on every request before the application’s own handler.',
+  info: 'Decides, for every request, whether to pass it on or answer `429 Too Many Requests`. It usually runs in the API gateway, or as middleware in front of the application. Middleware is code that runs on every request before the application’s own handler.',
 };
 
 const api: DiagramNode = {
@@ -31,7 +31,7 @@ const api: DiagramNode = {
   x: 680,
   y: 150,
   w: 130,
-  info: 'The application. It only sees requests the limiter allowed through.',
+  info: 'The application. It only ever sees the requests the limiter let through.',
 };
 
 const singleEdges = [
@@ -59,7 +59,7 @@ const gw1: DiagramNode = {
   x: 380,
   y: 80,
   w: 140,
-  info: 'One of several identical gateway instances. It does not keep counts in its own memory. It asks Redis instead.',
+  info: 'One of several identical gateway instances. It keeps no counts in its own memory. It asks Redis instead.',
 };
 
 const gw2: DiagramNode = {
@@ -80,7 +80,7 @@ const redis: DiagramNode = {
   x: 670,
   y: 170,
   w: 150,
-  info: 'An in-memory store that all gateways share, so the limit is counted once across the whole fleet. Redis runs commands one at a time, so a single command like `INCR` is atomic.',
+  info: 'An in-memory store that every gateway shares, so the limit is counted once across the whole fleet. Redis runs commands one at a time, so a single command like `INCR` is atomic.',
 };
 
 const tooManyRequests =
@@ -90,22 +90,39 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'An API that anyone can call will eventually be called too much. A buggy script retries in a tight loop. A scraper downloads every page. One big customer’s batch job crowds out everyone else. An attacker tries thousands of passwords a minute.\n\n**Rate limiting** caps how many requests a client may make in a period of time, and rejects the rest. It is the front-line defense against overload, abuse and runaway costs. It is also how a shared service stays fair to all of its users.',
+      text: 'It’s 9:59 am. In one minute, booking opens for tomorrow’s trains, and Rohan has had the page open since 9:55. So have lakhs of other people. A few of them won’t click at all: their scripts will hit the booking API fifty times a second. At 10:00 the servers slow to a crawl, and Rohan’s Book button just spins.\n\nEvery public API has its own version of this morning. A buggy script retries in a tight loop. A scraper downloads every page. One big customer’s batch job crowds out everyone else. An attacker tries thousands of OTPs a minute.\n\nThe fix is to give each client a fair share and say no to the rest. That’s **rate limiting**: a cap on how many requests one client may make in a period of time.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A theme-park ride lets a fixed number of people board per minute. When the queue is too long, staff turn new arrivals away and tell them when to come back, instead of cramming people in until the ride breaks down.',
+      title: 'The token dispenser at the temple gate',
+      text: 'Picture a famous temple on a festival morning. At the gate, a token dispenser holds at most 5 entry tokens, and a new one drops in every 2 minutes. Each person takes a token to walk in. A family of five can all go in together if the dispenser is full. When it’s empty, a volunteer says “please wait, the next token comes in 2 minutes”, instead of letting the hall overflow.\n\nOther temples do it differently. At one, volunteers open the rope every 10 minutes and let in exactly 50 people. At another, one queue moves through a narrow gate at a steady pace.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the temple gate has a partner in rate limiting.',
+      columns: ['At the temple', 'In an API', 'Name'],
+      rows: [
+        ['The dispenser holds at most 5 tokens', 'The largest burst a client may send at once', 'Capacity'],
+        ['A new token every 2 minutes', 'The long-run average a client can keep up', 'Refill rate'],
+        ['“Please wait, next token in 2 minutes”', 'Reject now, and say when to come back', '`429` with `Retry-After`'],
+        ['50 people every 10 minutes when the rope opens', 'Up to N requests per clock window', 'Fixed window'],
+        ['One queue through a narrow gate', 'Requests wait and leave at a fixed pace', 'Leaky bucket'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'An API keeps one dispenser per client. That way Rohan’s share doesn’t depend on what someone else’s bot is doing.',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'API key', meaning: 'A long, hard-to-guess string a developer gets when signing up for an API, such as `k_42…`. The client sends it with every request so the API knows which account is calling.' },
+        { term: 'API key', meaning: 'A long, hard-to-guess string a developer gets when signing up, such as `k_42…`. The client sends it with every request, so the API knows which account is calling.' },
         { term: 'Rate limit', meaning: 'A rule like "at most 100 requests per minute per API key".' },
         { term: '429 Too Many Requests', meaning: 'The HTTP status code a server returns when a client has sent too many requests. It can include a `Retry-After` header.' },
         { term: 'Burst', meaning: 'Many requests arriving close together, even if the average rate is low.' },
-        { term: 'Token bucket', meaning: 'An algorithm where requests spend tokens from a bucket that refills at a steady rate. It allows short bursts.' },
-        { term: 'Window', meaning: 'The time period a limit is counted over, such as one second or one minute.' },
+        { term: 'Token bucket', meaning: 'An algorithm where requests spend tokens from a bucket that refills at a steady rate.' },
+        { term: 'Window', meaning: 'The stretch of time a limit is counted over, such as one second or one minute.' },
       ],
     },
     { kind: 'heading', text: 'Why limit, and limit whom?' },
@@ -115,12 +132,12 @@ export default defineLesson({
         '**Protect against overload**: keep total traffic below what the servers and databases can handle, so the service stays fast for everyone.',
         '**Stop abuse**: slow down password guessing, scraping, spam and other automated attacks.',
         '**Fairness**: stop one noisy client from using capacity that other clients need.',
-        '**Cost control**: some requests cost money, such as calls to a paid third-party API, GPU time or outgoing SMS. A limit caps the bill. Paid plans often come with higher limits.',
+        '**Cost control**: some requests cost real money, such as calls to a paid third-party API, GPU time or outgoing SMS. A limit caps the bill. Paid plans often come with higher limits.',
       ],
     },
     {
       kind: 'text',
-      text: 'To limit a client, you must first decide what a "client" is. The key you count by matters as much as the algorithm.',
+      text: 'First, decide what “a client” is. What you count by matters as much as how you count.',
     },
     {
       kind: 'table',
@@ -136,12 +153,12 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'Find the real client IP carefully',
-      text: 'Behind a load balancer, the client’s IP usually arrives in a header such as `X-Forwarded-For`. Anyone can put a fake value in that header, so only trust the entries added by your own proxies.\n\nWith IPv6, a single user can control a huge range of addresses. So IPv6 limits are often applied per address block rather than per address. A common choice is a `/64`: all addresses that share the same first 64 bits. That is the block a single home connection or phone is typically given.',
+      text: 'Behind a load balancer, the client’s IP usually arrives in a header such as `X-Forwarded-For`. Anyone can write a fake value into that header, so trust only the entries your own proxies added.\n\nIPv6 adds a twist. One user can control a huge range of addresses, so limits often apply per block, commonly a `/64`: all addresses that share the same first 64 bits. A phone on mobile data gets a whole /64 to itself, and a home connection often gets even more, such as a /56.',
     },
     { kind: 'heading', text: 'Token bucket' },
     {
       kind: 'text',
-      text: 'The **token bucket** is the most widely used algorithm. Each client has a bucket that holds up to **capacity** tokens. Tokens are added at a fixed **refill rate**. Each request takes one token. If the bucket is empty, the request is rejected. A full bucket stops filling, so unused tokens do not pile up forever.\n\nThe two numbers mean different things. The refill rate is the **long-run average** a client can keep up. The capacity is the **largest burst** it can send at once. Step through a bucket with capacity 5 that gains one token every 200 ms (5 per second).',
+      text: 'The **token bucket** is the algorithm you’ll meet most often, and it’s the temple dispenser in code. Each client has a bucket that holds up to **capacity** tokens. Tokens drip in at a fixed **refill rate**. Each request takes one token, and a request that finds the bucket empty is rejected. A full bucket stops filling, so a client can’t save up unused tokens forever.\n\nThe two numbers do different jobs. The refill rate is the **long-run average** a client can keep up. The capacity is the **largest burst** it can send at once. Let’s watch a bucket with capacity 5 that gains one token every 200 ms, which is 5 per second. The lab further down starts with these same settings.',
     },
     {
       kind: 'diagram',
@@ -154,14 +171,14 @@ export default defineLesson({
         steps: [
           {
             title: 'The bucket starts full',
-            caption: 'The client has not called for a while, so its bucket holds the maximum: 5 tokens.',
+            caption: 'The client hasn’t called for a while, so its bucket holds the maximum: 5 tokens.',
             focus: ['limiter'],
             nodeState: { limiter: { tone: 'ok', badge: '5/5 tokens' } },
             inspect: [{ label: 'Bucket for k_42', content: 'capacity:  5\nrefill:    1 token every 200 ms (5/s)\ntokens:    5' }],
           },
           {
             title: 'A burst of 5 passes',
-            caption: 'At t = 0 the client sends 5 requests at once. Each takes a token and goes through. The bucket is now empty. This is the burst the capacity allows.',
+            caption: 'At t = 0 the client sends 5 requests at once. Each one takes a token and goes through, and the bucket is empty. That’s the burst the capacity allows.',
             focus: ['client', 'limiter', 'api'],
             activeEdges: ['c-l', 'l-a'],
             nodeState: { limiter: { tone: 'warn', badge: '0/5 tokens' } },
@@ -187,7 +204,7 @@ export default defineLesson({
           },
           {
             title: 'A token arrives',
-            caption: 'At t = 200 ms one token is added. `Retry-After` is measured in whole seconds, which is why the server said 1 even though a token came sooner.',
+            caption: 'At t = 200 ms one token drips in. The `429` said `Retry-After: 1` because that header counts in whole seconds, so the server rounded up, even though a token came sooner.',
             focus: ['limiter'],
             nodeState: { limiter: { tone: 'ok', badge: '1/5 tokens' } },
           },
@@ -201,14 +218,14 @@ export default defineLesson({
           },
           {
             title: 'A quiet second refills the bucket',
-            caption: 'The client pauses for a second. Five tokens arrive, one every 200 ms, and the bucket is full again. Any extra tokens are thrown away, because the bucket never holds more than 5.',
+            caption: 'The client goes quiet for a second. Five tokens arrive, one every 200 ms, and the bucket is full again. After that, new tokens are thrown away, because the bucket never holds more than 5.',
             focus: ['limiter'],
             nodeState: { limiter: { tone: 'ok', badge: '5/5 tokens' } },
             inspect: [{ label: 'Bucket for k_42', content: 'tokens:    5 (full, refill paused)\nsaved up:  enough for one more burst of 5' }],
           },
           {
             title: 'Steady traffic at the refill rate always passes',
-            caption: 'A client sending one request every 200 ms uses tokens exactly as fast as they arrive and is never rejected. Over time no client can average more than 5 per second.',
+            caption: 'A client sending one request every 200 ms spends tokens exactly as fast as they arrive, so it’s never rejected. And over time, no client can average more than 5 per second.',
             focus: ['client', 'limiter', 'api'],
             activeEdges: ['c-l', 'l-a'],
             nodeState: { limiter: { tone: 'ok', badge: 'steady 5/s' } },
@@ -221,18 +238,22 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'tip',
-      title: 'You do not need a timer per bucket',
-      text: 'Implementations do not run a background job to add tokens. They store `tokens` and `last_refill_time`. On each request, they compute how many tokens would have arrived since then: `tokens = min(capacity, tokens + elapsed × rate)`. That makes a bucket just two numbers per client.',
+      title: 'No timer needed',
+      text: 'Real implementations don’t run a background job to add tokens. They store two numbers per client: `tokens` and `last_refill_time`. On each request, they work out how many tokens would have arrived since then: `tokens = min(capacity, tokens + elapsed × rate)`.',
+    },
+    {
+      kind: 'text',
+      text: '**Refill rate sets the average. Capacity sets the burst.**',
     },
     { kind: 'heading', text: 'Leaky bucket' },
     {
       kind: 'text',
-      text: 'The **leaky bucket** smooths traffic instead of allowing bursts. Requests go into a queue of limited size, which is the bucket. They are taken out and processed at a **fixed rate**, like water dripping from a hole. If the queue is full, new requests are rejected.\n\nThe result is perfectly even output. The server behind it never sees more than the drain rate, whatever the clients do. The cost is latency: during a burst, requests wait in the queue. It suits work that must be fed to a system at a steady pace. An example is sending to a third-party API with a strict per-second limit. The name is also sometimes used for a variant that rejects instead of queueing. Here we mean the queue version.',
+      text: 'The temple’s third method, one queue through a narrow gate, has a name too: the **leaky bucket**. Requests join a queue of limited size, which is the bucket. They leave it and get processed at a **fixed rate**, like water dripping from a hole in the bottom. If the queue is full, new requests are turned away.\n\nWhat comes out is perfectly even: the server behind it never sees more than the drain rate. The price is waiting: during a burst, requests sit in the queue. That suits work you must feed to a system at a steady pace, such as calls to a third-party API with a strict per-second limit.\n\nThe name is also used for a version that rejects instead of queueing; here we mean the queue. **A token bucket lets bursts through. A leaky bucket smooths them out.**',
     },
     { kind: 'heading', text: 'Fixed window counter' },
     {
       kind: 'text',
-      text: 'This is the simplest algorithm. Count requests in fixed time windows, such as each calendar second or minute. Reject requests once the count reaches the limit. At the start of the next window the counter resets to zero. It is one counter per client, cheap and easy to understand.\n\nIts weakness is the **window boundary**. The limit applies to each window separately, so a client can use its whole allowance at the end of one window and again at the start of the next. Step through it with a limit of 5 per second.',
+      text: 'The simplest rule of all is the volunteers’ rope. Count requests in fixed clock windows, such as each second or each minute, and reject once the count hits the limit. When the next window starts, the counter goes back to zero. One counter per client: cheap and simple.\n\nIts weak spot is the **window boundary**. Each window is counted on its own, so a client can spend its whole allowance at the end of one window and again at the start of the next. At the temple, 50 people go in at 10:09 and 50 more at 10:10, and the hall takes 100 people in about a minute. Here’s the same trick with a limit of 5 per second.',
     },
     {
       kind: 'diagram',
@@ -245,14 +266,14 @@ export default defineLesson({
         steps: [
           {
             title: 'A new window starts',
-            caption: 'At 12:00:00.000 a new one-second window begins and the counter for this client is 0.',
+            caption: 'At 12:00:00.000 a new one-second window begins, and this client’s counter is 0.',
             focus: ['limiter'],
             nodeState: { limiter: { tone: 'ok', badge: '0/5 this second' } },
             inspect: [{ label: 'Counter', content: 'key:     k_42:12:00:00\ncount:   0\nlimit:   5\nresets:  12:00:01.000' }],
           },
           {
             title: '5 requests late in the window',
-            caption: 'The client is quiet until 12:00:00.900, then sends 5 requests. All are allowed and the counter reaches the limit.',
+            caption: 'The client stays quiet until 12:00:00.900, then sends 5 requests. All of them are allowed, and the counter reaches the limit.',
             focus: ['client', 'limiter', 'api'],
             activeEdges: ['c-l', 'l-a'],
             nodeState: { limiter: { tone: 'warn', badge: '5/5 this second' } },
@@ -262,7 +283,7 @@ export default defineLesson({
           },
           {
             title: 'The sixth is rejected',
-            caption: 'At 12:00:00.950 another request arrives. The window is full, so it gets `429`. So far the limit is working.',
+            caption: 'At 12:00:00.950 another request arrives. The window is full, so it gets `429`. So far, the limit is doing its job.',
             focus: ['client', 'limiter'],
             activeEdges: ['c-l'],
             nodeState: { limiter: { tone: 'error', badge: '5/5 this second' } },
@@ -273,7 +294,7 @@ export default defineLesson({
           },
           {
             title: 'The window resets',
-            caption: 'At 12:00:01.000 a new window starts and the counter goes back to 0, regardless of what happened 100 ms ago.',
+            caption: 'At 12:00:01.000 a new window starts, and the counter goes back to 0. It doesn’t care what happened 100 ms ago.',
             focus: ['limiter'],
             nodeState: { limiter: { tone: 'ok', badge: '0/5 this second' } },
             inspect: [{ label: 'Counter', content: 'key:     k_42:12:00:01\ncount:   0\nresets:  12:00:02.000' }],
@@ -299,7 +320,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Sliding windows' },
     {
       kind: 'text',
-      text: 'Sliding windows fix the boundary problem. They always look at the **last** second or minute, measured back from now, instead of a calendar window.\n\nThe **sliding window log** stores the timestamp of every accepted request. On each new request, it drops timestamps older than the window and counts the rest. It allows the request only if the count is below the limit. It is exact: no one-second span ever contains more than the limit. The cost is memory. It stores one timestamp per request, per client, which adds up for large limits like 10,000 per hour.\n\nThe **sliding window counter** is a cheap approximation. It keeps only two counters: the previous window and the current one. It assumes the previous window’s requests were spread evenly. It weights the previous count by how much of it still overlaps the last second:',
+      text: 'Sliding windows close that loophole. Instead of a clock window, they always look at the **last** second or minute, measured back from right now.\n\nThe **sliding window log** (sliding log, for short) stores the timestamp of every accepted request. When a new request arrives, it drops timestamps older than the window and counts what’s left. The request is allowed only if that count is below the limit. Rejected requests aren’t logged, so they don’t count against the client.\n\nThe log is exact: no one-second span ever holds more than the limit. The cost is memory, one timestamp per request per client. For a limit like 10,000 per hour, that adds up.\n\nThe **sliding window counter** (sliding counter) is the cheap approximation. It keeps just two counters: the previous window and the current one. It assumes the previous window’s requests were spread evenly. Then it weights the previous count by how much of that window still overlaps the last second:',
     },
     {
       kind: 'code',
@@ -317,7 +338,7 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
     },
     {
       kind: 'text',
-      text: 'The estimate is not exact, because real requests are not spread evenly. In practice it is close, and it needs only two numbers per client. Implementations differ slightly in the comparison they use. The version above is the strict one: it allows the request only if it would not take the estimate over the limit.',
+      text: 'The last second still covers three quarters of the previous window, so it counts 6 of those 8 requests. Add the current 3 and you get 9. This request makes 10, exactly the limit, so it passes. One more at the same moment would make 11 and get `429`.\n\nThe estimate isn’t exact, because real requests don’t arrive evenly, but it lands close. Cloudflare described this method in a June 2017 post, [How we built rate limiting capable of scaling to millions of domains](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/). Across 400 million requests from 270,000 sources, only 0.003% were wrongly allowed or rate limited.\n\nImplementations differ slightly in the comparison. This one is strict: allow only if the estimate stays within the limit. **Log for exact, counter for cheap.**',
     },
     {
       kind: 'table',
@@ -332,6 +353,10 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
       ],
     },
     {
+      kind: 'text',
+      text: 'Now try all four. With the token bucket at its starting settings, press **Burst ×10**: 5 pass and 5 get `429`. Raise the capacity to 10, and the whole burst gets through. Then switch to **Fixed window** and sneak almost twice the limit past it by bursting on both sides of a boundary.',
+    },
+    {
       kind: 'lab',
       lab: 'rate-limiter',
     },
@@ -339,8 +364,8 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
     {
       kind: 'list',
       items: [
-        '**At the edge or API gateway**: this is one place to apply per-client limits before traffic reaches any service. It is also the cheapest place to reject traffic. See [Reverse proxies and API gateways](lesson:reverse-proxies-and-api-gateways).',
-        '**In each service**: a service protects itself with its own limits, because it cannot assume every caller went through the gateway. Internal callers can overload it too.',
+        '**At the edge or API gateway**: one place to apply per-client limits before traffic reaches any service. It’s also the cheapest place to say no. See [Reverse proxies and API gateways](lesson:reverse-proxies-and-api-gateways).',
+        '**In each service**: a service protects itself with its own limits, because it can’t assume every caller went through the gateway. Internal callers can overload it too.',
         '**Per endpoint**: tighter limits on expensive or sensitive operations, such as `POST /login` (to slow password guessing) or a costly report export.',
         '**At the client**: well-behaved clients throttle themselves and back off on `429`, as in [Timeouts, retries and backoff](lesson:timeouts-retries-and-backoff).',
       ],
@@ -348,7 +373,7 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
     { kind: 'heading', text: 'Rate limiting across many servers' },
     {
       kind: 'text',
-      text: 'With one gateway, counters can live in its memory. With ten gateway instances behind a load balancer, each one only sees a tenth of a client’s requests. If each kept its own count, the client would effectively get ten times the limit. The usual fix is to keep counters in a **shared store** such as Redis. Redis is the in-memory key-value store from [Stateless services and sessions](lesson:stateless-services-and-sessions).\n\nThe shared store brings a new problem: two gateways updating the same counter at the same moment. If each one **reads** the counter, decides, and then **writes** it back, their updates can overlap. This is the same lost-update problem you saw in [Transactions and ACID](lesson:transactions-and-acid), now on a counter.',
+      text: 'With one gateway, the counters can live in its memory. Put ten gateway instances behind a load balancer, and each sees only about a tenth of a client’s requests. With separate counts, the client would quietly get ten times its limit. The usual fix is to keep the counters in one **shared store** such as Redis, the in-memory key-value store from [Stateless services and sessions](lesson:stateless-services-and-sessions).\n\nThe shared store brings a new problem: two gateways updating the same counter at the same moment. If each one **reads** the counter, decides, and then **writes** it back, their updates can overlap. It’s the lost-update problem from [Transactions and ACID](lesson:transactions-and-acid), now on a counter. Watch it happen with one request left.',
     },
     {
       kind: 'diagram',
@@ -383,7 +408,7 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
           },
           {
             title: 'Both read 99',
-            caption: 'Each gateway reads the counter. Neither has written yet, so both see 99, and both conclude "99 is under 100, allow it".',
+            caption: 'Each gateway reads the counter. Neither has written yet, so both see 99, and both decide "99 is under 100, allow it".',
             focus: ['gw1', 'gw2', 'redis'],
             activeEdges: ['g1-r', 'g2-r'],
             nodeState: { gw1: { badge: 'read 99' }, gw2: { badge: 'read 99' }, redis: { badge: 'count = 99' } },
@@ -406,7 +431,7 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
           },
           {
             title: 'The fix: one atomic increment',
-            caption: 'Rewind. This time each gateway sends a single `INCR`, which adds 1 and returns the new value in one indivisible step. Redis runs them one after the other.',
+            caption: 'Rewind. This time each gateway sends a single `INCR`, which adds 1 and returns the new value in one indivisible step. Redis runs the two commands one after the other.',
             focus: ['gw1', 'gw2', 'redis'],
             activeEdges: ['g1-r', 'g2-r'],
             nodeState: { redis: { badge: 'count = 99' } },
@@ -433,7 +458,7 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
     },
     {
       kind: 'text',
-      text: 'The counter also needs to expire, so old windows do not fill up memory. `EXPIRE` gives a key a time to live, after which Redis deletes it. Calling `INCR` and then `EXPIRE` as two separate commands leaves a gap. If the gateway crashes in between, the key never expires.\n\nA small **Lua script** fixes that. Lua is a small programming language that Redis can run inside the server. Redis runs each script as one atomic unit: no other command can run in the middle of it. More complex algorithms, like a token bucket or a sliding window, work the same way. The whole read, calculate and write runs inside one script.',
+      text: '**Never read, decide, then write. Let the store count in one step.**\n\nThe counter also needs to expire, or old windows pile up in memory. `EXPIRE` gives a key a time to live, after which Redis deletes it. But sending `INCR` and then `EXPIRE` as two separate commands leaves a gap. If the gateway crashes in between, the key never expires.\n\nA short **Lua script** closes the gap. Lua is a small programming language that Redis can run inside the server. Redis runs each script as one atomic unit: no other command can run in the middle of it.',
     },
     {
       kind: 'code',
@@ -447,27 +472,31 @@ end
 return count`,
     },
     {
+      kind: 'text',
+      text: '`INCR` adds 1 and returns the new count. A count of 1 means it’s the window’s first request, so the script also sets the expiry. The gateway compares the returned count with the limit and allows or rejects. A token bucket or a sliding window works the same way, with the whole read, calculate and write inside one script.',
+    },
+    {
       kind: 'callout',
       tone: 'note',
       title: 'When the shared store is down',
-      text: 'Every request now depends on Redis. If it is unreachable, you must choose. **Fail open** means allowing requests without limiting: the product stays up but unprotected. **Fail closed** means rejecting them: the product stays protected but is down. Many teams fail open for general API limits and fail closed for security limits like login attempts. Some also keep a rough local limit in each instance as a backstop.',
+      text: 'Every request now depends on Redis. If it’s unreachable, you have to choose. **Fail open** means allowing requests without limiting: the product stays up but unprotected. **Fail closed** means rejecting them: the product stays protected but is down. Many teams fail open for general API limits and fail closed for security limits like login attempts. Some also keep a rough local limit in each instance as a backstop.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Stripe’s rate limiters',
-      text: 'In a March 2017 engineering post, [Scaling your API with rate limiters](https://stripe.com/blog/rate-limiters), Stripe described the limiters in front of its API. It wrote "We use the token bucket algorithm to do rate limiting" and "We implement our rate limiters using Redis."\n\nOne is a request rate limiter that "restricts each user to N requests per second". Another is a concurrent requests limiter: "You can only have 20 API requests in progress at the same time". Stripe also described two load shedders. They reserve servers and workers for critical requests by turning away less important ones when the system is busy. Stripe also chose to fail open: "any coding or operational errors would fail open and the API would still stay functional."',
+      text: 'In a March 2017 engineering post, [Scaling your API with rate limiters](https://stripe.com/blog/rate-limiters), Stripe described the limiters in front of its API. It wrote "We use the token bucket algorithm to do rate limiting" and "We implement our rate limiters using Redis."\n\nOne is a request rate limiter that "restricts each user to N requests per second". Another is a concurrent requests limiter: "You can only have 20 API requests in progress at the same time". Two load shedders turn away less important requests when the system is busy, to keep capacity for critical ones. And Stripe chose to fail open: "any coding or operational errors would fail open and the API would still stay functional."',
     },
     { kind: 'heading', text: 'Telling clients they are limited' },
     {
       kind: 'text',
-      text: 'The standard response is **`429 Too Many Requests`**. It may include a **`Retry-After`** header, giving either a number of seconds or an HTTP date after which the client can try again. Good clients wait at least that long.\n\nMany APIs also report the limit on every response so clients can slow down before hitting it. Header names and meanings vary. `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` are a common convention. But APIs disagree on whether "reset" is a timestamp or a number of seconds. The IETF, the body that publishes internet standards such as HTTP, has ongoing work on standard `RateLimit` header fields. Still, many APIs still use their own names, so treat these as conventions and check each API’s documentation.',
+      text: 'When the dispenser is empty, the volunteer tells you when to come back. An API does the same with **`429 Too Many Requests`**. The response may include a **`Retry-After`** header, which gives either a number of seconds or an HTTP date. Good clients wait at least that long.\n\nMany APIs also report the limit on every response, so clients can slow down before they hit it. `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` are a common convention, but APIs disagree on details, such as whether "reset" is a timestamp or a number of seconds.\n\nThe IETF, which publishes internet standards such as HTTP, is drafting standard `RateLimit` and `RateLimit-Policy` header fields, still unfinished as of late 2026. So treat all of these headers as conventions, and check each API’s documentation.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'GitHub’s documented limits',
-      text: 'GitHub publishes its REST API limits in its [documentation](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). As documented in 2026, unauthenticated requests are limited to 60 per hour and counted per IP address. An authenticated user gets 5,000 per hour. Every response carries `x-ratelimit-limit`, `x-ratelimit-remaining` and `x-ratelimit-reset`. GitHub defines the reset value as a time "in UTC epoch seconds", meaning seconds since January 1, 1970. It is not a number of seconds to wait. When the limit is exceeded, GitHub answers `403` or `429` with `x-ratelimit-remaining: 0`. That is another reminder to read each API’s documentation.',
+      text: 'According to GitHub’s [REST API documentation](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) in 2026, unauthenticated requests are limited to 60 per hour, counted per IP address. An authenticated user gets 5,000 per hour. Every response carries `x-ratelimit-limit`, `x-ratelimit-remaining` and `x-ratelimit-reset`. GitHub defines the reset value as a time "in UTC epoch seconds", meaning seconds since January 1, 1970, not a number of seconds to wait. When the limit is exceeded, GitHub answers `403` or `429` with `x-ratelimit-remaining: 0`.',
     },
     {
       kind: 'code',
@@ -482,26 +511,36 @@ Content-Type: application/json
 { "error": "rate_limited", "message": "Limit of 100 requests per minute exceeded" }`,
     },
     {
+      kind: 'text',
+      text: 'This client has used all 100 requests for the minute. `X-RateLimit-Remaining: 0` says why it was turned away, and `Retry-After: 30` says to come back in 30 seconds. **A good 429 says no, and says when.**',
+    },
+    {
       kind: 'think',
-      question: 'Your public API allows 1,000 requests per hour per key, using a fixed window aligned to the clock hour. A customer complains that their nightly job sometimes overloads your database right around midnight even though they "stay within the limit". What is going on, and what would you change?',
-      answer: 'The job likely sends most of its 1,000 requests at the end of one hour and the start of the next. So the database sees up to 2,000 requests in a few minutes. This is the fixed-window boundary problem. Switching to a sliding window (log or counter) caps any rolling hour at 1,000. A token bucket with a modest capacity would also spread the load. It allows only a small burst, then about 1,000 per hour (one every 3.6 seconds).',
+      question: 'Your public API allows 1,000 requests per hour per key, using a fixed window aligned to the clock hour. A customer complains that their nightly job sometimes overloads your database right around midnight, even though they "stay within the limit". What’s going on, and what would you change?',
+      answer: 'The job probably sends most of its 1,000 requests at the end of one hour and the start of the next, so the database sees up to 2,000 requests in a few minutes. That’s the fixed-window boundary problem, the 10:09 and 10:10 crowd at the temple. A sliding window (log or counter) caps any rolling hour at 1,000. A token bucket with a modest capacity would also spread the load: it allows only a small burst, then about 1,000 per hour (one every 3.6 seconds).',
     },
   ],
   takeaways: [
-    'Rate limiting protects against overload and abuse, keeps clients fair, and controls cost. Choose the key carefully: API key, user ID or IP, each with limitations.',
-    '**Token bucket**: refill rate sets the average, capacity sets the largest burst. **Leaky bucket** queues requests and drains them at a fixed rate.',
+    'Rate limiting protects against overload and abuse, keeps clients fair and controls cost. Choose the key with care: API key, user ID or IP.',
+    '**Token bucket**: the refill rate sets the average, the capacity sets the largest burst. **Leaky bucket**: requests queue and drain at a fixed rate.',
     'A **fixed window** is simple but can let through up to 2x the limit around a boundary. **Sliding windows** fix this: the log exactly, the counter approximately and cheaply.',
-    'Across many servers, keep counters in a shared store and update them **atomically** (`INCR`, or a Lua script), never read-then-write.',
-    'Reject with `429 Too Many Requests` and `Retry-After`. `X-RateLimit-*` style headers are useful but are conventions, not a single settled standard.',
+    'Across many servers, keep counters in a shared store and update them **atomically** (`INCR`, or a Lua script). Never read, decide, then write.',
+    'Reject with `429 Too Many Requests` and `Retry-After`. `X-RateLimit-*` style headers are useful, but they’re conventions, not a settled standard.',
   ],
   explainIt:
-    'I rate limit per API key or user at the gateway. Services keep their own limits too, because they cannot assume every caller went through the gateway. I usually reach for a token bucket: the refill rate sets the sustained rate, and the capacity sets how big a burst we tolerate. A fixed window is simpler but can let through twice the limit around a boundary. With many gateway instances, the counters live in Redis and are updated atomically with INCR or a Lua script. Read-then-write would let simultaneous requests slip past the limit. Rejected requests get 429 with a Retry-After header. We also decide up front whether to fail open or closed if Redis is down.',
+    'I rate limit per API key or user at the gateway. Services keep their own limits too, because they can’t assume every caller went through the gateway. I usually reach for a token bucket: the refill rate sets the sustained rate, and the capacity sets how big a burst we tolerate. A fixed window is simpler but can let through twice the limit around a boundary. With many gateway instances, the counters live in Redis and are updated atomically with INCR or a Lua script, because read-then-write lets simultaneous requests slip past the limit. Rejected requests get 429 with a Retry-After header. We also decide up front whether to fail open or closed if Redis is down.',
   references: [
     {
       title: 'Scaling your API with rate limiters',
       url: 'https://stripe.com/blog/rate-limiters',
       source: 'Stripe blog',
       note: 'Four kinds of limiters Stripe runs in production, with token buckets in Redis. Intermediate.',
+    },
+    {
+      title: 'How we built rate limiting capable of scaling to millions of domains',
+      url: 'https://blog.cloudflare.com/counting-things-a-lot-of-different-things/',
+      source: 'Cloudflare blog',
+      note: 'The sliding window counter in production, with its measured error rate. Intermediate.',
     },
     {
       title: 'Rate limits for the REST API',

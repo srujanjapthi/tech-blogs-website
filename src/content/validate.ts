@@ -1,4 +1,5 @@
-import { estimateTextWidth, nodeRect, rectsOverlap, segmentBetween } from '@/engine/diagram/geometry';
+import { languageName } from '@/lib/codeLanguage';
+import { estimateTextWidth, memberTextWidth, nodeRect, pointOnSegment, rectsOverlap, segmentBetween } from '@/engine/diagram/geometry';
 import { resolveVisibility } from '@/engine/diagram/timeline';
 import type { DiagramSpec } from '@/engine/diagram/types';
 import { isLabId } from '@/labs/registry';
@@ -27,6 +28,8 @@ const BADGE_SPACE = 10;
 const MAX_CAPTION = 420;
 /** Visible length an edge needs for its arrowhead(s) to read clearly. */
 const MIN_EDGE_LENGTH = 24;
+const MIN_UML_EDGE_LENGTH = 36;
+const MIN_LABELLED_EDGE_LENGTH = 60;
 const MAX_STEPS = 14;
 /** `lesson:slug` (same course) or `lesson:track-id/slug` (another course). */
 const LESSON_LINK = /\]\(lesson:((?:[a-z0-9-]+\/)?[a-z0-9-]+)\)/g;
@@ -54,6 +57,16 @@ export function validateDiagram(spec: DiagramSpec, where: string): string[] {
     const r = nodeRect(node);
     if (r.x < 0 || r.y - BADGE_SPACE < 0 || r.x + r.w > spec.width || r.y + r.h > spec.height) {
       err(`node "${node.id}" extends outside the ${spec.width}x${spec.height} canvas`);
+    }
+    if (node.members) {
+      // UML class box: the name and every member must fit the box.
+      if (estimateTextWidth(node.label, 13) + 20 > r.w) err(`class "${node.id}" name "${node.label}" is too long for width ${r.w}`);
+      for (const m of node.members) {
+        if (m !== '---' && memberTextWidth(m) + 16 > r.w) err(`class "${node.id}" member "${m}" is too long for width ${r.w}`);
+      }
+      if (node.members.filter((m) => m !== '---').length > 12) err(`class "${node.id}" has more than 12 members; show only what the step needs`);
+      if (node.info !== undefined) checkInline(node.info, `${where} node "${node.id}" info`, issues);
+      continue;
     }
     const textRoom = r.w - NODE_TEXT_INSET;
     if (estimateTextWidth(node.label, LABEL_FONT) > textRoom) {
@@ -85,6 +98,14 @@ export function validateDiagram(spec: DiagramSpec, where: string): string[] {
       if (length < MIN_EDGE_LENGTH) {
         err(`edge "${e.id}" is only ${Math.round(length)} units long; move "${e.from}" and "${e.to}" at least ${MIN_EDGE_LENGTH} units apart so the arrow is visible`);
       }
+      // Multiplicities sit near each end; on a short line they meet in the middle.
+      if ((e.fromLabel || e.toLabel) && length < MIN_LABELLED_EDGE_LENGTH) {
+        err(`edge "${e.id}" shows multiplicities but is only ${Math.round(length)} units long; move "${e.from}" and "${e.to}" at least ${MIN_LABELLED_EDGE_LENGTH} units apart`);
+      }
+      // UML markers (triangles, diamonds) are larger than plain arrowheads.
+      if (e.relation && length < MIN_UML_EDGE_LENGTH) {
+        err(`edge "${e.id}" (${e.relation}) is only ${Math.round(length)} units long; move the classes at least ${MIN_UML_EDGE_LENGTH} units apart so the UML marker and line are both visible`);
+      }
     }
     if (from && to && e.label) {
       const seg = segmentBetween(from, to, e.curve);
@@ -95,6 +116,7 @@ export function validateDiagram(spec: DiagramSpec, where: string): string[] {
     }
   }
 
+  const crossingsReported = new Set<string>();
   spec.steps.forEach((step, i) => {
     const at = `step ${i + 1} ("${step.title}")`;
     if (!step.title.trim()) err(`${at} has an empty title`);
@@ -107,6 +129,28 @@ export function validateDiagram(spec: DiagramSpec, where: string): string[] {
     }
 
     const visible = resolveVisibility(spec, i);
+    // A line drawn straight through a box it does not connect reads as a wrong connection.
+    for (const e of spec.edges ?? []) {
+      if (!visible.has(e.id)) continue;
+      const from = spec.nodes.find((n) => n.id === e.from);
+      const to = spec.nodes.find((n) => n.id === e.to);
+      if (!from || !to) continue;
+      const seg = segmentBetween(from, to, e.curve);
+      for (const n of spec.nodes) {
+        if (n.id === e.from || n.id === e.to || !visible.has(n.id)) continue;
+        const key = `${e.id}|${n.id}`;
+        if (crossingsReported.has(key)) continue;
+        const r = nodeRect(n);
+        const inside = (p: { x: number; y: number }) => p.x > r.x + 3 && p.x < r.x + r.w - 3 && p.y > r.y + 3 && p.y < r.y + r.h - 3;
+        for (let t = 0.02; t < 0.99; t += 0.02) {
+          if (inside(pointOnSegment(seg, t))) {
+            crossingsReported.add(key);
+            err(`edge "${e.id}" (${e.from} -> ${e.to}) passes through node "${n.id}"; move a node or bend the edge with \`curve\``);
+            break;
+          }
+        }
+      }
+    }
     for (const id of step.focus ?? []) {
       if (!nodeIds.has(id)) err(`${at} focuses unknown node "${id}"`);
       else if (!visible.has(id)) err(`${at} focuses hidden node "${id}"`);
@@ -247,6 +291,18 @@ function validateBlock(block: Block, at: string): string[] {
     case 'code':
       if (!block.code.trim()) err('is empty');
       if (!isKnownLanguage(block.language)) err(`uses unknown language "${block.language}" (use one of: ${KNOWN_LANGUAGES.join(', ')})`);
+      if (block.caption !== undefined) checkInline(block.caption, at, issues);
+      if (block.filename !== undefined && !/^[\w.@/-]+$/.test(block.filename)) err(`filename "${block.filename}" should be a plain file name or path`);
+      if (block.alternatives) {
+        const seen = new Set([languageName(block.language)]);
+        for (const alt of block.alternatives) {
+          if (!alt.code.trim()) err(`has an empty ${alt.language} alternative`);
+          if (!isKnownLanguage(alt.language)) err(`alternative uses unknown language "${alt.language}"`);
+          if (seen.has(languageName(alt.language))) err(`shows ${languageName(alt.language)} twice`);
+          seen.add(languageName(alt.language));
+          if (alt.filename !== undefined && !/^[\w.@/-]+$/.test(alt.filename)) err(`filename "${alt.filename}" should be a plain file name or path`);
+        }
+      }
       break;
     case 'terms':
       if (block.items.length === 0) err('has no terms');
@@ -308,6 +364,17 @@ function preview(text: string): string {
  * captions, component info, takeaways, explainIt). Code spans count as one
  * word and links count only their visible label.
  */
+/** Hype and filler words the style guide bans (docs/AUTHORING.md, "Writing style"). */
+const HYPE_WORDS =
+  /\b(?:delve|delves|delving|robust|robustly|seamless|seamlessly|leverage|leverages|leveraging|cutting-edge|game-changer|game-changing|effortless|effortlessly|revolutionary|in today's world|it's important to note|it is important to note)\b/i;
+
+/**
+ * Lessons never describe their own voice or audience ("like a friend", "for Indian readers"):
+ * they are simply written that way.
+ */
+const META_VOICE =
+  /(?:like a friend|as a friend|friend explaining|over (?:a cup of )?(?:chai|coffee|tea)|in simple words|for beginners like you|for (?:our )?readers|for indian|indian (?:readers|users|developers|students|audience)|in india|as an indian)/i;
+
 export const MAX_SENTENCE_WORDS = 45;
 export const MAX_PARAGRAPH_WORDS = 130;
 
@@ -332,6 +399,15 @@ export function validateReadability(content: LessonContent, where: string): stri
   if (content.explainIt) add('explainIt', content.explainIt);
 
   for (const { at, text } of prose) {
+    // Style rules from docs/AUTHORING.md: no em dashes, no exclamation marks, no hype words.
+    const visible = text.replace(/`[^`]*`/g, ' ').replace(/\]\([^)\s]+\)/g, ']');
+    if (visible.includes('—')) issues.push(`${where} ${at}: uses an em dash; use a colon, comma, parentheses or a new sentence: "${preview(text)}"`);
+    // Quoted text ("Welcome to nginx!") is data, not the lesson's own voice.
+    if (/!(?!=)/.test(visible.replace(/"[^"\n]*"|“[^”]*”/g, ' '))) issues.push(`${where} ${at}: uses an exclamation mark: "${preview(text)}"`);
+    const hype = HYPE_WORDS.exec(visible);
+    if (hype) issues.push(`${where} ${at}: uses "${hype[0]}"; say what it does instead: "${preview(text)}"`);
+    const meta = META_VOICE.exec(visible);
+    if (meta) issues.push(`${where} ${at}: describes the lesson's voice or audience ("${meta[0]}"); just write that way: "${preview(text)}"`);
     const plain = plainWords(text);
     if (plain.length > MAX_PARAGRAPH_WORDS) {
       issues.push(`${where} ${at}: paragraph has ${plain.length} words (max ${MAX_PARAGRAPH_WORDS}); split it: "${preview(text)}"`);

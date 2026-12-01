@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 
 import { NodeIcon } from './icons';
 import {
+  CLASS_BOX,
   contentBounds,
   estimateTextWidth,
   nodeRect,
@@ -13,6 +14,7 @@ import { PacketLayer } from './PacketLayer';
 import type { SceneState } from './timeline';
 import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, NodeState } from './types';
 import styles from './Diagram.module.css';
+import { useTextWidth } from './useTextWidth';
 
 
 interface DiagramCanvasProps {
@@ -52,6 +54,22 @@ export function DiagramCanvas({
   const edges = spec.edges ?? [];
   // Draw only the area the diagram uses (stable across steps), so it fills the width.
   const bounds = useMemo(() => contentBounds(spec), [spec]);
+  // Diagrams that build up step by step reserve room for the finished picture.
+  // Pan (never zoom) so whatever is visible now sits in the middle instead of
+  // off to one side; once most of the picture is showing, stay put.
+  const camera = useMemo(() => {
+    const shown = {
+      ...spec,
+      nodes: spec.nodes.filter((n) => visible.has(n.id)),
+      groups: (spec.groups ?? []).filter((g) => visible.has(g.id)),
+      edges: edges.filter((e) => visible.has(e.id) && visible.has(e.from) && visible.has(e.to)),
+    };
+    if (shown.nodes.length === 0) return { x: 0, y: 0 };
+    const part = contentBounds(shown);
+    const offset = (whole: number, wholeSize: number, piece: number, pieceSize: number) =>
+      pieceSize > wholeSize * 0.8 ? 0 : Math.round(whole + wholeSize / 2 - (piece + pieceSize / 2));
+    return { x: offset(bounds.x, bounds.w, part.x, part.w), y: offset(bounds.y, bounds.h, part.y, part.h) };
+  }, [spec, edges, visible, bounds]);
   const focus = step.focus && step.focus.length > 0 ? new Set(step.focus) : null;
   // Edges a packet travels this step stay highlighted after it lands, so the
   // learner can still see what just happened once the animation is over.
@@ -118,9 +136,28 @@ export function DiagramCanvas({
         >
           <path d="M 0 0 L 10 5 L 0 10 z" className={styles.arrowActive} />
         </marker>
+        {/* UML relationship markers, plain and active. */}
+        {(['', '-active'] as const).map((variant) => (
+          <g key={variant}>
+            <marker id={`${uid}-tri${variant}`} viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <path d="M 1 1 L 13 7 L 1 13 z" className={variant ? styles.umlMarkerActive : styles.umlMarker} />
+            </marker>
+            <marker id={`${uid}-diamond${variant}`} viewBox="0 0 20 12" refX="19" refY="6" markerWidth="22" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <path d="M 1 6 L 10 1 L 19 6 L 10 11 z" className={variant ? styles.umlFillActive : styles.umlFill} />
+            </marker>
+            <marker id={`${uid}-odiamond${variant}`} viewBox="0 0 20 12" refX="19" refY="6" markerWidth="22" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <path d="M 1 6 L 10 1 L 19 6 L 10 11 z" className={variant ? styles.umlMarkerActive : styles.umlMarker} />
+            </marker>
+            <marker id={`${uid}-open${variant}`} viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <path d="M 1 1 L 11 6 L 1 11" className={variant ? styles.umlOpenActive : styles.umlOpen} />
+            </marker>
+          </g>
+        ))}
       </defs>
 
       <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} fill={`url(#${uid}-grid)`} />
+
+      <g className={styles.camera} data-instant={reducedMotion || undefined} style={{ transform: `translate(${camera.x}px, ${camera.y}px)` }}>
 
       {(spec.groups ?? []).map((g) => (
         <GroupBox key={g.id} group={g} visible={visible.has(g.id)} />
@@ -141,6 +178,7 @@ export function DiagramCanvas({
             active={activeEdges.has(e.id)}
             faded={related !== null && !related.edgeIds.has(e.id)}
             markerId={`${uid}-arrow`}
+            uid={uid}
           />
         );
       })}
@@ -165,7 +203,8 @@ export function DiagramCanvas({
       <PacketLayer
         key={runKey}
         packets={step.packets ?? []}
-        bounds={bounds}
+        // Labels stay inside the visible frame, which moves with the camera.
+        bounds={{ ...bounds, x: bounds.x - camera.x, y: bounds.y - camera.y }}
         nodesById={nodesById}
         edges={edges}
         playing={playing}
@@ -174,24 +213,21 @@ export function DiagramCanvas({
         reducedMotion={reducedMotion}
         onDone={onAnimationDone}
       />
+      </g>
     </svg>
   );
 }
 
 function GroupBox({ group, visible }: { group: DiagramGroup; visible: boolean }) {
+  // Uppercase with letter spacing: estimate generously, then fit the tab to the measured text.
+  const [labelRef, labelWidth] = useTextWidth(group.label, estimateTextWidth(group.label.toUpperCase(), 10.5) + group.label.length * 0.42);
+  const tabY = Math.max(group.y - 9, 2);
   return (
     <g className={styles.group} data-visible={visible}>
       <rect className={styles.groupBox} x={group.x} y={group.y} width={group.w} height={group.h} rx={12} />
       {/* The label sits on a small tab on the group's top edge, clear of the content inside. */}
-      <rect
-        className={styles.groupTab}
-        x={group.x + 12}
-        y={Math.max(group.y - 9, 2)}
-        width={estimateTextWidth(group.label.toUpperCase(), 10.5) + 16}
-        height={18}
-        rx={5}
-      />
-      <text x={group.x + 20} y={Math.max(group.y - 9, 2) + 13}>
+      <rect className={styles.groupTab} x={group.x + 12} y={tabY} width={labelWidth + 16} height={18} rx={5} />
+      <text ref={labelRef} x={group.x + 20} y={tabY + 12.5}>
         {group.label}
       </text>
     </g>
@@ -206,28 +242,69 @@ interface EdgeLineProps {
   active: boolean;
   faded: boolean;
   markerId: string;
+  uid: string;
 }
 
-function EdgeLine({ edge, from, to, visible, active, faded, markerId }: EdgeLineProps) {
+/** Markers and line style for each UML relationship (see UmlRelation in types.ts). */
+function umlStyle(relation: NonNullable<DiagramEdge['relation']>, uid: string, active: boolean) {
+  const v = active ? '-active' : '';
+  switch (relation) {
+    case 'inherits':
+      return { dashed: false, end: `url(#${uid}-tri${v})`, start: undefined };
+    case 'implements':
+      return { dashed: true, end: `url(#${uid}-tri${v})`, start: undefined };
+    case 'composition':
+      return { dashed: false, end: undefined, start: `url(#${uid}-diamond${v})` };
+    case 'aggregation':
+      return { dashed: false, end: undefined, start: `url(#${uid}-odiamond${v})` };
+    case 'association':
+      return { dashed: false, end: `url(#${uid}-open${v})`, start: undefined };
+    case 'dependency':
+      return { dashed: true, end: `url(#${uid}-open${v})`, start: undefined };
+  }
+}
+
+function EdgeLine({ edge, from, to, visible, active, faded, markerId, uid }: EdgeLineProps) {
   const seg = segmentBetween(from, to, edge.curve);
   const marker = `url(#${markerId}${active ? '-active' : ''})`;
+  const uml = edge.relation ? umlStyle(edge.relation, uid, active) : null;
+  const dashed = uml ? uml.dashed : edge.dashed;
   const mid = segmentMidpoint(seg);
-  const labelWidth = edge.label ? estimateTextWidth(edge.label, 11) + 12 : 0;
+  const [labelRef, labelTextWidth] = useTextWidth(edge.label, edge.label ? estimateTextWidth(edge.label, 11) : 0);
+  const labelWidth = edge.label ? labelTextWidth + 12 : 0;
+  // Multiplicity labels sit just off each end of the line.
+  const endLabel = (text: string | undefined, at: 'start' | 'end') => {
+    if (!text) return null;
+    const a = at === 'start' ? seg.start : seg.end;
+    const b = at === 'start' ? seg.end : seg.start;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    // Close to its own end, and never past the middle of a short line.
+    const along = Math.min(20, len * 0.28);
+    return (
+      <text className={styles.multiplicity} x={a.x + ux * along - uy * 15} y={a.y + uy * along + ux * 15 + 4}>
+        {text}
+      </text>
+    );
+  };
 
   return (
-    <g className={styles.edge} data-visible={visible} data-active={active} data-faded={faded}>
+    <g className={styles.edge} data-visible={visible} data-active={active} data-faded={faded} data-relation={edge.relation}>
       <path
         d={segmentToPath(seg)}
-        className={edge.dashed ? undefined : styles.drawable}
-        pathLength={edge.dashed ? undefined : 1}
-        strokeDasharray={edge.dashed ? '5 5' : undefined}
-        markerEnd={marker}
-        markerStart={edge.both ? marker : undefined}
+        className={dashed ? undefined : styles.drawable}
+        pathLength={dashed ? undefined : 1}
+        strokeDasharray={dashed ? '5 5' : undefined}
+        markerEnd={uml ? uml.end : marker}
+        markerStart={uml ? uml.start : edge.both ? marker : undefined}
       />
+      {endLabel(edge.fromLabel, 'start')}
+      {endLabel(edge.toLabel, 'end')}
       {edge.label && (
         <g className={styles.edgeLabel}>
           <rect x={mid.x - labelWidth / 2} y={mid.y - 9} width={labelWidth} height={18} rx={9} />
-          <text x={mid.x} y={mid.y + 4}>
+          <text ref={labelRef} x={mid.x} y={mid.y + 4}>
             {edge.label}
           </text>
         </g>
@@ -255,7 +332,8 @@ function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect, fa
   const tone = state?.tone ?? 'neutral';
   const hasSub = Boolean(node.sublabel);
   const labelY = rect.h / 2 + (hasSub ? -3 : 4.5);
-  const badgeWidth = state?.badge ? estimateTextWidth(state.badge, 10.5) + 14 : 0;
+  const [badgeRef, badgeTextWidth] = useTextWidth(state?.badge, state?.badge ? estimateTextWidth(state.badge, 10.5) : 0);
+  const badgeWidth = state?.badge ? badgeTextWidth + 14 : 0;
   const interactive = Boolean(onSelect) && visible;
   const select = () => onSelect?.(node.id);
 
@@ -288,22 +366,28 @@ function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect, fa
     >
       <g className={styles.nodeInner}>
       {pulse && visible && <rect key={pulseKey} className={styles.pulse} x={-4} y={-4} width={rect.w + 8} height={rect.h + 8} rx={13} />}
-      <rect className={styles.nodeBox} width={rect.w} height={rect.h} rx={10} />
-      <g className={styles.nodeIcon}>
-        <NodeIcon kind={node.kind} x={12} y={rect.h / 2 - 10} />
-      </g>
-      <text className={styles.nodeLabel} x={40} y={labelY}>
-        {node.label}
-      </text>
-      {hasSub && (
-        <text className={styles.nodeSublabel} x={40} y={labelY + 15}>
-          {node.sublabel}
-        </text>
+      {node.members ? (
+        <ClassBox node={node} w={rect.w} h={rect.h} />
+      ) : (
+        <>
+          <rect className={styles.nodeBox} width={rect.w} height={rect.h} rx={10} />
+          <g className={styles.nodeIcon}>
+            <NodeIcon kind={node.kind} x={12} y={rect.h / 2 - 10} />
+          </g>
+          <text className={styles.nodeLabel} x={40} y={labelY}>
+            {node.label}
+          </text>
+          {hasSub && (
+            <text className={styles.nodeSublabel} x={40} y={labelY + 15}>
+              {node.sublabel}
+            </text>
+          )}
+        </>
       )}
       {state?.badge && (
         <g key={state.badge} className={styles.badge} transform={`translate(${rect.w - badgeWidth + 8} -9)`}>
           <rect width={badgeWidth} height={18} rx={9} />
-          <text x={badgeWidth / 2} y={12.5}>
+          <text ref={badgeRef} x={badgeWidth / 2} y={12.5}>
             {state.badge}
           </text>
         </g>
@@ -315,5 +399,71 @@ function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect, fa
       )}
       </g>
     </g>
+  );
+}
+
+/**
+ * A UML class box: the name (with an optional «stereotype») in the header,
+ * then compartments of members separated by "---" (fields, then methods).
+ */
+function ClassBox({ node, w, h }: { node: DiagramNode; w: number; h: number }) {
+  const header = node.stereotype ? CLASS_BOX.headerWithStereotype : CLASS_BOX.header;
+  const rows: { kind: 'line' | 'divider'; text: string; y: number }[] = [];
+  let y = header;
+  const members = node.members ?? [];
+  if (members.length > 0) {
+    rows.push({ kind: 'divider', text: '', y });
+    y += CLASS_BOX.pad;
+    for (const m of members) {
+      if (m === '---') {
+        y += CLASS_BOX.pad;
+        rows.push({ kind: 'divider', text: '', y });
+        y += CLASS_BOX.pad;
+      } else {
+        rows.push({ kind: 'line', text: m, y: y + CLASS_BOX.line - 4 });
+        y += CLASS_BOX.line;
+      }
+    }
+  }
+  return (
+    <>
+      <rect className={styles.nodeBox} width={w} height={h} rx={8} />
+      {node.stereotype && (
+        <text className={styles.classStereotype} x={w / 2} y={16}>
+          «{node.stereotype}»
+        </text>
+      )}
+      <text
+        className={styles.className}
+        data-abstract={node.stereotype === 'abstract' || undefined}
+        x={w / 2}
+        y={node.stereotype ? 33 : 21}
+      >
+        {node.label}
+      </text>
+      {rows.map((r, i) =>
+        r.kind === 'divider' ? (
+          <line key={i} className={styles.classDivider} x1={0} x2={w} y1={r.y} y2={r.y} />
+        ) : (
+          <ClassMember key={i} text={r.text} y={r.y} />
+        ),
+      )}
+    </>
+  );
+}
+
+/**
+ * One member line. UML underlines static members and italicizes abstract ones;
+ * authors write them as "+ static count(): number" or "+ abstract area(): number"
+ * and the keyword is replaced by the UML styling.
+ */
+function ClassMember({ text, y }: { text: string; y: number }) {
+  const match = /^([+\-#~]\s+)?(static|abstract)\s+(.*)$/.exec(text);
+  const modifier = match?.[2];
+  const shown = match ? `${match[1] ?? ''}${match[3]}` : text;
+  return (
+    <text className={styles.classMember} data-modifier={modifier} x={12} y={y}>
+      {shown}
+    </text>
   );
 }

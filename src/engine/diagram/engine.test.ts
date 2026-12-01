@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundaryPoint, curveBetween, pointOnSegment, rectsOverlap, segmentBetween } from './geometry';
+import { CLASS_BOX, boundaryPoint, curveBetween, nodeSize, pointOnSegment, rectsOverlap, segmentBetween } from './geometry';
 import { resolveVisibility, stepDurationInHops } from './timeline';
 import type { DiagramNode, DiagramSpec } from './types';
 
@@ -62,5 +62,33 @@ describe('timeline', () => {
         packets: [{ path: ['a', 'b', 'a'] }, { path: ['a', 'b'], delay: 2 }],
       }),
     ).toBe(3);
+  });
+});
+
+describe('UML class boxes', () => {
+  const spot: DiagramNode = {
+    id: 'spot',
+    label: 'ParkingSpot',
+    kind: 'class',
+    x: 200,
+    y: 200,
+    members: ['- id: string', '- size: SpotSize', '---', '+ fits(v: Vehicle): boolean'],
+  };
+
+  it('sizes itself from its members', () => {
+    const { w, h } = nodeSize(spot);
+    // Header, three member lines, two compartments with padding above and below.
+    expect(h).toBe(CLASS_BOX.header + 3 * CLASS_BOX.line + 2 * 2 * CLASS_BOX.pad);
+    expect(w).toBeGreaterThanOrEqual('+ fits(v: Vehicle): boolean'.length * CLASS_BOX.memberCharWidth);
+  });
+
+  it('makes room for a stereotype and respects explicit sizes', () => {
+    const iface = { ...spot, stereotype: 'interface' };
+    expect(nodeSize(iface).h - nodeSize(spot).h).toBe(CLASS_BOX.headerWithStereotype - CLASS_BOX.header);
+    expect(nodeSize({ ...spot, w: 300, h: 140 })).toEqual({ w: 300, h: 140 });
+  });
+
+  it('draws a name-only box when there are no members', () => {
+    expect(nodeSize({ ...spot, members: [] }).h).toBe(CLASS_BOX.header);
   });
 });

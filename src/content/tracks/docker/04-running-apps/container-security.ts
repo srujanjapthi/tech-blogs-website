@@ -50,7 +50,7 @@ const dockerd: DiagramNode = {
   x: 700,
   y: 215,
   w: 150,
-  info: 'The Docker daemon. It runs as root on the host and does whatever a valid API request asks: create containers, mount host folders, grant privileges. It cannot tell who is behind a request on its socket.',
+  info: 'The Docker daemon. It runs as root on the host and does whatever a valid API request asks: create containers, mount host folders, grant privileges. It can’t tell who is behind a request on its socket.',
 };
 
 const evil: DiagramNode = {
@@ -62,7 +62,7 @@ const evil: DiagramNode = {
   y: 320,
   w: 160,
   hidden: true,
-  info: 'A container the attacker asked the daemon to create. It is privileged and has the host’s whole root filesystem mounted at `/host`.',
+  info: 'A container the attacker asked the daemon to create. It’s privileged and has the host’s whole root filesystem mounted at `/host`.',
 };
 
 const hostFiles: DiagramNode = {
@@ -101,7 +101,7 @@ const dbHard: DiagramNode = {
   x: 640,
   y: 130,
   w: 150,
-  info: 'The notes database. The API holds a valid password for it, so code running inside the API can still reach it. Hardening the container does not change that.',
+  info: 'The notes database. The API holds a valid password for it, so code running inside the API can still reach it. Hardening the container doesn’t change that.',
 };
 
 const dockerd2: DiagramNode = {
@@ -214,7 +214,30 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Maya’s notes app runs. Now assume the worst: a bug in the API, or in one of its hundreds of npm dependencies, lets an attacker run their own commands inside the `api` container. Bugs like that are found in popular libraries regularly. The question for this lesson is: **what can that attacker do next?**\n\nWith Docker’s default settings, more than you might think. This lesson covers two kinds of defence. The first limits what code inside a container can do, so one bug stays one bug. The second keeps known flaws out of the image in the first place.',
+      text: 'It’s Tuesday morning when the alert lands in Acme’s team chat. A library deep inside notes-api’s dependencies has a serious flaw: one carefully crafted request can make the API run any command the sender likes. A fixed version is already out. Maya updates the lockfile, rebuilds and ships before lunch.\n\nThen her lead asks the uncomfortable question. The flaw was public for three days before the fix went out. If someone had used it, **what could they have done next?**\n\nWith Docker’s default settings, more than you’d think. Flaws like this are found in popular libraries regularly, so you can’t plan on never having one. What you can control is how far one bug reaches: limit what code inside a container can do, so one bug stays one bug, and keep known flaws out of the image in the first place.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A building with good rules',
+      text: 'Think of a well-run office building. A plumber comes to fix a tap on the third floor. The guard at the gate checks his ID against a list of known troublemakers. He gets a visitor’s badge, not a master key, and it opens only the third-floor washroom. Nobody at the front desk will turn it into a staff badge. He can use the room, but not move its walls or leave things behind. And the cabinet with every key in the building is never left in his room.\n\nNone of these rules assume the plumber is a thief. They make sure that if a visitor ever is one, the damage stays in one washroom.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each building rule has a container setting.',
+      columns: ['In the building', 'In a container'],
+      rows: [
+        ['A visitor’s badge, not a master key', 'Run as a non-root user'],
+        ['The badge opens only the rooms needed', 'Drop all capabilities, then add back only what the app needs'],
+        ['No turning the badge into a staff badge', '`no-new-privileges`'],
+        ['Use the room, don’t move walls or leave things behind', 'A read-only root filesystem'],
+        ['Never leave the key cabinet in a visitor’s room', 'Never mount the Docker socket or use `--privileged`'],
+        ['The guard checks IDs against a list of known troublemakers', 'Scan images for known vulnerabilities'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**Treat every container as a visitor, because one day the code running in it may not be yours.**',
     },
     {
       kind: 'terms',
@@ -230,7 +253,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Root inside a container' },
     {
       kind: 'text',
-      text: 'Unless the image or the `docker run` command says otherwise, the process in a container runs as **root**. Docker’s documentation states it plainly: the default user is `root` (UID 0).',
+      text: 'Start with the badge. Unless the image or the `docker run` command says otherwise, the process in a container runs as **root**. Docker’s documentation says it plainly: the default user is `root` (UID 0).',
     },
     {
       kind: 'code',
@@ -240,7 +263,11 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Is that root the same as root on the host? The kernel knows users only by number, so UID 0 in the container is UID 0 to the host kernel. Docker can map container root to an ordinary host user with **user namespaces**, but that feature is not enabled by default.\n\nWhat stands between container root and host root is a set of fences. [Namespaces](lesson:namespaces-and-cgroups) hide the rest of the machine. Docker withholds most capabilities, as covered below. A default **seccomp** profile blocks about 44 of the kernel’s 300+ system calls; a system call is a request a program makes to the kernel. AppArmor or SELinux add rules where the host supports them. These fences are good, but a kernel bug or one careless flag can open them, and then root in the container is root on the host.',
+      text: '**What just happened.** `id` prints who the process is. With no instructions, it’s UID 0, root. Ask for the image’s `node` user, and it’s UID 1000, an ordinary account.\n\nIs that root the same as root on the host? The kernel knows users only by number, so UID 0 in the container is UID 0 to the host kernel. Docker can map container root to an ordinary host user with **user namespaces**, but that feature isn’t on by default.',
+    },
+    {
+      kind: 'text',
+      text: 'So what keeps container root from being host root? A set of fences. [Namespaces](lesson:namespaces-and-cgroups) hide the rest of the machine. Docker withholds most capabilities, as you’ll see below. A default **seccomp** profile blocks about 44 of the kernel’s 300+ system calls. A system call is a request a program makes to the kernel, such as "open this file". AppArmor or SELinux add rules where the host supports them.\n\nThese fences are good. But a kernel bug or one careless flag can open them, and then root in the container is root on the host.\n\n**Container root is host root behind a few fences. Don’t bet everything on the fences.**',
     },
     {
       kind: 'callout',
@@ -251,27 +278,35 @@ export default defineLesson({
     { kind: 'heading', text: 'Run as a non-root user' },
     {
       kind: 'text',
-      text: 'The simplest and most effective step is to stop running as root. In the Dockerfile, the `USER` instruction sets the user for every later instruction and for the running container. Do the installation steps as root, then switch at the end.',
+      text: 'So the simplest and most effective fix is the visitor’s badge: stop running as root. In the Dockerfile, the `USER` instruction sets the user for every later instruction and for the running container. Install as root, then switch at the very end.',
     },
     {
       kind: 'code',
       language: 'dockerfile',
-      caption: 'Switching to the image’s built-in `node` user. The app can read its code but cannot modify it.',
+      caption: 'Switching to the image’s built-in `node` user at the very end.',
       code: userDockerfile,
+    },
+    {
+      kind: 'text',
+      text: 'The comments carry the key idea. Because the files belong to root, an attacker who gets in as `node` can’t quietly edit `server.js`.',
     },
     {
       kind: 'list',
       items: [
         'If an image has no suitable user, create one with `RUN groupadd --system app && useradd --system --gid app app` (Debian-based images) and then `USER app`.',
-        'You can also override the user at run time: `docker run --user 1000:1000` or `user: "1000:1000"` in Compose.',
+        'You can also override the user at run time: `docker run --user 1000:1000`, or `user: "1000:1000"` in Compose.',
         'Give the app a high port such as 3000 and map it with `-p 8080:3000` or `-p 80:3000`. Which port the app uses inside the container is invisible from outside.',
         'Files the app must write, such as uploads, belong in a volume owned by that user, not in the image.',
       ],
     },
+    {
+      kind: 'text',
+      text: '**Install as root, run as someone else.**',
+    },
     { kind: 'heading', text: 'Capabilities: root split into pieces' },
     {
       kind: 'text',
-      text: 'Traditional Unix had two kinds of process: root, which skips every permission check, and everyone else. Linux splits root’s power into about 40 **capabilities**, which can be granted one at a time. For example, `CAP_NET_BIND_SERVICE` allows listening on ports below 1024. `CAP_CHOWN` allows changing any file’s owner. `CAP_SYS_ADMIN` is a huge grab bag; the Linux manual calls it "overloaded" and says to avoid it if you possibly can.\n\nDocker uses an allowlist. A container gets only 14 capabilities by default and loses the rest. The defaults are `AUDIT_WRITE`, `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `FSETID`, `KILL`, `MKNOD`, `NET_BIND_SERVICE`, `NET_RAW`, `SETFCAP`, `SETGID`, `SETPCAP`, `SETUID` and `SYS_CHROOT`. Riskier ones such as `SYS_ADMIN`, `SYS_MODULE` (load kernel code), `SYS_PTRACE` (inspect other processes) and `NET_ADMIN` are withheld.',
+      text: 'Traditional Unix had two kinds of process: root, which skips every permission check, and everyone else. Linux splits root’s power into about 40 **capabilities**, which can be granted one at a time, like keys to single rooms. For example, `CAP_NET_BIND_SERVICE` allows listening on ports below 1024. `CAP_CHOWN` allows changing any file’s owner. `CAP_SYS_ADMIN` is a huge grab bag; the Linux manual calls it "overloaded" and says to avoid it if you possibly can.\n\nDocker uses an allowlist. A container gets only 14 capabilities by default and loses the rest. The defaults are `AUDIT_WRITE`, `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `FSETID`, `KILL`, `MKNOD`, `NET_BIND_SERVICE`, `NET_RAW`, `SETFCAP`, `SETGID`, `SETPCAP`, `SETUID` and `SYS_CHROOT`. Riskier ones such as `SYS_ADMIN`, `SYS_MODULE` (load kernel code), `SYS_PTRACE` (inspect other processes) and `NET_ADMIN` are withheld.',
     },
     {
       kind: 'text',
@@ -285,17 +320,17 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The pattern is: drop everything, then add back only what the app proves it needs, one capability at a time with `--cap-add`. Both flags accept `ALL` and names with or without the `CAP_` prefix. Most web apps, including `notes-api`, need no capabilities at all.',
+      text: '**What just happened.** As root, both sets hold Docker’s 14 defaults. As `node`, the effective set drops to zero, but the bounding set still allows all 14. With `--cap-drop ALL`, both are zero, and `NoNewPrivs: 1` shows the next setting at work.\n\nSo the pattern is: drop everything, then add back only what the app proves it needs, one capability at a time with `--cap-add`. Both flags accept `ALL` and names with or without the `CAP_` prefix. Most web apps, including `notes-api`, need no capabilities at all.\n\n**Start with no keys, and hand one out only when a door won’t open without it.**',
     },
     { kind: 'heading', text: 'No new privileges' },
     {
       kind: 'text',
-      text: 'Some programs carry a **setuid** bit. When anyone runs such a program, it runs as the file’s owner, often root. That is how `su`, `sudo` and `passwd` work. Inside a container, a setuid program is a ladder from a normal user up to root.\n\nThe flag `--security-opt no-new-privileges` removes the ladder. It sets a kernel flag that every child process inherits and that can never be unset. With it, setuid and setgid bits no longer change the user or group, and file capabilities no longer add to a program’s permitted set. Docker’s docs note the visible effect: `su` and `sudo` stop working.',
+      text: 'Some programs carry a **setuid** bit. When anyone runs such a program, it runs as the file’s owner, often root. That’s how `su`, `sudo` and `passwd` work. Inside a container, a setuid program is a ladder from a normal user up to root: the front desk that turns a visitor’s badge into a staff badge.\n\n`--security-opt no-new-privileges` takes the ladder away. It sets a kernel flag that every child process inherits and that can never be unset. With it, setuid and setgid bits no longer change the user or group, and file capabilities no longer add to a program’s permitted set. Docker’s docs note the visible effect: `su` and `sudo` stop working.',
     },
     { kind: 'heading', text: 'A read-only root filesystem' },
     {
       kind: 'text',
-      text: 'An attacker who gets code running usually wants to write files: download a tool, change the app’s code, or plant a script that runs later. `--read-only` mounts the container’s root filesystem read-only, so all of that fails. Where the app legitimately writes, give it exactly that: a `tmpfs` (a small filesystem in memory) for scratch files, and a volume for real data.',
+      text: 'An attacker who gets code running usually wants to write files: download a tool, change the app’s code, or plant a script that runs later. `--read-only` mounts the container’s root filesystem read-only, so all of that fails. Where the app really does write, give it exactly that: a `tmpfs` for scratch files, and a volume for real data. A tmpfs is a small filesystem in memory, removed when the container stops.',
     },
     {
       kind: 'code',
@@ -305,16 +340,16 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'A useful side effect: turning on `--read-only` shows you every place your app writes. Log files, PID files and caches that you did not know about will now fail loudly instead of quietly growing in the writable layer.',
+      text: '**What just happened.** The first `touch` failed, because the root filesystem is read-only. The second printed nothing, which means it worked: `/tmp` is a writable tmpfs.\n\nThere’s a useful side effect, too. Turning on `--read-only` shows you every place your app writes. Log files, PID files and caches you didn’t know about now fail loudly, instead of quietly growing in the writable layer.\n\n**Anything the app doesn’t need to write, nobody should be able to write.**',
     },
     { kind: 'heading', text: 'The two flags that undo everything' },
     {
       kind: 'text',
-      text: '`--privileged` gives the container all capabilities and access to all host devices, and relaxes AppArmor or SELinux. In the words of Docker’s reference, the container "can then do almost everything that the host can do." Tutorials use it to make a hard problem go away. Treat it as running the process directly on the host as root.\n\nThe second is mounting the **Docker socket**. The Docker Engine API listens on the Unix socket `/var/run/docker.sock`, and the daemon behind it runs as root. Anyone who can send requests to that socket can ask the daemon to start a container with the host’s files mounted. Docker’s install docs warn that the `docker` group "grants root-level privileges". Members of that group are exactly the users allowed to open this socket. OWASP puts it bluntly: access to the socket is equivalent to unrestricted root on the host.',
+      text: '`--privileged` gives the container all capabilities and access to all host devices, and relaxes AppArmor or SELinux. In the words of Docker’s reference, the container "can then do almost everything that the host can do." It’s handing the plumber the master key and switching off every lock. Tutorials use it to make a hard problem go away. Treat it as running the process directly on the host as root.\n\nThe second is mounting the **Docker socket**: leaving the key cabinet in the visitor’s room. The Docker Engine API listens on the Unix socket `/var/run/docker.sock`, and the daemon behind it runs as root. Anyone who can send requests to that socket can ask the daemon to start a container with the host’s files mounted.',
     },
     {
       kind: 'text',
-      text: 'Some tools ask you to mount the socket so they can list or start containers. Step through what that mount means if the API container is ever compromised.',
+      text: 'Docker’s install docs warn that the `docker` group "grants root-level privileges", and members of that group are exactly the users allowed to open this socket. OWASP puts it bluntly: access to the socket is equivalent to unrestricted root on the host.\n\nSome tools still ask you to mount the socket so they can list or start containers. Here’s what that one line means on the day the API is compromised.',
     },
     {
       kind: 'diagram',
@@ -341,7 +376,7 @@ export default defineLesson({
           },
           {
             title: 'An attacker gets code running',
-            caption: 'A vulnerable dependency lets the attacker run commands inside the API process. Their first command shows who they are: root.',
+            caption: 'The vulnerable dependency lets the attacker run commands inside the API process. Their first command shows who they are: root.',
             focus: ['attacker', 'api'],
             activeEdges: ['at-api'],
             nodeState: { api: { tone: 'warn', badge: 'compromised' } },
@@ -350,7 +385,7 @@ export default defineLesson({
           },
           {
             title: 'They find the socket',
-            caption: 'Listing `/var/run` reveals the Docker socket. It belongs to root, and the attacker is root, so they can open it.',
+            caption: 'Listing `/var/run` turns up the Docker socket. It belongs to root, and the attacker is root, so they can open it.',
             focus: ['api', 'sock'],
             activeEdges: ['api-sock'],
             nodeState: { api: { tone: 'warn', badge: 'compromised' }, sock: { tone: 'warn', badge: 'reachable' } },
@@ -363,7 +398,7 @@ export default defineLesson({
           },
           {
             title: 'A request to the Docker API',
-            caption: 'Through the socket, the attacker asks the daemon to create a new container. It uses an image already on the host, is **privileged**, and mounts the host’s root directory `/` at `/host`. A tool like `curl` or a few lines of Node.js can send this.',
+            caption: 'Through the socket, the attacker asks the daemon for a new container. It uses an image already on the host, is **privileged**, and mounts the host’s root directory `/` at `/host`. `curl` or a few lines of Node.js can send this.',
             focus: ['api', 'sock', 'dockerd'],
             activeEdges: ['api-sock', 'sock-d'],
             nodeState: { api: { tone: 'warn', badge: 'compromised' } },
@@ -372,7 +407,7 @@ export default defineLesson({
           },
           {
             title: 'The daemon obeys',
-            caption: 'The daemon cannot tell this request from Maya’s own `docker run`. It runs as root, so it creates the container exactly as asked. A second request starts it.',
+            caption: 'The daemon can’t tell this request from Maya’s own `docker run`. It runs as root, so it creates the container exactly as asked. A second request starts it.',
             show: ['evil', 'd-evil'],
             focus: ['dockerd', 'evil'],
             activeEdges: ['d-evil'],
@@ -392,7 +427,7 @@ export default defineLesson({
           },
           {
             title: 'One bug, the whole machine',
-            caption: 'No kernel bug was needed. A bug in one app plus one convenient mount gave the attacker every container, volume and secret on the host. The fix is not a clever filter: do not give containers the socket.',
+            caption: 'No kernel bug was needed. A bug in one app plus one convenient mount gave the attacker every container, volume and secret on the host. The fix isn’t a clever filter: don’t give containers the socket.',
             focus: ['attacker', 'api', 'dockerd', 'evil', 'hostfs'],
             nodeState: {
               api: { tone: 'error', badge: 'compromised' },
@@ -407,11 +442,11 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'Would mounting the socket read-only, with `/var/run/docker.sock:/var/run/docker.sock:ro`, have stopped this attack?',
-      answer: 'No. The `:ro` flag stops the container from changing the socket **file**, for example deleting it. Sending API requests through a socket is not a file write, so every request in the diagram still works. OWASP’s Docker cheat sheet makes the same point: a read-only socket mount does not make the Docker API read-only. If a tool truly needs the Docker API, run it as a trusted, separate component, or put a filtering proxy in front of the API that allows only the calls it needs.',
+      answer: 'No. The `:ro` flag stops the container from changing the socket **file**, for example deleting it. Sending API requests through a socket isn’t a file write, so every request in the diagram still works. OWASP’s Docker cheat sheet makes the same point: a read-only socket mount doesn’t make the Docker API read-only. If a tool truly needs the Docker API, run it as a trusted, separate component, or put a filtering proxy in front of the API that allows only the calls it needs.',
     },
     {
       kind: 'text',
-      text: 'Now run the same exploit against the same image, started with the settings from this lesson. The bug is still there. Watch how little it buys the attacker.',
+      text: 'Now replay the same exploit against the same image, started with the settings from this lesson. The bug is still there. Watch how little it buys the attacker.',
     },
     {
       kind: 'diagram',
@@ -434,7 +469,7 @@ export default defineLesson({
           },
           {
             title: 'The exploit still lands',
-            caption: 'Hardening does not fix the bug, so the attacker can still run commands. But they run as UID 1000, an ordinary user.',
+            caption: 'Hardening doesn’t fix the bug, so the attacker can still run commands. But they run as UID 1000, an ordinary user.',
             focus: ['attacker', 'api'],
             activeEdges: ['at-api'],
             nodeState: { api: { tone: 'warn', badge: 'compromised' } },
@@ -443,7 +478,7 @@ export default defineLesson({
           },
           {
             title: 'No way to reach the daemon',
-            caption: 'There is no socket to find. The daemon is still on the host, but nothing inside the container can talk to it.',
+            caption: 'There’s no socket to find. The daemon is still on the host, but nothing inside the container can talk to it.',
             focus: ['api', 'dockerd'],
             nodeState: { api: { tone: 'warn', badge: 'compromised' }, dockerd: { tone: 'ok', badge: 'out of reach' } },
             inspect: [
@@ -490,10 +525,14 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: 'The visitor still got in. This time, though, the damage stays in one room.\n\n**Hardening doesn’t remove the bug. It decides how far the bug can reach.**',
+    },
     { kind: 'heading', text: 'Putting it together' },
     {
       kind: 'text',
-      text: 'Here are the runtime settings from this lesson in one command, and the same settings in Compose. The host port is bound to `127.0.0.1` as well, so the API is not reachable from other machines unless you put a proxy in front.',
+      text: 'Here are all the runtime settings in one command, and then the same settings in Compose. The host port is bound to `127.0.0.1` too, so other machines can’t reach the API unless you put a proxy in front.',
     },
     {
       kind: 'code',
@@ -528,7 +567,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Securing the image itself' },
     {
       kind: 'text',
-      text: 'Runtime settings limit damage. The other half is keeping known flaws out of the image.\n\n**Start small.** Every package in the image is something that can have a CVE. A [multi-stage build](lesson:multi-stage-builds) leaves compilers and build tools behind. A slim or distroless base image ships far fewer programs; distroless images do not even include a shell.\n\n**Scan for known vulnerabilities.** A scanner lists every package in the image, often as an SBOM (software bill of materials), and matches it against databases of known CVEs. Two widely used examples are Docker Scout, which comes with Docker Desktop, and Trivy, an open-source scanner from Aqua Security.',
+      text: 'Runtime settings limit the damage. The other half is the guard at the gate: keeping known flaws out of the image.\n\n**Start small.** Every package in the image is something that can have a CVE. A [multi-stage build](lesson:multi-stage-builds) leaves compilers and build tools behind. A slim or distroless base image ships far fewer programs; distroless images don’t even include a shell.\n\n**Scan for known vulnerabilities.** A scanner lists every package in the image, often as an SBOM (software bill of materials), and matches each one against databases of known CVEs, the way the guard checks each ID against a list. Two widely used scanners are Docker Scout, which comes with Docker Desktop, and Trivy, an open-source scanner from Aqua Security.',
     },
     {
       kind: 'code',
@@ -538,7 +577,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'A scan is a snapshot. New CVEs are published every day against packages that were clean yesterday. So scan again on a schedule, and **rebuild often**: `docker build --pull` fetches the newest base image, which usually carries the fixes.\n\n**Pin what you build on.** A tag such as `node:22-slim` is a pointer that its publisher moves with every update. A digest names one exact image forever, as covered in [tags and registries](lesson:tags-and-registries). Pinning the base image by digest makes builds repeatable. The cost is that updates no longer arrive by themselves; teams use automated update pull requests to bump digests.',
+      text: 'A scan is a snapshot, though. New CVEs are published every day against packages that were clean yesterday, so the guard’s list keeps growing. Scan again on a schedule, and **rebuild often**: `docker build --pull` fetches the newest base image, which usually carries the fixes.\n\n**Pin what you build on.** A tag such as `node:22-slim` is a pointer that its publisher moves with every update. A digest names one exact image forever, as covered in [tags and registries](lesson:tags-and-registries). Pinning the base image by digest makes builds repeatable. The cost is that updates no longer arrive by themselves; teams use automated update pull requests to bump digests.',
     },
     {
       kind: 'code',
@@ -548,34 +587,34 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: '**Sign what you ship.** A digest proves you got exactly the bytes you asked for. It does not prove who built them. Image signing adds that proof: the publisher signs the image digest, and the server verifies the signature before running it. Docker recommends Sigstore’s Cosign and the Notary Project’s Notation for this. Docker’s older Docker Content Trust is being retired, and its Notary v1 service shuts down on December 8, 2026.',
+      text: '**Sign what you ship.** A digest proves you got exactly the bytes you asked for. It doesn’t prove who built them. Image signing adds that proof: the publisher signs the image digest, and the server checks the signature before running it. Docker recommends Sigstore’s Cosign and the Notary Project’s Notation for this. Docker’s older Docker Content Trust is being retired: Docker set December 8, 2026 as the date its Notary v1 service at notary.docker.io shuts down.\n\n**Runtime settings limit what a bug can do. A small, scanned, fresh image means fewer bugs to begin with.**',
     },
     { kind: 'heading', text: 'Rootless mode' },
     {
       kind: 'text',
-      text: 'Everything so far still has a root daemon on the host. **Rootless mode** removes it. The Docker daemon and its containers run as an ordinary user, inside a user namespace. A process that fully escapes a container then lands as that ordinary user, not as root.\n\nIt differs from user-namespace remapping (`userns-remap`), where containers are mapped to unprivileged users but the daemon itself still runs as root. Rootless mode needs some host setup, such as a range of subordinate user IDs in `/etc/subuid`, and some features behave differently. It is worth knowing for shared build machines and other hosts where the daemon itself is a big target.',
+      text: 'Everything so far still has a root daemon on the host. **Rootless mode** removes it. The Docker daemon and its containers run as an ordinary user, inside a user namespace. A process that fully escapes a container then lands as that ordinary user, not as root.\n\nIt differs from user-namespace remapping (`userns-remap`), where containers are mapped to unprivileged users but the daemon itself still runs as root. Rootless mode needs some host setup, such as a range of subordinate user IDs in `/etc/subuid`, and some features behave differently. It’s worth knowing for shared build machines and other hosts where the daemon itself is a big target.',
     },
     {
       kind: 'think',
-      question: 'Maya’s teammate says: "Our containers run as non-root now, so we can skip the image scanning." What is wrong with that argument?',
-      answer: 'The two controls protect against different things. Running as non-root limits what an attacker can do **after** they exploit a flaw. Scanning and patching reduce the number of flaws they can exploit in the first place. A vulnerable library in a non-root container can still leak the app’s data, because the app itself can read that data. Defense in depth means layering both: fewer known flaws, and less damage from the ones that remain.',
+      question: 'Maya’s teammate says: "Our containers run as non-root now, so we can skip the image scanning." What’s wrong with that argument?',
+      answer: 'The two controls protect against different things. Running as non-root limits what an attacker can do **after** they exploit a flaw. Scanning and patching cut the number of flaws they can exploit in the first place. A vulnerable library in a non-root container can still leak the app’s data, because the app itself can read that data. In building terms, a visitor’s badge doesn’t replace the guard at the gate. Defense in depth means layering both: fewer known flaws, and less damage from the ones that remain.',
     },
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'The same ideas reappear in Kubernetes as a Pod’s `securityContext` (`runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, dropped capabilities) and in Pod Security Standards, covered in [Namespaces and RBAC](lesson:kubernetes/namespaces-and-rbac).',
+      text: 'The same ideas come back in Kubernetes as a Pod’s `securityContext` (`runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, dropped capabilities) and in Pod Security Standards, covered in [Namespaces and RBAC](lesson:kubernetes/namespaces-and-rbac).',
     },
   ],
   takeaways: [
-    'Containers run as **root** (UID 0) by default, and without user namespaces that is the same UID 0 the host kernel knows. Switch to a non-root user with `USER`.',
+    'Containers run as **root** (UID 0) by default, and without user namespaces that’s the same UID 0 the host kernel knows. Switch to a non-root user with `USER`.',
     'Linux splits root into **capabilities**. Docker keeps 14 by default; `--cap-drop ALL` plus a minimal `--cap-add` is the safe pattern.',
     '`no-new-privileges` stops setuid programs from raising privileges, and `--read-only` with a `tmpfs` stops attackers from writing files.',
     '`--privileged` and a mounted **Docker socket** each hand over the host. Access to the socket is equivalent to root.',
     'Keep images small, scan them for CVEs (for example with Docker Scout or Trivy), rebuild often, pin base images by digest and sign what you ship.',
-    'Hardening limits the damage of a bug; it does not remove the bug. Patch, too.',
+    'Hardening limits how far a bug reaches; it doesn’t remove the bug. Patch, too.',
   ],
   explainIt:
-    'By default a container’s process runs as root, and that is the host’s UID 0, kept in check only by namespaces, a reduced capability set and seccomp. So I run apps as a non-root user, drop all capabilities, set no-new-privileges so setuid binaries cannot escalate, and make the root filesystem read-only with a tmpfs for scratch space. I never use `--privileged` or mount the Docker socket, because control of the daemon is root on the host. On the image side I use small multi-stage images, scan them for CVEs in CI, rebuild regularly to pick up base-image fixes, pin by digest and sign releases. Rootless mode goes one step further by running the daemon itself without root.',
+    'By default a container’s process runs as root, and that’s the host’s UID 0, kept in check only by namespaces, a reduced capability set and seccomp. So I run apps as a non-root user, drop all capabilities, set no-new-privileges so setuid binaries can’t escalate, and make the root filesystem read-only with a tmpfs for scratch space. I never use `--privileged` or mount the Docker socket, because control of the daemon is root on the host. On the image side I use small multi-stage images, scan them for CVEs in CI, rebuild regularly to pick up base-image fixes, pin by digest and sign releases. Rootless mode goes one step further by running the daemon itself without root.',
   references: [
     {
       title: 'Docker Engine security',

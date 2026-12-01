@@ -9,7 +9,7 @@ const app: DiagramNode = {
   x: 100,
   y: 180,
   w: 140,
-  info: 'Your application. It sends writes to the leader and can send reads to any copy.',
+  info: 'Your application. It sends every write to the leader and can send reads to any copy.',
 };
 
 const leader: DiagramNode = {
@@ -20,7 +20,7 @@ const leader: DiagramNode = {
   x: 390,
   y: 180,
   w: 150,
-  info: 'The one database server that accepts writes (also called the **primary**). It records every change in its log and sends the log to the followers.',
+  info: 'The one database server that accepts writes, also called the **primary**. It records every change in its log and sends the log to the followers, like a head office sending out its ledger entries.',
 };
 
 const f1: DiagramNode = {
@@ -31,7 +31,7 @@ const f1: DiagramNode = {
   x: 680,
   y: 90,
   w: 150,
-  info: 'A copy of the database (also called a **replica** or secondary). It applies the leader’s log in order and serves reads.',
+  info: 'A copy of the database, also called a **replica** or secondary. It applies the leader’s log in order and answers reads.',
 };
 
 const f2: DiagramNode = {
@@ -42,7 +42,7 @@ const f2: DiagramNode = {
   x: 680,
   y: 270,
   w: 150,
-  info: 'Another copy. More followers mean more capacity for reads and more machines that could take over if the leader fails.',
+  info: 'Another copy. More followers mean more room for reads, and more machines that could take over if the leader fails.',
 };
 
 const user: DiagramNode = {
@@ -53,15 +53,15 @@ const user: DiagramNode = {
   x: 90,
   y: 180,
   w: 120,
-  info: 'A user editing her own profile.',
+  info: 'Asha, editing her own profile.',
 };
-const rywApp: DiagramNode = { ...app, x: 310, sublabel: 'reads → follower', w: 160, info: 'The app sends writes to the leader and, to spread load, sends reads to a follower.' };
+const rywApp: DiagramNode = { ...app, x: 310, sublabel: 'reads → follower', w: 160, info: 'The app sends writes to the leader and, to spread the load, sends reads to a follower.' };
 const rywLeader: DiagramNode = { ...leader, x: 600, y: 80 };
-const rywFollower: DiagramNode = { ...f1, label: 'Follower', x: 600, y: 280, info: 'An asynchronous follower. Right now it is a couple of seconds behind the leader.' };
+const rywFollower: DiagramNode = { ...f1, label: 'Follower', x: 600, y: 280, info: 'An asynchronous follower. Right now it’s about two seconds behind the leader.' };
 
-const db1: DiagramNode = { id: 'db1', label: 'db-1', sublabel: 'leader at start', kind: 'database', x: 390, y: 190, w: 150, info: 'The original leader.' };
-const db2: DiagramNode = { id: 'db2', label: 'db-2', sublabel: 'follower', kind: 'database', x: 680, y: 100, w: 150, info: 'A follower that is fully caught up.' };
-const db3: DiagramNode = { id: 'db3', label: 'db-3', sublabel: 'follower', kind: 'database', x: 680, y: 290, w: 150, info: 'A follower that is a little behind.' };
+const db1: DiagramNode = { id: 'db1', label: 'db-1', sublabel: 'leader at start', kind: 'database', x: 390, y: 190, w: 150, info: 'The leader when the story starts.' };
+const db2: DiagramNode = { id: 'db2', label: 'db-2', sublabel: 'follower', kind: 'database', x: 680, y: 100, w: 150, info: 'The follower closest to the leader: just one entry behind when the story starts.' };
+const db3: DiagramNode = { id: 'db3', label: 'db-3', sublabel: 'follower', kind: 'database', x: 680, y: 290, w: 150, info: 'A follower that’s a few entries behind.' };
 const monitor: DiagramNode = {
   id: 'mon',
   label: 'Monitor',
@@ -70,50 +70,56 @@ const monitor: DiagramNode = {
   x: 390,
   y: 50,
   w: 160,
-  info: 'A process that checks the leader’s health and runs the failover. Depending on the setup this is a separate tool, the followers themselves, or a managed cloud service.',
+  info: 'A process that checks the leader’s health and runs the failover. Depending on the setup, it’s a separate tool, the followers themselves, or a managed cloud service.',
 };
 
-const client: DiagramNode = { id: 'client', label: 'Client', sublabel: 'N=3, W=2, R=2', kind: 'server', x: 120, y: 190, w: 150, info: 'Sends each write to all three replicas and reads from two of them. In some systems a coordinator node does this on the client’s behalf.' };
-const r1: DiagramNode = { id: 'r1', label: 'Replica 1', kind: 'database', x: 580, y: 70, w: 150, info: 'One of three equal replicas. Any of them accepts reads and writes; there is no leader.' };
+const client: DiagramNode = { id: 'client', label: 'Client', sublabel: 'N=3, W=2, R=2', kind: 'server', x: 120, y: 190, w: 150, info: 'Sends each write to all three replicas and reads from two of them. In some systems a coordinator node does this for the client.' };
+const r1: DiagramNode = { id: 'r1', label: 'Replica 1', kind: 'database', x: 580, y: 70, w: 150, info: 'One of three equal replicas. Any of them accepts reads and writes. There is no leader.' };
 const r2: DiagramNode = { id: 'r2', label: 'Replica 2', kind: 'database', x: 580, y: 190, w: 150, info: 'One of three equal replicas.' };
-const r3: DiagramNode = { id: 'r3', label: 'Replica 3', kind: 'database', x: 580, y: 310, w: 150, info: 'One of three equal replicas. It will miss a write while it is unreachable.' };
+const r3: DiagramNode = { id: 'r3', label: 'Replica 3', kind: 'database', x: 580, y: 310, w: 150, info: 'One of three equal replicas. It misses a write while it’s unreachable.' };
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'So far your data lives on one database server. That server is a single point of failure: if it dies, your app is down, and if its disk dies, your data may be gone. It also has a ceiling: every read and every write lands on the same machine. And users on the other side of the world wait for every round trip.\n\n**Replication** means keeping a copy of the same data on several machines. It is one of the most widely used techniques in system design, and its trade-offs show up everywhere else in this course.',
+      text: 'It’s Saturday evening, and Ravi’s ticket-booking app is having its busiest hour. Every search, every seat map and every booking goes to one database server. At 7:40 pm that server’s disk fails. Everyone gets an error page, and the last backup is from 2 am, so every booking made since then may be gone.\n\nThat one server was carrying three risks, and only one showed up tonight. If it dies, the app is down. Every read and every write lands on it, so it also sets a ceiling on how much the app can do. And a user on the other side of the world waits for every round trip.\n\nThe fix sounds simple: keep a copy of the same data on several machines. That’s **replication**. Making copies is easy. Keeping them in agreement while the data keeps changing is the hard part.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'A head office ledger and its branch copies',
+      text: 'Picture a cooperative bank with a head office in Pune and branches in Nashik and Satara. Only the head office writes new entries in the master ledger. After each entry, a clerk sends it to every branch, and each branch copies it into its own ledger, in the same order.\n\nAsk a branch for your balance, and the clerk reads the branch copy. But if you deposited money at the head office five minutes ago, the branch may not have that line yet. Its copy isn’t wrong, just a little behind. And if the head office floods one night, a branch with a full copy can take over the master ledger by morning.',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Replica', meaning: 'A server holding a copy of the database.' },
-        { term: 'Leader and follower', meaning: 'The leader (also called primary) accepts writes; followers (replicas, secondaries) copy its changes. Older documentation says master/slave.' },
-        { term: 'Replication log', meaning: 'The ordered stream of changes the leader sends to followers, often the same write-ahead log from [Transactions and ACID](lesson:transactions-and-acid).' },
-        { term: 'Replication lag', meaning: 'How far a follower is behind the leader, in time or log entries.' },
-        { term: 'Synchronous / asynchronous', meaning: 'Whether the leader waits for followers to confirm a change before telling the client the write succeeded.' },
-        { term: 'Failover', meaning: 'Promoting a follower to be the new leader when the old leader fails.' },
+        { term: 'Leader', meaning: 'The one server that accepts writes, like the head office. Also called the **primary**. Older documentation says master.' },
+        { term: 'Follower', meaning: 'A read-only copy that applies the leader’s changes, like a branch ledger. Also called a **replica** or secondary.' },
+        { term: 'Replication log', meaning: 'The ordered list of changes the leader sends out, like the clerk’s entries. Often it’s the write-ahead log from [Transactions and ACID](lesson:transactions-and-acid).' },
+        { term: 'Replication lag', meaning: 'How far a follower is behind the leader, in seconds or in log entries.' },
+        { term: 'Synchronous / asynchronous', meaning: 'Whether the leader waits for followers to confirm a change before it tells the app the write succeeded.' },
+        { term: 'Failover', meaning: 'Promoting a follower to be the new leader when the old one fails, like a branch taking over the master ledger.' },
       ],
     },
     { kind: 'heading', text: 'Why keep copies' },
     {
       kind: 'list',
       items: [
-        '**Read scaling.** Most apps read far more than they write. Followers can serve reads, so adding followers adds read capacity.',
-        '**High availability.** If the leader fails, a follower that already has the data can take over in seconds or minutes, instead of waiting for a machine to be repaired.',
-        '**Geographic proximity.** A **region** is a geographic area where a cloud provider runs its own data centers, such as Europe or US East. A follower in another region lets nearby users read with a short round trip ([Multi-Region Architecture](lesson:multi-region-architecture) goes further).',
-        '**Durability.** The data survives the loss of a single machine’s disk.',
+        '**Survive a dead machine.** If the leader fails, a follower that already has the data can take over in seconds or minutes.',
+        '**Serve more reads.** Most apps read far more than they write: people open many seat maps for every booking they make. Followers can answer reads, so each new follower adds read capacity.',
+        '**Stay close to users.** A **region** is a geographic area where a cloud provider runs its own data centers, such as Mumbai or Frankfurt. A follower in another region lets nearby users read with a short round trip ([Multi-Region Architecture](lesson:multi-region-architecture) goes further).',
+        '**Keep the data when a disk dies.** A copy on another machine means losing one disk doesn’t mean losing the data.',
       ],
     },
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'OpenAI wrote in January 2026 that ChatGPT’s main PostgreSQL database has one leader for all writes and nearly 50 followers in several regions serving reads ([source](https://openai.com/index/scaling-postgresql/)). Reads were spread across the followers, but all writes still landed on one machine.',
+      text: 'OpenAI wrote in January 2026 that ChatGPT’s main PostgreSQL database has one leader for all writes and nearly 50 followers in several regions serving reads ([source](https://openai.com/index/scaling-postgresql/)). Reads were spread across the followers, but every write still landed on one machine.',
     },
-    { kind: 'heading', text: 'Leader and followers' },
+    { kind: 'heading', text: 'One leader, many followers' },
     {
       kind: 'text',
-      text: 'The most common setup is **single-leader replication**. It is how the built-in replication of PostgreSQL and MySQL works, and how MongoDB replica sets work. One server, the leader, accepts all writes. Every change it makes is recorded in its log, and the log is streamed to the followers, which apply the same changes in the same order. Step through one write.',
+      text: 'The most common setup works just like the bank. One server, the leader, accepts every write. Each change it makes goes into its log, and the log streams to the followers, which apply the same changes in the same order. This is **single-leader replication**. It’s how the built-in replication of PostgreSQL and MySQL works, and how MongoDB replica sets work.\n\nLet’s follow one write: Asha changes her display name to "Asha K."',
     },
     {
       kind: 'diagram',
@@ -131,7 +137,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The write goes to the leader',
-            caption: 'Asha renames herself. The app sends the update to the leader, because only the leader accepts writes. Followers are typically read-only.',
+            caption: 'Asha taps Save on her new name. The app sends the update to the leader, because only the leader accepts writes. Followers are typically read-only.',
             focus: ['app', 'leader'],
             activeEdges: ['a-l'],
             nodeState: { leader: { badge: 'log at #1042' }, f1: { badge: 'at #1042' }, f2: { badge: 'at #1042' } },
@@ -140,14 +146,14 @@ export default defineLesson({
           },
           {
             title: 'The leader commits and logs it',
-            caption: 'The leader applies the change and, as part of committing it, appends a record to its log at position 1043. Followers still have the old name.',
+            caption: 'The leader applies the change and, as part of committing it, adds a record to its log at position 1043. The followers still have the old name.',
             focus: ['leader'],
             nodeState: { leader: { tone: 'busy', badge: 'log at #1043' }, f1: { badge: 'at #1042' }, f2: { badge: 'at #1042' } },
             inspect: [{ label: 'Log record (simplified)', content: 'position: 1043\ntable:    users   row id: 42\nchange:   name "Asha" -> "Asha K."' }],
           },
           {
             title: 'The leader confirms the write',
-            caption: 'In the common **asynchronous** mode, the leader tells the app the write succeeded right away, without waiting for any follower.',
+            caption: 'In **asynchronous** mode, the common default, the leader tells the app the write succeeded right away. It doesn’t wait for any follower.',
             focus: ['app', 'leader'],
             activeEdges: ['a-l'],
             nodeState: { leader: { badge: 'log at #1043' }, f1: { badge: 'at #1042' }, f2: { badge: 'at #1042' } },
@@ -155,7 +161,7 @@ export default defineLesson({
           },
           {
             title: 'The log streams to the followers',
-            caption: 'The leader sends the new log record to both followers at the same time. PostgreSQL streams its write-ahead log; MySQL sends events from its binary log. Either way, followers receive changes in log order.',
+            caption: 'The leader sends record 1043 to both followers at once. PostgreSQL streams its write-ahead log; MySQL sends events from its binary log. Either way, followers receive changes in log order.',
             focus: ['leader', 'f1', 'f2'],
             activeEdges: ['l-f1', 'l-f2'],
             nodeState: { leader: { badge: 'log at #1043' }, f1: { tone: 'busy', badge: 'receiving' }, f2: { tone: 'busy', badge: 'receiving' } },
@@ -166,13 +172,13 @@ export default defineLesson({
           },
           {
             title: 'Followers apply it',
-            caption: 'Each follower applies record 1043 to its own copy. All three servers now hold the same data. Because every follower applies the same changes in the same order, they all end up identical.',
+            caption: 'Each follower applies record 1043 to its own copy. Same changes, same order, so all three servers end up with identical data.',
             focus: ['leader', 'f1', 'f2'],
             nodeState: { leader: { tone: 'ok', badge: 'log at #1043' }, f1: { tone: 'ok', badge: 'at #1043' }, f2: { tone: 'ok', badge: 'at #1043' } },
           },
           {
             title: 'Reads can go to a follower',
-            caption: 'When the app next shows Asha’s profile, it can read from a follower and take load off the leader. The follower has applied #1043, so it returns the new name.',
+            caption: 'The next time someone opens Asha’s profile, the app can read from a follower and spare the leader. Follower 1 has applied 1043, so it returns the new name.',
             focus: ['app', 'f1'],
             activeEdges: ['a-f1'],
             nodeState: { f1: { tone: 'ok', badge: 'at #1043' } },
@@ -184,10 +190,14 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**Writes go to one place. The copies follow, in the same order.**',
+    },
     { kind: 'heading', text: 'Synchronous or asynchronous' },
     {
       kind: 'text',
-      text: 'The big decision is **when the leader confirms a write**. If it waits for followers, a confirmed write is safe on several machines, but every write is slower. If it does not wait, writes are fast, but a write the leader confirmed might not have reached any follower yet. Many setups compromise: one follower is synchronous and the rest are asynchronous. Step through that.',
+      text: 'Go back to the moment the leader said "done". No follower had the change yet. What if the leader had crashed one second later?\n\nThat’s the big decision in replication: **when does the leader confirm a write?** If it waits for followers, a confirmed write is safe on several machines, but every write gets slower. If it doesn’t wait, writes are fast, but a confirmed write might exist on one machine only. Many setups split the difference: one follower is synchronous and the rest are asynchronous. Here’s one write going through that setup.',
     },
     {
       kind: 'diagram',
@@ -212,13 +222,13 @@ export default defineLesson({
           },
           {
             title: 'The leader logs it locally',
-            caption: 'The leader writes the change to its own log. If it confirmed now, that would be asynchronous replication: fast, but the write exists on one machine only.',
+            caption: 'The leader writes the change to its own log. If it confirmed now, that would be asynchronous replication: fast, but the write would exist on one machine only.',
             focus: ['leader'],
             nodeState: { app: { note: 'waiting…' }, leader: { tone: 'busy', badge: 'log at #1044' } },
           },
           {
             title: 'The change goes to both followers',
-            caption: 'The leader sends the record to both followers. It is configured to wait for follower 1 only.',
+            caption: 'The leader sends the record to both followers. It’s set up to wait for follower 1 only.',
             focus: ['leader', 'f1', 'f2'],
             activeEdges: ['l-f1', 'l-f2'],
             nodeState: { app: { note: 'waiting…' }, leader: { badge: 'log at #1044' } },
@@ -229,7 +239,7 @@ export default defineLesson({
           },
           {
             title: 'Follower 1 acknowledges',
-            caption: 'Follower 1 writes the record to its own log and sends an acknowledgement. Follower 2 is still working on it, and the leader does not wait for it.',
+            caption: 'Follower 1 writes the record to its own log and sends back an acknowledgement. Follower 2 is still working on it, and the leader doesn’t wait for it.',
             focus: ['leader', 'f1'],
             activeEdges: ['l-f1'],
             nodeState: { app: { note: 'waiting…' }, f1: { tone: 'ok', badge: 'has #1044' }, f2: { tone: 'busy', badge: 'applying' } },
@@ -237,7 +247,7 @@ export default defineLesson({
           },
           {
             title: 'Now the write is confirmed',
-            caption: 'With one acknowledgement in hand, the leader confirms the write. It now exists on at least two machines, so losing the leader alone cannot lose it. The price was one extra round trip to a follower on every write.',
+            caption: 'With one acknowledgement in hand, the leader confirms the write. It now lives on at least two machines, so losing the leader alone can’t lose it. The price was one extra round trip to a follower on every write.',
             focus: ['app', 'leader'],
             activeEdges: ['a-l'],
             nodeState: { leader: { tone: 'ok', badge: 'log at #1044' }, f1: { tone: 'ok', badge: 'has #1044' }, f2: { tone: 'busy', badge: 'applying' } },
@@ -258,12 +268,16 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'MySQL’s semi-synchronous replication waits for at least one replica to confirm it has received the change, and can fall back to asynchronous after a timeout. PostgreSQL lets you name which standbys must confirm. Asynchronous replication remains a very common default because it keeps writes fast.',
+      text: 'MySQL’s semi-synchronous replication waits for at least one replica to confirm it has received the change, and can fall back to asynchronous after a timeout. PostgreSQL lets you name which standbys must confirm. Asynchronous replication is still a very common default, because it keeps writes fast.',
+    },
+    {
+      kind: 'text',
+      text: '**Waiting for a copy makes every write safer, and every write slower.**',
     },
     { kind: 'heading', text: 'Replication lag and reading your own writes' },
     {
       kind: 'text',
-      text: 'An asynchronous follower is always a little behind. Usually the **replication lag** is well under a second, but it can grow to seconds or even minutes when a follower is overloaded, recovering from a restart, or on a slow network link. Reads from that follower return slightly old data.\n\nOften that is fine: nobody minds seeing a like count that is two seconds old. But it breaks one expectation very visibly. Step through it.',
+      text: 'An asynchronous follower is always a little behind, like a branch waiting for the clerk’s next entries. Usually the **replication lag** is well under a second. It can grow to seconds or even minutes when a follower is overloaded, recovering from a restart, or on a slow network link. Reads from that follower return slightly old data.\n\nOften nobody minds: a like count that’s two seconds old hurts no one. But in one case, old data looks exactly like a bug.',
     },
     {
       kind: 'diagram',
@@ -281,7 +295,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Asha saves a new name',
-            caption: 'Asha edits her profile and clicks Save. The browser sends the new name to the app.',
+            caption: 'Asha edits her profile and taps Save. The browser sends the new name to the app.',
             focus: ['user', 'app'],
             activeEdges: ['u-a'],
             packets: [{ path: ['user', 'app'], label: 'POST /profile' }],
@@ -297,7 +311,7 @@ export default defineLesson({
           },
           {
             title: '"Saved"',
-            caption: 'The leader confirms, and the app tells Asha her change was saved. The leader has started sending #1045 to the follower, but it has not arrived yet.',
+            caption: 'The leader confirms, and the app tells Asha her change was saved. The leader has started sending 1045 to the follower, but it hasn’t arrived yet.',
             focus: ['user', 'app'],
             activeEdges: ['u-a'],
             nodeState: { leader: { badge: 'Asha K. #1045' }, f1: { tone: 'warn', badge: 'Asha #1044' } },
@@ -313,7 +327,7 @@ export default defineLesson({
           },
           {
             title: 'The read goes to a lagging follower',
-            caption: 'To spread load, the app reads from the follower. The follower is still at #1044, so it returns the old name. It is not broken; it is simply behind.',
+            caption: 'To spread load, the app reads from the follower. The follower is still at 1044, so it returns the old name. It isn’t broken. It’s just behind.',
             focus: ['app', 'f1'],
             activeEdges: ['a-f'],
             nodeState: { leader: { badge: 'Asha K. #1045' }, f1: { tone: 'warn', badge: 'Asha #1044', note: 'about 2 s behind' } },
@@ -324,7 +338,7 @@ export default defineLesson({
           },
           {
             title: 'Asha sees her old name',
-            caption: 'The page shows "Asha". From her point of view, the save she was just told succeeded did not work, so she tries again or reports a bug.',
+            caption: 'The page shows "Asha". She was just told her change was saved, and now it looks like it wasn’t. So she tries again, or reports a bug.',
             focus: ['user', 'app'],
             activeEdges: ['u-a'],
             nodeState: { user: { tone: 'warn', badge: 'old name', note: 'thinks the save failed' }, f1: { tone: 'warn', badge: 'Asha #1044' } },
@@ -332,7 +346,7 @@ export default defineLesson({
           },
           {
             title: 'A moment later, the follower catches up',
-            caption: 'Record 1045 reaches the follower and is applied. A reload now would show the new name. Nothing was lost; the read simply came too early.',
+            caption: 'Record 1045 reaches the follower and is applied. A reload now would show the new name. Nothing was lost. The read simply came too early.',
             focus: ['leader', 'f1'],
             activeEdges: ['l-f'],
             nodeState: { leader: { badge: 'Asha K. #1045' }, f1: { tone: 'ok', badge: 'Asha K. #1045' } },
@@ -343,31 +357,35 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The guarantee Asha expected is called **read-your-own-writes** (or read-after-write) consistency. Common ways to provide it:',
+      text: 'What Asha expected has a name: **read-your-own-writes** consistency, also called read-after-write. Once you save something, you see it. Three common ways to give her that:',
     },
     {
       kind: 'list',
       items: [
-        '**Read from the leader for things the user may have just changed.** For example, always read a user’s own profile from the leader, and other people’s profiles from followers.',
-        '**Read from the leader for a short window after a write.** Remember when each user last wrote and send their reads to the leader for a little while afterwards.',
-        '**Track log positions.** Remember the log position of the user’s last write, and only read from a follower that has applied at least that position; otherwise use the leader or wait.',
+        '**Read the user’s own data from the leader.** Always read a user’s own profile from the leader, and other people’s profiles from followers.',
+        '**Read from the leader for a short while after a write.** Remember when each user last wrote, and send their reads to the leader for a little while afterwards.',
+        '**Track log positions.** Remember the log position of the user’s last write, 1045 for Asha. Read only from a follower that has applied at least that position; otherwise use the leader or wait.',
       ],
     },
     {
       kind: 'callout',
       tone: 'note',
-      text: 'A related surprise: if one user’s consecutive reads hit different followers, a newer value can appear and then disappear when the next read lands on a more lagging follower. Routing each user to the same follower avoids this. [Consistency Models](lesson:consistency-models) names and compares these guarantees.',
+      text: 'A related surprise: if one user’s reads land on different followers, a new value can appear and then vanish when the next read hits a follower that’s further behind. Sending each user to the same follower avoids this. [Consistency Models](lesson:consistency-models) names and compares these guarantees.',
+    },
+    {
+      kind: 'text',
+      text: '**A follower is never wrong, only late. Send reads where late doesn’t hurt.**',
     },
     {
       kind: 'think',
       question: 'Why not make every follower synchronous, so no confirmed write is ever lost and reads are never stale?',
       answer:
-        'Because every write would then wait for the slowest follower, and if any single follower crashes or its network link stalls, writes stop completing. You would trade data-loss risk for an availability problem. That is why setups usually make one follower (or a majority of servers) synchronous and leave the rest asynchronous. Consensus protocols, covered in [Consensus and Leader Election](lesson:consensus-and-leader-election), build on the "wait for a majority" idea.',
+        'Because every write would then wait for the slowest follower. And if any one follower crashes or its network link stalls, writes stop completing. You’d swap a data-loss risk for an availability problem. That’s why setups usually make one follower (or a majority of servers) synchronous and leave the rest asynchronous. Consensus protocols, covered in [Consensus and Leader Election](lesson:consensus-and-leader-election), build on that "wait for a majority" idea.',
     },
     { kind: 'heading', text: 'Failover: when the leader dies' },
     {
       kind: 'text',
-      text: 'Followers make it possible to survive a leader failure, but someone has to notice the failure and promote a follower. This is **failover**. It can be done by an operator, or automatically by a monitoring process. Step through an automatic failover, and watch what happens to one unlucky write.',
+      text: 'Back to Ravi’s Saturday night, but this time he has followers. They only help if someone notices the leader is gone and promotes one of them. That’s **failover**. An operator can do it by hand, or a monitoring process can do it automatically. Here’s an automatic failover, with one unlucky write that doesn’t survive it.',
     },
     {
       kind: 'diagram',
@@ -388,14 +406,14 @@ export default defineLesson({
         steps: [
           {
             title: 'Normal operation, with some lag',
-            caption: 'db-1 is the leader at log position 1051. Using asynchronous replication, db-2 has reached 1050 and db-3 only 1047. Entry 1051 was confirmed to the client a moment ago but has not been sent yet.',
+            caption: 'db-1 is the leader at log position 1051. Replication is asynchronous: db-2 has reached 1050 and db-3 only 1047. Entry 1051 was confirmed to the client a moment ago but hasn’t been sent yet.',
             focus: ['app', 'db1', 'db2', 'db3'],
             activeEdges: ['a-1', '1-2', '1-3'],
             nodeState: { db1: { tone: 'ok', badge: 'LEADER #1051' }, db2: { badge: 'at #1050' }, db3: { badge: 'at #1047' } },
           },
           {
             title: 'The leader crashes',
-            caption: 'db-1’s hardware fails. Writes from the app now fail or hang. Entry 1051 exists only on db-1’s disk, which is now unreachable.',
+            caption: 'db-1’s hardware fails. Writes from the app now fail or hang. Entry 1051 exists only on db-1’s disk, and nobody can reach it.',
             focus: ['app', 'db1'],
             activeEdges: ['a-1'],
             nodeState: { db1: { tone: 'error', badge: 'down' }, db2: { badge: 'at #1050' }, db3: { badge: 'at #1047' }, app: { tone: 'warn', note: 'writes failing' } },
@@ -403,7 +421,7 @@ export default defineLesson({
           },
           {
             title: 'The monitor detects the failure',
-            caption: 'The monitor sends regular health checks. db-1 stops answering, and after a **timeout** the monitor [declares it dead](lesson:failure-detection-and-gossip). Too short a timeout causes needless failovers during a brief slowdown; too long a timeout means a longer outage.',
+            caption: 'The monitor sends regular health checks. db-1 stops answering, and after a **timeout** the monitor [declares it dead](lesson:failure-detection-and-gossip). Too short a timeout causes needless failovers during a brief slowdown. Too long a timeout means a longer outage.',
             focus: ['mon', 'db1'],
             activeEdges: ['m-1'],
             nodeState: { mon: { tone: 'warn', badge: 'db-1 down' }, db1: { tone: 'error', badge: 'down' }, app: { tone: 'warn', note: 'writes failing' } },
@@ -411,7 +429,7 @@ export default defineLesson({
           },
           {
             title: 'Promote the most up-to-date follower',
-            caption: 'The monitor picks the follower with the most data, db-2 at 1050, and promotes it to leader. Entry 1051 never left db-1, so it is **lost**, even though the client was told it succeeded. This is the price of asynchronous replication.',
+            caption: 'The monitor picks the follower with the most data, db-2 at 1050, and promotes it to leader. Entry 1051 never left db-1, so it’s **lost**, even though the client was told it succeeded. That’s the price of asynchronous replication.',
             focus: ['mon', 'db2'],
             activeEdges: ['m-2'],
             nodeState: { mon: { badge: 'promoting' }, db1: { tone: 'error', badge: 'down' }, db2: { tone: 'ok', badge: 'LEADER #1050' }, db3: { badge: 'at #1047' } },
@@ -428,7 +446,7 @@ export default defineLesson({
           },
           {
             title: 'Clients are repointed',
-            caption: 'The app’s writes are redirected to db-2, for example by updating a DNS name, a proxy, or the configuration the app reads. Writes succeed again. The outage lasted from the crash until this moment.',
+            caption: 'The app’s writes now go to db-2, for example through an updated DNS name, a proxy, or the configuration the app reads. Writes work again. The outage lasted from the crash until this moment.',
             show: ['a-2'],
             focus: ['app', 'db2'],
             activeEdges: ['a-2'],
@@ -438,7 +456,7 @@ export default defineLesson({
           },
           {
             title: 'The old leader comes back',
-            caption: 'When db-1 restarts, it must rejoin as a **follower** of db-2, not carry on as leader. Its own entry 1051 conflicts with db-2’s, so it is discarded and db-1 copies db-2’s log instead.',
+            caption: 'When db-1 restarts, it must rejoin as a **follower** of db-2, not carry on as leader. Its own entry 1051 clashes with db-2’s, so db-1 throws it away and copies db-2’s log instead.',
             focus: ['db1', 'db2'],
             activeEdges: ['1-2'],
             nodeState: { db1: { tone: 'warn', badge: 'follower now' }, db2: { tone: 'ok', badge: 'LEADER #1051' } },
@@ -449,14 +467,14 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Failover is where replication gets genuinely hard. The main risks:',
+      text: 'Failover is where replication gets genuinely hard. Three things can go wrong:',
     },
     {
       kind: 'list',
       items: [
-        '**Lost writes.** With asynchronous replication, writes the old leader confirmed but had not yet sent are gone. Worse, if other systems (a cache, a search index, an email already sent) saw those writes, they now disagree with the database. Ids can even get reused. Say the old leader gave order number 1051 to Asha. The new leader never saw it and gives 1051 to Ben, so Asha’s receipt now points at Ben’s order.',
-        '**Split brain.** If the old leader was only cut off by a network problem rather than dead, it may still accept writes while the new leader does too. Two leaders means two diverging versions of the data. Systems guard against this by **fencing** the old leader (cutting its power or blocking its access) and by electing leaders with a **consensus protocol**. That is a set of rules that lets servers agree on one leader by majority vote ([Consensus and Leader Election](lesson:consensus-and-leader-election)).',
-        '**Choosing the timeout.** Detecting failure always means waiting long enough to be fairly sure. A false alarm causes an unnecessary failover, which itself carries the risks above.',
+        '**Lost writes.** With asynchronous replication, writes the old leader confirmed but hadn’t sent yet are gone. Worse, other systems may have seen them: a cache, a search index, an email already sent. Now they disagree with the database. Ids can even be reused. Say the old leader gave order number 1051 to Asha. The new leader never saw it and gives 1051 to Rohan, so Asha’s receipt now points at Rohan’s order.',
+        '**Split brain.** What if the old leader wasn’t dead, only cut off by a network problem? It may keep accepting writes while the new leader does too. Two leaders means two versions of the data drifting apart. Systems guard against this by **fencing** the old leader (cutting its power or blocking its access). They also elect leaders with a **consensus protocol**, a set of rules that lets servers agree on one leader by majority vote ([Consensus and Leader Election](lesson:consensus-and-leader-election)).',
+        '**Choosing the timeout.** Detecting a failure always means waiting long enough to be fairly sure. A false alarm triggers a failover nobody needed, with all the risks above.',
       ],
     },
     {
@@ -469,18 +487,18 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'Replication is not a backup',
-      text: 'If someone runs `DELETE FROM users` by mistake, the delete is replicated to every follower within moments. Replicas protect you from machine failure, not from bad writes. You still need backups you can restore to a point in time.',
+      text: 'If someone runs `DELETE FROM users` by mistake, every follower deletes the same rows moments later. A branch copies a wrong entry from the head office just as faithfully as a right one. Replicas protect you from a dead machine, not from a bad write. You still need backups you can restore to a point in time.',
     },
     { kind: 'heading', text: 'Try it: the Replication Playground' },
     {
       kind: 'text',
-      text: 'Below, a client talks to a leader and two followers. Each node shows its version (its last applied log position) and the newest entries in its log. Send writes, read from a follower before the change arrives, switch between asynchronous, semi-synchronous and synchronous replication, and click the leader to crash it. Watch which writes survive the failover. Time is slowed down so you can follow each message: here replication takes seconds, where a real follower is usually well under a second behind.',
+      text: 'Here’s a small cluster you can break. The client writes to node A, the leader, and nodes B and C follow. Each node holds one number, a balance that starts at 100, and each write raises it by 10. Every node shows its version (its last applied log position) and the newest entries in its log.\n\nWrite, then read from a follower before the change reaches it. Switch between async, semi-sync and sync, and compare how long each write takes. Then click the leader to crash it, and watch which writes survive the failover. Time is slowed down so you can follow each message: here replication takes seconds, where a real follower is usually well under a second behind.',
     },
     { kind: 'lab', lab: 'replication' },
     { kind: 'heading', text: 'Beyond one leader' },
     {
       kind: 'text',
-      text: 'Single-leader replication is the most common design, but not the only one.\n\n**Multi-leader replication** lets several servers accept writes, typically one leader per region or data center, each replicating its changes to the others. Writes are fast for local users and each region keeps working if another is cut off. The catch is **write conflicts**: two users can change the same record in two regions at the same moment, and the system must decide what the result is. "Last write wins" (keep the write with the latest timestamp) is simple but silently drops one of the writes. Other approaches merge the changes or ask the application to resolve them ([Real-Time Collaboration: OT and CRDTs](lesson:real-time-collaboration-crdts) shows data types that merge automatically). Apps that work offline, like calendar or note apps syncing several devices, face the same problem: each device acts like a leader.\n\n**Leaderless replication** drops the leader altogether. Any replica accepts writes, and the client (or a coordinator node acting for it) sends each write to several replicas and reads from several replicas. Cassandra, ScyllaDB and Riak work this way, following the design of Amazon’s Dynamo paper. The key idea is a **quorum**: with N replicas, a write must be acknowledged by W of them and a read must ask R of them. If **W + R > N**, the set of replicas you read from and the set that acknowledged the latest write must share at least one replica. So at least one reply carries the latest value.',
+      text: 'Single-leader replication is the most common design, but not the only one.\n\n**Multi-leader replication** lets several servers accept writes, usually one leader per region or data center, and each one sends its changes to the others. Local users get fast writes, and each region keeps working if another is cut off. The catch is **write conflicts**. Two users can change the same record in two regions at the same moment, and the system must decide the result. "Last write wins" keeps the write with the latest timestamp. It’s simple, but it silently drops the other write. Other approaches merge the changes or ask the application to choose ([Real-Time Collaboration: OT and CRDTs](lesson:real-time-collaboration-crdts) shows data types that merge on their own).\n\nApps that work offline face the same problem. A notes app that syncs your phone and laptop treats each device like a leader.\n\n**Leaderless replication** drops the leader altogether. Any replica accepts writes. The client, or a coordinator node acting for it, sends each write to several replicas and reads from several replicas. Cassandra, ScyllaDB and Riak work this way, following the design of Amazon’s Dynamo paper.\n\nThe key idea is a **quorum**. With N replicas, a write must be acknowledged by W of them, and a read must ask R of them. If **W + R > N**, the replicas you read from and the replicas that took the latest write must share at least one. So at least one reply carries the latest value.',
     },
     {
       kind: 'diagram',
@@ -497,7 +515,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Write to all three replicas',
-            caption: 'The client sends the new value, tagged version 7, to all three replicas at once.',
+            caption: 'The client sends the new value, tagged version 7, to all three replicas at once. Replica 3 is unreachable right now.',
             focus: ['client', 'r1', 'r2', 'r3'],
             activeEdges: ['c-1', 'c-2', 'c-3'],
             nodeState: { r1: { badge: 'v6' }, r2: { badge: 'v6' }, r3: { tone: 'error', badge: 'unreachable' } },
@@ -509,7 +527,7 @@ export default defineLesson({
           },
           {
             title: 'Two acknowledgements: W is met',
-            caption: 'Replicas 1 and 2 store version 7 and acknowledge. Replica 3 is unreachable and misses the write. Two acknowledgements meet W = 2, so the write counts as successful.',
+            caption: 'Replicas 1 and 2 store version 7 and acknowledge. Replica 3 misses the write. Two acknowledgements meet W = 2, so the write counts as a success.',
             focus: ['client', 'r1', 'r2'],
             activeEdges: ['c-1', 'c-2'],
             nodeState: { r1: { tone: 'ok', badge: 'v7' }, r2: { tone: 'ok', badge: 'v7' }, r3: { tone: 'error', badge: 'unreachable' }, client: { tone: 'ok', badge: 'write OK' } },
@@ -526,7 +544,7 @@ export default defineLesson({
           },
           {
             title: 'Read from two replicas',
-            caption: 'A read asks R = 2 replicas. Suppose it reaches replicas 2 and 3, one of which is stale.',
+            caption: 'A read asks R = 2 replicas. Say it reaches replicas 2 and 3, and one of them is stale.',
             focus: ['client', 'r2', 'r3'],
             activeEdges: ['c-2', 'c-3'],
             nodeState: { r1: { badge: 'v7' }, r2: { badge: 'v7' }, r3: { tone: 'warn', badge: 'v6 (stale)' } },
@@ -537,7 +555,7 @@ export default defineLesson({
           },
           {
             title: 'The newest version wins',
-            caption: 'The replies disagree. Because W + R = 4 is greater than N = 3, at least one of the two replicas read had acknowledged the write. The client keeps the reply with the highest version: version 7.',
+            caption: 'The replies disagree. But W + R = 4 is greater than N = 3, so at least one of the two replicas read had taken the write. The client keeps the reply with the highest version: version 7.',
             focus: ['client', 'r2', 'r3'],
             activeEdges: ['c-2', 'c-3'],
             nodeState: { r2: { badge: 'v7' }, r3: { tone: 'warn', badge: 'v6 (stale)' }, client: { tone: 'ok', badge: 'uses v7' } },
@@ -548,7 +566,7 @@ export default defineLesson({
           },
           {
             title: 'Repair the stale replica',
-            caption: 'Having noticed replica 3 is behind, the client writes version 7 back to it. This is called **read repair**. Leaderless systems also run background processes that compare replicas and fix differences.',
+            caption: 'The client noticed replica 3 is behind, so it writes version 7 back to it. This is called **read repair**. Leaderless systems also run background processes that compare replicas and fix differences.',
             focus: ['client', 'r3'],
             activeEdges: ['c-3'],
             nodeState: { r1: { badge: 'v7' }, r2: { badge: 'v7' }, r3: { tone: 'ok', badge: 'v7' } },
@@ -556,6 +574,10 @@ export default defineLesson({
           },
         ],
       },
+    },
+    {
+      kind: 'text',
+      text: '**Make W + R bigger than N, and every read group overlaps every write group.**',
     },
     {
       kind: 'callout',
@@ -573,15 +595,15 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    'Replication keeps copies on several machines for **read scaling, high availability, lower latency for distant users and durability**.',
-    'In **single-leader** replication, writes go to the leader, which streams its log to followers that apply it in order; reads can go to followers.',
-    '**Asynchronous** replication is fast but can lose recently confirmed writes on failover; **synchronous** is safe but slow and fragile; **semi-synchronous** sits in between.',
-    '**Replication lag** makes follower reads stale. Provide **read-your-own-writes** by reading from the leader after a user’s own changes or by tracking log positions.',
-    '**Failover** promotes a follower, but risks lost writes and **split brain**. **Leaderless** systems use quorums: W + R > N makes read and write sets overlap.',
-    'Replication is **not a backup**: mistakes replicate too.',
+    'Replication keeps copies of the same data on several machines, to **survive failures, serve more reads, stay close to users and keep data safe** when a disk dies.',
+    'In **single-leader** replication, every write goes to the leader, which streams its log to followers that apply it in the same order. Reads can go to any copy.',
+    '**Asynchronous** replication is fast but can lose recently confirmed writes in a failover. **Synchronous** is safe but slow and fragile. **Semi-synchronous** waits for one follower and sits in between.',
+    'A follower is never wrong, only late. **Replication lag** makes follower reads stale, so give users **read-your-own-writes** by reading their own data from the leader or by tracking log positions.',
+    '**Failover** promotes the most up-to-date follower, but risks lost writes and **split brain**. **Leaderless** systems use quorums instead: W + R > N makes read and write groups overlap.',
+    'Replication is **not a backup**: a bad write is copied everywhere.',
   ],
   explainIt:
-    'I would use single-leader replication. All writes go to the leader, which records each change in its log and streams the log to followers. They apply it in the same order and can serve reads. Asynchronous replication keeps writes fast, but followers lag, so a user can save something and then read stale data. I fix that by reading a user’s own data from the leader for a while after they write, or by tracking log positions. If the leader dies, failover promotes the most up-to-date follower and repoints clients. Any writes the old leader had not shipped are lost, and the old leader must be fenced off to avoid split brain. If losing a confirmed write is unacceptable, I make at least one follower synchronous and accept slower writes.',
+    'I’d use single-leader replication. All writes go to the leader, which records each change in its log and streams the log to followers. They apply it in the same order and can serve reads. Asynchronous replication keeps writes fast, but followers lag, so a user can save something and then read stale data. I fix that by reading a user’s own data from the leader for a while after they write, or by tracking log positions. If the leader dies, failover promotes the most up-to-date follower and repoints clients. Any writes the old leader hadn’t shipped are lost, and the old leader must be fenced off to avoid split brain. If losing a confirmed write is unacceptable, I make at least one follower synchronous and accept slower writes.',
   references: [
     {
       title: 'Chapter 26. High Availability, Load Balancing, and Replication',

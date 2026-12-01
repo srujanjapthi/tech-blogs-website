@@ -1406,3 +1406,101 @@
 .stepStack[data-panels='wide'] .inspect {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* ---------- UML class diagrams (low-level design) ---------- */
+
+.className {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--text);
+  text-anchor: middle;
+}
+
+/* UML shows abstract class names in italics. */
+.className[data-abstract] {
+  font-style: italic;
+}
+
+.classStereotype {
+  font-size: 10.5px;
+  fill: var(--text-subtle);
+  text-anchor: middle;
+}
+
+.classMember {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-ligatures: none;
+  fill: var(--text-muted);
+}
+
+.classMember[data-modifier='static'] {
+  text-decoration: underline;
+}
+
+.classMember[data-modifier='abstract'] {
+  font-style: italic;
+}
+
+.classDivider {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.umlMarker {
+  fill: var(--bg);
+  stroke: var(--text-subtle);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.umlMarkerActive {
+  fill: var(--bg);
+  stroke: var(--signal);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.umlFill {
+  fill: var(--text-subtle);
+  stroke: var(--text-subtle);
+  stroke-width: 1.2;
+}
+
+.umlFillActive {
+  fill: var(--signal);
+  stroke: var(--signal);
+  stroke-width: 1.2;
+}
+
+.umlOpen {
+  fill: none;
+  stroke: var(--text-subtle);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.umlOpenActive {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.multiplicity {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  fill: var(--text-subtle);
+  text-anchor: middle;
+}
+
+/* Pans the picture so the visible part stays centred while a diagram builds up. */
+.camera {
+  transition: transform 520ms var(--ease);
+}
+
+.camera[data-instant] {
+  transition: none;
+}

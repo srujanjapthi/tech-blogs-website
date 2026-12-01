@@ -10,7 +10,7 @@ export const runningApps: Module = {
       title: "Container Networking",
       summary: "How containers talk to each other and to the outside world: bridge networks, port publishing and DNS.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 12,
       load: () => import('./container-networking'),
     },
     {
@@ -18,7 +18,7 @@ export const runningApps: Module = {
       title: "Volumes and Persistent Data",
       summary: "Why data inside a container disappears, and how volumes and bind mounts keep it.",
       level: 'intermediate',
-      minutes: 11,
+      minutes: 10,
       load: () => import('./volumes-and-data'),
     },
     {
@@ -26,7 +26,7 @@ export const runningApps: Module = {
       title: "Configuration and Secrets",
       summary: "Passing settings into containers, and keeping passwords and keys out of images.",
       level: 'intermediate',
-      minutes: 12,
+      minutes: 11,
       load: () => import('./configuration-and-secrets'),
     },
     {
@@ -34,7 +34,7 @@ export const runningApps: Module = {
       title: "Docker Compose",
       summary: "Describe a whole app of several containers in one file and start it with one command.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 14,
       load: () => import('./docker-compose'),
     },
     {
@@ -42,7 +42,7 @@ export const runningApps: Module = {
       title: "Container Security",
       summary: "Run as a non-root user, drop privileges, keep images minimal and scan them for known flaws.",
       level: 'advanced',
-      minutes: 17,
+      minutes: 15,
       load: () => import('./container-security'),
     },
     {
@@ -50,7 +50,7 @@ export const runningApps: Module = {
       title: "Project: Containerize a Web App",
       summary: "Take an API, a database and a cache from source code to a running, healthy multi-container app.",
       level: 'advanced',
-      minutes: 22,
+      minutes: 17,
       load: () => import('./project-containerize-a-web-app'),
     },
   ],

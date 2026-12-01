@@ -15,13 +15,13 @@ const server = (id: string, name: string, ip: string, y: number): DiagramNode =>
   kind: 'server',
   x: 640,
   y,
-  info: `App server ${name}, one of three identical copies. It has only a private address (\`${ip}\`), so users cannot reach it directly. Only the load balancer can.`,
+  info: `App server ${name}, one of three identical copies. It has only a private address (\`${ip}\`), so users can’t reach it directly. Only the load balancer can.`,
 });
 
 /* Diagram 1: spreading requests */
-const alice: DiagramNode = { id: 'alice', label: 'Alice', sublabel: '198.51.100.7', kind: 'browser', x: 90, y: 80, info: 'A user. Her browser only knows the name `api.example.com`, which resolves to the load balancer.' };
-const bob: DiagramNode = { id: 'bob', label: 'Bob', sublabel: '198.51.100.23', kind: 'browser', x: 90, y: 200, info: 'Another user, sending requests to the same name.' };
-const chen: DiagramNode = { id: 'chen', label: 'Chen', sublabel: '192.0.2.44', kind: 'browser', x: 90, y: 320, info: 'A third user.' };
+const priya: DiagramNode = { id: 'priya', label: 'Priya', sublabel: '198.51.100.7', kind: 'browser', x: 90, y: 80, info: 'Priya, one of Neha’s customers. Her browser only knows the name `api.example.com`, which resolves to the load balancer.' };
+const ravi: DiagramNode = { id: 'ravi', label: 'Ravi', sublabel: '198.51.100.23', kind: 'browser', x: 90, y: 200, info: 'Another customer, sending requests to the same name.' };
+const meera: DiagramNode = { id: 'meera', label: 'Meera', sublabel: '192.0.2.44', kind: 'browser', x: 90, y: 320, info: 'A third customer.' };
 const lb1: DiagramNode = { id: 'lb', label: 'Load balancer', sublabel: '203.0.113.20', kind: 'loadbalancer', x: 320, y: 200, w: 150, info: lbInfo };
 
 /* Diagram 2: health checks */
@@ -29,7 +29,7 @@ const users: DiagramNode = { id: 'users', label: 'Users', sublabel: 'all traffic
 const lb2: DiagramNode = { ...lb1, y: 180 };
 
 /* Diagram 3: layer 4 vs layer 7 */
-const browserL7: DiagramNode = { id: 'client', label: 'Browser', sublabel: '198.51.100.7', kind: 'browser', x: 90, y: 180, info: 'A user’s browser, talking HTTPS to `shop.example.com`.' };
+const browserL7: DiagramNode = { id: 'client', label: 'Browser', sublabel: '198.51.100.7', kind: 'browser', x: 90, y: 180, info: 'A customer’s browser, talking HTTPS to `shop.example.com`.' };
 const lbL7: DiagramNode = {
   id: 'lb',
   label: 'Load balancer',
@@ -38,10 +38,10 @@ const lbL7: DiagramNode = {
   x: 320,
   y: 180,
   w: 150,
-  info: 'A load balancer that can work at layer 4 (connections) or layer 7 (HTTP requests). The steps show what it can see in each mode.',
+  info: 'A load balancer that can work at layer 4, with connections, or at layer 7, with HTTP requests. What it can see depends on the mode.',
 };
-const apiPool: DiagramNode = { id: 'api', label: 'API servers', sublabel: 'pool: /api/*', kind: 'server', x: 640, y: 90, info: 'A pool of servers that only handle API calls. In a real diagram this box would be several machines.' };
-const webPool: DiagramNode = { id: 'web', label: 'Web servers', sublabel: 'pool: default', kind: 'server', x: 640, y: 270, info: 'A pool of servers that handle everything else, such as pages and scripts.' };
+const apiPool: DiagramNode = { id: 'api', label: 'API servers', sublabel: 'pool: /api/*', kind: 'server', x: 640, y: 90, info: 'A pool of servers that only handle API calls. It’s drawn as one box, but it’s several machines.' };
+const webPool: DiagramNode = { id: 'web', label: 'Web servers', sublabel: 'pool: default', kind: 'server', x: 640, y: 270, info: 'A pool of servers for everything else, such as pages and scripts.' };
 
 /* Diagram 4: a redundant pair */
 const primary: DiagramNode = {
@@ -52,7 +52,7 @@ const primary: DiagramNode = {
   x: 330,
   y: 90,
   w: 150,
-  info: 'The active load balancer. It currently owns the shared public address (the **virtual IP**) and handles all traffic.',
+  info: 'The active load balancer. Right now it owns the shared public address (the **virtual IP**) and handles all traffic.',
 };
 const standby: DiagramNode = {
   id: 'lb2',
@@ -71,19 +71,33 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In the [previous lesson](lesson:vertical-vs-horizontal-scaling) you scaled out to three identical app servers. That raises a practical question: users type one name, `api.example.com`, so which of the three servers should each request go to? And what happens when one of them crashes?\n\nA **load balancer** answers both. It sits in front of the servers, receives every request, and passes each one to a server that is up and has room. This lesson shows how it spreads traffic and how it notices failures. It also covers the two main kinds of load balancer, and how to keep the load balancer itself from becoming the weak point.',
+      text: 'Neha now runs three identical app servers, but her shop’s app still sends every request to one name, `api.example.com`. So which of the three should each request go to? And what happens at 9 pm, in the middle of the sale, when one of them crashes?\n\nSomething has to stand in front of the servers, take every request, and hand each one to a server that’s up and has room. That something is a **load balancer**. Let’s see how it spreads traffic, how it notices a dead server, and how to stop it from becoming the weak point itself.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of the host at a busy restaurant. Guests do not pick their own table. The host greets them at the door and seats each party with a waiter who has room. If a waiter goes home sick, the host simply stops seating people in that section. Guests never notice.',
+      title: 'The person at the restaurant door',
+      text: 'It’s Saturday night at a busy restaurant. Families don’t wander in and pick their own tables. One person stands at the door, greets each family, and sends them to a waiter with a free table. If a waiter goes home sick, the host simply stops sending families to that section. The families never notice.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the restaurant door has a partner in the system.',
+      columns: ['At the restaurant', 'In the system'],
+      rows: [
+        ['The one front door', 'One public address that DNS points to'],
+        ['Families arriving', 'Requests from users'],
+        ['The host at the door', 'The load balancer'],
+        ['The waiters and their tables', 'The servers in the backend pool'],
+        ['Glancing at each section to check its waiter is there', 'Health checks'],
+        ['A second host, ready to take over the door', 'A standby load balancer'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Load balancer', meaning: 'A component that receives incoming requests and distributes them across a group of servers.' },
         { term: 'Backend pool', meaning: 'The group of servers behind a load balancer. Also called a **target group**, **upstream** or **server farm**, depending on the product.' },
-        { term: 'Health check', meaning: 'A small test request the load balancer sends to each server on a schedule, to find out whether it is working.' },
+        { term: 'Health check', meaning: 'A small test request the load balancer sends to each server on a schedule, to find out whether it’s working.' },
         { term: 'Layer 4 / Layer 7', meaning: 'A layer 4 load balancer works with network connections (TCP and UDP). A layer 7 load balancer reads the HTTP requests inside them.' },
         { term: 'TLS termination', meaning: 'Decrypting HTTPS at the load balancer, so the requests behind it travel as plain HTTP or are re-encrypted.' },
         { term: 'Failover', meaning: 'Switching automatically to a standby component when the active one fails.' },
@@ -92,7 +106,7 @@ export default defineLesson({
     { kind: 'heading', text: 'How a load balancer spreads requests' },
     {
       kind: 'text',
-      text: 'DNS points `api.example.com` at the load balancer’s public address. The app servers sit on a private network with no public addresses. When a request arrives, the load balancer picks a server, opens its own connection to it, and relays the request and the response.\n\nIn this example it picks servers in turn: A, then B, then C. This simplest rule is called **round robin**. The [next lesson](lesson:load-balancing-algorithms) covers smarter rules.',
+      text: 'DNS points `api.example.com` at the load balancer’s public address. The app servers sit on a private network with no public addresses. When a request arrives, the load balancer picks a server, opens its own connection to it, and passes the request along. The response comes back the same way.\n\nFor now it picks servers in turn: A, then B, then C. This simplest rule is called **round robin**. The [next lesson](lesson:load-balancing-algorithms) covers smarter ways to choose.',
     },
     {
       kind: 'diagram',
@@ -100,11 +114,11 @@ export default defineLesson({
         title: 'Three users, three servers',
         width: 800,
         height: 400,
-        nodes: [alice, bob, chen, lb1, server('a', 'A', '10.0.1.11', 80), server('b', 'B', '10.0.1.12', 200), server('c', 'C', '10.0.1.13', 320)],
+        nodes: [priya, ravi, meera, lb1, server('a', 'A', '10.0.1.11', 80), server('b', 'B', '10.0.1.12', 200), server('c', 'C', '10.0.1.13', 320)],
         edges: [
-          { id: 'al-lb', from: 'alice', to: 'lb' },
-          { id: 'bo-lb', from: 'bob', to: 'lb' },
-          { id: 'ch-lb', from: 'chen', to: 'lb' },
+          { id: 'pr-lb', from: 'priya', to: 'lb' },
+          { id: 'ra-lb', from: 'ravi', to: 'lb' },
+          { id: 'me-lb', from: 'meera', to: 'lb' },
           { id: 'lb-a', from: 'lb', to: 'a' },
           { id: 'lb-b', from: 'lb', to: 'b' },
           { id: 'lb-c', from: 'lb', to: 'c' },
@@ -122,20 +136,20 @@ export default defineLesson({
             ],
           },
           {
-            title: 'Alice’s request arrives',
-            caption: 'Alice opens her feed. Her browser connects to the load balancer, the only address it knows, and sends the request.',
-            focus: ['alice', 'lb'],
-            activeEdges: ['al-lb'],
-            nodeState: { alice: { note: 'waiting…' } },
-            packets: [{ path: ['alice', 'lb'], label: 'GET /feed' }],
+            title: 'Priya’s request arrives',
+            caption: 'Priya opens her feed. Her browser connects to the load balancer, the only address it knows, and sends the request.',
+            focus: ['priya', 'lb'],
+            activeEdges: ['pr-lb'],
+            nodeState: { priya: { note: 'waiting…' } },
+            packets: [{ path: ['priya', 'lb'], label: 'GET /feed' }],
             inspect: [{ label: 'HTTP request', content: 'GET /feed HTTP/1.1\nHost: api.example.com' }],
           },
           {
             title: 'It forwards the request to server A',
-            caption: 'It is A’s turn. The load balancer forwards the request over its own connection to A. It adds an `X-Forwarded-For` header with Alice’s address. Without it, A would only see the load balancer’s address.',
+            caption: 'It’s A’s turn, so the load balancer forwards the request to A over its own connection. It adds an `X-Forwarded-For` header with Priya’s address. Without it, A would only ever see the load balancer’s address.',
             focus: ['lb', 'a'],
             activeEdges: ['lb-a'],
-            nodeState: { a: { tone: 'busy', badge: 'working' }, alice: { note: 'waiting…' } },
+            nodeState: { a: { tone: 'busy', badge: 'working' }, priya: { note: 'waiting…' } },
             packets: [{ path: ['lb', 'a'], label: 'GET /feed' }],
             inspect: [
               { label: 'Decision', content: 'pool: A, B, C   last used: none\nnext in turn: A' },
@@ -144,52 +158,52 @@ export default defineLesson({
           },
           {
             title: 'The response comes back the same way',
-            caption: 'Server A answers the load balancer, which passes the response on to Alice. From Alice’s point of view she talked to `api.example.com`. She has no idea server A exists.',
-            focus: ['alice', 'lb', 'a'],
-            activeEdges: ['lb-a', 'al-lb'],
-            nodeState: { alice: { tone: 'ok', badge: '200 OK' } },
-            packets: [{ path: ['a', 'lb', 'alice'], label: '200 OK', tone: 'response' }],
+            caption: 'Server A answers the load balancer, which passes the response on to Priya. As far as she can tell, she talked to `api.example.com`. She has no idea server A exists.',
+            focus: ['priya', 'lb', 'a'],
+            activeEdges: ['lb-a', 'pr-lb'],
+            nodeState: { priya: { tone: 'ok', badge: '200 OK' } },
+            packets: [{ path: ['a', 'lb', 'priya'], label: '200 OK', tone: 'response' }],
           },
           {
-            title: 'Bob’s request goes to server B',
-            caption: 'Bob’s request arrives next. It is B’s turn, so B gets it.',
-            focus: ['bob', 'lb', 'b'],
-            activeEdges: ['bo-lb', 'lb-b'],
+            title: 'Ravi’s request goes to server B',
+            caption: 'Ravi’s request arrives next. It’s B’s turn, so B gets it.',
+            focus: ['ravi', 'lb', 'b'],
+            activeEdges: ['ra-lb', 'lb-b'],
             nodeState: { b: { tone: 'busy', badge: 'working' } },
             packets: [
-              { path: ['bob', 'lb', 'b'], label: 'GET /feed' },
-              { path: ['b', 'lb', 'bob'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['ravi', 'lb', 'b'], label: 'GET /feed' },
+              { path: ['b', 'lb', 'ravi'], label: '200 OK', tone: 'response', delay: 2 },
             ],
             inspect: [{ label: 'Decision', content: 'last used: A\nnext in turn: B' }],
           },
           {
-            title: 'Chen’s request goes to server C',
-            caption: 'Then Chen. It is C’s turn.',
-            focus: ['chen', 'lb', 'c'],
-            activeEdges: ['ch-lb', 'lb-c'],
+            title: 'Meera’s request goes to server C',
+            caption: 'Then Meera. It’s C’s turn.',
+            focus: ['meera', 'lb', 'c'],
+            activeEdges: ['me-lb', 'lb-c'],
             nodeState: { c: { tone: 'busy', badge: 'working' } },
             packets: [
-              { path: ['chen', 'lb', 'c'], label: 'GET /feed' },
-              { path: ['c', 'lb', 'chen'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['meera', 'lb', 'c'], label: 'GET /feed' },
+              { path: ['c', 'lb', 'meera'], label: '200 OK', tone: 'response', delay: 2 },
             ],
             inspect: [{ label: 'Decision', content: 'last used: B\nnext in turn: C' }],
           },
           {
-            title: 'Alice again: back to A',
-            caption: 'Alice refreshes. The turn has come back around to A. That is a coincidence of timing. The load balancer is not tracking who Alice is. With more users, her next request could land on any server. That matters a lot in the [stateless services lesson](lesson:stateless-services-and-sessions).',
-            focus: ['alice', 'lb', 'a'],
-            activeEdges: ['al-lb', 'lb-a'],
+            title: 'Priya again: back to A',
+            caption: 'Priya refreshes, and the turn has come back around to A. That’s just timing: the load balancer isn’t tracking who Priya is. With more users, her next request could land on any server. That matters a lot in [Stateless services and sessions](lesson:stateless-services-and-sessions).',
+            focus: ['priya', 'lb', 'a'],
+            activeEdges: ['pr-lb', 'lb-a'],
             packets: [
-              { path: ['alice', 'lb', 'a'], label: 'GET /feed' },
-              { path: ['a', 'lb', 'alice'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['priya', 'lb', 'a'], label: 'GET /feed' },
+              { path: ['a', 'lb', 'priya'], label: '200 OK', tone: 'response', delay: 2 },
             ],
             inspect: [{ label: 'Decision', content: 'last used: C\nnext in turn: A   (wrapped around)' }],
           },
           {
             title: 'Steady traffic, evenly shared',
-            caption: 'With many users, each server receives about a third of the requests. Adding a fourth server to the pool would give each about a quarter, with no change for users.',
-            focus: ['alice', 'bob', 'chen', 'lb', 'a', 'b', 'c'],
-            activeEdges: ['al-lb', 'bo-lb', 'ch-lb', 'lb-a', 'lb-b', 'lb-c'],
+            caption: 'With many users, each server gets about a third of the requests. Add a fourth server to the pool and each gets about a quarter, with no change for users.',
+            focus: ['priya', 'ravi', 'meera', 'lb', 'a', 'b', 'c'],
+            activeEdges: ['pr-lb', 'ra-lb', 'me-lb', 'lb-a', 'lb-b', 'lb-c'],
             loop: true,
             nodeState: {
               a: { tone: 'ok', badge: '33% of requests' },
@@ -197,24 +211,32 @@ export default defineLesson({
               c: { tone: 'ok', badge: '33% of requests' },
             },
             packets: [
-              { path: ['alice', 'lb', 'a'], label: 'request' },
-              { path: ['bob', 'lb', 'b'], label: 'request', delay: 0.4 },
-              { path: ['chen', 'lb', 'c'], label: 'request', delay: 0.8 },
+              { path: ['priya', 'lb', 'a'], label: 'request' },
+              { path: ['ravi', 'lb', 'b'], label: 'request', delay: 0.4 },
+              { path: ['meera', 'lb', 'c'], label: 'request', delay: 0.8 },
             ],
           },
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**Users see one address. Behind it, you can add or remove servers whenever you like.**',
+    },
     { kind: 'heading', text: 'Health checks: routing around failures' },
     {
       kind: 'text',
-      text: 'A server can crash, freeze or lose its network at any moment, and it will not announce that it is broken. So the load balancer checks for itself. With **active health checks**, it sends a small request such as `GET /health` to every server every few seconds. A server that answers `200 OK` in time passes. After a set number of failures **in a row**, the load balancer marks the server unhealthy and stops sending it traffic. It keeps checking, and after a set number of passes in a row the server is put back.\n\nMany load balancers also use **passive health checks**. They watch real traffic and treat a server as unhealthy if it keeps refusing connections or returning errors.',
+      text: 'Here’s the uncomfortable part. A server can crash, freeze or lose its network at any moment, and it won’t announce that it’s broken. So the load balancer checks for itself, the way the host glances at each section of the restaurant.\n\nWith **active health checks**, it sends a small request such as `GET /health` to every server every few seconds. A server that answers `200 OK` in time passes. After a set number of failures **in a row**, the load balancer marks the server unhealthy and stops sending it traffic. It keeps checking, and after a set number of passes in a row, the server is put back.\n\nMany load balancers also use **passive health checks**. They watch real traffic and treat a server as unhealthy if it keeps refusing connections or returning errors.',
     },
     {
       kind: 'code',
       language: 'yaml',
-      caption: 'Typical health check settings. This is a generic example; each product names these settings slightly differently.',
+      caption: 'Typical health check settings. This is a generic example; each product names these settings a little differently.',
       code: 'health_check:\n  path: /health\n  interval: 5s            # how often to check each server\n  timeout: 2s             # no answer in 2 s counts as a failure\n  unhealthy_threshold: 3  # failures in a row before "unhealthy"\n  healthy_threshold: 2    # passes in a row before "healthy" again',
+    },
+    {
+      kind: 'text',
+      text: 'With these numbers, a dead server needs three failed checks, 5 seconds apart, before it’s taken out. Coming back, it needs two good checks in a row before it’s trusted again. Here’s what that means for users when server B crashes.',
     },
     {
       kind: 'diagram',
@@ -259,7 +281,7 @@ export default defineLesson({
           },
           {
             title: 'A request is sent to B anyway',
-            caption: 'It is B’s turn, so a user’s request goes there. The connection is refused, and the load balancer has to answer the user with an error, typically `502 Bad Gateway`. Some load balancers retry the request on another server, which hides the failure from the user.',
+            caption: 'It’s B’s turn, so a user’s request goes there. The connection is refused, and the load balancer has to answer the user with an error, typically `502 Bad Gateway`. Some load balancers retry the request on another server, which hides the failure from the user.',
             focus: ['users', 'lb', 'b'],
             activeEdges: ['u-lb', 'lb-b'],
             nodeState: { b: { tone: 'error', badge: 'crashed' }, users: { tone: 'error', note: 'one user gets an error' } },
@@ -271,7 +293,7 @@ export default defineLesson({
           },
           {
             title: 'Health check fails: 1 of 3',
-            caption: 'The next scheduled check reaches B and fails. One failure is not enough to act on. It could have been a brief network glitch.',
+            caption: 'The next scheduled check reaches B and fails. One failure isn’t enough to act on: it could have been a brief network glitch.',
             focus: ['lb', 'b'],
             activeEdges: ['lb-b'],
             nodeState: { b: { tone: 'error', badge: 'fail 1/3' } },
@@ -280,7 +302,7 @@ export default defineLesson({
           },
           {
             title: 'Health check fails: 2 of 3',
-            caption: 'Five seconds later, another failure. B is still receiving its share of user requests, and some of them fail.',
+            caption: 'Five seconds later, another failure. Meanwhile B still gets its share of user requests, and some of them fail.',
             focus: ['lb', 'b'],
             activeEdges: ['lb-b'],
             nodeState: { b: { tone: 'error', badge: 'fail 2/3' } },
@@ -289,7 +311,7 @@ export default defineLesson({
           },
           {
             title: 'Third failure: B is marked unhealthy',
-            caption: 'The third failure in a row crosses the threshold. The load balancer removes B from rotation. With these settings, detection took roughly 10 to 15 seconds after the crash.',
+            caption: 'The third failure in a row crosses the threshold, and the load balancer takes B out of rotation. With these settings, it took roughly 10 to 15 seconds to notice the crash.',
             hide: ['lb-b'],
             show: ['lb-b-off'],
             focus: ['lb', 'b'],
@@ -315,7 +337,7 @@ export default defineLesson({
           },
           {
             title: 'B is restarted and passes a check',
-            caption: 'An engineer, or an automated system, restarts B. The load balancer never stopped checking it, so the next check succeeds. One pass is not enough yet.',
+            caption: 'An engineer, or an automated system, restarts B. The load balancer never stopped checking it, so the next check succeeds. One pass isn’t enough yet.',
             focus: ['lb', 'b'],
             nodeState: { b: { tone: 'warn', badge: 'pass 1/2' } },
             packets: [
@@ -325,7 +347,7 @@ export default defineLesson({
           },
           {
             title: 'B rejoins the pool',
-            caption: 'After two passes in a row, B is healthy again and gets its share of traffic. Requiring several results in a row stops a flaky server from bouncing in and out of the pool.',
+            caption: 'After two passes in a row, B is healthy again and gets its share of traffic. Asking for several results in a row stops a flaky server from bouncing in and out of the pool.',
             hide: ['lb-b-off'],
             show: ['lb-b'],
             focus: ['users', 'lb', 'a', 'b', 'c'],
@@ -345,12 +367,16 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'What should /health check?',
-      text: 'If `/health` also checks the database, a database outage makes **every** server fail its health check at once, and the load balancer removes them all. Many teams keep the load balancer’s check shallow: "is this process up and able to respond?" They track dependencies such as the database separately.',
+      text: 'If `/health` also checks the database, a database outage makes **every** server fail its health check at once, and the load balancer removes them all. Now nothing is served at all. Many teams keep the load balancer’s check shallow: "is this process up and able to respond?" They track dependencies such as the database separately.',
+    },
+    {
+      kind: 'text',
+      text: '**A load balancer can only route around failures it can see. Health checks are its eyes.**',
     },
     { kind: 'heading', text: 'Layer 4 vs layer 7' },
     {
       kind: 'text',
-      text: 'The layer numbers come from the OSI model, a standard way of describing the layers of networking. **Layer 4** is the transport layer, where TCP and UDP live. **Layer 7** is the application layer, where HTTP lives.\n\nA **layer 4 load balancer** works with connections. It sees IP addresses and ports, picks a server for the whole connection, and passes the bytes along without reading the HTTP inside. A **layer 7 load balancer** reads each HTTP request, so it can make decisions based on the path, the host name, headers or cookies. Step through what each one can see.',
+      text: 'Back at the door, one host just counts heads: "a family of four, table 6." Another reads the booking slip and sends the birthday party to the hall upstairs. Load balancers come in the same two styles.\n\nThe layer numbers come from the OSI model, a standard way of describing the layers of networking. **Layer 4** is the transport layer, where TCP and UDP live. **Layer 7** is the application layer, where HTTP lives.\n\nA **layer 4 load balancer** works with connections. It sees IP addresses and ports, picks a server for the whole connection, and passes the bytes along without reading the HTTP inside. A **layer 7 load balancer** reads each HTTP request, so it can decide based on the path, the host name, headers or cookies.',
     },
     {
       kind: 'diagram',
@@ -368,7 +394,7 @@ export default defineLesson({
         steps: [
           {
             title: 'At layer 4: addresses and ports',
-            caption: 'A layer 4 load balancer sees a TCP connection: where it comes from and where it is going. The HTTP request inside is encrypted and the balancer does not try to read it, so it must choose a server without knowing the URL.',
+            caption: 'A layer 4 load balancer sees a TCP connection: where it comes from and where it’s going. The HTTP request inside is encrypted, and the balancer doesn’t try to read it. So it must choose a server without knowing the URL.',
             focus: ['client', 'lb'],
             activeEdges: ['c-lb'],
             nodeState: { lb: { badge: 'layer 4 view' } },
@@ -382,7 +408,7 @@ export default defineLesson({
           },
           {
             title: 'At layer 7: the full request',
-            caption: 'A layer 7 load balancer holds the site’s TLS certificate and private key, so it can decrypt the traffic and read the actual HTTP request: method, path, host and headers.',
+            caption: 'A layer 7 load balancer holds the site’s TLS certificate and private key. So it can decrypt the traffic and read the actual HTTP request: method, path, host and headers.',
             focus: ['client', 'lb'],
             activeEdges: ['c-lb'],
             nodeState: { lb: { tone: 'busy', badge: 'layer 7 view' } },
@@ -390,7 +416,7 @@ export default defineLesson({
             inspect: [
               {
                 label: 'What layer 7 sees',
-                content: 'GET /api/cart HTTP/1.1\nHost: shop.example.com\nAccept: application/json\nAccept-Language: en-GB',
+                content: 'GET /api/cart HTTP/1.1\nHost: shop.example.com\nAccept: application/json\nAccept-Language: en-IN',
               },
             ],
           },
@@ -413,7 +439,7 @@ export default defineLesson({
           },
           {
             title: 'One connection, different servers',
-            caption: 'Browsers keep one connection open and reuse it for many requests. These are the **keep-alive** connections from the [HTTP lesson](lesson:http-and-request-lifecycle). A layer 7 balancer routes each request on its own, so two requests on the same connection can reach different pools. A layer 4 balancer would send everything on that connection to one server.',
+            caption: 'Browsers keep one connection open and reuse it for many requests: the **keep-alive** connections from the [HTTP lesson](lesson:http-and-request-lifecycle). A layer 7 balancer routes each request on its own, so two requests on one connection can reach different pools. A layer 4 balancer would send everything on that connection to one server.',
             focus: ['client', 'lb', 'api', 'web'],
             activeEdges: ['c-lb', 'lb-api', 'lb-web'],
             packets: [
@@ -426,7 +452,7 @@ export default defineLesson({
     },
     {
       kind: 'table',
-      caption: 'Many products can work in either mode, so treat these as two modes rather than two kinds of box.',
+      caption: 'Many products can work in either mode, so think of these as two modes rather than two kinds of box.',
       columns: ['', 'Layer 4 (transport)', 'Layer 7 (application)'],
       rows: [
         ['Sees', 'IP addresses, ports, protocol (TCP or UDP)', 'The full HTTP request: method, path, host, headers, cookies'],
@@ -443,17 +469,17 @@ export default defineLesson({
       kind: 'callout',
       tone: 'real-world',
       title: 'Layer 4 in front of layer 7 at GitHub',
-      text: 'Large sites often use both kinds, one behind the other. GitHub wrote in 2018 that its load balancer, [GLB Director](https://github.blog/engineering/infrastructure/glb-director-open-source-load-balancer/), is a layer 4 load balancer that spreads one IP address across many machines. It "powers the majority of GitHub’s public web and git traffic". It "does not replace services like haproxy and nginx, but rather is a layer in front of these services". The layer 4 tier spreads connections across a fleet of proxy machines. Proxies such as HAProxy and Nginx on those machines do the rest.',
+      text: 'Large sites often use both kinds, one behind the other. GitHub wrote in 2018 that its load balancer, [GLB Director](https://github.blog/engineering/infrastructure/glb-director-open-source-load-balancer/), is a layer 4 load balancer that spreads one IP address across many machines. It "powers the majority of GitHub’s public web and git traffic". It "does not replace services like haproxy and nginx, but rather is a layer in front of these services". The layer 4 tier spreads connections across a fleet of proxy machines, and proxies such as HAProxy and Nginx on those machines do the rest.',
     },
     { kind: 'heading', text: 'TLS termination' },
     {
       kind: 'text',
-      text: 'With **TLS termination**, the load balancer holds the site’s certificate and private key. It completes the TLS handshake with the browser, decrypts each request, and forwards it to a server on the private network. This brings several benefits. Certificates are managed in one place instead of on every server. The servers skip the work of encryption. And a layer 7 balancer can read the requests it routes.\n\nThe trade-off is that traffic behind the load balancer is no longer encrypted unless you choose to encrypt it again. Many organizations do re-encrypt between the load balancer and the servers, especially when rules or regulations require encryption everywhere. And because the load balancer now holds the private key, it must be protected carefully. The alternative, **TLS passthrough**, sends the encrypted traffic straight through a layer 4 balancer and lets each server decrypt it.',
+      text: 'With **TLS termination**, the load balancer holds the site’s certificate and private key. It completes the TLS handshake with the browser, decrypts each request, and forwards it to a server on the private network.\n\nThat buys you three things. Certificates live in one place instead of on every server. The servers skip the work of encryption. And a layer 7 balancer can read the requests it routes.\n\nThe cost: traffic behind the load balancer is no longer encrypted unless you encrypt it again. Many organizations do re-encrypt between the load balancer and the servers, especially when rules or regulations require encryption everywhere. And because the load balancer now holds the private key, it must be guarded carefully. The alternative, **TLS passthrough**, sends the encrypted traffic straight through a layer 4 balancer and lets each server decrypt it.',
     },
     { kind: 'heading', text: 'The load balancer must not be a single point of failure' },
     {
       kind: 'text',
-      text: 'Every request passes through the load balancer, so if it dies, the whole site is down no matter how many app servers you have. You have just moved the single point of failure.\n\nA classic fix is a **redundant pair**. Two load balancers (LBs) share one public address, called a **virtual IP**, and only one of them holds it at a time. The standby knows the active one is alive because it receives a **[heartbeat](lesson:failure-detection-and-gossip)**: a tiny "I am still here" message sent at a fixed interval. When the heartbeats stop, the standby takes over, much like a co-pilot who takes the controls when the pilot stops responding.',
+      text: 'Now look at the picture again. Every request passes through the load balancer, so if it dies, the whole site is down, however many app servers you have. You haven’t removed the single point of failure. You’ve just moved it.\n\nThe restaurant’s answer is a second host who can take over the door. A classic setup does the same with a **redundant pair**. Two load balancers (LBs) share one public address, called a **virtual IP**, and only one of them holds it at a time. The standby knows the active one is alive because it receives a **[heartbeat](lesson:failure-detection-and-gossip)**: a tiny "I’m still here" message sent at a fixed interval. When the heartbeats stop, the standby takes over.',
     },
     {
       kind: 'diagram',
@@ -481,7 +507,7 @@ export default defineLesson({
           },
           {
             title: 'The primary sends heartbeats',
-            caption: 'About once a second, the primary tells the standby "I am alive", using a protocol such as VRRP (often run by a tool called keepalived). The standby listens.',
+            caption: 'About once a second, the primary tells the standby "I’m alive", using a protocol such as VRRP (often run by a tool called keepalived). The standby listens.',
             focus: ['lb1', 'lb2'],
             activeEdges: ['hb'],
             loop: true,
@@ -510,7 +536,7 @@ export default defineLesson({
           },
           {
             title: 'Traffic flows through the standby',
-            caption: 'Requests to the same address now reach the former standby. DNS did not change, so users only saw a few seconds of errors. Connections that were open on the failed primary are lost and clients must reconnect.',
+            caption: 'Requests to the same address now reach the former standby. DNS didn’t change, so users saw only a few seconds of errors. Connections that were open on the failed primary are lost, and clients must reconnect.',
             hide: ['u-lb1'],
             show: ['u-lb2'],
             focus: ['users', 'lb2', 'servers'],
@@ -525,7 +551,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'If you use a **managed load balancer** from a cloud provider, this redundancy is built in. What you see as "one load balancer" is run by the provider on many machines, usually spread across several data centers. Failed machines are replaced without you doing anything. Another common approach for very large sites is to run several load balancers at once, all active. All their addresses are published in DNS. A name can have several A records, and each client uses one of them.',
+      text: 'If you use a **managed load balancer** from a cloud provider, this redundancy is built in. What you see as "one load balancer" is run by the provider on many machines, usually spread across several data centers, and failed machines are replaced without you doing anything.\n\nVery large sites often run several load balancers at once, all active. All their addresses are published in DNS: a name can have several A records, and each client uses one of them.\n\n**Whatever stands in front of everything needs a twin, or it becomes the new single point of failure.**',
     },
     {
       kind: 'callout',
@@ -537,12 +563,12 @@ export default defineLesson({
       kind: 'think',
       question: 'Your load balancer’s health checks run every 10 seconds and mark a server unhealthy after 3 failures. A server crashes. Roughly how long might users keep hitting it, and how could you shorten that?',
       answer:
-        'Up to about 30 seconds, plus the check timeout, because it takes three failed checks 10 seconds apart. You could check more often, lower the failure threshold, or add passive health checks so real failed requests count too. Each has a cost: frequent checks add load, and a threshold that is too low can remove a server over one slow response. Retrying failed requests on another server also hides most of the gap from users.',
+        'Up to about 30 seconds, plus the check timeout, because it takes three failed checks 10 seconds apart. You could check more often, lower the failure threshold, or add passive health checks so real failed requests count too. Each has a cost: frequent checks add load, and a threshold that’s too low can remove a server over one slow response. Retrying failed requests on another server also hides most of the gap from users.',
     },
     { kind: 'heading', text: 'Try it yourself' },
     {
       kind: 'text',
-      text: 'In this playground, users send requests through a load balancer to up to five servers, each able to handle 150 requests per second. You control the traffic, the number of servers and the health checks. You can also click any server to crash it or bring it back. Try this:',
+      text: 'Now it’s your turn. In this playground, users send requests through a load balancer to up to five servers, each able to handle 150 requests per second. You control the traffic, the number of servers and the health checks, and you can click any server to crash it or bring it back. Try this:',
     },
     {
       kind: 'list',
@@ -551,7 +577,7 @@ export default defineLesson({
         'Start with one server and raise the traffic until requests fail.',
         'Add servers until you can serve 500 requests per second with no errors.',
         'Turn health checks **off** and crash a server. The load balancer keeps sending it requests, and they all fail.',
-        'Turn health checks back **on**. After a short delay the dead server is skipped and errors stop. If they do not, the remaining servers do not have enough capacity. Add a server or lower the traffic.',
+        'Turn health checks back **on**. After a short delay the dead server is skipped and errors stop. If they don’t, the remaining servers don’t have enough capacity: add a server or lower the traffic.',
       ],
     },
     { kind: 'lab', lab: 'load-balancer' },
@@ -561,7 +587,7 @@ export default defineLesson({
     '**Health checks** (for example `GET /health` every few seconds) let it notice a dead server and stop sending it traffic after a few failures in a row.',
     '**Layer 4** balancers route connections by address and port. **Layer 7** balancers read HTTP and can route by path, host and headers.',
     '**TLS termination** at the load balancer keeps certificates in one place and lets it read requests. The cost is unencrypted traffic behind it, unless you re-encrypt.',
-    'The load balancer must not be a single point of failure: use a redundant pair with failover, or a managed load balancer that is redundant internally.',
+    'The load balancer must not be a single point of failure: use a redundant pair with failover, or a managed load balancer that’s redundant internally.',
   ],
   references: [
     {
@@ -584,5 +610,5 @@ export default defineLesson({
     },
   ],
   explainIt:
-    'A load balancer sits in front of a pool of servers. DNS points at the load balancer, and it forwards each request to a healthy server. Users see one address while we add or remove servers behind it. It runs health checks, say `GET /health` every five seconds, and removes a server after a few failures in a row. So a crash only causes errors for a few seconds. A layer 4 balancer routes connections by IP and port without reading HTTP. A layer 7 balancer terminates TLS, reads the request and can route by path or host. Finally, the load balancer itself must be redundant, either as an active and standby pair sharing a virtual IP or as a managed cloud load balancer.',
+    'A load balancer sits in front of a pool of servers. DNS points at the load balancer, and it forwards each request to a healthy server. Users see one address while we add or remove servers behind it. It runs health checks, say `GET /health` every five seconds, and removes a server after a few failures in a row, so a crash only causes errors for a few seconds. A layer 4 balancer routes connections by IP and port without reading HTTP. A layer 7 balancer terminates TLS, reads the request and can route by path or host. Finally, the load balancer itself must be redundant, either as an active and standby pair sharing a virtual IP or as a managed cloud load balancer.',
 });

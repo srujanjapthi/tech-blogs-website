@@ -8,7 +8,6 @@
 
 .comment {
   color: var(--code-comment);
-  font-style: italic;
 }
 
 .string {
@@ -25,6 +24,10 @@
 
 .function {
   color: var(--code-function);
+}
+
+.type {
+  color: var(--code-type);
 }
 
 .property {

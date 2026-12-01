@@ -1,22 +1,29 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { usePrefersReducedMotion } from '@/lib/hooks';
 import { jumpToSection } from './readingState';
+import { percentLabel, useReadingProgress } from './useReadingProgress';
 import type { LessonSection } from './sections';
 import styles from './OnThisPage.module.css';
 
 interface OnThisPageProps {
   sections: readonly LessonSection[];
   activeSection: string | null;
+  /** The lesson's reading time, for the "about N min left" line. */
+  minutes?: number;
 }
 
 /**
  * Right-hand outline of the current lesson. Clicking a section scrolls to it
- * smoothly; the section being read is highlighted as the reader scrolls.
+ * smoothly; the section being read is highlighted as the reader scrolls. It
+ * also shows reading progress: the percentage read next to the title, and the
+ * outline's rail filled down to the section being read.
  */
-export function OnThisPage({ sections, activeSection }: OnThisPageProps) {
+export function OnThisPage({ sections, activeSection, minutes }: OnThisPageProps) {
   const reducedMotion = usePrefersReducedMotion();
   const listRef = useRef<HTMLUListElement>(null);
   const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
+  const progress = useReadingProgress();
+  const label = percentLabel(progress);
 
   // Position the sliding marker over the active link.
   useLayoutEffect(() => {
@@ -32,9 +39,18 @@ export function OnThisPage({ sections, activeSection }: OnThisPageProps) {
 
   if (sections.length === 0) return null;
 
+  const activeIndex = sections.findIndex((s) => s.id === activeSection);
+  const left = minutes ? Math.max(1, Math.ceil(minutes * (1 - progress))) : null;
+  const status = progress >= 1 ? 'Finished reading' : `${label} read${left ? ` · ${left} min left` : ''}`;
+
   return (
     <nav className={styles.toc} aria-label="On this page">
-      <span className={styles.label}>On this page</span>
+      <div className={styles.head}>
+        <span className={styles.label}>On this page</span>
+        <span className={styles.status} data-done={progress >= 1}>
+          {status}
+        </span>
+      </div>
       <ul ref={listRef} className={styles.list}>
         {marker && (
           <li
@@ -45,12 +61,14 @@ export function OnThisPage({ sections, activeSection }: OnThisPageProps) {
         )}
         {sections.map((section) => {
           const active = section.id === activeSection;
+          const index = sections.indexOf(section);
           return (
             <li key={section.id}>
               <a
                 href={`#${section.id}`}
                 className={styles.link}
                 data-active={active}
+                data-read={activeIndex >= 0 && index < activeIndex}
                 aria-current={active ? 'location' : undefined}
                 onClick={(e) => jump(e, section.id)}
               >

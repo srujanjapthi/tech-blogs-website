@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { curveBetween, easeInOut, estimateTextWidth, pointOnSegment, segmentBetween } from './geometry';
+import { useTextWidth } from './useTextWidth';
 import { packetHops } from './timeline';
 import type { DiagramEdge, DiagramNode, Packet } from './types';
 import styles from './Diagram.module.css';
@@ -155,7 +156,8 @@ function PacketDot({
 }) {
   const tone = packet.tone ?? 'request';
   const { x, y, opacity } = position;
-  const labelWidth = packet.label ? estimateTextWidth(packet.label, LABEL_SIZE) + 16 : 0;
+  const [labelRef, labelTextWidth] = useTextWidth(packet.label, packet.label ? estimateTextWidth(packet.label, LABEL_SIZE) : 0);
+  const labelWidth = packet.label ? labelTextWidth + 16 : 0;
   const labelHeight = 22;
   // Above the packet by default; below it when there is no room at the top. Always inside the canvas.
   const above = y - 16 - labelHeight >= bounds.y + EDGE_MARGIN;
@@ -170,7 +172,7 @@ function PacketDot({
       {packet.label && (
         <g className={styles.packetLabel} transform={`translate(${left} ${clampedY})`}>
           <rect width={labelWidth} height={labelHeight} rx={6} />
-          <text x={labelWidth / 2} y={15}>
+          <text ref={labelRef} x={labelWidth / 2} y={15}>
             {packet.label}
           </text>
         </g>

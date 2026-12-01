@@ -89,3 +89,48 @@ describe('numbers in shell and Dockerfiles', () => {
     expect(of('docker run -p 8080:80 --cpus 1.5 nginx:1.27', 'bash', 'number')).toEqual(['1.5']);
   });
 });
+
+describe('Java and TypeScript', () => {
+  const java = [
+    '@Override',
+    'public final class ParkingLot implements Lot<Car> {',
+    '    private static final int MAX_FLOORS = 10;',
+    '    private final List<Floor> floors = new ArrayList<>();',
+    '    /** Parks a car. */',
+    '    public Ticket park(Car car) {',
+    '        char c = \'x\';',
+    '        long id = 42L;',
+    '        return this.floors.get(0).assign(car, "A1");',
+    '    }',
+    '}',
+  ].join('\n');
+
+  it('colours Java keywords, types, constants, methods, members and annotations', () => {
+    expect(of(java, 'java', 'keyword')).toEqual(
+      expect.arrayContaining(['public', 'final', 'class', 'implements', 'private', 'static', 'int', 'new', 'char', 'long', 'return', 'this']),
+    );
+    expect(of(java, 'java', 'type')).toEqual(['ParkingLot', 'Lot', 'Car', 'List', 'Floor', 'ArrayList', 'Ticket', 'Car']);
+    expect(of(java, 'java', 'variable')).toEqual(['MAX_FLOORS']);
+    expect(of(java, 'java', 'function')).toEqual(['@Override', 'park', 'get', 'assign']);
+    expect(of(java, 'java', 'property')).toEqual(['floors']);
+    expect(of(java, 'java', 'number')).toEqual(['10', '42L', '0']);
+    expect(of(java, 'java', 'string')).toEqual(["'x'", '"A1"']);
+    expect(of(java, 'java', 'comment')).toEqual(['/** Parks a car. */']);
+  });
+
+  it('colours TypeScript types, private fields and generic calls', () => {
+    const ts = 'class Wallet {\n  #balance: number = 0;\n  load<T>(key: string): Map<string, T> { return new Map(); }\n}';
+    expect(of(ts, 'ts', 'type')).toEqual(['Wallet', 'number', 'T', 'string', 'Map', 'string', 'T', 'Map']);
+    expect(of(ts, 'ts', 'property')).toEqual(['#balance']);
+    expect(of(ts, 'ts', 'function')).toEqual(['load']);
+  });
+});
+
+describe('Java imports', () => {
+  it('leaves package paths plain', () => {
+    const code = 'import java.util.List;\nimport static java.lang.Math.max;';
+    expect(of(code, 'java', 'keyword')).toEqual(['import', 'import', 'static']);
+    expect(of(code, 'java', 'type')).toEqual([]);
+    expect(of(code, 'java', 'property')).toEqual([]);
+  });
+});

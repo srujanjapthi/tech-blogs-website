@@ -11,7 +11,7 @@ const you: DiagramNode = {
   x: 80,
   y: 190,
   w: 110,
-  info: 'Dev, Acme’s platform engineer, using `kubectl`. In this story Dev deletes a Pod on purpose to see what happens.',
+  info: 'Dev, Acme’s platform engineer, using `kubectl`. In this story Dev deletes a Pod on purpose, just to see what happens.',
 };
 
 const api: DiagramNode = {
@@ -55,7 +55,7 @@ const sched: DiagramNode = {
   x: 600,
   y: 250,
   w: 170,
-  info: 'Also a loop: it watches for Pods with no node and binds each one to a node. It does not care why the Pod was created.',
+  info: 'A loop too: it watches for Pods with no node and binds each one to a node. It doesn’t care why the Pod was created.',
 };
 
 const worker = (id: string, name: string, x: number): DiagramNode => ({
@@ -66,7 +66,7 @@ const worker = (id: string, name: string, x: number): DiagramNode => ({
   x,
   y: 370,
   w: 170,
-  info: `A worker node. Its kubelet is a loop too: it watches for Pods bound to ${name}, makes the containers match, and reports status.`,
+  info: `A worker node. Its kubelet is a loop as well: it watches for Pods bound to ${name}, makes the containers match, and reports status.`,
 });
 
 /* ---------- Diagram B: list, then watch ---------- */
@@ -79,7 +79,7 @@ const wCtrl: DiagramNode = {
   x: 120,
   y: 150,
   w: 210,
-  info: 'Any controller works this way. It loads the current objects once, then keeps a watch open so it hears about every change.',
+  info: 'Every controller works this way. It loads the current objects once, then keeps a watch open so it hears about every change.',
 };
 
 const wCache: DiagramNode = {
@@ -90,7 +90,7 @@ const wCache: DiagramNode = {
   x: 120,
   y: 290,
   w: 170,
-  info: 'The controller’s in-memory copy of the objects it watches. It reads from this copy when it compares desired and current state, so it does not ask the API server every time.',
+  info: 'The controller’s in-memory copy of the objects it watches. It reads from this copy when it compares desired and current state, so it doesn’t have to ask the API server every time.',
 };
 
 const wApi: DiagramNode = {
@@ -110,7 +110,7 @@ const wEtcd: DiagramNode = {
   x: 690,
   y: 150,
   w: 140,
-  info: 'Every write gets a new, higher revision number. The API server exposes it as each object’s `resourceVersion`.',
+  info: 'Every write gets a new, higher revision number. The API server shows it as each object’s `resourceVersion`.',
 };
 
 const replicaSetYaml = `apiVersion: apps/v1
@@ -143,12 +143,28 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Imagine a deploy script that says "start 3 copies of notes-api". It runs once, starts three containers and exits. An hour later one copy crashes, or its machine dies. The script is long gone, so nothing notices.\n\nKubernetes works differently. You store a description of what you want **in the cluster itself**. Then small programs called **controllers** compare that description with reality, again and again, and fix any difference. This lesson shows how that loop works, step by step.',
+      text: 'Before Kubernetes, Acme deployed notes-api with a script. It said "start 3 copies", ran once, started three containers and exited. One Tuesday afternoon a copy crashed. The script had finished hours earlier, so nothing noticed. Two copies carried all the traffic until a customer complained.\n\nThe script did exactly what it was told, but it was told *once*. "Keep three copies running" isn’t a single action. It’s a promise that someone has to keep checking, forever.\n\nKubernetes keeps that promise in a different way. You store a description of what you want **in the cluster itself**. Then small programs called **controllers** compare that description with reality, over and over, and fix any difference they find.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'The Kubernetes documentation uses a thermostat. You set the temperature you want: that is the **desired state**. The actual room temperature is the **current state**. The thermostat keeps checking and turns the heating on or off to bring the two together. It does not need to know why the room got cold.',
+      title: 'The AC that keeps the room at 24 °C',
+      text: 'It’s a hot May night, and you set the AC remote to 24 °C. That number is what you want. The sensor in the AC reads what the room really is, right now. The AC keeps comparing the two: at 27 °C it works harder, and near 24 °C it eases off.\n\nAt 2 am someone opens the balcony door and warm air rushes in. The AC doesn’t need to know why the room got warmer. It only sees 27 where it wants 24, and keeps working until the gap is gone. The Kubernetes documentation explains controllers with the same picture: a thermostat.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the AC has a partner in Kubernetes.',
+      columns: ['The AC', 'Kubernetes'],
+      rows: [
+        ['24 °C on the remote', 'The **desired state**, such as `replicas: 3`'],
+        ['The room’s real temperature', 'The **current state**, such as how many Pods really exist'],
+        ['Checking and adjusting all night', 'A **controller**: observe, compare, act, repeat'],
+        ['Someone opens the balcony door', 'A Pod crashes, or someone deletes one'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**A script runs once. A controller never stops checking.**',
     },
     {
       kind: 'terms',
@@ -164,12 +180,12 @@ export default defineLesson({
     { kind: 'heading', text: 'Imperative and declarative' },
     {
       kind: 'text',
-      text: 'kubectl supports both styles. With **imperative commands** you name an action on the command line. With **declarative configuration** you keep files that describe objects and ask Kubernetes to make the cluster match them. You will write such files in [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod).',
+      text: 'kubectl lets you work in both styles. With **imperative commands** you name an action on the command line: create this, delete that. With **declarative configuration** you keep files that describe objects, and ask Kubernetes to make the cluster match them. You’ll write such files in [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod).',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The same Pod, created two ways. With a file, `kubectl diff -f notes-api.yaml` can also show what `apply` would change before you run it.',
+      caption: 'The same Pod, created two ways.',
       code: `# Imperative: an action and its arguments
 $ kubectl run notes-api -n notes \\
     --image=registry.example.com/acme/notes-api:1.4.2
@@ -180,40 +196,44 @@ $ kubectl apply -f notes-api.yaml
 pod/notes-api created`,
     },
     {
+      kind: 'text',
+      text: 'Both commands leave the same Pod in the cluster. The difference is where the truth lives. After `kubectl run`, it lives only in the live object. After `kubectl apply`, it’s also in a file you can keep in Git and review. With a file, `kubectl diff -f notes-api.yaml` can even show what `apply` would change before you run it.',
+    },
+    {
       kind: 'table',
       caption: 'Based on the comparison in the Kubernetes documentation (Kubernetes Object Management).',
       columns: ['', 'Imperative commands', 'Declarative configuration'],
       rows: [
         ['Works on', 'Live objects in the cluster', 'Files, often a whole directory'],
         ['Good for', 'Learning, quick one-off tasks', 'Production'],
-        ['History and review', 'None beyond what is live', 'Files live in Git, so changes can be reviewed and reverted'],
+        ['History and review', 'None beyond what’s live', 'Files live in Git, so changes can be reviewed and reverted'],
         ['Example', '`kubectl run`, `kubectl delete pod`', '`kubectl apply -f configs/`'],
       ],
     },
     {
       kind: 'callout',
       tone: 'warning',
-      text: 'Pick one style per object. The documentation warns that "mixing and matching techniques for the same object results in undefined behavior". A common rule in teams: anything that matters lives in files and changes only through `kubectl apply` or a pipeline.',
+      text: 'Pick one style per object. The documentation warns that "mixing and matching techniques for the same object results in undefined behavior". A common rule in teams: anything that matters lives in files, and changes only through `kubectl apply` or a pipeline.',
     },
     { kind: 'heading', text: 'Spec and status' },
     {
       kind: 'text',
-      text: 'Almost every Kubernetes object has two halves. The **spec** is what you want. The **status** is what is true right now. Components update the status as things happen, and controllers keep pushing reality toward the spec.\n\nThe example below is a **ReplicaSet**: an object that says "keep this many identical Pods running". In practice a Deployment creates ReplicaSets for you. Both get a full lesson in [ReplicaSets and Deployments](lesson:replicasets-and-deployments). Here it is just a clear example of spec and status.',
+      text: 'Almost every Kubernetes object has two halves, like the AC’s remote and its sensor. The **spec** is what you want. The **status** is what’s true right now. Components update the status as things happen, and controllers keep pushing reality toward the spec.\n\nHere’s an example: a **ReplicaSet**, an object that says "keep this many identical Pods running". In practice a Deployment creates ReplicaSets for you, and both get a full lesson in [ReplicaSets and Deployments](lesson:replicasets-and-deployments).',
     },
     {
       kind: 'code',
       language: 'yaml',
-      caption: 'A ReplicaSet as stored in the cluster, with some fields trimmed. Labels are key-value tags on objects. The selector says which Pods this ReplicaSet counts.',
+      caption: 'A ReplicaSet as stored in the cluster, with some fields trimmed.',
       code: replicaSetYaml,
     },
     {
       kind: 'text',
-      text: 'The documentation calls an object a "record of intent". Once you create it, Kubernetes "will constantly work to ensure that the object exists". The API server stores each object in etcd. Every time an object is written, it gets a new `resourceVersion`, a version marker you will meet again when we look at watches.',
+      text: 'Read it from the top. `spec.replicas: 3` is the 24 °C on the remote. **Labels** are key-value tags on objects, and the `selector` says which Pods count as this ReplicaSet’s own: those labelled `app: notes-api`. `template` is the mould for every new Pod it creates. At the bottom, `status` reports what Kubernetes last saw: 3 Pods, all ready and available.\n\nThe documentation calls an object a "record of intent". Once you create it, Kubernetes "will constantly work to ensure that the object exists". Every time an object is written, it also gets a new `resourceVersion`, a version marker you’ll meet again with watches.',
     },
     { kind: 'heading', text: 'The control loop: observe, compare, act' },
     {
       kind: 'text',
-      text: 'A controller repeats three steps. It **observes** the current state through the API server. It **compares** it with the desired state in the spec. It **acts** to close the gap, again through the API server. Controllers never start containers themselves. The documentation says it plainly about one of them: the Job controller "does not run any Pods or containers itself. Instead, the Job controller tells the API server to create or remove Pods."\n\nWatch the ReplicaSet controller handle a deleted Pod. Three separate loops take part: the ReplicaSet controller, the scheduler and the kubelet.',
+      text: 'A controller repeats three steps, just like the AC. It **observes** the current state through the API server. It **compares** it with the spec. It **acts** to close the gap, again through the API server.\n\nNotice what a controller never does: start containers. The documentation says so plainly about one of them: the Job controller "does not run any Pods or containers itself. Instead, the Job controller tells the API server to create or remove Pods."\n\nNow let’s open the balcony door on purpose. Dev deletes one of the three Pods and watches what happens. Three separate loops take part: the ReplicaSet controller, the scheduler and the kubelet.',
     },
     {
       kind: 'diagram',
@@ -235,7 +255,7 @@ pod/notes-api created`,
         steps: [
           {
             title: 'Desired 3, current 3',
-            caption: 'The ReplicaSet `notes-api` asks for 3 Pods, and 3 are running, one per node. The controller has an open watch on the API server. There is nothing to do.',
+            caption: 'The ReplicaSet `notes-api` asks for 3 Pods, and 3 are running, one per node. The controller has a watch open on the API server. There’s nothing to do.',
             focus: ['rs', 'api', 'w1', 'w2', 'w3'],
             activeEdges: ['rs-api'],
             nodeState: {
@@ -253,7 +273,7 @@ pod/notes-api created`,
           },
           {
             title: 'Dev deletes a Pod',
-            caption: 'Dev deletes the Pod on node-2. The API server does not remove it at once. It marks the Pod for deletion with a `deletionTimestamp` and a grace period (30 seconds by default), and saves that in etcd.',
+            caption: 'Dev deletes the Pod on node-2. The API server doesn’t remove it at once. It marks the Pod for deletion with a `deletionTimestamp` and a grace period (30 seconds by default), and saves that in etcd.',
             focus: ['you', 'api', 'etcd'],
             activeEdges: ['you-api', 'api-etcd'],
             nodeState: { w2: { tone: 'warn', badge: 'Terminating', note: 'notes-api-c4w9n' } },
@@ -268,7 +288,7 @@ pod/notes-api created`,
           },
           {
             title: 'Observe: the change reaches the controller',
-            caption: 'The API server pushes a `MODIFIED` event down the controller’s watch. The controller updates its local copy of the Pods. It now sees that one of its Pods is being deleted.',
+            caption: 'The API server pushes a `MODIFIED` event down the controller’s watch. The controller updates its local copy of the Pods, and now it sees that one of its Pods is being deleted.',
             focus: ['api', 'rs'],
             activeEdges: ['rs-api'],
             nodeState: { w2: { tone: 'warn', badge: 'Terminating', note: 'notes-api-c4w9n' } },
@@ -282,7 +302,7 @@ pod/notes-api created`,
           },
           {
             title: 'Compare: 3 wanted, 2 active',
-            caption: 'The controller counts the Pods that match the selector. A Pod that is being deleted does not count. Desired is 3, active is 2, so it is one short.',
+            caption: 'The controller counts the Pods that match the selector. A Pod that’s being deleted doesn’t count. Desired is 3, active is 2, so it’s one short: the room is at 27 °C.',
             focus: ['rs'],
             nodeState: { rs: { tone: 'busy', badge: 'want 3, have 2' }, w2: { tone: 'warn', badge: 'Terminating', note: 'notes-api-c4w9n' } },
             inspect: [
@@ -318,7 +338,7 @@ pod/notes-api created`,
           },
           {
             title: 'The scheduler places the new Pod',
-            caption: 'The scheduler is a separate loop. It sees a Pod with no node, picks one, and writes a binding. Here it chooses node-2. The ReplicaSet controller neither knows nor cares which node is chosen.',
+            caption: 'The scheduler is a separate loop. It sees a Pod with no node, picks one, and writes a binding. Here it chooses node-2. The ReplicaSet controller neither knows nor cares which node it picked.',
             focus: ['sched', 'api'],
             activeEdges: ['sched-api'],
             nodeState: { sched: { tone: 'busy', badge: 'placing' } },
@@ -329,7 +349,7 @@ pod/notes-api created`,
           },
           {
             title: 'The kubelet starts it',
-            caption: 'node-2’s kubelet sees a Pod bound to its node, starts the container through the runtime and reports the Pod as Running.',
+            caption: 'node-2’s kubelet sees a Pod bound to its node, starts the container through the runtime, and reports the Pod as Running.',
             focus: ['api', 'w2'],
             activeEdges: ['api-w2'],
             nodeState: { w2: { tone: 'ok', badge: 'Running', note: 'notes-api-m2v6h' } },
@@ -346,7 +366,7 @@ pod/notes-api created`,
           },
           {
             title: 'Back to watching',
-            caption: 'Desired and current match again. The controller does nothing until the next change arrives on its watch. Nobody told it "replace the Pod". It only saw a difference and closed it.',
+            caption: 'Desired and current match again, so the controller waits for the next change on its watch. Nobody told it "replace that Pod". It only saw a gap and closed it, like the AC once the room is back at 24 °C.',
             focus: ['rs', 'api'],
             activeEdges: ['rs-api'],
             nodeState: {
@@ -369,7 +389,7 @@ pod/notes-api created`,
     { kind: 'heading', text: 'Level-triggered: look at the state, not the event' },
     {
       kind: 'text',
-      text: 'Notice what the controller did with the event. It did not think "a Pod was deleted, so create one". It used the event only as a cue to look again, then compared the **whole** current state with the spec. Engineers call this **level-triggered** behavior: react to how things are now. The opposite, **edge-triggered**, reacts to each individual change.\n\nThe difference matters when things go wrong. If the controller misses an event, or restarts, the next comparison still finds the gap. Kubernetes’ design principles require exactly this: the system "must operate correctly given the desired state and the current/observed state, regardless of how many intermediate state updates may have been missed."',
+      text: 'Look closely at what the controller did with the event. It didn’t think "a Pod was deleted, so create one". It used the event only as a cue to look again, then compared the **whole** current state with the spec. The AC works the same way. It never counts how often the door opened. It just reads the temperature now.\n\nEngineers call this **level-triggered** behavior: react to how things are now. The opposite, **edge-triggered**, reacts to each individual change.\n\nThat matters when things go wrong. If the controller misses an event, or restarts, the next comparison still finds the gap. Kubernetes’ design principles require exactly this: the system "must operate correctly given the desired state and the current/observed state, regardless of how many intermediate state updates may have been missed."\n\n**Don’t count the events. Look at the state.**',
     },
     {
       kind: 'callout',
@@ -380,7 +400,7 @@ pod/notes-api created`,
     { kind: 'heading', text: 'Watches: how a controller hears about changes' },
     {
       kind: 'text',
-      text: 'Asking the API server "anything new?" every second would be slow and wasteful. Instead, controllers use a **watch**: a single long-lived HTTP request that the API server keeps open and writes events into as they happen.\n\nEach object’s `resourceVersion` makes this reliable. The documentation describes resource versions as strings that "identify the server’s internal version of an object". Within one resource type, they increase with every change. A watch starts "from" a version, so the client gets every change after it and misses nothing. Clients must pass the value back to the server unchanged.',
+      text: 'How does the controller hear about a change in the first place? It could ask the API server "anything new?" every second, but with many controllers asking about thousands of objects, that’s slow and wasteful. Instead it uses a **watch**: a single long-lived HTTP request that the API server keeps open and writes events into as they happen.\n\nEach object’s `resourceVersion` makes this reliable. The documentation describes resource versions as strings that "identify the server’s internal version of an object". Within one resource type, they increase with every change. A watch starts "from" a version, so the client gets every change after it and misses nothing. Clients must pass the value back to the server unchanged.',
     },
     {
       kind: 'diagram',
@@ -405,7 +425,7 @@ pod/notes-api created`,
           },
           {
             title: 'The list comes back with a version',
-            caption: 'The response holds every Pod and one more important value: the `resourceVersion` of the whole list. It marks the exact moment this picture was taken.',
+            caption: 'The response holds every Pod, plus one more important value: the `resourceVersion` of the whole list. It marks the exact moment this picture was taken.',
             focus: ['ctrl', 'api'],
             activeEdges: ['c-api'],
             packets: [{ path: ['api', 'ctrl'], label: 'PodList', tone: 'response' }],
@@ -426,7 +446,7 @@ pod/notes-api created`,
           },
           {
             title: 'Then watch from that version',
-            caption: 'The controller opens a watch starting at version 48211. The API server answers `200 OK` but does not close the response. It will write one JSON event per change into it.',
+            caption: 'The controller opens a watch starting at version 48211. The API server answers `200 OK` but doesn’t close the response. It will write one JSON event into it for every change.',
             focus: ['ctrl', 'api'],
             activeEdges: ['c-api'],
             nodeState: { cache: { tone: 'ok', badge: 'as of 48211' } },
@@ -438,7 +458,7 @@ pod/notes-api created`,
           },
           {
             title: 'Someone changes a Pod',
-            caption: 'Dev deletes a Pod, as in the first diagram. The API server writes the change to etcd. The Pod’s `resourceVersion` becomes 48230.',
+            caption: 'Dev deletes a Pod, as in the first diagram. The API server writes the change to etcd, and the Pod’s `resourceVersion` becomes 48230.',
             focus: ['api', 'etcd'],
             activeEdges: ['api-etcd'],
             nodeState: { cache: { tone: 'ok', badge: 'as of 48211' } },
@@ -487,7 +507,7 @@ pod/notes-api created`,
     },
     {
       kind: 'text',
-      text: 'Client libraries package this list-then-watch pattern so controller authors do not write it by hand. In the Go client used by Kubernetes itself, the piece that does it is called a Reflector. The same pattern serves the scheduler, the kubelet and kube-proxy: every component you met in [Cluster Architecture](lesson:cluster-architecture) watches the API server this way.',
+      text: 'Client libraries package this list-then-watch pattern, so controller authors don’t have to write it themselves. In the Go client that Kubernetes itself uses, the piece that does it is called a Reflector. The scheduler, the kubelet and kube-proxy work the same way: every component you met in [Cluster Architecture](lesson:cluster-architecture) watches the API server like this.\n\n**List once to see everything. Watch to hear every change after that.**',
     },
     { kind: 'heading', text: 'Many small controllers, chained together' },
     {
@@ -499,7 +519,7 @@ pod/notes-api created`,
       ordered: true,
       items: [
         'You change the image in a **Deployment**.',
-        'The **Deployment controller** creates a new ReplicaSet for the new version and gradually changes how many Pods each ReplicaSet wants.',
+        'The **Deployment controller** creates a new ReplicaSet for the new version, and gradually changes how many Pods each ReplicaSet wants.',
         'The **ReplicaSet controller** creates and deletes Pods to match those numbers.',
         'The **scheduler** binds each new Pod to a node.',
         'The **kubelet** on that node starts the containers and reports status.',
@@ -507,28 +527,28 @@ pod/notes-api created`,
     },
     {
       kind: 'text',
-      text: 'No step calls the next one. Each loop watches for the objects it cares about, so a controller that crashes simply catches up when it restarts.',
+      text: 'No step calls the next one. Each loop watches for the objects it cares about, so a controller that crashes simply catches up when it restarts.\n\n**Small loops, one job each, passing work along through objects.**',
     },
     {
       kind: 'think',
       question: 'Dev creates a single Pod directly from a file, with no ReplicaSet or Deployment, and then deletes it. Does Kubernetes bring it back?',
-      answer: 'No. A controller replaces a Pod only if it owns it. Here no ReplicaSet or Deployment asked for this Pod, so no loop has a desired count to compare against. Deleting the Pod object is itself the new desired state. That is why real apps run Pods through a Deployment, covered in [ReplicaSets and Deployments](lesson:replicasets-and-deployments).',
+      answer: 'No. A controller replaces a Pod only if it owns it. Here no ReplicaSet or Deployment asked for this Pod, so no loop has a desired count to compare against. Deleting the Pod object is itself the new desired state. That’s why real apps run Pods through a Deployment, covered in [ReplicaSets and Deployments](lesson:replicasets-and-deployments).',
     },
     {
       kind: 'think',
-      question: 'Dev changes a ReplicaSet from 3 replicas to 5, then to 3 again a second later. Does the controller have to create 5 Pods before going back to 3?',
-      answer: 'No. The controller always works toward the latest spec, not through the history of changes. If it compares after the second change, it sees 3 wanted and 3 running, and does nothing. The Kubernetes API conventions describe this exact case: the system "is not required to ‘touch base’ at 5". This is the level-triggered design at work.',
+      question: 'Dev changes a ReplicaSet from 3 replicas to 5, then back to 3 a second later. Does the controller have to create 5 Pods before going back to 3?',
+      answer: 'No. The controller always works toward the latest spec, not through the history of changes. If it compares after the second change, it sees 3 wanted and 3 running, and does nothing. Think of the AC: set it to 20 °C and then back to 24 °C, and it doesn’t cool to 20 first. The Kubernetes API conventions describe this exact case: the system "is not required to ‘touch base’ at 5".',
     },
   ],
   takeaways: [
     '**Declarative**: you store the result you want in the cluster. **Imperative**: you issue commands. Production setups keep declarative files, usually in Git.',
-    'Objects have a **spec** (desired state, written by you) and a **status** (current state, written by Kubernetes). They are stored in etcd through the API server.',
-    'A **controller** is a loop: observe, compare, act. It acts only by writing objects through the API server.',
+    'Objects have a **spec** (desired state, written by you) and a **status** (current state, written by Kubernetes). They’re stored in etcd through the API server.',
+    'A **controller** is a loop, like an AC holding 24 °C: observe, compare, act. It acts only by writing objects through the API server.',
     'Controllers are **level-triggered**: an event is only a cue to compare the whole state, so missed events do no harm.',
     'Controllers learn about changes with **list, then watch**, using `resourceVersion` to resume without missing anything.',
   ],
   explainIt:
-    'Kubernetes is declarative: I store the desired state in an object’s spec, and Kubernetes records the current state in its status. Controllers are control loops that watch objects through the API server, compare spec with reality and act through the API server to close the gap. For example, if I delete a Pod owned by a ReplicaSet, the ReplicaSet controller sees one Pod too few and creates a new one. The scheduler and kubelet, which are loops too, then place and start it. Controllers react to the current state rather than to individual events, so a missed event or a restart does no harm.',
+    'Kubernetes is declarative: I store the desired state in an object’s spec, and Kubernetes records the current state in its status. Controllers are control loops, like a thermostat. They watch objects through the API server, compare the spec with reality, and act through the API server to close the gap. For example, if I delete a Pod owned by a ReplicaSet, the ReplicaSet controller sees one Pod too few and creates a new one. The scheduler and kubelet, which are loops too, then place and start it. Controllers react to the current state rather than to individual events, so a missed event or a restart does no harm.',
   references: [
     {
       title: 'Controllers',

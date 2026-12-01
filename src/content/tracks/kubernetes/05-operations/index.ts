@@ -10,7 +10,7 @@ export const operations: Module = {
       title: "Namespaces and RBAC",
       summary: "Divide a cluster between teams and give every person and program only the access it needs.",
       level: 'intermediate',
-      minutes: 17,
+      minutes: 15,
       load: () => import('./namespaces-and-rbac'),
     },
     {
@@ -18,7 +18,7 @@ export const operations: Module = {
       title: "Debugging and Observability",
       summary: "Find out why a Pod is Pending, crashing or unreachable, with the commands that answer each question.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 11,
       load: () => import('./debugging-and-observability'),
     },
     {
@@ -26,7 +26,7 @@ export const operations: Module = {
       title: "Helm and Kustomize",
       summary: "Package and customize sets of manifests instead of copying YAML for every environment.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 12,
       load: () => import('./helm-and-kustomize'),
     },
     {
@@ -34,7 +34,7 @@ export const operations: Module = {
       title: "GitOps and Continuous Delivery",
       summary: "Keep the desired state in Git and let a controller apply it: how teams ship to Kubernetes.",
       level: 'advanced',
-      minutes: 18,
+      minutes: 16,
       load: () => import('./gitops-and-delivery'),
     },
     {
@@ -42,7 +42,7 @@ export const operations: Module = {
       title: "Project: Deploy a Web App",
       summary: "Take a containerized app to production on Kubernetes: Deployment, Service, Ingress, config, autoscaling and safe rollouts.",
       level: 'advanced',
-      minutes: 25,
+      minutes: 20,
       load: () => import('./project-deploy-a-web-app'),
     },
   ],

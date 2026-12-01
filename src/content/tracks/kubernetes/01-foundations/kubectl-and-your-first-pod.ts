@@ -14,7 +14,7 @@ const aKubectl: DiagramNode = {
   x: 80,
   y: 120,
   w: 125,
-  info: 'The kubectl command-line tool. It reads your kubeconfig and manifest, turns the YAML into JSON and sends HTTPS requests to the API server.',
+  info: 'The kubectl command-line tool. It reads your kubeconfig and your manifest, turns the YAML into JSON, and sends HTTPS requests to the API server.',
 };
 
 const aAuthn: DiagramNode = {
@@ -25,7 +25,7 @@ const aAuthn: DiagramNode = {
   x: 285,
   y: 120,
   w: 165,
-  info: 'The first stage inside the API server. It works out who sent the request from the client certificate or a token. If no method recognizes the caller, the request fails with `401 Unauthorized`.',
+  info: 'The first stage inside the API server: checking who’s calling. It works out who sent the request from the client certificate or a token. If no method recognizes the caller, the request fails with `401 Unauthorized`.',
 };
 
 const aAuthz: DiagramNode = {
@@ -47,7 +47,7 @@ const aMutate: DiagramNode = {
   x: 275,
   y: 270,
   w: 190,
-  info: 'Admission controllers that may change the incoming object, for example to add a default service account. They run before validation, so the final object is what gets checked.',
+  info: 'Admission controllers that may change the incoming object, for example to add a default service account. They run before validation, so the final object is the one that gets checked.',
 };
 
 const aValidate: DiagramNode = {
@@ -69,7 +69,7 @@ const aEtcd: DiagramNode = {
   x: 715,
   y: 270,
   w: 130,
-  info: 'Where the accepted Pod object is written. Only the API server talks to etcd.',
+  info: 'The order book, where the accepted Pod object is written. Only the API server talks to etcd.',
 };
 
 /* ---------- Diagram B: from stored object to running container ---------- */
@@ -81,7 +81,7 @@ const bEtcd: DiagramNode = {
   x: 165,
   y: 80,
   w: 130,
-  info: 'Holds the Pod object. Every change in this diagram is written here by the API server.',
+  info: 'Holds the Pod object. The API server writes every change in this diagram here.',
 };
 
 const bApi: DiagramNode = {
@@ -91,7 +91,7 @@ const bApi: DiagramNode = {
   x: 165,
   y: 210,
   w: 170,
-  info: 'Streams each change to whoever is watching, and accepts the binding and status updates.',
+  info: 'Streams each change to whoever is watching, and accepts the binding and the status updates.',
 };
 
 const bSched: DiagramNode = {
@@ -146,7 +146,7 @@ const bRegistry: DiagramNode = {
   x: 700,
   y: 220,
   w: 180,
-  info: 'The image registry that stores Acme’s images. The host name is illustrative. The runtime downloads any layers the node does not already have.',
+  info: 'The image registry that stores Acme’s images. The host name is made up for this example. The runtime downloads any layers the node doesn’t already have.',
 };
 
 /* ---------- Code ---------- */
@@ -234,13 +234,13 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'The last three lessons explained what a cluster is made of and how it thinks. Now you will use one. You will point `kubectl` at a cluster, write your first manifest, create a Pod from it, and then follow that one command through every component until the container is running.\n\nA quick reminder of two words. A **container** is an isolated process started from an image ([Your First Container](lesson:docker/your-first-container) shows Docker doing it). A **Pod** is the smallest thing Kubernetes runs: one or more containers that run together on one node. [Pods](lesson:pods) covers them in depth.',
+      text: 'You type one line, `kubectl apply -f pod.yaml`, and press Enter. Half a second later the terminal prints `pod/notes-api created`. A few seconds after that, a container is running on a machine you’ve never logged in to. What happened in between?\n\nLet’s find out. Dev, Acme’s platform engineer, is going to point `kubectl` at a cluster, write a first manifest and create a Pod from it. Then we’ll follow that one command through every component until the container runs.\n\nTwo quick reminders first. A **container** is an isolated process started from an image ([Your First Container](lesson:docker/your-first-container) shows Docker doing it). A **Pod** is the smallest thing Kubernetes runs: one or more containers that run together on one node. [Pods](lesson:pods) covers them in depth.',
     },
     {
       kind: 'terms',
       items: [
         { term: 'kubectl', meaning: 'The Kubernetes command-line tool. Every kubectl command becomes one or more HTTPS requests to the API server.' },
-        { term: 'kubeconfig', meaning: 'A file that tells kubectl which clusters exist, how to log in to each, and which one to use. By default it is `~/.kube/config`.' },
+        { term: 'kubeconfig', meaning: 'A file that tells kubectl which clusters exist, how to log in to each, and which one to use. By default it’s `~/.kube/config`.' },
         { term: 'Context', meaning: 'A named entry in the kubeconfig that combines a cluster, a user and a default namespace.' },
         { term: 'Namespace', meaning: 'A named group of objects inside a cluster, like a folder. Acme’s app lives in `notes`. [Namespaces and RBAC](lesson:namespaces-and-rbac) covers them fully.' },
         { term: 'Manifest', meaning: 'A file, usually YAML, that describes one or more Kubernetes objects. You send it to the cluster with `kubectl apply`.' },
@@ -249,22 +249,26 @@ export default defineLesson({
     { kind: 'heading', text: 'A cluster to practice on' },
     {
       kind: 'text',
-      text: 'You need a cluster to talk to. On a laptop, **kind** runs a whole cluster inside Docker containers, one container per node. **minikube** is another popular choice. At work you would use a shared cluster, often a managed one such as EKS, GKE or AKS.\n\nThe examples below use Acme’s development cluster. It was built with the kubeadm tool and has one control plane machine, `cp-1`, and three workers, as in [Cluster Architecture](lesson:cluster-architecture). Every command works the same on kind.',
+      text: 'First you need a cluster to talk to. On a laptop, **kind** runs a whole cluster inside Docker containers, one container per node. **minikube** is another popular choice. At work you’d use a shared cluster, often a managed one such as EKS, GKE or AKS.\n\nThe examples below use Acme’s development cluster. It was built with the kubeadm tool and has one control plane machine, `cp-1`, and three workers, as in [Cluster Architecture](lesson:cluster-architecture). Every command works the same on kind.',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'Creating a local cluster with kind. kind adds a context named `kind-kind` to your kubeconfig.',
+      caption: 'Creating a local cluster with kind.',
       code: `# Create a local cluster (needs Docker running)
 kind create cluster
 
 # Check that kubectl can reach it
 kubectl cluster-info --context kind-kind`,
     },
+    {
+      kind: 'text',
+      text: 'The first command starts the cluster and adds a context named `kind-kind` to your kubeconfig. The second asks that cluster where its control plane is, which proves kubectl can reach it. So what’s a context? Let’s open the file.',
+    },
     { kind: 'heading', text: 'kubeconfig and contexts' },
     {
       kind: 'text',
-      text: 'kubectl reads `~/.kube/config` by default. You can point it at other files with the `KUBECONFIG` environment variable or the `--kubeconfig` flag. The file has three lists: **clusters** (where each API server is), **users** (the credentials to present) and **contexts** (which user to use with which cluster, plus a default namespace). `current-context` picks the one kubectl uses.',
+      text: 'kubectl reads `~/.kube/config` by default. You can point it at other files with the `KUBECONFIG` environment variable or the `--kubeconfig` flag. The file has three lists. **clusters** says where each API server is. **users** holds the credentials to present. **contexts** pairs a user with a cluster, plus a default namespace. Finally, `current-context` picks the one kubectl uses.',
     },
     {
       kind: 'code',
@@ -291,9 +295,13 @@ $ kubectl config set-context --current --namespace=notes
 Context "acme-dev" modified.`,
     },
     {
+      kind: 'text',
+      text: 'The `*` marks the current context: right now, every command goes to `acme-dev` as user `dev`. `use-context` moves that star, first to the kind cluster and then back. The last command changes only the default namespace stored in the current context, so you can leave out `-n notes` afterwards.',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
-      text: 'Running a command against the wrong cluster is a classic mistake, for example deleting something in production instead of a test cluster. Check `kubectl config current-context` before anything destructive, and give contexts clear names.',
+      text: 'Running a command against the wrong cluster is a classic mistake: deleting something in production when you meant the test cluster. Check `kubectl config current-context` before anything destructive, and give contexts clear names.',
     },
     { kind: 'heading', text: 'A first look' },
     {
@@ -303,13 +311,17 @@ Context "acme-dev" modified.`,
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The four nodes of Acme’s development cluster. `<none>` in ROLES is normal for worker nodes.',
+      caption: 'The four nodes of Acme’s development cluster.',
       code: `$ kubectl get nodes
 NAME     STATUS   ROLES           AGE   VERSION
 cp-1     Ready    control-plane   41d   v1.37.2
 node-1   Ready    <none>          41d   v1.37.2
 node-2   Ready    <none>          41d   v1.37.2
 node-3   Ready    <none>          41d   v1.37.2`,
+    },
+    {
+      kind: 'text',
+      text: 'All four machines are `Ready`, and each one’s kubelet runs version 1.37.2. `<none>` under ROLES looks odd, but it’s normal: worker nodes simply have no role label.',
     },
     { kind: 'heading', text: 'Your first manifest' },
     {
@@ -319,38 +331,61 @@ node-3   Ready    <none>          41d   v1.37.2`,
     {
       kind: 'code',
       language: 'yaml',
-      caption: 'pod.yaml: one Pod running the notes-api image. Comments after # are ignored by Kubernetes.',
+      caption: 'pod.yaml: one Pod running the notes-api image. Kubernetes ignores the comments after #.',
       code: podYaml,
     },
     {
       kind: 'text',
-      text: 'Note that `apiVersion` is not your app’s version. Pods belong to the core API group, written simply as `v1`. Deployments, which you will meet later, are `apps/v1`. `containerPort` documents the port the app listens on. As with `EXPOSE` in a Dockerfile, the app listens on port 3000 whether or not you list it.',
+      text: 'One thing trips up almost everyone: `apiVersion` isn’t your app’s version. It’s the version of the Kubernetes API that defines Pods. Pods belong to the core API group, written simply as `v1`. Deployments, which you’ll meet later, are `apps/v1`.\n\n`containerPort` documents the port the app listens on. As with `EXPOSE` in a Dockerfile, the app listens on port 3000 whether or not you list it.',
     },
     { kind: 'heading', text: 'Create it and look at it' },
     {
       kind: 'text',
-      text: 'The namespace must exist before you can create anything in it. Then apply the file. Right after `apply`, the Pod shows `ContainerCreating` while the image downloads. A few seconds later it is `Running`. `-o wide` adds the Pod’s IP address and its node.',
+      text: 'The namespace has to exist before you can create anything in it, so that comes first. Then apply the file and watch the Pod come up.',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The full workflow. The log line is notes-api’s own output: kubectl shows whatever the container writes to standard output.',
+      caption: 'The full workflow, from an empty namespace to a running Pod.',
       code: runIt,
     },
     {
+      kind: 'text',
+      text: 'Right after `apply`, the Pod shows `ContainerCreating` and `0/1` ready, because the image is still downloading. By the time the Pod is 45 seconds old, it’s `Running`. `-o wide` adds two useful columns: the Pod’s own IP address and the node it landed on, node-2. The last line is notes-api’s own output: `kubectl logs` shows whatever the container writes to standard output.',
+    },
+    {
       kind: 'code',
       language: 'bash',
-      caption: '`kubectl describe` shows the full picture, trimmed here. The Events section at the bottom is the timeline of what each component did.',
+      caption: '`kubectl describe` shows the full picture, trimmed here.',
       code: describeIt,
     },
     {
       kind: 'text',
-      text: 'Read the Events from top to bottom: the **scheduler** assigned the Pod to node-2, then node-2’s **kubelet** pulled the image, created the container and started it. Those are the components from [Cluster Architecture](lesson:cluster-architecture), each leaving a note as it did its job. The next two diagrams show what happened in between, one hop at a time.',
+      text: 'The Events section at the bottom is the Pod’s diary. Read it from top to bottom: the **scheduler** assigned the Pod to node-2, then node-2’s **kubelet** pulled the image, created the container and started it. Those are the components from [Cluster Architecture](lesson:cluster-architecture), each leaving a note as it did its job. The next two diagrams show what happened in between, one hop at a time.',
     },
     { kind: 'heading', text: 'What happens after kubectl apply: through the API server' },
     {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'Placing an order at the head office',
+      text: 'Think back to the restaurant chain’s head office from [Cluster Architecture](lesson:cluster-architecture). When a company books a catering order, the front desk doesn’t just write it down. It runs the order through a few checks first. Only then does it write the order in the order book and hand the caller a receipt.\n\nThe receipt doesn’t mean the food is ready. Nobody has started cooking yet. It only means the order is in the book, where the planner and the branch kitchens will find it.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each step at the front desk is a stage inside the API server.',
+      columns: ['At the front desk', 'In the API server'],
+      rows: [
+        ['Checking who’s calling', '**Authentication**'],
+        ['Checking they may order on this account', '**Authorization**'],
+        ['Filling in blanks, such as "spoons included"', '**Mutating admission**, plus defaults'],
+        ['Checking the form is complete and allowed', '**Validation** and validating admission'],
+        ['Writing it in the order book', 'Storing the Pod in **etcd**'],
+        ['A receipt with an order number', '`201 Created`, with the Pod `Pending`'],
+      ],
+    },
+    {
       kind: 'text',
-      text: 'First, the request itself. Inside the API server, every write passes the same stages in order: authentication, authorization, admission and validation. Only then is the object stored. The diagram draws the stages as separate boxes, but they all run inside the one kube-apiserver process.',
+      text: 'Every write passes these stages in this order. The diagram draws them as separate boxes, but they all run inside the one kube-apiserver process.',
     },
     {
       kind: 'diagram',
@@ -370,7 +405,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
         steps: [
           {
             title: 'kubectl prepares the request',
-            caption: 'kubectl reads the current context from your kubeconfig: the server address, the cluster’s CA certificate and Dev’s client certificate. It reads pod.yaml and converts the YAML to JSON.',
+            caption: 'kubectl reads the current context from your kubeconfig: the server address, the cluster’s CA certificate and Dev’s client certificate. Then it reads pod.yaml and converts the YAML to JSON.',
             focus: ['kubectl'],
             nodeState: { kubectl: { tone: 'busy', badge: 'preparing' } },
             inspect: [
@@ -383,7 +418,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'Does the Pod exist already?',
-            caption: '`kubectl apply` first asks for the object. A `404 Not Found` means it is new, so kubectl will create it. If it existed, kubectl would send only the differences, as a patch.',
+            caption: '`kubectl apply` first asks for the object. A `404 Not Found` means it’s new, so kubectl will create it. If it existed, kubectl would send only the differences, as a patch.',
             focus: ['kubectl', 'authn'],
             activeEdges: ['k-authn'],
             packets: [
@@ -399,7 +434,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'kubectl sends the create request',
-            caption: 'A `POST` to the Pods collection of namespace `notes`, over TLS. The query parameters name kubectl as the field manager and ask the server to reject unknown fields.',
+            caption: 'A `POST` to the Pods collection of namespace `notes`, over TLS. The query parameters name kubectl as the field manager, and ask the server to reject unknown fields.',
             focus: ['kubectl', 'authn'],
             activeEdges: ['k-authn'],
             packets: [{ path: ['kubectl', 'authn'], label: 'POST pods' }],
@@ -437,7 +472,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'Mutating admission: adjust the object',
-            caption: 'Admission controllers may change the object before it is stored. The ServiceAccount admission plugin sets the Pod’s service account to `default`. DefaultTolerationSeconds adds two 5-minute tolerations. Fields you left out also get defaults, such as `restartPolicy: Always`.',
+            caption: 'Admission controllers may change the object before it’s stored. The ServiceAccount admission plugin sets the Pod’s service account to `default`. DefaultTolerationSeconds adds two 5-minute tolerations. Fields you left out also get defaults, such as `restartPolicy: Always`.',
             focus: ['authz', 'mutate'],
             activeEdges: ['authz-mutate'],
             nodeState: { mutate: { tone: 'busy', badge: 'fields added' } },
@@ -452,7 +487,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'Validation: is the object allowed?',
-            caption: 'The API server checks the final object against the Pod schema. Then validating admission controllers check policies. NamespaceLifecycle, for example, rejects objects in a namespace that does not exist. Any failure stops the request here.',
+            caption: 'The API server checks the final object against the Pod schema. Then validating admission controllers check policies. NamespaceLifecycle, for example, rejects objects in a namespace that doesn’t exist. Any failure stops the request here.',
             focus: ['mutate', 'validate'],
             activeEdges: ['mutate-validate'],
             nodeState: { validate: { tone: 'ok', badge: 'accepted' } },
@@ -467,7 +502,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'The Pod is written to etcd',
-            caption: 'The API server gives the Pod a unique ID and stores it in etcd. The write gets a new revision number, which becomes the Pod’s `resourceVersion`. Watchers will now be told about it.',
+            caption: 'The API server gives the Pod a unique ID and stores it in etcd. The write gets a new revision number, which becomes the Pod’s `resourceVersion`. Now the watchers will hear about it.',
             focus: ['validate', 'etcd'],
             activeEdges: ['validate-etcd'],
             nodeState: { etcd: { tone: 'ok', badge: 'stored' } },
@@ -485,7 +520,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: '201 Created',
-            caption: 'The API server returns the stored object. Its phase is `Pending`: it exists, but no node has been chosen and nothing is running yet. kubectl prints one line and exits.',
+            caption: 'The API server returns the stored object: the receipt. Its phase is `Pending`, which means it exists, but no node has been chosen and nothing is running yet. kubectl prints one line and exits.',
             focus: ['kubectl', 'authn'],
             activeEdges: ['k-authn'],
             nodeState: { kubectl: { tone: 'ok', badge: 'created' } },
@@ -503,7 +538,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
     },
     {
       kind: 'text',
-      text: 'kubectl’s part is over, but nothing is running yet. The request only changed the desired state. Everything that follows is done by components that watch the API server, as described in [Desired State and Controllers](lesson:desired-state-and-controllers).',
+      text: 'kubectl’s part is over, but nothing is running yet. The request only changed the desired state. Everything that follows is done by components that watch the API server, as in [Desired State and Controllers](lesson:desired-state-and-controllers).\n\n**`pod/notes-api created` is a receipt, not a running app.**',
     },
     { kind: 'heading', text: 'What happens next: from stored object to running container' },
     {
@@ -541,7 +576,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'Filter, then score',
-            caption: 'Filtering drops nodes that cannot run the Pod. cp-1 carries a **taint**, a mark that keeps ordinary Pods off control plane machines. The scheduler then scores the remaining workers and picks the best one.',
+            caption: 'Filtering drops the nodes that can’t run the Pod. cp-1 carries a **taint**, a mark that keeps ordinary Pods off control plane machines. The scheduler then scores the remaining workers and picks the best one.',
             focus: ['sched'],
             nodeState: { sched: { tone: 'busy', badge: 'choosing' } },
             inspect: [
@@ -594,7 +629,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'Pull the image',
-            caption: 'The image is not on node-2 yet, so the kubelet calls `PullImage`. containerd downloads the image’s layers from the registry and checks each one against its hash.',
+            caption: 'The image isn’t on node-2 yet, so the kubelet calls `PullImage`. containerd downloads the image’s layers from the registry and checks each one against its hash.',
             focus: ['kubelet', 'runtime', 'registry'],
             activeEdges: ['kubelet-rt', 'rt-reg'],
             nodeState: { runtime: { tone: 'busy', badge: 'pulling' } },
@@ -613,7 +648,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'Create and start the container',
-            caption: 'The kubelet calls `CreateContainer`, then `StartContainer`. containerd uses runc to start `node dist/server.js` as an isolated process inside the sandbox. The app begins listening on port 3000.',
+            caption: 'The kubelet calls `CreateContainer`, then `StartContainer`. containerd uses runc to start `node dist/server.js` as an isolated process inside the sandbox, and the app begins listening on port 3000.',
             show: ['ctr', 'rt-ctr'],
             focus: ['kubelet', 'runtime', 'ctr'],
             activeEdges: ['kubelet-rt', 'rt-ctr'],
@@ -643,7 +678,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
           },
           {
             title: 'Dev sees it running',
-            caption: 'When Dev runs `kubectl get pods`, the API server answers from the status the kubelet just reported. From one `apply`, five components each did one job.',
+            caption: 'When Dev runs `kubectl get pods`, the API server answers from the status the kubelet just reported. One `apply`, five components, each doing one job.',
             focus: ['api', 'kubelet', 'ctr'],
             nodeState: { ctr: { tone: 'ok', badge: 'running', note: '10.244.2.7:3000' } },
             inspect: [
@@ -660,7 +695,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
       kind: 'callout',
       tone: 'tip',
       title: 'See the requests yourself',
-      text: 'Add `-v=6` to any kubectl command to print the requests it sends. `-v=7` adds the request headers and `-v=8` the request bodies. Try `kubectl apply -f pod.yaml -v=6` and you will see the `GET` and `POST` from the first diagram.',
+      text: 'Add `-v=6` to any kubectl command to print the requests it sends. `-v=7` adds the request headers, and `-v=8` the request bodies. Try `kubectl apply -f pod.yaml -v=6` and you’ll see the `GET` and the `POST` from the first diagram.',
     },
     {
       kind: 'table',
@@ -685,29 +720,29 @@ pod "notes-api" deleted from notes namespace`,
     {
       kind: 'think',
       question: 'Dev types the tag `1.4.20` instead of `1.4.2` and applies the file. Which stage rejects it?',
-      answer: 'None of the API server stages. The image is just a string, so authentication, authorization, admission and validation all pass, and the Pod is stored and scheduled. The problem appears on the node: the kubelet’s pull fails because that tag does not exist. The Pod stays `Pending`, its status shows `ErrImagePull` and then `ImagePullBackOff`, and `kubectl describe` shows a "Failed to pull image" event. [Debugging and Observability](lesson:debugging-and-observability) covers this case.',
+      answer: 'None of the API server stages. To the API server, the image is just a string, so authentication, authorization, admission and validation all pass, and the Pod is stored and scheduled. The problem shows up on the node: the kubelet’s pull fails because that tag doesn’t exist. The Pod stays `Pending`, its status shows `ErrImagePull` and then `ImagePullBackOff`, and `kubectl describe` shows a "Failed to pull image" event. [Debugging and Observability](lesson:debugging-and-observability) covers this case.',
     },
     {
       kind: 'think',
       question: 'Dev forgot to run `kubectl create namespace notes` before applying pod.yaml. Where does the request stop, and has anything been stored?',
-      answer: 'It stops in admission, inside the API server. The NamespaceLifecycle admission controller rejects requests for a namespace that does not exist, and kubectl prints an error saying the namespace was not found. Admission runs before the write, so nothing reaches etcd and no other component ever hears about the Pod.',
+      answer: 'It stops in admission, inside the API server. The NamespaceLifecycle admission controller rejects requests for a namespace that doesn’t exist, and kubectl prints an error saying the namespace wasn’t found. Admission runs before the write, so nothing reaches etcd, and no other component ever hears about the Pod. No receipt, no order in the book.',
     },
     {
       kind: 'callout',
       tone: 'note',
-      title: 'Pods on their own are not self-healing',
-      text: 'If node-2 died, this Pod would not be recreated elsewhere. A Pod is bound to one node for its whole life, and no controller owns this one. Real apps create Pods through a Deployment, which you will meet in [ReplicaSets and Deployments](lesson:replicasets-and-deployments).',
+      title: 'Pods on their own aren’t self-healing',
+      text: 'If node-2 died, this Pod wouldn’t be recreated elsewhere. A Pod is bound to one node for its whole life, and no controller owns this one. Real apps create Pods through a Deployment, which you’ll meet in [ReplicaSets and Deployments](lesson:replicasets-and-deployments).',
     },
   ],
   takeaways: [
-    'kubectl reads the **kubeconfig** (`~/.kube/config`): clusters, users and **contexts**. The current context decides which cluster you are talking to.',
+    'kubectl reads the **kubeconfig** (`~/.kube/config`): clusters, users and **contexts**. The current context decides which cluster you’re talking to.',
     'A manifest has four top-level fields: `apiVersion`, `kind`, `metadata` and `spec`.',
-    'In the API server, every write passes **authentication** (401 if unknown), **authorization** (403 if not allowed), **admission** and **validation** before it is stored in **etcd**.',
-    '`kubectl apply` only records desired state. The **scheduler** binds the Pod to a node, and that node’s **kubelet** creates the sandbox, pulls the image and starts the container through **CRI**.',
-    '`kubectl describe` Events show the whole story: Scheduled, Pulling, Pulled, Created, Started.',
+    'In the API server, every write passes **authentication** (401 if unknown), **authorization** (403 if not allowed), **admission** and **validation** before it’s stored in **etcd**.',
+    '`kubectl apply` only records desired state: `201 Created` is a receipt. The **scheduler** binds the Pod to a node, and that node’s **kubelet** creates the sandbox, pulls the image and starts the container through **CRI**.',
+    '`kubectl describe` Events tell the whole story: Scheduled, Pulling, Pulled, Created, Started.',
   ],
   explainIt:
-    'When I run kubectl apply on a Pod manifest, kubectl uses my kubeconfig context to send a POST to the API server. The API server authenticates me, checks RBAC, runs mutating admission, validates the object and validating admission, then stores it in etcd and returns 201 with the Pod in Pending. The scheduler sees a Pod without a node, filters and scores nodes, and writes a binding. The kubelet on that node sees the Pod on its watch. Through CRI it asks containerd to create the sandbox, pull the image and start the container, then reports Running back to the API server.',
+    'When I run kubectl apply on a Pod manifest, kubectl uses my kubeconfig context to send a POST to the API server. The API server authenticates me, checks RBAC, runs mutating admission, validates the object and runs validating admission. Then it stores the Pod in etcd and returns 201 with the Pod in Pending. That’s a receipt: nothing runs yet. The scheduler sees a Pod without a node, filters and scores nodes, and writes a binding. The kubelet on that node sees the Pod on its watch. Through CRI it asks containerd to create the sandbox, pull the image and start the container, then reports Running back to the API server.',
   references: [
     {
       title: 'Command line tool (kubectl)',

@@ -15,7 +15,7 @@ const client: DiagramNode = {
   x: 54,
   y: 230,
   w: 104,
-  info: 'Anyone who creates a short link or clicks one. Redirects come from everywhere: chat apps, emails, social posts, QR codes.',
+  info: 'Anyone who creates a short link or taps one. Clicks come from everywhere: WhatsApp messages, emails, social posts, QR codes on flyers.',
 };
 
 const edgeCdn: DiagramNode = {
@@ -25,7 +25,7 @@ const edgeCdn: DiagramNode = {
   kind: 'cdn',
   x: 219,
   y: 90,
-  info: 'A [CDN](lesson:content-delivery-networks) can cache redirect responses in locations close to users. Clicks it answers never reach the app servers, so analytics must then come from edge logs.',
+  info: 'A [CDN](lesson:content-delivery-networks) can cache redirect responses in locations close to users. Clicks it answers never reach the app servers, so click counts must then come from edge logs.',
 };
 
 const lb: DiagramNode = {
@@ -47,18 +47,18 @@ const app: DiagramNode = {
   x: 400,
   y: 230,
   w: 140,
-  info: 'Run the create and redirect logic. They keep no data between requests ([stateless services](lesson:stateless-services-and-sessions)), so any server can handle any request and we can add more as traffic grows.',
+  info: 'Run the create and redirect logic. They keep no data between requests ([stateless services](lesson:stateless-services-and-sessions)), so any server can handle any request, and we add more as traffic grows.',
 };
 
 const keys: DiagramNode = {
   id: 'keys',
-  label: 'ID ranges',
+  label: 'ID blocks',
   sublabel: 'block allocator',
   kind: 'service',
   x: 400,
   y: 90,
   w: 146,
-  info: 'A tiny service (or a single database row) that hands each app server a block of one million unused IDs. Servers then create codes locally, so the allocator is called once per million links.',
+  info: 'A tiny service (or a single database row) that hands each app server a block of one million unused IDs, like a separate roll of token slips for each clinic counter. Servers then create codes locally, so the allocator is called once per million links.',
 };
 
 const cache: DiagramNode = {
@@ -79,7 +79,7 @@ const db: DiagramNode = {
   x: 720,
   y: 230,
   w: 146,
-  info: 'The source of truth for every mapping. Lookups are always by primary key (`code`), so it can be [sharded](lesson:sharding) by a hash of the code when it outgrows one machine.',
+  info: 'The register: the source of truth for every mapping. Lookups are always by primary key (`code`), so it can be [sharded](lesson:sharding) by a hash of the code when it outgrows one machine.',
 };
 
 const stream: DiagramNode = {
@@ -90,7 +90,7 @@ const stream: DiagramNode = {
   x: 400,
   y: 370,
   w: 140,
-  info: 'A durable, partitioned log of click events ([event streaming](lesson:pub-sub-and-event-streaming)). It decouples redirects from analytics: if analytics is slow or down, redirects are not affected.',
+  info: 'A durable, partitioned log of click events ([event streaming](lesson:pub-sub-and-event-streaming)). It keeps redirects and analytics apart: if analytics is slow or down, redirects carry on.',
 };
 
 const consumers: DiagramNode = {
@@ -101,7 +101,7 @@ const consumers: DiagramNode = {
   x: 568,
   y: 370,
   w: 116,
-  info: 'Workers that read click events in batches and turn them into per-link counters (clicks per day, per country, per referrer).',
+  info: 'Workers that read click events in batches and turn them into per-link counters: clicks per day, per country, per referrer.',
 };
 
 const stats: DiagramNode = {
@@ -111,7 +111,7 @@ const stats: DiagramNode = {
   kind: 'database',
   x: 730,
   y: 370,
-  info: 'A store built for counters and time-series queries. It serves the "how many clicks did my link get?" dashboard and is separate from the redirect path.',
+  info: 'A store built for counters and time-series queries. It answers "how many clicks did my link get?" and stays off the redirect path.',
 };
 
 const privateNet = { id: 'private', label: 'Private network', x: 310, y: 30, w: 488, h: 400 };
@@ -134,22 +134,44 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A URL shortener turns a long address like `https://shop.example.com/sale?utm_source=newsletter&utm_campaign=spring` into a short one like `https://short.example/13uxSUa`. When someone opens the short link, the service redirects them to the long one. Short links fit in a text message, look tidy in print and QR codes, and let the owner count clicks.\n\nIt looks trivial, which is exactly why it is the classic warm-up: the features fit in one sentence, so all the interesting work is in the qualities. Redirects must be fast and almost never fail, codes must be unique and short, and analytics must not slow anything down. We will follow the [nine-step framework](lesson:system-design-framework) from start to finish.',
+      text: 'Rohan runs an electronics shop, and his Diwali sale starts on Friday. He’s about to email the sale page to his customers and print the same link on flyers for the counter. The link is `https://shop.example.com/sale?utm_source=newsletter&utm_campaign=diwali`. Nobody is going to type that from a flyer. So he pastes it into a URL shortener and gets back `https://short.example/13uxSUa`. It fits on a flyer, in a QR code and in a WhatsApp message, and the shortener counts every click.\n\nWhen someone opens the short link, the service sends their browser on to the long one. That hop is called a **redirect**. Here’s the catch: once the flyers are printed, that short link has to keep working for years. If it breaks, every flyer points nowhere, and Rohan may never find out.\n\nThat’s why a URL shortener is the classic warm-up. The features fit in one sentence, so all the interesting work is in the qualities. Redirects must be fast and almost never fail, codes must be unique and short, and counting clicks must not slow anything down. We’ll follow the [nine-step framework](lesson:system-design-framework) from start to finish.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'The token at a busy clinic',
+      text: 'At a busy clinic, the receptionist writes your full name, age, phone number and address in the register. Then she hands you a small slip: token 47. From then on, nobody needs your details. When the doctor is ready, the assistant calls "47", checks the register, and sends you in.\n\nOn a busy morning the clinic opens a second counter. It gets its own roll of slips, 501 to 1,000, so two patients never hold the same number, and the two counters never need to check with each other.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the clinic token has a partner in the design.',
+      columns: ['At the clinic', 'In the URL shortener'],
+      rows: [
+        ['Your full name and address', 'The long URL'],
+        ['Token 47', 'The short code `13uxSUa`'],
+        ['The receptionist’s register', 'The URL database: `code → long URL`'],
+        ['Calling "47" and checking the register', 'A redirect: look up the code, send the browser on'],
+        ['Each counter’s own roll of slips', 'Each app server’s own block of IDs'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**The code is the token, the database is the register, and a redirect is calling out the number.**',
     },
     { kind: 'heading', text: 'Requirements' },
     {
       kind: 'table',
-      caption: 'What we will build. Everything not listed (link previews, QR generation, teams and billing) is out of scope.',
+      caption: 'What we’ll build. Everything not listed (link previews, QR generation, teams and billing) is out of scope.',
       columns: ['Type', 'Requirement'],
       rows: [
-        ['Functional', 'Create a short link for a long URL, optionally with a **custom alias** (`short.example/spring-sale`).'],
+        ['Functional', 'Create a short link for a long URL, optionally with a **custom alias** (`short.example/diwali-sale`).'],
         ['Functional', 'Opening a short link **redirects** to the long URL.'],
         ['Functional', 'Links can have an optional **expiry** date; owners can disable a link.'],
         ['Functional', 'Owners see **click analytics**: clicks per day, country and referrer.'],
         ['Scale', '100 million new links per month; 100 redirects for every link created.'],
         ['Latency', 'Redirects add very little delay: aim for under 20 ms inside our servers at p99, meaning 99 of every 100 redirects ([percentiles](lesson:latency-and-throughput)).'],
         ['Availability', 'Redirects at 99.99% (a broken link breaks someone else’s page or campaign). Creating links can tolerate brief outages.'],
-        ['Consistency', 'A link works as soon as it is created: the creator must be able to read their own write ([consistency models](lesson:consistency-models)). Analytics may lag by a minute.'],
+        ['Consistency', 'A link works as soon as it’s created: the creator must see their own write, a guarantee called **read-your-writes** ([consistency models](lesson:consistency-models)). Analytics may lag by a minute.'],
         ['Durability', 'A mapping is never lost while the link is active.'],
         ['Security', 'Prevent abuse: spam, phishing and malware links, and mass enumeration of links.'],
       ],
@@ -158,12 +180,12 @@ export default defineLesson({
       kind: 'think',
       question: 'Why do redirects get a stricter availability target than link creation?',
       answer:
-        'Because they fail in different places. If creating a link fails, the creator sees an error and retries a minute later. If a redirect fails, every person who clicks a link in an email, a printed poster or a social post gets a broken page, and the link owner may never know. Short links are embedded in things you cannot update, so the read path deserves the most redundancy.',
+        'Because they fail in different places. If creating a link fails, Rohan sees an error and tries again a minute later. If a redirect fails, everyone who taps the link in an email, on a flyer or in a social post gets a broken page, and Rohan may never know. Short links get printed on things you can’t update, so the read path deserves the most redundancy.',
     },
     { kind: 'heading', text: 'Estimates' },
     {
       kind: 'text',
-      text: 'The numbers below are assumptions chosen for this exercise, not facts about any real service. The arithmetic follows [back-of-the-envelope estimation](lesson:back-of-the-envelope).',
+      text: 'These numbers are assumptions for this exercise, not facts about any real service. The arithmetic follows [back-of-the-envelope estimation](lesson:back-of-the-envelope).',
     },
     {
       kind: 'code',
@@ -187,12 +209,12 @@ Egress   12,000 redirects/s × ~500 B ≈ 6 MB/s at peak`,
     },
     {
       kind: 'text',
-      text: 'What the numbers tell us: **writes are trivial** for a single database. **Reads are the real load**, and they are simple key lookups that cache very well, because 10 GB of hot links fits in the memory of one cache node. Storage is moderate: a few machines, not a big-data problem. Bandwidth is negligible because a redirect response is tiny. So the design should be built around **fast, highly available reads**.',
+      text: 'What do the numbers tell us? **Writes are trivial**: 40 a second is nothing for one database. **Reads are the real load**, and they’re simple key lookups that cache very well, because 10 GB of hot links fits in the memory of one cache node. Storage is moderate: a few machines, not a big-data problem. Bandwidth hardly matters, because a redirect response is tiny.\n\n**So build the whole design around one thing: fast, always-available reads.**',
     },
     { kind: 'heading', text: 'API' },
     {
       kind: 'text',
-      text: 'Two endpoints carry almost all the traffic: one to create a link and one to follow it. The management endpoints (`GET /v1/urls/{code}/stats`, `PATCH` to edit, `DELETE` to disable) are ordinary authenticated REST calls ([APIs](lesson:apis-rest-graphql-grpc)).',
+      text: 'Two endpoints carry almost all the traffic: one creates a link, one follows it. The management endpoints (`GET /v1/urls/{code}/stats`, `PATCH` to edit, `DELETE` to disable) are ordinary authenticated REST calls ([APIs](lesson:apis-rest-graphql-grpc)).',
     },
     {
       kind: 'code',
@@ -232,7 +254,7 @@ Content-Length: 0`,
     },
     {
       kind: 'text',
-      text: 'The most important API decision is the redirect status code. Both `301` and `302` send the browser to the `Location` URL, but they say different things about caching, and that changes what you can measure and control.',
+      text: 'The most important API decision hides in that last response: the status code. Both `301` and `302` send the browser to the `Location` URL. But they say different things about caching, and that changes what you can measure and control.',
     },
     {
       kind: 'table',
@@ -247,17 +269,17 @@ Content-Length: 0`,
     },
     {
       kind: 'text',
-      text: 'The difference comes from the HTTP standard, [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) (June 2022). It calls `301` "heuristically cacheable". That means a cache may keep it and guess how long, even if the response says nothing. A `302` is only cached when the response says so.\n\nThis design returns **302** by default, because accurate analytics and the ability to disable a phishing link quickly are requirements. The extra load is what the cache is for. An owner who never needs to change a link and does not care about click counts could opt into `301`.',
+      text: 'The difference comes from the HTTP standard, [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) (June 2022). It calls `301` "heuristically cacheable". That means a cache may keep it and guess how long, even if the response says nothing. A `302` is only cached when the response says so.\n\nThis design returns **302** by default. Accurate click counts and disabling a phishing link quickly are both requirements, and a cached `301` would get in the way of both. The extra load is what the cache is for. An owner who never changes a link and doesn’t care about clicks could opt into `301`.\n\n**A 301 hands the redirect to the browser for good. A 302 keeps it in your hands.**',
     },
     {
       kind: 'callout',
       tone: 'note',
-      text: '`307 Temporary Redirect` and `308 Permanent Redirect` behave like `302` and `301` but guarantee the browser keeps the original method (a `POST` stays a `POST`). Short links are only ever opened with `GET`, so the difference does not matter here.',
+      text: '`307 Temporary Redirect` and `308 Permanent Redirect` behave like `302` and `301` but guarantee the browser keeps the original method (a `POST` stays a `POST`). Short links are only ever opened with `GET`, so the difference doesn’t matter here.',
     },
     { kind: 'heading', text: 'Generating short codes' },
     {
       kind: 'text',
-      text: 'A code uses the 62 characters `0–9`, `a–z` and `A–Z` (this encoding is called **base62**). Every extra character multiplies the number of possible codes by 62. We need room for 6 billion links:',
+      text: 'A code uses the 62 characters `0–9`, `a–z` and `A–Z`. This encoding is called **base62**. Each extra character multiplies the number of possible codes by 62. We need room for 6 billion links:',
     },
     {
       kind: 'code',
@@ -269,7 +291,7 @@ Content-Length: 0`,
     },
     {
       kind: 'text',
-      text: 'Six characters would technically fit, but seven gives room to grow well past five years and, if codes are random, makes guessing hard: with 6 billion links in a space of 3.52 trillion, a random guess hits a real link about 1 time in 590. There are three common ways to produce the codes themselves.',
+      text: 'Six characters would just fit, but seven gives room to grow well past five years. If codes are random, seven also makes guessing hard: with 6 billion links in a space of 3.52 trillion, a random guess hits a real link about 1 time in 590.\n\nSo how do the servers actually produce codes? There are three common ways.',
     },
     {
       kind: 'table',
@@ -288,8 +310,8 @@ Content-Length: 0`,
           'One sequence is a central bottleneck and a single point of failure. Consecutive numbers give guessable codes.',
         ],
         [
-          'Pre-allocated ranges',
-          'An [allocator](lesson:unique-id-generation) hands each app server a block of one million numbers. The server counts through its block locally and encodes each number.',
+          'ID blocks (pre-allocated ranges)',
+          'A small [allocator](lesson:unique-id-generation) hands each app server a block of one million numbers. The server counts through its block in memory and encodes each number.',
           'No collisions and no per-request coordination: the allocator is called once per million links.',
           'A crashed server loses the rest of its block (harmless with trillions of codes). Codes are still sequential within a block unless scrambled.',
         ],
@@ -297,7 +319,7 @@ Content-Length: 0`,
     },
     {
       kind: 'text',
-      text: 'This design uses **pre-allocated ranges**. To keep every code exactly seven characters, the counter starts at 62^6 = 56,800,235,584, the smallest seven-character number. Encoding is repeated division by 62:',
+      text: 'This design uses **ID blocks**: each server is a clinic counter with its own roll of slips. To keep every code exactly seven characters, the counter starts at 62^6 = 56,800,235,584, the smallest seven-character number. Encoding is repeated division by 62:',
     },
     {
       kind: 'code',
@@ -318,6 +340,10 @@ function toBase62(id: bigint): string {
 toBase62(125n);            // "21"       (2 × 62 + 1 = 125)
 toBase62(56_800_235_584n); // "1000000"  (62^6, the first 7-character code)
 toBase62(60_000_000_042n); // "13uxSUa"`,
+    },
+    {
+      kind: 'text',
+      text: 'Each pass divides by 62 and uses the remainder to pick one character, so the code grows from right to left. For 125, the remainder is 1 and the quotient is 2, which gives `21`. The ID 60,000,000,042 comes out as `13uxSUa`, the code on Rohan’s flyer.',
     },
     { kind: 'heading', text: 'Data model' },
     {
@@ -346,12 +372,12 @@ CREATE TABLE click_counts (
     },
     {
       kind: 'text',
-      text: 'The redirect path is a single lookup by primary key, so almost any database works ([choosing a database](lesson:choosing-a-database)). A relational database is a fine start; a key-value store is a natural fit as the data grows. At about 9 TB including replicas, the data fits on a handful of machines. When it outgrows one primary, [shard](lesson:sharding) by a hash of `code`, ideally with [consistent hashing](lesson:consistent-hashing), so each lookup goes to exactly one shard.',
+      text: 'A redirect is a single lookup by primary key, so almost any database works ([choosing a database](lesson:choosing-a-database)). A relational database is a fine start, and a key-value store is a natural fit as the data grows. At about 9 TB including replicas, the data fits on a handful of machines. When it outgrows one primary, [shard](lesson:sharding) by a hash of `code`, ideally with [consistent hashing](lesson:consistent-hashing), so each lookup goes to exactly one shard.',
     },
     { kind: 'heading', text: 'Architecture, built up step by step' },
     {
       kind: 'text',
-      text: 'We start with the smallest design that works and add one component at a time. Each addition is justified by a requirement from the table above.',
+      text: 'We start with the smallest design that works and add one box at a time. Each box has to point at a requirement from the table above.',
     },
     {
       kind: 'diagram',
@@ -411,7 +437,7 @@ CREATE TABLE click_counts (
           {
             title: 'Add a click stream',
             caption:
-              'Analytics must never slow down a redirect. The app server publishes a small click event to a durable [stream](lesson:pub-sub-and-event-streaming) and responds without waiting for anyone to process it.',
+              'Counting clicks must never slow down a redirect. The app server publishes a small click event to a durable [stream](lesson:pub-sub-and-event-streaming) and responds without waiting for anyone to process it.',
             show: ['stream'],
             focus: ['app', 'stream'],
             activeEdges: ['app-stream'],
@@ -427,7 +453,7 @@ CREATE TABLE click_counts (
           {
             title: 'Optional: redirect at the edge',
             caption:
-              'For lower global latency, a [CDN](lesson:content-delivery-networks) can cache redirect responses near users. Clicks it answers never reach our servers, so analytics must then come from edge logs. That extra complexity is why this piece is optional.',
+              'For lower latency around the world, a [CDN](lesson:content-delivery-networks) can cache redirect responses near users. Clicks it answers never reach our servers, so click counts must then come from edge logs. That extra work is why this piece is optional.',
             show: ['edge'],
             hide: ['c-lb'],
             focus: ['client', 'edge', 'lb'],
@@ -436,12 +462,16 @@ CREATE TABLE click_counts (
           {
             title: 'The complete design',
             caption:
-              'Every box traces back to a requirement: the load balancer and extra servers for availability, the allocator for unique codes, the cache for the 100:1 read ratio, the stream for analytics that never slow redirects. Next we walk through the two key flows.',
+              'Every box traces back to a requirement: the load balancer and extra servers for availability, the allocator for unique codes, the cache for the 100:1 read ratio, the stream for analytics that never slow redirects. Next, the two key flows.',
           },
         ],
       },
     },
     { kind: 'heading', text: 'Key flow 1: creating a short link' },
+    {
+      kind: 'text',
+      text: 'Let’s follow Rohan’s sale link from his browser into the database.',
+    },
     {
       kind: 'diagram',
       diagram: {
@@ -455,7 +485,7 @@ CREATE TABLE click_counts (
           {
             title: 'Earlier: the server leases a block of IDs',
             caption:
-              'When an app server starts, or its current block runs low, it asks the allocator for the next block of one million IDs. The allocator is a single row, updated in one [transaction](lesson:transactions-and-acid). If servers 3 and 7 ask at the same moment, the database runs one update after the other. They can never get the same block.',
+              'When an app server starts, or its current block runs low, it asks the allocator for the next block of one million IDs. The allocator is a single row, updated in one [transaction](lesson:transactions-and-acid). If servers 3 and 7 ask at the same moment, the database runs one update after the other, so they can never get the same block.',
             focus: ['app', 'keys'],
             activeEdges: ['app-keys'],
             packets: [
@@ -466,12 +496,12 @@ CREATE TABLE click_counts (
               {
                 label: 'Allocator (one row)',
                 content: lines(
-                  'UPDATE id_allocator',
+                  'UPDATE id_blocks',
                   'SET next_start = next_start + 1000000',
                   "WHERE name = 'urls'",
-                  'RETURNING next_start - 1000000 AS block_start;',
+                  'RETURNING next_start - 1000000 AS first_id;',
                   '',
-                  'block_start = 60,000,000,000',
+                  'first_id = 60,000,000,000',
                   'Server 7 now owns 60,000,000,000 – 60,000,999,999',
                 ),
               },
@@ -479,7 +509,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'A create request arrives',
-            caption: 'A user submits a long URL. The load balancer forwards the request to one of the app servers; here it is server 7.',
+            caption: 'Rohan submits his sale link. The load balancer forwards the request to one of the app servers: here, server 7.',
             focus: ['client', 'lb', 'app'],
             activeEdges: ['c-lb', 'lb-app'],
             packets: [{ path: ['client', 'lb', 'app'], label: 'POST /v1/urls' }],
@@ -499,7 +529,7 @@ CREATE TABLE click_counts (
           {
             title: 'Validate before anything is stored',
             caption:
-              'The server checks the request before spending an ID on it. Rejecting bad input here is much cheaper than cleaning it up later.',
+              'The server checks the request before spending an ID on it. Rejecting bad input now is far cheaper than cleaning it up later.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'validating' } },
             inspect: [
@@ -518,7 +548,7 @@ CREATE TABLE click_counts (
           {
             title: 'Take the next ID and encode it',
             caption:
-              'Server 7 takes the next number from its own block, with no network call, and encodes it in base62. Consecutive IDs give similar codes (`13uxSUa`, `13uxSUb`); the deep dives cover how to avoid that if guessability matters.',
+              'Server 7 takes the next number from its own block, with no network call, and encodes it in base62. Consecutive IDs give similar codes (`13uxSUa`, `13uxSUb`). The deep dives show how to hide that when guessing matters.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'id 42 of block' } },
             inspect: [
@@ -534,7 +564,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'Store the mapping',
-            caption: 'The server inserts one row. The primary key on `code` guarantees uniqueness even if something else (such as a custom alias) already claimed this code.',
+            caption: 'The server inserts one row. The primary key on `code` guarantees uniqueness, even if something else (such as a custom alias) already claimed this code.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             packets: [{ path: ['app', 'db'], label: 'INSERT' }],
@@ -553,7 +583,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'The database confirms',
-            caption: 'The row is committed (and replicated, depending on the database’s settings). From this moment the link resolves.',
+            caption: 'The row is committed (and replicated, depending on the database’s settings). From this moment, the link works.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { db: { tone: 'ok', badge: 'committed' } },
@@ -561,7 +591,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'Return the short link',
-            caption: 'The server responds with `201 Created` and the short URL. The whole flow touched the database once; the allocator was not involved at all.',
+            caption: 'The server answers `201 Created` with the short URL, ready for Rohan’s flyer. The whole flow touched the database once, and the allocator not at all.',
             focus: ['client', 'lb', 'app'],
             activeEdges: ['c-lb', 'lb-app'],
             nodeState: { client: { tone: 'ok', badge: '201 Created' } },
@@ -587,12 +617,12 @@ CREATE TABLE click_counts (
       kind: 'think',
       question: 'Why not let the database’s auto-increment column produce the IDs and skip the allocator?',
       answer:
-        'With one database, that works and is the simplest choice. The trouble starts when you [shard](lesson:sharding) or run several databases: each would hand out the same numbers, and a single global sequence becomes a dependency on every write. Ranges keep IDs unique across any number of servers and shards while touching the allocator only once per million links.',
+        'With one database, that works, and it’s the simplest choice. The trouble starts when you [shard](lesson:sharding) or run several databases: each one hands out the same numbers, and a single global sequence becomes a dependency on every write ([Unique ID Generation](lesson:unique-id-generation)). ID blocks keep IDs unique across any number of servers and shards, while touching the allocator only once per million links.',
     },
     { kind: 'heading', text: 'Key flow 2: following a short link' },
     {
       kind: 'text',
-      text: 'This is the path that runs 4,000 to 12,000 times a second, so it has to be short. Step through a first click (cache miss), the analytics that follow, and then a second click (cache hit).',
+      text: 'This path runs 4,000 to 12,000 times a second, so it has to be short. Here’s a first tap (a cache miss), the click counting that follows, and then a second tap (a cache hit).',
     },
     {
       kind: 'diagram',
@@ -605,8 +635,8 @@ CREATE TABLE click_counts (
         groups: [privateNet],
         steps: [
           {
-            title: 'Someone clicks the short link',
-            caption: 'The browser sends a plain `GET` for the code. The load balancer forwards it to any app server.',
+            title: 'Someone taps the short link',
+            caption: 'Rohan has also shared the link on social media, and someone taps it there. The browser sends a plain `GET` for the code, and the load balancer forwards it to any app server.',
             focus: ['client', 'lb', 'app'],
             activeEdges: ['c-lb', 'lb-app'],
             packets: [{ path: ['client', 'lb', 'app'], label: 'GET /13uxSUa' }],
@@ -624,7 +654,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'Check the cache',
-            caption: 'The server asks the cache for the code first. This is a single in-memory lookup, typically well under a millisecond inside the data center.',
+            caption: 'The server asks the cache for the code first. It’s a single in-memory lookup, typically well under a millisecond inside the data center.',
             focus: ['app', 'cache'],
             activeEdges: ['app-cache'],
             packets: [{ path: ['app', 'cache'], label: 'GET url:13uxSUa' }],
@@ -632,7 +662,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'Cache miss',
-            caption: 'Nobody has clicked this link recently, so the cache has no entry. The server must ask the database.',
+            caption: 'Nobody has tapped this link recently, so the cache has no entry. The server must ask the database.',
             focus: ['app', 'cache'],
             activeEdges: ['app-cache'],
             nodeState: { cache: { tone: 'warn', badge: 'miss' } },
@@ -657,7 +687,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'The row comes back',
-            caption: 'The link exists, has not expired and is not disabled, so the redirect can go ahead.',
+            caption: 'The link exists, hasn’t expired and isn’t disabled, so the redirect can go ahead.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { db: { tone: 'ok', badge: '1 row' } },
@@ -676,7 +706,7 @@ CREATE TABLE click_counts (
           {
             title: 'Fill the cache',
             caption:
-              'The server stores the mapping in the cache so the next click skips the database. The entry gets a TTL (time to live) of one day, or the time left until the link expires if that is shorter. When the TTL runs out, the cache drops the entry ([caching](lesson:caching-fundamentals)), so it never serves an expired link.',
+              'The server stores the mapping in the cache, so the next tap skips the database. The server fills the cache itself, which is **cache-aside** ([caching strategies](lesson:caching-strategies)). The TTL (time to live) is one day, or the time left until the link expires if that’s shorter, so the cache never serves an expired link.',
             focus: ['app', 'cache'],
             activeEdges: ['app-cache'],
             packets: [{ path: ['app', 'cache'], label: 'SET … EX 86400', tone: 'data' }],
@@ -694,7 +724,7 @@ CREATE TABLE click_counts (
           {
             title: 'Redirect the browser',
             caption:
-              'The server answers `302 Found` with the long URL in the `Location` header. The browser immediately requests that URL from the destination site, which is outside our system.',
+              'The server answers `302 Found` with the long URL in the `Location` header. The browser immediately requests that URL from Rohan’s shop site, which is outside our system.',
             focus: ['client', 'lb', 'app'],
             activeEdges: ['c-lb', 'lb-app'],
             nodeState: { client: { tone: 'ok', badge: '302 Found' } },
@@ -713,7 +743,7 @@ CREATE TABLE click_counts (
           {
             title: 'Publish a click event',
             caption:
-              'Without making the browser wait, the server publishes a click event to the stream. If the stream is slow or briefly unavailable, the server buffers or drops events; the redirect itself is never delayed.',
+              'Without making the browser wait, the server publishes a click event to the stream. If the stream is slow or briefly down, the server buffers or drops events. The redirect itself is never delayed.',
             focus: ['app', 'stream'],
             activeEdges: ['app-stream'],
             packets: [{ path: ['app', 'stream'], label: 'click event', tone: 'event' }],
@@ -735,7 +765,7 @@ CREATE TABLE click_counts (
           {
             title: 'Consumers read a batch',
             caption:
-              'Analytics consumers pull events from the stream in batches of thousands. Batching turns many tiny writes into a few larger ones. Delivery is at least once, so counters must tolerate the occasional duplicate ([idempotency](lesson:delivery-guarantees-and-idempotency)).',
+              'Analytics consumers pull events from the stream in batches of thousands. Batching turns many tiny writes into a few larger ones. Delivery is at least once, so counters must cope with the occasional duplicate ([idempotency](lesson:delivery-guarantees-and-idempotency)).',
             focus: ['stream', 'consumers'],
             activeEdges: ['stream-consumers'],
             packets: [{ path: ['stream', 'consumers'], label: 'batch of events', tone: 'event' }],
@@ -743,7 +773,7 @@ CREATE TABLE click_counts (
           },
           {
             title: 'Counters are updated',
-            caption: 'The consumer adds up the batch in memory and writes one increment per link, day and country as an **upsert**: insert the row if it is new, otherwise add to its count. If 37 of the batch’s clicks on `13uxSUa` came from Germany today, one statement adds 37. The owner’s dashboard reads these rows.',
+            caption: 'The consumer adds up the batch in memory and writes one increment per link, day and country as an **upsert**: insert the row if it’s new, otherwise add to its count. If 37 of the batch’s clicks on `13uxSUa` came from Germany today, one statement adds 37. Rohan’s dashboard reads these rows.',
             focus: ['consumers', 'stats'],
             activeEdges: ['consumers-stats'],
             packets: [{ path: ['consumers', 'stats'], label: 'upsert counts', tone: 'data' }],
@@ -761,8 +791,8 @@ CREATE TABLE click_counts (
             ],
           },
           {
-            title: 'A second click: cache hit',
-            caption: 'Another person clicks the same link. Their request reaches an app server as before, and this time the cache has the entry.',
+            title: 'A second tap: cache hit',
+            caption: 'Another person taps the same link. The request reaches an app server as before, and this time the cache has the entry.',
             focus: ['app', 'cache'],
             activeEdges: ['app-cache'],
             nodeState: { cache: { tone: 'ok', badge: 'hit' } },
@@ -774,7 +804,7 @@ CREATE TABLE click_counts (
           {
             title: 'Redirect without touching the database',
             caption:
-              'The server responds `302` straight away and publishes its click event as before. For popular links almost every click looks like this, which is why the database only sees a small fraction of the 12,000 requests per second.',
+              'The server answers `302` straight away and publishes its click event as before. For popular links almost every click looks like this, which is why the database sees only a small fraction of the 12,000 requests per second.',
             focus: ['client', 'lb', 'app'],
             activeEdges: ['c-lb', 'lb-app'],
             nodeState: { client: { tone: 'ok', badge: '302 Found' }, db: { note: 'not involved' } },
@@ -785,51 +815,55 @@ CREATE TABLE click_counts (
     },
     {
       kind: 'think',
-      question: 'An owner says that changing their link’s destination "doesn’t work" for some visitors. Their link was created with a 301. What is happening?',
+      question: 'An owner says that changing their link’s destination "doesn’t work" for some visitors. Their link was created with a 301. What’s happening?',
       answer:
-        'Browsers that already followed the link cached the `301` and now go straight to the old destination without contacting our servers. Those visitors will only see the new destination once their cached redirect expires or is cleared, and we cannot reach their browsers to force it. This is exactly why links that may be edited, disabled or measured should use `302`.',
+        'Browsers that already followed the link cached the `301`, and now go straight to the old destination without asking our servers. Those visitors only see the new destination once their cached redirect expires or is cleared, and we can’t reach their browsers to force it. That’s exactly why links that may be edited, disabled or measured should use `302`.',
     },
     { kind: 'heading', text: 'Deep dives' },
     {
       kind: 'text',
-      text: '**Hot links.** A link in a viral post can draw 50,000 clicks per second. The cache protects the database, but every one of those requests asks for the same key, and one key lives on one cache node: a **hot key** ([hot keys](lesson:cache-invalidation-and-eviction)) that can saturate that node. Three standard fixes, often combined:',
+      text: '**Hot links.** A link in a viral post can draw 50,000 clicks per second. The cache protects the database, but every one of those requests asks for the same key, and one key lives on one cache node. That’s a **hot key** ([hot keys](lesson:cache-invalidation-and-eviction)), and it can overload its node. Three standard fixes, often combined:',
     },
     {
       kind: 'list',
       items: [
         '**A small in-process cache** on each app server with a short TTL (for example 10–60 seconds). Hot codes are answered from the server’s own memory. The cost: an edit or disable takes up to one TTL to apply everywhere, unless you broadcast an invalidation.',
         '**Cache at the edge** by returning `Cache-Control: s-maxage=60` on the `302`. The `s-maxage` directive applies only to shared caches such as a CDN, so browsers still come back on each click while the CDN answers most of them. The cost: those clicks only appear in the CDN’s own request logs, which must be merged into analytics.',
-        '**Request coalescing** on a cache miss: when many requests miss on the same key at once, only one goes to the database and the rest wait for its result. This prevents a stampede when a hot entry expires ([cache invalidation](lesson:cache-invalidation-and-eviction)).',
+        '**Request coalescing** (single-flight) on a cache miss: inside each server, many requests for the same missing key share one database load. The first does the work and the rest wait for its result. With 50 servers, a hot entry that expires costs at most 50 loads instead of thousands ([cache invalidation](lesson:cache-invalidation-and-eviction)).',
       ],
     },
     {
       kind: 'text',
-      text: 'Use the lab below to see how hit ratio responds to cache size and access patterns. A skewed workload, where a few keys get most requests, is exactly what a URL shortener sees.',
+      text: 'The lab below caches user records rather than short codes, but it works the same way: the app checks the cache, and on a miss reads the database and stores a copy. Turn on **Realistic traffic**, where a few keys get most of the requests, the way a few viral links do. Try to reach a 60% hit rate, then shrink the cache to 2 slots and see what happens.',
     },
     { kind: 'lab', lab: 'cache' },
     {
       kind: 'text',
-      text: '**Custom aliases.** A user asks for `short.example/spring-sale`. Validate the characters (letters, digits, hyphens) and length, and reject reserved words such as `api`, `admin` and `login` that the service needs for itself. Store aliases in the same `urls` table, so the primary key enforces uniqueness: the insert either succeeds or fails because the alias is taken. Because generated codes and aliases share one key space, a generated code could in theory collide with an existing seven-character alias. The insert would fail, and the server simply takes the next ID.\n\n**Expiration.** Every redirect checks `expires_at`, so a link stops working at exactly the right moment even if no cleanup has run. Expired links return `404 Not Found` (or `410 Gone`, which says the resource existed but was removed on purpose). Cache TTLs never exceed the remaining lifetime. A background job deletes expired rows in small batches, using the `expires_at` index, during quiet hours. Do not reuse expired codes for new links: the old code is still printed on posters and stored in emails, and reusing it would send those people somewhere the original owner never intended.\n\n**Abuse prevention.** Shorteners are attractive to spammers and phishers because a short link hides the destination.',
+      text: '**Custom aliases.** Rohan wants `short.example/diwali-sale` instead of a random code. Validate the characters (letters, digits, hyphens) and the length, and reject reserved words such as `api`, `admin` and `login` that the service needs for itself. Store aliases in the same `urls` table, so the primary key enforces uniqueness: the insert either succeeds or fails because the alias is taken.\n\nGenerated codes and aliases share one key space, so a generated code could in theory collide with an existing seven-character alias. The insert would fail, and the server simply takes the next ID.\n\n**Expiration.** Every redirect checks `expires_at`, so a link stops working at exactly the right moment, even if no cleanup has run. Expired links return `404 Not Found`, or `410 Gone`, which says the resource existed but was removed on purpose. Cache TTLs never exceed the remaining lifetime. A background job deletes expired rows in small batches during quiet hours, using the `expires_at` index.\n\nNever reuse an expired code for a new link. This is where the clinic token stops fitting. A clinic can start again at token 1 every morning, because yesterday’s slips are in the bin. A short code is still printed on flyers and saved in old emails, and reusing it would send those people somewhere the original owner never intended.\n\n**Abuse prevention.** Spammers and phishers love shorteners, because a short link hides where it really goes.',
     },
     {
       kind: 'list',
       items: [
         '**Rate limit** link creation per API key and per IP address, for example with a token bucket ([rate limiting](lesson:rate-limiting)). Anonymous creation gets much tighter limits than authenticated accounts.',
-        '**Check destinations** against threat-intelligence blocklists when a link is created, and **re-scan popular links** periodically, because a harmless page can turn malicious later. For example, Google’s [Safe Browsing](https://developers.google.com/safe-browsing) service lets applications check URLs against Google’s constantly updated lists of unsafe web resources such as phishing and malware sites.',
+        '**Check destinations** against threat-intelligence blocklists when a link is created, and **re-scan popular links** regularly, because a harmless page can turn malicious later. For example, Google’s [Safe Browsing](https://developers.google.com/safe-browsing) service lets applications check URLs against Google’s constantly updated lists of unsafe web resources such as phishing and malware sites.',
         '**Disable quickly.** Set `disabled = true`, delete the cache entry, and serve a warning page instead of the redirect. This is the operational reason for preferring `302`.',
         '**Prevent enumeration.** With sequential codes, someone who sees `13uxSUa` can try `13uxSUb` and find other people’s links. To stop that, scramble each ID with a secret key before encoding. The scramble maps every 7-character number to a different one, and only the key holder can undo it. Format-preserving encryption does exactly this. IDs 42 and 43 then give unrelated-looking codes.',
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Here’s a token bucket to play with. Press **Burst ×10** to act like a script creating ten links at once. The bucket lets the first few through, then answers `429 Too Many Requests` until tokens refill.',
     },
     { kind: 'lab', lab: 'rate-limiter' },
     { kind: 'heading', text: 'Bottlenecks and optimizations' },
     {
       kind: 'list',
       items: [
-        '**Database reads.** The cache hit ratio is the metric that matters. Misses can go to [read replicas](lesson:database-replication), with one rule: if a replica has no row, ask the primary before answering `404`, because a link created a moment ago may not have replicated yet. Writes (about 40 per second) go to the primary.',
-        '**Storage growth.** At billions of rows, shard by a hash of `code`. Lookups never need more than one shard, because nothing on the redirect path queries across links.',
-        '**Global latency.** For users far from our region, replicate the mapping read-only to other regions and serve redirects locally ([multi-region](lesson:multi-region-architecture)). Replication lag means a link created seconds ago may not exist in a distant region yet, so a local miss should fall back to the home region before returning `404`.',
+        '**Database reads.** The cache hit ratio is the number to watch. Misses can go to [read replicas](lesson:database-replication), with one rule: if a replica has no row, ask the primary before answering `404`, because a link created a moment ago may not have replicated yet. Writes (about 40 per second) go to the primary.',
+        '**Storage growth.** At billions of rows, shard by a hash of `code`. A lookup never needs more than one shard, because nothing on the redirect path queries across links.',
+        '**Global latency.** For users far from our region, copy the mappings read-only to other regions and serve redirects locally ([multi-region](lesson:multi-region-architecture)). Replication lag means a link created seconds ago may not exist in a distant region yet, so a local miss should fall back to the home region before returning `404`.',
         '**Hot analytics partitions.** If the stream is partitioned by `code`, a viral link overloads one partition. App servers can pre-aggregate counts for a second or two and emit one event per code, or partition by a random key and merge later.',
-        '**The allocator.** It is a single point of failure only in theory: it is called once per million links, and servers can lease their next block before the current one runs out, so a short allocator outage goes unnoticed.',
+        '**The allocator.** It’s a single point of failure only in theory. It’s called once per million links, and servers can lease their next block before the current one runs out, so a short allocator outage goes unnoticed.',
       ],
     },
     { kind: 'heading', text: 'Trade-offs' },
@@ -838,7 +872,7 @@ CREATE TABLE click_counts (
       columns: ['Decision', 'Chosen', 'Alternative', 'Why, and what it costs'],
       rows: [
         ['Redirect status', '`302`', '`301`', 'Accurate analytics and instant disable. Costs more traffic, which the cache absorbs.'],
-        ['Code generation', 'Pre-allocated ID ranges', 'Random codes with a uniqueness check', 'No collisions and no per-request coordination. Codes are sequential unless scrambled.'],
+        ['Code generation', 'ID blocks (pre-allocated ranges)', 'Random codes with a uniqueness check', 'No collisions and no per-request coordination. Codes are sequential unless scrambled.'],
         ['Analytics', 'Asynchronous click events', 'Increment a counter on every redirect', 'Redirects stay fast and keep working if analytics is down. Counts lag by seconds and may need deduplication.'],
         ['Storage', 'Key lookups, sharded by code', 'Relational queries across links', 'Fits the access pattern exactly. Ad-hoc questions go to the analytics store instead.'],
         ['Cache TTL', 'One day, with explicit delete on edit or disable', 'Short TTL only', 'High hit ratio. Every edit path must remember to delete the cache entry.'],
@@ -846,11 +880,11 @@ CREATE TABLE click_counts (
     },
   ],
   takeaways: [
-    'A URL shortener is a read-heavy key lookup: about 40 writes and 4,000 reads per second on average under our assumptions, so design around fast, available reads.',
-    'Seven base62 characters give 62^7 ≈ 3.5 trillion codes; pre-allocated ID ranges produce unique codes with no per-request coordination.',
+    'A URL shortener is a read-heavy key lookup: about 40 writes and 4,000 reads per second on average under our assumptions. Build it around fast, always-available reads.',
+    'The code is the token and the database is the register. Seven base62 characters give 62^7 ≈ 3.5 trillion codes, and ID blocks produce unique codes with no per-request coordination.',
     '`302` keeps every click visible and lets you edit or disable links; `301` lets browsers cache the redirect and skip your servers.',
-    'A cache keyed by code serves most redirects; hot keys need local caches, edge caching or request coalescing.',
-    'Analytics travel as asynchronous events through a stream, so redirects never wait for them.',
+    'A cache keyed by code serves most redirects. Hot keys need local caches, edge caching or request coalescing.',
+    'Clicks travel as events through a stream, so redirects never wait for analytics.',
     'Expiry is checked on every read, cleanup runs in batches, and expired codes are never reused.',
   ],
   references: [
@@ -874,5 +908,5 @@ CREATE TABLE click_counts (
     },
   ],
   explainIt:
-    'The service maps short codes to long URLs, and it is read-heavy: roughly 100 redirects per link created. Stateless app servers behind a load balancer create codes by encoding IDs from pre-allocated blocks in base62, and store each mapping in a database keyed by code, sharded by hash when it grows. Redirects check an in-memory cache first, fall back to the database on a miss, and return a 302 so every click reaches us and links can be disabled. Each click also emits an event to a stream that analytics consumers aggregate in batches, so analytics never slow the redirect. For hot links I add short-lived local caches or edge caching, and for abuse I rate-limit creation and check destinations against threat lists.',
+    'The service maps short codes to long URLs, and it’s read-heavy: roughly 100 redirects per link created. Stateless app servers behind a load balancer create codes by encoding IDs from pre-allocated ID blocks in base62. Each mapping lives in a database keyed by code, sharded by hash when it grows. Redirects check an in-memory cache first, fall back to the database on a miss, and return a 302, so every click reaches us and links can be disabled. Each click also sends an event to a stream that analytics consumers add up in batches, so analytics never slow the redirect. For hot links I add short-lived local caches or edge caching, and for abuse I rate-limit creation and check destinations against threat lists.',
 });

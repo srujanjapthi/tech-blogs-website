@@ -1,6 +1,7 @@
 import { dockerTrack } from './tracks/docker';
 import { hldTrack } from './tracks/hld';
 import { kubernetesTrack } from './tracks/kubernetes';
+import { lldTrack } from './tracks/lld';
 import type { LessonMeta, Module, Track } from './types';
 
 /**
@@ -9,7 +10,7 @@ import type { LessonMeta, Module, Track } from './types';
  * `tracks/<name>/index.ts` exporting a Track and add it to this list.
  * Routing, navigation, progress and validation all pick it up automatically.
  */
-export const TRACKS: readonly Track[] = [hldTrack, dockerTrack, kubernetesTrack];
+export const TRACKS: readonly Track[] = [hldTrack, lldTrack, dockerTrack, kubernetesTrack];
 
 export const DEFAULT_TRACK = hldTrack;
 

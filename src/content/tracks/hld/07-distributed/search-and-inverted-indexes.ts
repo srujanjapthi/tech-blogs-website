@@ -5,7 +5,7 @@ import type { DiagramEdge, DiagramNode } from '@/engine/diagram/types';
 
 const doc1: DiagramNode = { id: 'doc1', label: 'Doc 1', sublabel: 'product page', kind: 'file', x: 110, y: 70, info: 'Document 1: "Wireless noise canceling headphones".' };
 const doc2: DiagramNode = { id: 'doc2', label: 'Doc 2', sublabel: 'product page', kind: 'file', x: 110, y: 190, info: 'Document 2: "Wired running headphones".' };
-const query: DiagramNode = { id: 'user', label: 'Shopper', sublabel: 'search box', kind: 'user', x: 110, y: 310, info: 'A user typing a search query.' };
+const query: DiagramNode = { id: 'user', label: 'Shopper', sublabel: 'search box', kind: 'user', x: 110, y: 310, info: 'Neha, typing a search into the shop’s search box.' };
 const analyzer: DiagramNode = {
   id: 'analyzer',
   label: 'Analyzer',
@@ -14,7 +14,7 @@ const analyzer: DiagramNode = {
   x: 390,
   y: 190,
   w: 140,
-  info: 'Turns raw text into **terms**: splits it into words, lowercases them, drops stop words and reduces words to a base form. Documents and queries go through the same analyzer, so they produce matching terms.',
+  info: 'Turns raw text into **terms**: splits it into words, lowercases them, drops stop words and cuts words down to a base form. Documents and queries go through the same analyzer, so their terms match.',
 };
 const index: DiagramNode = {
   id: 'index',
@@ -24,7 +24,7 @@ const index: DiagramNode = {
   x: 660,
   y: 190,
   w: 160,
-  info: 'Maps every term to its **posting list**: the documents that contain it, plus the positions where it appears in each.',
+  info: 'The recipe-book index of the system. It maps every term to its **posting list**: the documents that contain it, plus the positions where it appears in each.',
 };
 
 const indexEdges: DiagramEdge[] = [
@@ -32,12 +32,12 @@ const indexEdges: DiagramEdge[] = [
   { id: 'd2-a', from: 'doc2', to: 'analyzer' },
   { id: 'u-a', from: 'user', to: 'analyzer' },
   { id: 'a-i', from: 'analyzer', to: 'index' },
-  { id: 'i-u', from: 'index', to: 'user', dashed: true, curve: 50 },
+  { id: 'i-u', from: 'index', to: 'user', dashed: true, curve: -60 },
 ];
 
 // ---------- Scatter-gather diagram ----------
 
-const client: DiagramNode = { id: 'client', label: 'App server', kind: 'server', x: 100, y: 190, info: 'Sends the search request on behalf of the user.' };
+const client: DiagramNode = { id: 'client', label: 'App server', kind: 'server', x: 100, y: 190, info: 'Sends the search request on behalf of the shopper.' };
 const coordinator: DiagramNode = {
   id: 'coord',
   label: 'Coordinator',
@@ -46,7 +46,7 @@ const coordinator: DiagramNode = {
   x: 340,
   y: 190,
   w: 150,
-  info: 'The node that received the request. It fans the query out to every shard, merges the partial results and returns the final page.',
+  info: 'The node that received the request. It sends the query to every shard, merges the partial results and returns the final page.',
 };
 const shard = (id: string, label: string, y: number, docs: string): DiagramNode => ({
   id,
@@ -74,12 +74,25 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'An online shop has 50 million products and a search box. A first attempt might look like this:\n\n`SELECT * FROM products WHERE description LIKE \'%headphone%\';`\n\n`LIKE` matches text against a pattern. `%` means "any characters", so this finds every description containing "headphone".\n\nIt works on a laptop and falls over in production. A [B-tree index](lesson:database-indexes) can only help when you know how the value **starts**; a pattern with a leading `%` can match anywhere, so the database reads every row. Even when it finishes, the results are poor: it cannot match "Headphones" to "headphone" unless you add more rules, it does not care about word order or which words matter, and it has no idea which result is the best. Full-text search engines solve all of this with one data structure: the **inverted index**.',
+      text: 'Neha opens a shopping app with 50 million products, types "wireless headphones" into the search box, and expects good results before she lifts her thumb. Behind that box, a first attempt at search might be one SQL query:\n\n`SELECT * FROM products WHERE description LIKE \'%headphone%\';`\n\n`LIKE` matches text against a pattern, and `%` means "any characters". So this finds every description that contains "headphone" anywhere.\n\nIt works on a laptop and falls over in production. A [B-tree index](lesson:database-indexes) only helps when you know how the value **starts**. A pattern that begins with `%` could match anywhere, so the database reads every row, for every search.\n\nEven when it finishes, the results are poor. Search for "headphones" instead, and every product described as a "headphone" disappears. The query doesn’t care which words matter or what order they come in, and it has no idea which result is best. Full-text search engines fix all of this with one data structure: the **inverted index**.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'The index at the back of a book is an inverted index. Instead of reading every page to find "replication", you look up the word and get a list of page numbers. A search engine builds the same thing for every word in every document.',
+      title: 'The index at the back of a recipe book',
+      text: 'Open a thick recipe book and turn to the index at the back. Under "paneer" you find a list of page numbers: 12, 47, 103, 230. You don’t read all 400 pages to find every paneer recipe. You look up one word and jump straight to the pages.\n\nSomeone built that index once, by going through every page and noting each important word. "Paneer" and "paneer" share one entry, and words like "the" don’t get one at all. Want a dish with paneer *and* peas? Look up both words and keep the pages that appear in both lists.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the recipe-book index has a partner in a search engine.',
+      columns: ['In the recipe book', 'In a search engine'],
+      rows: [
+        ['A recipe page', 'A **document**'],
+        ['"paneer" in the index', 'A **term**'],
+        ['The page numbers after it', 'A **posting list**'],
+        ['One entry for "Paneer" and "paneer", none for "the"', 'The **analyzer** at work'],
+        ['Pages in both the paneer list and the peas list', 'Intersecting posting lists (an AND query)'],
+      ],
     },
     {
       kind: 'terms',
@@ -94,7 +107,7 @@ export default defineLesson({
     { kind: 'heading', text: 'From text to terms' },
     {
       kind: 'text',
-      text: 'Before anything is indexed, text goes through an **analyzer**. The exact steps are configurable per field and per language. This lesson uses a simple English analyzer:',
+      text: 'Before anything is indexed, text goes through an **analyzer**. Its exact steps can be set per field and per language. We’ll use a simple English analyzer:',
     },
     {
       kind: 'list',
@@ -103,19 +116,19 @@ export default defineLesson({
         '**Tokenize**: split the text into words on spaces and punctuation. "Noise-canceling headphones!" becomes `Noise`, `canceling`, `headphones`.',
         '**Lowercase**: so "Headphones" and "headphones" become the same term.',
         '**Remove stop words** (optional): very common words such as "the", "for" and "with" carry little meaning. Many modern setups keep them, because they matter in phrases like "to be or not to be".',
-        '**Stem**: reduce words to a base form so "headphones" matches "headphone". Our simple stemmer only removes a trailing plural "s" and leaves words ending in "ss", like "wireless", alone. Real stemmers, such as the Porter stemmer, apply many more rules (and turn "running" into "run").',
+        '**Stem**: cut words down to a base form so "headphones" matches "headphone". Our simple stemmer only removes a trailing plural "s", and leaves words ending in "ss", like "wireless", alone. Real stemmers, such as the Porter stemmer, apply many more rules (and turn "running" into "run").',
       ],
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Same analyzer for documents and queries',
-      text: 'If documents are stemmed but queries are not, a search for "headphones" looks for the term `headphones` while the index only contains `headphone`, and nothing matches. Queries must be analyzed the same way as the field they search.',
+      text: 'If documents are stemmed but queries aren’t, a search for "headphones" looks for the term `headphones`, while the index only contains `headphone`, and nothing matches. Queries must be analyzed the same way as the field they search.',
     },
     { kind: 'heading', text: 'Building and querying an inverted index' },
     {
       kind: 'text',
-      text: 'Step through indexing two product descriptions and then answering a query. Watch the posting lists grow in the inspect panel.',
+      text: 'Let’s index two product descriptions and then answer Neha’s search, watching the posting lists grow as we go.',
     },
     {
       kind: 'diagram',
@@ -128,7 +141,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Document 1 arrives',
-            caption: 'The shop adds product 1. Its description is sent to be indexed.',
+            caption: 'The shop adds product 1, and its description is sent to be indexed.',
             focus: ['doc1', 'analyzer'],
             activeEdges: ['d1-a'],
             packets: [{ path: ['doc1', 'analyzer'], label: 'doc 1', tone: 'data' }],
@@ -136,14 +149,14 @@ export default defineLesson({
           },
           {
             title: 'The analyzer produces terms',
-            caption: 'The text is split, lowercased and stemmed. Each term keeps its **position** in the text, which is needed later for phrase searches.',
+            caption: 'The text is split, lowercased and stemmed. Each term keeps its **position** in the text, which phrase searches need later.',
             focus: ['analyzer'],
             nodeState: { analyzer: { tone: 'busy', badge: '4 terms' } },
             inspect: [{ label: 'Analysis of doc 1', content: 'tokens:  Wireless noise canceling headphones\nlower:   wireless noise canceling headphones\nstemmed: wireless noise canceling headphone\n\nterm        position\nwireless    0\nnoise       1\ncanceling   2\nheadphone   3' }],
           },
           {
             title: 'Doc 1 is added to four posting lists',
-            caption: 'For each term, the index appends document 1 (and the position) to that term’s posting list, creating the list if the term is new.',
+            caption: 'For each term, the index appends document 1 (and the position) to that term’s posting list, and creates the list if the term is new.',
             focus: ['analyzer', 'index'],
             activeEdges: ['a-i'],
             nodeState: { index: { tone: 'ok', badge: '4 terms · 1 doc' } },
@@ -152,7 +165,7 @@ export default defineLesson({
           },
           {
             title: 'Document 2 is analyzed',
-            caption: 'Product 2, "Wired running headphones", goes through the same steps. Note that `wired` and `wireless` are different terms.',
+            caption: 'Product 2, "Wired running headphones", goes through the same steps. Notice that `wired` and `wireless` are different terms.',
             focus: ['doc2', 'analyzer'],
             activeEdges: ['d2-a'],
             nodeState: { index: { badge: '4 terms · 1 doc' } },
@@ -161,7 +174,7 @@ export default defineLesson({
           },
           {
             title: 'The index now covers both documents',
-            caption: '`headphone` already existed, so doc 2 is appended to its list. `wired` and `running` get new lists. Each posting list is kept sorted by document id.',
+            caption: '`headphone` already existed, so doc 2 is appended to its list. `wired` and `running` get new lists. Each posting list stays sorted by document id.',
             focus: ['analyzer', 'index'],
             activeEdges: ['a-i'],
             nodeState: { index: { tone: 'ok', badge: '6 terms · 2 docs' } },
@@ -170,7 +183,7 @@ export default defineLesson({
           },
           {
             title: 'A query arrives and is analyzed',
-            caption: 'A shopper searches for "Wireless Headphones". The query goes through the **same analyzer**, giving the terms `wireless` and `headphone`.',
+            caption: 'Neha searches for "Wireless Headphones". Her query goes through the **same analyzer**, giving the terms `wireless` and `headphone`.',
             focus: ['user', 'analyzer'],
             activeEdges: ['u-a'],
             nodeState: { index: { badge: '6 terms · 2 docs' }, analyzer: { tone: 'busy', badge: '2 terms' } },
@@ -179,7 +192,7 @@ export default defineLesson({
           },
           {
             title: 'Look up each term’s posting list',
-            caption: 'Each lookup is a direct jump to one term, not a scan of documents. `wireless` appears in doc 1; `headphone` appears in docs 1 and 2.',
+            caption: 'Each lookup jumps straight to one term, like finding "paneer" in the book’s index. No documents are scanned. `wireless` appears in doc 1; `headphone` appears in docs 1 and 2.',
             focus: ['analyzer', 'index'],
             activeEdges: ['a-i'],
             nodeState: { index: { tone: 'busy', badge: '2 lookups' } },
@@ -195,7 +208,7 @@ export default defineLesson({
           },
           {
             title: 'Return the results',
-            caption: 'Doc 1 is scored and returned. The positions stored earlier also allow **phrase** queries: "noise canceling" matches doc 1 because `noise` is at position 1 and `canceling` at position 2, right next to each other.',
+            caption: 'Doc 1 is scored and returned. The stored positions also allow **phrase** queries: "noise canceling" matches doc 1 because `noise` is at position 1 and `canceling` at position 2, right next to each other.',
             focus: ['index', 'user'],
             activeEdges: ['i-u'],
             nodeState: { user: { tone: 'ok', badge: '1 result' } },
@@ -206,32 +219,36 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: '**Don’t search the documents. Look the words up.**',
+    },
+    {
       kind: 'think',
       question: 'Posting lists are kept sorted by document id. Why does that make intersecting them fast?',
       answer:
-        'With two sorted lists you can walk both at once with one pointer each, always advancing the pointer at the smaller id. Each list is read once, so the cost is proportional to the lengths of the lists, not to the number of documents in the index. Real engines go further: they compress the lists and keep skip pointers so they can jump over long runs of ids that cannot match.',
+        'With two sorted lists you can walk both at once, with one pointer each, always moving the pointer at the smaller id. Each list is read once, so the cost depends on the lengths of the lists, not on the number of documents in the index. Real engines go further: they compress the lists and keep skip pointers, so they can jump over long runs of ids that can’t match.',
     },
     { kind: 'heading', text: 'Ranking: which match is best?' },
     {
       kind: 'text',
-      text: 'Finding matching documents is half the job; ordering them is the other half. Classic relevance scoring rests on a few ideas, often summarized as **TF-IDF**:',
+      text: 'Finding the matches is half the job. Neha doesn’t want thousands of headphones in random order; she wants the best ones first. Classic relevance scoring rests on a few ideas, often summed up as **TF-IDF**:',
     },
     {
       kind: 'list',
       items: [
-        '**Term frequency (TF).** A document that mentions "headphone" five times is probably more about headphones than one that mentions it once, with diminishing returns.',
+        '**Term frequency (TF).** A document that mentions "headphone" five times is probably more about headphones than one that mentions it once, though each extra mention adds less.',
         '**Inverse document frequency (IDF).** Rare terms are worth more. Matching "canceling", which few documents contain, says more than matching "black", which thousands contain.',
         '**Length normalization.** A match in a five-word title counts for more than the same match buried in a 5,000-word manual.',
       ],
     },
     {
       kind: 'text',
-      text: '**BM25** is a refinement of these ideas and is the default scoring function in Apache Lucene, and therefore in Elasticsearch and OpenSearch. In practice, text relevance is usually only one input: real search systems blend it with business signals such as popularity, ratings, stock and recency.',
+      text: '**BM25** refines these ideas, and it’s the default scoring function in Apache Lucene, and so in Elasticsearch and OpenSearch. In practice, text relevance is usually just one input. Real search systems blend it with business signals such as popularity, ratings, stock and recency.\n\n**Matching finds the candidates. Ranking decides what Neha sees first.**',
     },
     { kind: 'heading', text: 'Search across many machines' },
     {
       kind: 'text',
-      text: 'One index for 50 million documents is too big and too busy for one machine, so it is [sharded](lesson:sharding): split into several **shards**, each a complete, independent index over part of the documents. Each document is routed to one shard, typically by hashing its id. Each shard has [replicas](lesson:database-replication) on other nodes for fault tolerance and to share read traffic.\n\nBecause any shard might hold a match, a query has to ask all of them. This is called **scatter-gather**.',
+      text: 'One index for 50 million documents is too big and too busy for one machine, so it’s [sharded](lesson:sharding): split into several **shards**, each a complete, independent index over part of the documents. Each document goes to one shard, usually chosen by hashing its id. Each shard has [replicas](lesson:database-replication) on other nodes, to survive failures and to share read traffic.\n\nAny shard might hold a match, so a query has to ask all of them. This is called **scatter-gather**.',
     },
     {
       kind: 'diagram',
@@ -273,7 +290,7 @@ export default defineLesson({
           },
           {
             title: 'Gather: shards return ids and scores',
-            caption: 'Each shard sends back only document ids and scores, which is small. Shard 2 is slower than the others, and the coordinator has to wait for it: a scatter-gather query is as slow as its slowest shard (the fan-out effect from [tail latency](lesson:latency-and-throughput)).',
+            caption: 'Each shard sends back only document ids and scores, which is small. Shard 2 is slower than the others, and the coordinator has to wait for it. A scatter-gather query is as slow as its slowest shard (the fan-out effect from [tail latency](lesson:latency-and-throughput)).',
             focus: ['coord', 'sh1', 'sh2', 'sh3'],
             activeEdges: allShards,
             nodeState: { sh2: { tone: 'warn', badge: 'slowest' } },
@@ -293,7 +310,7 @@ export default defineLesson({
           },
           {
             title: 'Fetch the winning documents',
-            caption: 'Now the coordinator asks the relevant shards for the full documents, but only for those 10 ids.',
+            caption: 'Now the coordinator asks the right shards for the full documents, but only for those 10 ids.',
             focus: ['coord', 'sh1', 'sh2', 'sh3'],
             activeEdges: allShards,
             packets: [
@@ -317,17 +334,17 @@ export default defineLesson({
       kind: 'callout',
       tone: 'note',
       title: 'Why deep pages are expensive',
-      text: 'To show results 991–1,000, every shard has to find and return its own top 1,000, and the coordinator merges 3,000 candidates to throw most of them away. That is why search engines limit how deep you can page. For walking through large result sets, they offer [cursor pagination](lesson:apis-rest-graphql-grpc) instead: "give me the results after this one".',
+      text: 'To show results 991–1,000, every shard has to find and return its own top 1,000, and the coordinator merges 3,000 candidates only to throw most of them away. That’s why search engines limit how deep you can page. For walking through large result sets, they offer [cursor pagination](lesson:apis-rest-graphql-grpc) instead: "give me the results after this one".',
     },
     { kind: 'heading', text: 'Near-real-time, not real-time' },
     {
       kind: 'text',
-      text: 'Lucene-based engines do not make a new document searchable the instant it is written. New documents collect in memory and are periodically written into a new, immutable **segment** of the index. This is called a **refresh**, and it happens about once per second by default in Elasticsearch and OpenSearch. So a product added now shows up in search within about a second: **near-real-time**.\n\nElasticsearch skips the refresh for indexes that have had no searches in the last 30 seconds. Segments are never edited once written, so searches can read them safely. Segments are merged in the background, and deleted documents are only marked as deleted until a merge removes them.',
+      text: 'Lucene-based engines don’t make a new document searchable the instant it’s written. New documents collect in memory and are written out from time to time into a new, immutable **segment** of the index. This is called a **refresh**, and by default it happens about once per second in Elasticsearch and OpenSearch. So a product added now shows up in search within about a second: **near-real-time**.\n\nElasticsearch skips the refresh for indexes that have had no searches in the last 30 seconds. Segments are never edited once written, so searches can read them safely. Segments are merged in the background, and deleted documents are only marked as deleted until a merge removes them.',
     },
     { kind: 'heading', text: 'Keeping the index in sync with the database' },
     {
       kind: 'text',
-      text: 'The search index is almost never the source of truth. Products live in the main database and are copied into the search engine, so every change must reach both.',
+      text: 'The search index is almost never the source of truth. Products live in the main database and are copied into the search engine, so every change has to reach both.',
     },
     {
       kind: 'table',
@@ -341,14 +358,14 @@ export default defineLesson({
     },
     {
       kind: 'think',
-      question: 'With dual writes, two price updates for the same product are sent close together: $40 then $35. How can the index end up showing $40 while the database says $35?',
+      question: 'With dual writes, two price updates for the same product are sent close together: ₹400 then ₹350. How can the index end up showing ₹400 while the database says ₹350?',
       answer:
-        'The two updates run in different requests. The database applies $40 then $35, but the request carrying $35 reaches the search engine first and the request carrying $40 arrives second and overwrites it. Nothing failed, yet the index is wrong until the next update. CDC avoids this because it replays changes in the order the database committed them. Indexing with an external version number (only accept an update if its version is higher) also protects against this.',
+        'The two updates run in different requests. The database applies ₹400 then ₹350. But the request carrying ₹350 reaches the search engine first, and the request carrying ₹400 arrives second and overwrites it. Nothing failed, yet the index is wrong until the next update. CDC avoids this because it replays changes in the order the database committed them. Indexing with an external version number (only accept an update if its version is higher) also protects against this.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
-      text: '**Apache Lucene** is the open-source search library underneath **Elasticsearch**, **OpenSearch** (a fork of Elasticsearch maintained under the Linux Foundation) and **Apache Solr**. For smaller needs, relational databases have built-in full-text search, such as PostgreSQL’s `tsvector` columns with GIN (Generalized Inverted Index) indexes, which use the same inverted-index idea without a separate system. Wikimedia’s wikis use **CirrusSearch**, a search extension built on Elasticsearch or OpenSearch.',
+      text: '**Apache Lucene** is the open-source search library underneath **Elasticsearch**, **OpenSearch** (a fork of Elasticsearch maintained under the Linux Foundation) and **Apache Solr**. For smaller needs, relational databases have built-in full-text search, such as PostgreSQL’s `tsvector` columns with GIN (Generalized Inverted Index) indexes. They use the same inverted-index idea without a separate system. Wikimedia’s wikis use **CirrusSearch**, a search extension built on Elasticsearch or OpenSearch.',
     },
     {
       kind: 'callout',
@@ -358,15 +375,15 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    '`LIKE \'%term%\'` cannot use a normal index, so it scans every row, and it knows nothing about word forms or relevance.',
-    'An **analyzer** turns text into terms (tokenize, lowercase, optional stop words, stemming); queries must use the same analyzer as the documents.',
-    'An **inverted index** maps each term to a sorted **posting list** of document ids and positions; queries look up lists and intersect or merge them.',
-    'Ranking builds on TF-IDF ideas; **BM25** is the common default. Real systems add business signals.',
-    'Large indexes are sharded and replicated; queries **scatter** to every shard and **gather** the top results, so the slowest shard sets the latency.',
-    'Search is near-real-time (refresh about every second by default) and is kept in sync with the database by CDC or an outbox rather than fragile dual writes.',
+    '`LIKE \'%term%\'` can’t use a normal index, so it scans every row, and it knows nothing about word forms or relevance.',
+    'An **analyzer** turns text into terms (tokenize, lowercase, optional stop words, stemming). Queries must use the same analyzer as the documents.',
+    'An **inverted index** works like the index at the back of a book: each term maps to a sorted **posting list** of document ids and positions, and queries look up the lists and intersect or merge them.',
+    'Ranking builds on TF-IDF ideas, and **BM25** is the common default. Real systems add business signals.',
+    'Large indexes are sharded and replicated. Queries **scatter** to every shard and **gather** the top results, so the slowest shard sets the latency.',
+    'Search is near-real-time (a refresh about every second by default) and is kept in sync with the database by CDC or an outbox, not fragile dual writes.',
   ],
   explainIt:
-    'A `LIKE` query with a leading wildcard scans every row, so for full-text search I use an inverted index. Each document is analyzed into terms, lowercased and stemmed. The index maps every term to a sorted posting list of document ids and positions. A query is analyzed the same way, the engine looks up each term’s list and intersects them, and ranks the matches with BM25 plus business signals. At scale the index is split into shards with replicas, and a coordinator scatters the query to every shard, gathers each shard’s top results and merges them. New documents become searchable after a refresh, about a second, and I would keep the index in sync with the database using change data capture or an outbox instead of dual writes.',
+    'A `LIKE` query with a leading wildcard scans every row, so for full-text search I use an inverted index. Each document is analyzed into terms: lowercased and stemmed. The index maps every term to a sorted posting list of document ids and positions. A query is analyzed the same way, the engine looks up each term’s list and intersects them, and it ranks the matches with BM25 plus business signals. At scale the index is split into shards with replicas, and a coordinator scatters the query to every shard, gathers each shard’s top results and merges them. New documents become searchable after a refresh, about a second, and I’d keep the index in sync with the database using change data capture or an outbox instead of dual writes.',
   references: [
     {
       title: 'Near real-time search',

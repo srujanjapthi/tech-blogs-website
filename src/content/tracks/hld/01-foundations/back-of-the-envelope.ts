@@ -10,7 +10,7 @@ const nodes: DiagramNode[] = [
     x: 90,
     y: 180,
     w: 150,
-    info: 'Daily active users (DAU): how many different people use the app on a typical day. Every other number starts from this one.',
+    info: 'Daily active users (DAU): how many different people use the app on a typical day. Every other number starts from this one, the way the caterer starts from the guest count.',
   },
   {
     id: 'uploads',
@@ -54,7 +54,7 @@ const nodes: DiagramNode[] = [
     y: 180,
     w: 150,
     hidden: true,
-    info: 'Traffic is not flat: evenings, weekends and events bring peaks. Systems must be sized for the peak, not the average.',
+    info: 'Traffic isn’t flat: evenings, weekends and events bring peaks, like the dinner rush at a wedding. Systems must be sized for the peak, not the average.',
   },
   {
     id: 'bandwidth',
@@ -65,7 +65,7 @@ const nodes: DiagramNode[] = [
     y: 310,
     w: 150,
     hidden: true,
-    info: 'Bytes per second flowing in (uploads) and out (views), converted to bits per second because that is how network links are sold.',
+    info: 'Bytes per second flowing in (uploads) and out (views), converted to bits per second because that’s how network links are sold.',
   },
   {
     id: 'servers',
@@ -76,7 +76,7 @@ const nodes: DiagramNode[] = [
     y: 180,
     w: 140,
     hidden: true,
-    info: 'How many application servers the peak traffic needs, given an assumed capacity per server and some headroom.',
+    info: 'How many application servers the peak traffic needs, given an assumed capacity per server and some headroom. These are the caterer’s counters.',
   },
 ];
 
@@ -99,12 +99,26 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: '"We expect ten million users" is not something you can design for directly. Does that need one database or fifty? A single network link or a CDN? A few servers or hundreds? (A CDN, or content delivery network, is a set of servers around the world that keep copies of your files close to users. See [Content Delivery Networks](lesson:content-delivery-networks).) Before choosing anything, you need rough numbers: requests per second, storage per year, bandwidth, number of machines.\n\n**Back-of-the-envelope estimation** is the skill of getting those numbers in a few minutes, with simple arithmetic and clearly stated assumptions. The goal is not precision. It is to know whether something is in the tens, the thousands or the millions, because that decides the design.',
+      text: 'Meera’s cousin is getting married, and the family sits down with the caterer. His first question: "How many guests?" Nobody has the final list. "Around 800," says Meera’s aunt. That’s enough for him. He scribbles on the back of an envelope: 800 guests, about 2 plates each, so 1,600 plates. Add 10% spare and call it 1,800. In five minutes, he knows the size of the job.\n\nSystem design starts the same way. "We expect ten million users" isn’t something you can build for directly. Does that need one database or fifty? A single network link or a CDN? A few servers or hundreds? (A CDN, or content delivery network, is a set of servers around the world that keep copies of your files close to users. See [Content Delivery Networks](lesson:content-delivery-networks).) Before choosing anything, you need rough numbers: requests per second, storage per year, bandwidth, number of machines.\n\n**Back-of-the-envelope estimation** is getting those numbers in a few minutes, with simple arithmetic and clearly stated assumptions. The goal isn’t precision. It’s knowing whether something is in the tens, the thousands or the millions, because that decides the design.',
     },
     {
       kind: 'callout',
-      tone: 'tip',
-      text: 'Being within a factor of two or three is usually fine. Being off by a factor of a thousand is not. Round aggressively, write down every assumption, and spend your effort on the numbers that change the design.',
+      tone: 'analogy',
+      title: 'The wedding caterer’s envelope',
+      text: 'The caterer never needs the exact guest list. If he’s off by 50 guests, the spare plates cover it. If he plans for 80 and 800 turn up, the evening is ruined.\n\nHe also knows most guests eat in one rush. If 600 of them want dinner in the same hour, and one counter serves about 200 guests an hour, he needs 3 counters. He sets up 4, in case one runs out of rotis.\n\nEstimates work the same way: being within a factor of two or three is usually fine, but being off by a factor of a thousand is not. So round aggressively, write down every assumption, and spend your effort on the numbers that change the design.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every line on the caterer’s envelope has a partner in a system estimate.',
+      columns: ['The caterer', 'Your estimate'],
+      rows: [
+        ['"Around 800 guests", not the exact list', 'Daily active users, rounded'],
+        ['About 2 plates per guest', 'Actions per user per day'],
+        ['600 guests want dinner in the same hour', 'Peak traffic'],
+        ['One counter serves about 200 guests an hour', 'What one server can handle'],
+        ['3 counters for the rush, 4 to be safe', 'Servers at peak, plus headroom'],
+        ['Writing it down, so the family can say "no, 1,200 are coming"', 'Stating your assumptions'],
+      ],
     },
     {
       kind: 'terms',
@@ -113,7 +127,7 @@ export default defineLesson({
         { term: 'QPS', meaning: 'Queries (or requests) per second. "5,000 QPS" means 5,000 requests arrive every second.' },
         { term: 'Peak factor', meaning: 'How much busier the busiest period is than the daily average, such as 3×. It varies by product, so state it as an assumption.' },
         { term: 'Read:write ratio', meaning: 'How many reads happen for each write. A feed app might see hundreds of views per post.' },
-        { term: 'Replication factor', meaning: 'How many copies of each piece of data are stored, often 3, so a failure does not lose data.' },
+        { term: 'Replication factor', meaning: 'How many copies of each piece of data are stored, often 3, so a failure doesn’t lose data.' },
         { term: 'Order of magnitude', meaning: 'A factor of ten. 300 and 700 are the same order of magnitude; 300 and 30,000 are two orders apart.' },
       ],
     },
@@ -133,7 +147,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Try it on a real number. In [What Is System Design?](lesson:what-is-system-design) you saw that Stack Overflow’s load balancers received about 209 million requests on one day in February 2016. Divided by 86,400 seconds, that is about **2,400 requests per second** on average. With the 10^5 shortcut you get about 2,100. That is close enough to make the same decisions.',
+      text: 'Try it on a real number. In [What Is System Design?](lesson:what-is-system-design) you saw that Stack Overflow’s load balancers received about 209 million requests on one day in February 2016. Divide by 86,400 seconds and you get about **2,400 requests per second** on average. With the 10^5 shortcut you get about 2,100. Close enough to make the same decisions. **Divide by a hundred thousand, and "per day" becomes "per second".**',
     },
     {
       kind: 'table',
@@ -151,13 +165,17 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'Bits and bytes',
-      text: 'Storage is measured in **bytes** (B). Network speed is measured in **bits** per second (b): Mbps, Gbps. One byte is 8 bits, so a 1 Gbps link carries at most 125 MB per second. Mixing the two is the most common estimation mistake, and it is off by a factor of 8.',
+      text: 'Storage is measured in **bytes** (B). Network speed is measured in **bits** per second (b): Mbps, Gbps. One byte is 8 bits, so a 1 Gbps link carries at most 125 MB per second. Mixing the two up is the most common estimation mistake, and it puts you off by a factor of 8.',
     },
     {
       kind: 'text',
-      text: 'Some rough sizes are useful as starting assumptions. Metadata is data about the data, such as who wrote it and when. A short text record with its metadata, such as a comment or a chat message, is around 1 KB. A photo from a phone is a few MB, and a resized copy for showing in a feed is a few hundred KB. Always say which numbers you assumed, so others can challenge them.',
+      text: 'A few rough sizes make good starting assumptions. Metadata is data about the data, such as who wrote it and when. A short text record with its metadata, such as a comment or a chat message, is around 1 KB. A photo from a phone is a few MB, and a resized copy for showing in a feed is a few hundred KB. Always say which numbers you assumed, so others can challenge them.',
     },
     { kind: 'heading', text: 'The method' },
+    {
+      kind: 'text',
+      text: 'The caterer’s scribbles follow an order: guests, plates, the rush, counters. Yours do too.',
+    },
     {
       kind: 'list',
       ordered: true,
@@ -167,14 +185,14 @@ export default defineLesson({
         '**Peak:** multiply the average by the peak factor. Size the system for this number.',
         '**Storage:** writes per day × size per write = new data per day. Multiply by 365 for a year, then by the years kept and the number of copies.',
         '**Bandwidth:** requests per second × size per request = bytes per second. Multiply by 8 for bits per second.',
-        '**Servers:** peak requests per second ÷ what one server can handle, then add headroom so servers are not running near 100% busy (see [Latency, Throughput and Bandwidth](lesson:latency-and-throughput)).',
-        '**Sanity-check and interpret:** does any number look absurd? Which number is the largest compared with what one machine can do? That is where the design effort goes.',
+        '**Servers:** peak requests per second ÷ what one server can handle, then add headroom so servers aren’t running near 100% busy (see [Latency, Throughput and Bandwidth](lesson:latency-and-throughput)).',
+        '**Sanity-check and interpret:** does any number look absurd? Which number is the largest compared with what one machine can do? That’s where the design effort goes.',
       ],
     },
     { kind: 'heading', text: 'Worked example: a photo-sharing app' },
     {
       kind: 'text',
-      text: 'Let’s estimate a photo-sharing app where people upload photos and scroll a feed of photos from others. Step through the diagram. Each step computes one number from the ones before it, and the panel shows the arithmetic.',
+      text: 'Let’s try it on a photo-sharing app, where people upload photos and scroll a feed of photos from others. Each step works out one number from the ones before it, and the panel shows the arithmetic.',
     },
     {
       kind: 'diagram',
@@ -195,7 +213,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Write down the assumptions',
-            caption: 'Everything starts from a handful of assumptions. None of them is exact, and that is fine. They are written down so anyone can question them and redo the math.',
+            caption: 'Everything starts from a handful of assumptions. None of them is exact, and that’s fine. They’re written down so anyone can question them and redo the math.',
             focus: ['users'],
             nodeState: upTo('users'),
             inspect: [
@@ -207,7 +225,7 @@ export default defineLesson({
           },
           {
             title: 'Uploads per second',
-            caption: 'Two million uploads a day sounds like a lot, but spread over 86,400 seconds it is only about **23 per second**. With the 10^5 shortcut you get 20 per second, close enough.',
+            caption: 'Two million uploads a day sounds like a lot. Spread over 86,400 seconds, it’s only about **23 per second**. With the 10^5 shortcut you get 20 per second, close enough.',
             show: ['uploads', 'u-up'],
             focus: ['users', 'uploads'],
             activeEdges: ['u-up'],
@@ -217,7 +235,7 @@ export default defineLesson({
           },
           {
             title: 'Views per second',
-            caption: 'Views are a different story: about **5,800 per second** on average. That is 250 reads for every write, so this is a heavily read-dominated system.',
+            caption: 'Views are a different story: about **5,800 per second** on average. That’s 250 reads for every write, so this system is heavily read-dominated.',
             show: ['views', 'u-v'],
             focus: ['users', 'views'],
             activeEdges: ['u-v'],
@@ -227,7 +245,7 @@ export default defineLesson({
           },
           {
             title: 'Size for the peak',
-            caption: 'Traffic bunches up in the evenings, so assume peaks of 3× the average. The system must handle about **17,000 views and 70 uploads per second** at the busiest times.',
+            caption: 'Like guests at the dinner hour, traffic bunches up in the evenings, so assume peaks of 3× the average. At the busiest times, the system must handle about **17,000 views and 70 uploads per second**.',
             show: ['peak', 'up-p', 'v-p'],
             focus: ['uploads', 'views', 'peak'],
             activeEdges: ['up-p', 'v-p'],
@@ -236,7 +254,7 @@ export default defineLesson({
           },
           {
             title: 'Storage',
-            caption: 'Each day adds about **4 TB** of photos. Over a year that is about 1.5 PB, and with three copies about **4.4 PB per year**. The metadata, such as captions, likes and who posted what, is tiny by comparison. At around 1 KB per photo, it is only 2 GB a day.',
+            caption: 'Each day adds about **4 TB** of photos. Over a year that’s about 1.5 PB, and with three copies about **4.4 PB per year**. The metadata, such as captions, likes and who posted what, is tiny by comparison. At around 1 KB per photo, it’s only 2 GB a day.',
             show: ['storage', 'up-s'],
             focus: ['uploads', 'storage'],
             activeEdges: ['up-s'],
@@ -264,7 +282,7 @@ export default defineLesson({
           },
           {
             title: 'Servers',
-            caption: 'Assume one application server handles about 1,000 of these requests per second. Measure your own, because it varies widely. Peak traffic then needs about 18 servers running flat out. To keep them well below 100% busy, plan for about **30**.',
+            caption: 'Assume one application server handles about 1,000 of these requests per second. Measure your own, because it varies widely. Peak traffic then needs about 18 servers running flat out. To keep them well below 100% busy, plan for about **30**. That’s the caterer’s fourth counter.',
             show: ['servers', 'p-srv'],
             focus: ['peak', 'servers'],
             activeEdges: ['p-srv'],
@@ -299,6 +317,10 @@ export default defineLesson({
       ],
     },
     {
+      kind: 'text',
+      text: 'A few minutes of arithmetic, and you know this app’s problem isn’t writes. It’s storing petabytes and sending the same photos out again and again. **The estimate doesn’t give you the design. It tells you where the design has to be good.**',
+    },
+    {
       kind: 'callout',
       tone: 'note',
       title: 'Where this leads',
@@ -308,37 +330,37 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Mixing bits and bytes.** Network links are in bits per second. Storage is in bytes. Forgetting the factor of 8 makes bandwidth look eight times smaller than it is.',
+        '**Mixing bits and bytes.** Network links are in bits per second. Storage is in bytes. Forget the factor of 8 and bandwidth looks eight times smaller than it is.',
         '**Designing for the average.** The average hides the evening peak. Always multiply by a peak factor and say which one you chose.',
         '**Forgetting copies.** Replicas, backups and indexes multiply raw storage, often by three or more. Replicas are live copies on other machines. Indexes are lookup structures a database keeps to find rows quickly.',
         '**Per day versus per second.** "A billion requests a day" is about 11,600 per second, not a billion per second.',
-        '**False precision.** "578.7 writes per second" suggests an accuracy you do not have. Say "about 600".',
-        '**Planning servers at 100% busy.** As the queueing lesson showed, latency explodes near full utilization. Leave headroom.',
-        '**Hiding the assumptions.** An estimate without written assumptions cannot be checked or improved.',
+        '**False precision.** "578.7 writes per second" suggests an accuracy you don’t have. Say "about 600".',
+        '**Planning servers at 100% busy.** As the toll booth showed in [Latency, Throughput and Bandwidth](lesson:latency-and-throughput), latency explodes near full utilization. Leave headroom.',
+        '**Hiding the assumptions.** An estimate without written assumptions can’t be checked or improved.',
       ],
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'How big can a peak get?',
-      text: 'In August 2013, Twitter’s engineering blog wrote that it handled more than 500 million Tweets a day, about 5,700 per second on average. On Saturday, August 3, 2013, during a TV airing of the film *Castle in the Sky* in Japan, it saw a one-second peak of 143,199 Tweets per second. That is about 25 times the average. Peak factors of 2× or 3× are fine for everyday traffic. But events can bring short spikes far above that, so say which kind of peak you are designing for.',
+      text: 'In August 2013, Twitter’s engineering blog wrote that it handled more than 500 million Tweets a day, about 5,700 per second on average. On Saturday, August 3, 2013, during a TV airing of the film *Castle in the Sky* in Japan, it saw a one-second peak of 143,199 Tweets per second. That’s about 25 times the average. Peak factors of 2× or 3× are fine for everyday traffic. But events can bring short spikes far above that, so say which kind of peak you’re designing for.',
     },
     {
       kind: 'think',
-      question: 'A teammate says: "100 million daily users, 10 requests each, that’s a billion requests, so we need to handle a billion requests per second." What went wrong, and what is a better estimate?',
+      question: 'A teammate says: "100 million daily users, 10 requests each, that’s a billion requests, so we need to handle a billion requests per second." What went wrong, and what’s a better estimate?',
       answer:
-        'They mixed up per day and per second. One billion requests a **day** is 10^9 ÷ 86,400 ≈ **11,600 requests per second** on average. With an assumed 3× peak factor, plan for roughly 35,000 requests per second at peak. That is a big system, but about 30,000 times smaller than a billion per second, and the design would be completely different.',
+        'They mixed up per day and per second. One billion requests a **day** is 10^9 ÷ 86,400 ≈ **11,600 requests per second** on average. With an assumed 3× peak factor, plan for roughly 35,000 requests per second at peak. That’s a big system, but about 30,000 times smaller than a billion per second, and the design would be completely different.',
     },
     {
       kind: 'think',
       question: 'In the photo example, which single number most strongly suggests using a CDN, and why?',
       answer:
-        'The outgoing bandwidth: about 28 Gbps at peak, almost all of it the same popular images sent again and again. That is more than one 10 Gbps link, and it would cost a lot to serve from your own servers. Combined with the 250:1 read:write ratio, it says most traffic is repeated reads of unchanging files, exactly what a CDN caches well.',
+        'The outgoing bandwidth: about 28 Gbps at peak, almost all of it the same popular images sent again and again. That’s more than one 10 Gbps link, and it would cost a lot to serve from your own servers. Together with the 250:1 read:write ratio, it says most traffic is repeated reads of unchanging files, exactly what a CDN caches well.',
     },
     { kind: 'heading', text: 'Try it yourself' },
     {
       kind: 'text',
-      text: 'The calculator below runs the same method. Move the sliders and watch every result, and the arithmetic behind it, update. Notice which inputs move which outputs: some numbers barely matter, and some change everything.',
+      text: 'Your turn with the envelope. The calculator below runs the same method. Move a slider and every result updates, along with the arithmetic behind it. Watch which inputs move which outputs: some barely matter, and some change everything.\n\nIt keeps two things simpler than our photo example. Each read returns an item the same size as a write, and its server count leaves out headroom.',
     },
     { kind: 'lab', lab: 'estimation' },
   ],
@@ -350,7 +372,7 @@ export default defineLesson({
     'The biggest number relative to what one machine can do shows where the design effort should go.',
   ],
   explainIt:
-    'I start by stating assumptions: daily users, actions per user, data sizes, a peak factor and a read:write ratio. Dividing daily actions by about 86,400 seconds gives average requests per second. Multiplying by the peak factor gives what the system must handle. Storage is writes per day times size, times 365, times the years kept and the number of copies. Bandwidth is requests per second times size, times 8 to get bits. Finally I divide peak traffic by what one server can handle and add headroom. Then I look at which number is largest compared with what one machine can do, because that is where the design needs the most care.',
+    'I start by stating assumptions: daily users, actions per user, data sizes, a peak factor and a read:write ratio. Dividing daily actions by about 86,400 seconds gives average requests per second. Multiplying by the peak factor gives what the system must handle. Storage is writes per day times size, times 365, times the years kept and the number of copies. Bandwidth is requests per second times size, times 8 to get bits. Finally I divide peak traffic by what one server can handle and add headroom. Then I look at which number is largest compared with what one machine can do, because that’s where the design needs the most care.',
   references: [
     {
       title: 'Chapter 12 - Introducing Non-Abstract Large System Design',

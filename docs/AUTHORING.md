@@ -12,7 +12,7 @@ The reference lesson is `src/content/tracks/hld/01-foundations/client-server.ts`
 3. **Show, then tell.** Each core mechanism is a step-by-step diagram. **One step = one interaction or one state change.** For example: client sends request → server runs code → server queries database → database returns row → server responds with status + data → client renders. Never cram two hops into one step unless they are genuinely simultaneous.
 4. **Show the real data.** When something travels or changes, add an `inspect` panel with the actual HTTP request, SQL, JSON, cache entry, log line or message. Keep it realistic and correct.
 5. **Let them play.** Where a concept has a "what if I change this?" quality (capacity, rates, failures, policies), use or build a lab.
-6. **Close the loop.** End with `takeaways` (3–6) and `explainIt`: a 3–5 sentence script the learner could say out loud in a design review or interview.
+6. **Close the loop.** End with `takeaways` (3–6) and `explainIt`: a 3–5 sentence script (up to 8 for a design or project) the learner could say out loud in a design review or interview.
 
 ## 2. Accuracy rules (non-negotiable)
 
@@ -38,7 +38,7 @@ Learners trust this material. A wrong fact is worse than a missing one.
 - Explain every term on first use. Prefer concrete examples (user 42, `GET /users/42`) over abstractions.
 - No hype or filler. Avoid: "delve", "robust", "seamless", "leverage", "cutting-edge", "in today's world", "game-changer", "it's important to note".
 - **Do not use em dashes (—) or en dashes as punctuation** in lesson text. Use a colon, comma, parentheses or a new sentence. (En dash in number ranges like "100–150 ms" is fine.)
-- No emojis. No exclamation marks.
+- No emojis. No exclamation marks. The readability test enforces these three rules (quoted text such as a program's output is exempt from the exclamation rule).
 - Inline formatting available everywhere: `**bold**`, `*italic*`, `` `code` ``, `[label](lesson:slug)`, `[label](lesson:track-id/slug)` (a lesson in another course, e.g. `lesson:docker/images-and-containers` or `lesson:system-design/load-balancers`), `[label](https://…)`. No HTML.
 
 ## 4. Lesson file
@@ -57,7 +57,7 @@ Metadata (title, summary, level, minutes) lives in the module's `index.ts`, not 
 
 ### References ("Go deeper")
 
-Optional `references` (2–5 per lesson) are shown after the takeaways as further reading. They are an add-on: the lesson must fully explain every concept without them.
+Optional `references` (2–6 per lesson) are shown after the takeaways as further reading. They are an add-on: the lesson must fully explain every concept without them.
 
 ```ts
 references: [
@@ -93,11 +93,22 @@ references: [
 
 Code blocks and diagram `inspect` panels are syntax-highlighted (`src/lib/highlight.ts`). The validator rejects unknown languages.
 
-- `language` must be lowercase, one of: `bash` (also `sh`, `shell`, `console`), `dockerfile`, `yaml`, `json`, `ts` / `typescript` / `js`, `python`, `go`, `sql`, `http`, `nginx`, `hcl`, `lua`, `protobuf`, `graphql`, `redis`, `ini`, `toml`, or `text` / `dns` / `html` (shown plain).
+- `language` must be lowercase, one of: `bash` (also `sh`, `shell`, `console`), `dockerfile`, `yaml`, `json`, `java`, `ts` / `typescript` / `js`, `python`, `go`, `sql`, `http`, `nginx`, `hcl`, `lua`, `protobuf`, `graphql`, `redis`, `ini`, `toml`, or `text` / `dns` / `html` (shown plain).
 - **Commands with output:** prefix each command line with `$ ` and leave output lines without it. Only `$ ` lines (and their `\` continuation lines) are coloured as commands; the rest renders as plain output. Keep output real: copy the exact column layout a tool prints, trimmed to what matters.
 - **Commands only:** no prompt needed; put one command per line and a `#` comment above any that needs explaining.
 - Inspect panels detect HTTP messages, SQL, JSON, YAML manifests (`apiVersion:`), Dockerfiles (`FROM ...`) and `$ ` shell sessions automatically. Set `language` on the panel for anything else (for example a Redis command panel stays `text`).
 - Prefer complete, runnable snippets with realistic names and versions. Mark sketches clearly as sketches.
+- `filename` (optional) shows a file name in the block's header (`'ParkingLot.java'`). `caption` is a short sentence shown above the block.
+- **Several languages:** `alternatives: [{ language: 'ts', code: '…', filename: '…' }]` adds language tabs to the block. The reader's choice switches every block on the site and is remembered. Source code gets line numbers automatically.
+
+**Code in the Low-Level Design course**
+
+- Every code block is Java (`language: 'java'`) with a TypeScript alternative (`alternatives: [{ language: 'ts', … }]`). Both versions show the same design with the same names, adapted to each language's idioms (Java `Optional<Spot>` versus TypeScript `Spot | null`, say). Leave out the TypeScript version only when the point is specific to Java (for example `synchronized`), and say so in the text.
+- **One class per block.** Each class, interface, enum or record gets its own code block with its `filename` (`ParkingSpot.java`; `parkingSpot.ts` on the TypeScript alternative), as it would live in its own file, and a short explanation before it. Demo code comes last in its own block. Group types in one block only for a genuine reason (a side-by-side before-and-after, or tiny types that mean nothing apart), and say why.
+- Java targets Java 21 (records, switch expressions, pattern matching, sealed types and text blocks are fine). Use standard naming: `PascalCase` types, `camelCase` methods and fields, `UPPER_SNAKE_CASE` constants, 4-space indentation, one top-level `public` type per file shown (extra helper types without `public`).
+- TypeScript uses strict mode and **erasable syntax only**: no `enum` (use a union of string literals or an `as const` object), no `namespace`, no constructor parameter properties (declare fields and assign them in the constructor). Use 2-space indentation. Use `private` for UML `-` members.
+- `src/content/codeSamples.test.ts` compiles every block (Java with `javac --release 21`, TypeScript with `tsc --strict`). A block may use types declared in earlier blocks of the same lesson; a block that declares a name again replaces the earlier version (for before/after refactors). A Java block of plain statements is compiled as a `main` method, so it can be run too. A block that shows only one method out of its class cannot be compiled and is reported as skipped: keep those rare. A TypeScript line that is meant to fail must carry `// @ts-expect-error`; Java samples must always compile.
+- Output shown in comments (`// prints 3`) must be real: run the sample and copy what it prints.
 
 ### Recommended lesson shape
 
@@ -147,12 +158,45 @@ Typical length: 8–16 blocks. Advanced lessons and projects can be longer.
 
 **Steps**
 
-- 4–10 steps per diagram (max 14). Caption ≤ 420 characters, ideally 1–2 sentences.
+- 4–12 steps per diagram (max 14). Caption ≤ 420 characters, ideally 1–2 sentences.
 - One interaction per step. Use `delay` (in hops) only to sequence a request and its immediate reply, or to show genuinely parallel work.
 - Packet tones: `request` (amber, client → server direction), `response` (green, successful reply), `data` (blue, data moving between internal components or stored), `event` (yellow, async events/messages), `error` (red, failures and error responses).
 - `nodeState` tones: `ok`, `warn`, `error`, `busy`. It applies to that step only; repeat it in later steps if the state persists.
 - `inspect`: up to 3 panels per step, ≤ 14 lines each, ≤ 64 characters per line.
 - Use `loop: true` only for steps that show continuous background traffic.
+
+**UML class diagrams (low-level design)**
+
+Give a node `members` and it draws as a UML class box instead of an icon box. Use `kind: 'class'` for classes and interfaces, and `kind: 'object'` for running objects (instances) in plain boxes.
+
+```ts
+nodes: [
+  { id: 'method', label: 'PaymentMethod', kind: 'class', stereotype: 'interface', x: 600, y: 80,
+    members: ['+ pay(amount: Money): Receipt'], info: '…' },
+  { id: 'card', label: 'CardPayment', kind: 'class', x: 600, y: 300,
+    members: ['- cardNumber: string', '---', '+ pay(amount: Money): Receipt'], info: '…' },
+  { id: 'order', label: 'Order', kind: 'class', x: 220, y: 300,
+    members: ['- items: OrderItem[]', '---', '+ total(): Money'], info: '…' },
+],
+edges: [
+  { id: 'card-method', from: 'card', to: 'method', relation: 'implements' },
+  { id: 'order-method', from: 'order', to: 'method', relation: 'dependency' },
+],
+```
+
+- Members use UML notation: `+` public, `-` private, `#` protected, `~` package; `name: Type` for fields, `name(param: Type): ReturnType` for methods. A line of exactly `'---'` separates fields from methods. Write `static` or `abstract` after the visibility sign (`'+ static getInstance(): Config'`, `'+ abstract area(): number'`): the box drops the word and draws the UML styling instead (static underlined, abstract in italics). Explain that notation where a lesson first uses it.
+- `stereotype`: `interface`, `abstract` (the name is drawn in italics, as UML does), `enum`. Leave it out for normal classes.
+- The box sizes itself: width from the longest line (about 6.6 units per character), height from the line count. Leave out `w`/`h` unless boxes must line up. At most 12 members per box: show only what the step needs.
+- `relation` on an edge picks the UML line and arrowhead. The direction matters:
+  - `inherits`: from child to parent. Solid line, hollow triangle at the parent.
+  - `implements`: from class to interface. Dashed line, hollow triangle at the interface.
+  - `composition`: from whole to part. Filled diamond at the whole. The part cannot exist without the whole.
+  - `aggregation`: from whole to part. Hollow diamond at the whole. The part can exist on its own.
+  - `association`: from the class that holds the reference to the one it refers to. Open arrowhead.
+  - `dependency`: from the user to the thing it uses briefly (a parameter, a local variable). Dashed line, open arrowhead.
+- `fromLabel` / `toLabel` print multiplicity near each end (`'1'`, `'0..1'`, `'*'`, `'1..*'`). An edge with multiplicities needs at least 60 units of visible line, and any UML relation edge at least 36 (the validator checks both).
+- Class boxes are taller than icon nodes. Plan the canvas in rows: parents and interfaces at the top, children below, with at least 60 units between rows so the triangles have room. Use a canvas height of 360 to 520.
+- Behavior over time (who calls whom) uses `kind: 'object'` nodes labelled like `order: Order` with `packets` for method calls (`label: 'pay(250)'`) and `response` packets for return values. State machines use one node per state and edges labelled with the event that causes each transition.
 
 ## 6. Labs (`src/labs/`)
 
@@ -196,6 +240,6 @@ The validator (`src/content/validate.ts`) catches: unknown/duplicate ids, refere
 1. Create `src/content/tracks/<course>/index.ts` exporting a `Track`, with modules in sub-folders like the HLD course.
 2. Add it to `TRACKS` in `src/content/registry.ts`.
 
-Current courses: `system-design` (`tracks/hld/`), `docker` (`tracks/docker/`), `kubernetes` (`tracks/kubernetes/`). Each course must stand on its own: explain prerequisites in place, and link to another course's lesson with `lesson:track-id/slug` when a learner may want the background.
+Current courses: `system-design` (`tracks/hld/`), `low-level-design` (`tracks/lld/`), `docker` (`tracks/docker/`), `kubernetes` (`tracks/kubernetes/`). Each course must stand on its own: explain prerequisites in place, and link to another course's lesson with `lesson:track-id/slug` when a learner may want the background.
 
 Routing, navigation, progress tracking and validation pick it up automatically.

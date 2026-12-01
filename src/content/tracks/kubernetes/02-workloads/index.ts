@@ -10,7 +10,7 @@ export const workloads: Module = {
       title: "Pods",
       summary: "The smallest thing Kubernetes runs: one or more containers that share a network and storage.",
       level: 'beginner',
-      minutes: 14,
+      minutes: 12,
       load: () => import('./pods'),
     },
     {
@@ -18,7 +18,7 @@ export const workloads: Module = {
       title: "ReplicaSets and Deployments",
       summary: "Keep a set number of Pods running, find them with labels, and heal automatically when one dies.",
       level: 'beginner',
-      minutes: 18,
+      minutes: 12,
       load: () => import('./replicasets-and-deployments'),
     },
     {
@@ -26,7 +26,7 @@ export const workloads: Module = {
       title: "Rolling Updates and Rollbacks",
       summary: "Ship a new version with no downtime, control the pace, and go back when it breaks.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 13,
       load: () => import('./rolling-updates-and-rollbacks'),
     },
     {
@@ -34,7 +34,7 @@ export const workloads: Module = {
       title: "Probes and Pod Health",
       summary: "Liveness, readiness and startup probes: how Kubernetes knows a container is alive and ready for traffic.",
       level: 'intermediate',
-      minutes: 22,
+      minutes: 17,
       load: () => import('./probes-and-pod-health'),
     },
     {
@@ -42,7 +42,7 @@ export const workloads: Module = {
       title: "StatefulSets, DaemonSets and Jobs",
       summary: "Workloads that need stable identity, one copy per node, or to run once and finish.",
       level: 'intermediate',
-      minutes: 20,
+      minutes: 17,
       load: () => import('./statefulsets-daemonsets-and-jobs'),
     },
   ],

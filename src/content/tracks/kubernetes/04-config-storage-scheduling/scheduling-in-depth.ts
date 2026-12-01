@@ -26,7 +26,7 @@ const aSched: DiagramNode = {
   x: 150,
   y: 300,
   w: 170,
-  info: 'The **kube-scheduler**: a control plane component that watches for Pods with no node. For each one it filters out nodes that cannot run it, scores the rest, and records its choice with the API server.',
+  info: 'The **kube-scheduler**: a control plane component that watches for Pods with no node. For each one it filters out nodes that can’t run it, scores the rest, and records its choice with the API server.',
 };
 
 const aNode1: DiagramNode = {
@@ -94,7 +94,7 @@ const bSched: DiagramNode = {
   x: 120,
   y: 200,
   w: 160,
-  info: 'The scheduler. It treats a taint as a filter: a node with a `NoSchedule` taint is removed for every Pod that has no matching toleration.',
+  info: 'The scheduler. It treats a taint as a filter: a node with a `NoSchedule` taint is crossed out for every Pod that has no matching toleration.',
 };
 
 const bApi: DiagramNode = {
@@ -200,7 +200,7 @@ const dNew: DiagramNode = {
   y: 300,
   w: 250,
   hidden: true,
-  info: 'A new amd64 node. Dev added it by hand here; in the next lesson a node autoscaler does this automatically when Pods are Pending.',
+  info: 'A new amd64 node. Dev adds it by hand here; in the next lesson, a node autoscaler does this automatically when Pods are Pending.',
 };
 
 const PENDING_MSG = `0/5 nodes are available: 1 node(s) didn't match Pod's node affinity/selector, 1 node(s) had untolerated taint(s), 3 Insufficient cpu. preemption: 0/5 nodes are available: 2 Preemption is not helpful for scheduling, 3 No preemption victims found for incoming pod.`;
@@ -209,19 +209,35 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Resource requests and limits](lesson:resource-requests-and-limits), you saw that the scheduler uses a Pod’s requests to find a node with enough room. Room is only the first question. Dev’s cluster at Acme has grown, and the real requirements are richer.\n\nThe notes-api image is built only for amd64 processors, but some nodes are ARM. One node has an expensive GPU that should be kept for machine learning jobs. And the three notes-api replicas should not all sit in one data center, because one power failure would then take the whole app down.\n\nThis lesson opens the scheduler. You will see how it picks a node, step by step, and the tools you use to steer it: labels, affinity, taints, spread rules and priority. You will also learn to read the message it leaves when a Pod cannot be placed.',
+      text: 'In [Resource requests and limits](lesson:resource-requests-and-limits), the scheduler had one question for each node: is there room? Dev’s cluster at Acme has grown since then, and room is no longer the whole story.\n\nThe `notes-api` image is built only for amd64 processors, but one of the new nodes, arm-1, has an ARM processor. Another node, gpu-1, has an expensive GPU that Dev wants kept for machine learning jobs, not filled up with ordinary Pods. And the three `notes-api` replicas shouldn’t all sit in one data center, because a single power cut there would take the whole app down.\n\nSo Dev needs to tell the scheduler more than "find room". Let’s open the scheduler up: how it picks a node, step by step, and the rules you use to steer it. At the end, you’ll learn to read the message it leaves when a Pod can’t be placed.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of a restaurant host seating a group. First the host rules out tables that cannot work: too small, already taken, or marked "reserved". That is **filtering**. Then, among the tables that are left, the host picks the best one, say by the window. That is **scoring**. A reserved sign is like a **taint**: only guests with a matching reservation, a **toleration**, may sit there.',
+      title: 'The wedding seating planner',
+      text: 'Meera is planning the seating for her sister’s wedding: 300 guests, 30 tables. For each guest, she first crosses out the tables that can’t work: full tables, the family table for anyone who isn’t family, tables far from the ramp for Grandpa’s wheelchair. Then, from the tables left, she picks the best one: near friends, close to the stage. Then she writes the name on the seating chart.\n\nShe also has rules about people, not tables. Keep the two uncles who don’t talk at different tables. Spread the groom’s cousins evenly across the hall. And if the bride’s grandmother arrives late to a full hall, someone gives up a seat. The scheduler has a rule for each of these.',
+    },
+    {
+      kind: 'table',
+      caption: 'The wedding hall and the cluster, rule by rule.',
+      columns: ['At the wedding', 'In Kubernetes'],
+      rows: [
+        ['A guest who needs a seat', 'A Pod with no node yet'],
+        ['A table and its free chairs', 'A node and its unrequested CPU and memory'],
+        ['Cross out, pick the best, write it on the chart', 'Filtering, scoring, binding'],
+        ['"Near the ramp", "close to the stage"', 'Node labels, used by `nodeSelector` and node affinity'],
+        ['The family table, only for guests with a family pass', 'A taint on a node, and a matching toleration on a Pod'],
+        ['Keep the two uncles apart; seat the college friends together', 'Pod anti-affinity and Pod affinity'],
+        ['Spread the cousins evenly across the hall', 'Topology spread constraints'],
+        ['Grandmother gets a seat, even if someone must move', 'Priority and preemption'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Scheduling', meaning: 'Choosing a node for a Pod. In Kubernetes the **kube-scheduler** does it, one Pod at a time.' },
         { term: 'Feasible node', meaning: 'A node that passes every filter for a given Pod, so the Pod could run there.' },
-        { term: 'Node label', meaning: 'A key and value attached to a node, such as `topology.kubernetes.io/zone=us-east-1a`. Placement rules select nodes by their labels.' },
+        { term: 'Node label', meaning: 'A key and value attached to a node, such as `topology.kubernetes.io/zone=us-east-1a`. Placement rules pick nodes by their labels.' },
         { term: 'Affinity and anti-affinity', meaning: 'Rules on a Pod that attract it to, or keep it away from, certain nodes or other Pods. Each rule is either required (hard) or preferred (soft).' },
         { term: 'Taint and toleration', meaning: 'A **taint** on a node repels Pods. A **toleration** on a Pod lets it ignore a matching taint.' },
         { term: 'Preemption', meaning: 'Evicting lower-priority Pods from a node so that a higher-priority Pod that is waiting can fit.' },
@@ -230,11 +246,11 @@ export default defineLesson({
     { kind: 'heading', text: 'The scheduling cycle: filter, score, bind' },
     {
       kind: 'text',
-      text: 'The scheduler watches the API server for Pods whose `spec.nodeName` is empty. Each such Pod goes into a **scheduling queue**, ordered by priority. The scheduler takes one Pod at a time from the front of the queue and runs a **scheduling cycle** for it.\n\nA cycle has two main phases. **Filtering** removes every node that cannot run the Pod. **Scoring** ranks the nodes that are left, which are the feasible nodes. The node with the highest score wins, and a tie is broken at random. Then the scheduler tells the API server its choice, which is called **binding**.\n\nThe checks are done by small modules called **plugins**. Each built-in plugin handles one rule: `NodeResourcesFit` checks requests, `TaintToleration` checks taints, `NodeAffinity` checks node labels, and so on.',
+      text: 'The scheduler watches the API server for Pods whose `spec.nodeName` is empty: guests without a seat. Each one goes into a **scheduling queue**, ordered by priority. The scheduler takes one Pod at a time from the front of the queue and runs a **scheduling cycle** for it.\n\nA cycle has two main phases. **Filtering** removes every node that can’t run the Pod. **Scoring** ranks the nodes that are left, the feasible nodes. The node with the highest score wins, and a tie is broken at random. Then the scheduler tells the API server its choice, which is called **binding**.\n\nSmall modules called **plugins** do the checks. Each built-in plugin handles one rule: `NodeResourcesFit` checks requests, `TaintToleration` checks taints, `NodeAffinity` checks node labels, and so on.',
     },
     {
       kind: 'text',
-      text: 'Follow one Pod through a cycle. Dev has scaled notes-api from 2 to 3 replicas. The existing replicas run in zones `us-east-1a` and `us-east-1c`. A **zone** (availability zone) is one or more data centers in a cloud region, with their own power and network. Each notes-api Pod requests 250m of CPU and 256Mi of memory, and it must run on an amd64 node.',
+      text: 'Let’s follow one Pod through a cycle. Dev has scaled notes-api from 2 to 3 replicas. The two existing replicas run in zones `us-east-1a` and `us-east-1c`. A **zone** (availability zone) is one or more data centers in a cloud region, with their own power and network. Each notes-api Pod requests 250m of CPU and 256Mi of memory, and it must run on an amd64 node.',
     },
     {
       kind: 'diagram',
@@ -250,7 +266,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A new Pod with no node',
-            caption: 'The ReplicaSet controller created a third Pod. It has no `nodeName` yet, so the scheduler’s watch on the API server reports it as a Pod to place.',
+            caption: 'The ReplicaSet controller has created a third Pod. It has no `nodeName` yet, so the scheduler’s watch on the API server reports it: a guest without a seat.',
             focus: ['api', 'sched'],
             activeEdges: ['api-sched'],
             packets: [{ path: ['api', 'sched'], label: 'unscheduled Pod', tone: 'event' }],
@@ -264,21 +280,21 @@ export default defineLesson({
           },
           {
             title: 'Into the scheduling queue',
-            caption: 'The Pod joins the queue. Pods with a higher priority go to the front. This Pod has the default priority, 0, and nothing else is waiting, so it is picked at once.',
+            caption: 'The Pod joins the queue, where Pods with a higher priority go to the front. This Pod has the default priority, 0, and nothing else is waiting, so it’s picked at once.',
             focus: ['sched'],
             nodeState: { sched: { tone: 'busy', badge: 'queue: 1 Pod' } },
             inspect: [{ label: 'Scheduling queue', language: 'text', content: `position  pod                              priority\n1         notes/${POD}  0` }],
           },
           {
             title: 'Filter: gpu-1 is tainted',
-            caption: 'Filtering starts. Each node runs through the filter plugins, and the first plugin that says no removes it. gpu-1 has a `NoSchedule` taint that this Pod does not tolerate. The scheduler checks nodes in parallel; we show them one at a time.',
+            caption: 'Filtering starts. Each node goes through the filter plugins, and the first plugin that says no crosses it out. gpu-1 has a `NoSchedule` taint that this Pod doesn’t tolerate. In reality the scheduler checks all the nodes in parallel.',
             focus: ['sched', 'gpu'],
             nodeState: { gpu: { tone: 'error', badge: 'not tolerated' } },
             inspect: [{ label: 'TaintToleration filter', language: 'text', content: 'node gpu-1 taints:\n  nvidia.com/gpu=present:NoSchedule\npod tolerations for nvidia.com/gpu: none\n\n-> removed: node(s) had untolerated taint(s)' }],
           },
           {
             title: 'Filter: arm-1 has the wrong CPU type',
-            caption: 'The Pod’s `nodeSelector` requires the label `kubernetes.io/arch=amd64`. arm-1 is labeled `arm64`, so the `NodeAffinity` plugin removes it.',
+            caption: 'The Pod’s `nodeSelector` requires the label `kubernetes.io/arch=amd64`. arm-1 is labeled `arm64`, so the `NodeAffinity` plugin crosses it out.',
             focus: ['sched', 'arm'],
             nodeState: {
               gpu: { tone: 'error', badge: 'not tolerated' },
@@ -288,7 +304,7 @@ export default defineLesson({
           },
           {
             title: 'Filter: node-1 has no room',
-            caption: 'The `NodeResourcesFit` plugin adds the requests of the Pods already on node-1 to this Pod’s request. The total is more than node-1’s allocatable CPU. Actual usage does not matter here, only requests.',
+            caption: 'The `NodeResourcesFit` plugin adds this Pod’s request to the requests of the Pods already on node-1. The total is more than node-1’s allocatable CPU. Actual usage doesn’t matter here, only requests.',
             focus: ['sched', 'n1'],
             nodeState: {
               gpu: { tone: 'error', badge: 'not tolerated' },
@@ -299,7 +315,7 @@ export default defineLesson({
           },
           {
             title: 'Two feasible nodes remain',
-            caption: 'node-2 and node-3 passed every filter. If this list were empty, the Pod would stay Pending. You will see that case at the end of the lesson.',
+            caption: 'node-2 and node-3 passed every filter. If this list were empty, the Pod would stay Pending, a case you’ll see at the end of the lesson.',
             focus: ['sched', 'n2', 'n3'],
             nodeState: {
               gpu: { tone: 'error', badge: 'removed' },
@@ -322,7 +338,7 @@ export default defineLesson({
           },
           {
             title: 'Bind: record the choice',
-            caption: 'The scheduler sends a **Binding** to the API server. The API server sets the Pod’s `spec.nodeName` to node-2, and the scheduler records a `Scheduled` event.',
+            caption: 'The scheduler sends a **Binding** to the API server: the name goes on the seating chart. The API server sets the Pod’s `spec.nodeName` to node-2, and the scheduler records a `Scheduled` event.',
             focus: ['sched', 'api'],
             activeEdges: ['api-sched'],
             nodeState: { n2: { tone: 'ok', badge: 'chosen' } },
@@ -346,12 +362,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Two details explain behavior you will see in real clusters. First, the scheduler works only with **requests**, never with live usage. A node can be busy at 95% CPU and still accept Pods if their requests fit. Second, scheduling cycles run one Pod at a time, but bindings can run in parallel. In clusters with hundreds of nodes, the scheduler also stops filtering once it has found enough feasible nodes, to keep each cycle fast.\n\nYou can bypass the scheduler entirely by setting `spec.nodeName` yourself. The Pod then goes straight to that node, ignoring even `NoSchedule` taints. This is rarely what you want, so the rest of the lesson uses rules the scheduler understands.',
+      text: 'Two details explain things you’ll see in real clusters. First, the scheduler works only with **requests**, never with live usage. A node can be busy at 95% CPU and still accept Pods if their requests fit. Second, scheduling cycles run one Pod at a time, but bindings can run in parallel. In clusters with hundreds of nodes, the scheduler also stops filtering once it has found enough feasible nodes, to keep each cycle fast.\n\nYou can skip the scheduler entirely by setting `spec.nodeName` yourself. The Pod then goes straight to that node, ignoring even `NoSchedule` taints. That’s rarely what you want, so let’s stick to rules the scheduler understands.\n\n**Cross out what can’t work, score what’s left, write down the winner.**',
     },
     { kind: 'heading', text: 'Choosing nodes by label: nodeSelector and node affinity' },
     {
       kind: 'text',
-      text: 'Every node carries labels. Some are set automatically. `kubernetes.io/hostname` usually holds the node’s name and `kubernetes.io/arch` its CPU type. On cloud providers, `topology.kubernetes.io/zone` and `node.kubernetes.io/instance-type` are usually filled in too. You can add your own with `kubectl label`.',
+      text: 'Every node carries labels, like tags on the tables. Some are set automatically. `kubernetes.io/hostname` usually holds the node’s name and `kubernetes.io/arch` its CPU type. On cloud providers, `topology.kubernetes.io/zone` and `node.kubernetes.io/instance-type` are usually filled in too. You can add your own with `kubectl label`.',
     },
     {
       kind: 'code',
@@ -370,7 +386,7 @@ node/node-2 labeled`,
     },
     {
       kind: 'text',
-      text: '**nodeSelector** is the simplest rule. It lists labels, and the Pod may only go to a node that has all of them. You saw it in the diagram: `kubernetes.io/arch: amd64`.\n\n**Node affinity** does the same job with more control. Its rules can use operators such as `In`, `NotIn`, `Exists`, `Gt` and `Lt`. It also comes in two strengths. A `requiredDuringSchedulingIgnoredDuringExecution` rule is a filter: no matching node, no placement. A `preferredDuringSchedulingIgnoredDuringExecution` rule is a score: the scheduler favors matching nodes, but places the Pod elsewhere if it must. Each preferred rule has a `weight` from 1 to 100 that is added to a node’s score when it matches.\n\n`IgnoredDuringExecution` means the rule is checked only at scheduling time. If a node’s labels change later, Pods already running there stay.',
+      text: '`-L` adds one column per label you name, so you can see each node’s zone and CPU type at a glance. The last command gives node-2 a label of Dev’s own, `disktype=ssd`.\n\n**nodeSelector** is the simplest rule. It lists labels, and the Pod may only go to a node that has all of them. You saw it in the diagram: `kubernetes.io/arch: amd64`.\n\n**Node affinity** does the same job with more control. Its rules can use operators such as `In`, `NotIn`, `Exists`, `Gt` and `Lt`. It also comes in two strengths. A `requiredDuringSchedulingIgnoredDuringExecution` rule is a filter: no matching node, no placement. A `preferredDuringSchedulingIgnoredDuringExecution` rule is a score: the scheduler favors matching nodes, but places the Pod elsewhere if it must. Each preferred rule has a `weight` from 1 to 100 that is added to a node’s score when it matches.\n\n`IgnoredDuringExecution` means the rule is checked only at scheduling time. If a node’s labels change later, Pods already running there stay.',
     },
     {
       kind: 'code',
@@ -394,15 +410,23 @@ node/node-2 labeled`,
                 values: ["ssd"]`,
     },
     {
+      kind: 'text',
+      text: 'Read it top to bottom. The `required` block is a hard filter: only nodes in us-east-1a or us-east-1b qualify. The `preferred` block adds 50 to the score of any node labeled `disktype=ssd`, so node-2 gets a head start in scoring, but a node without an SSD can still win.',
+    },
+    {
       kind: 'callout',
       tone: 'note',
       title: 'How multiple rules combine',
       text: 'If a Pod has both `nodeSelector` and node affinity, a node must satisfy both. Inside `nodeSelectorTerms`, the terms are alternatives: a node needs to match only one term. Inside one term, every expression in `matchExpressions` must match.',
     },
+    {
+      kind: 'text',
+      text: '**`required` is a filter. `preferred` is a nudge.**',
+    },
     { kind: 'heading', text: 'Taints and tolerations: nodes that push Pods away' },
     {
       kind: 'text',
-      text: 'Node affinity lets a Pod choose nodes. A taint works the other way round: it lets a node turn Pods away. A taint has a key, an optional value and an **effect**. A Pod that has a matching toleration may ignore it.\n\nA toleration only *allows* a Pod onto a tainted node. It does not pull the Pod there. To keep the GPU node for GPU work, Dev combines the taint with a request for the GPU itself.',
+      text: 'Node affinity lets a Pod choose nodes. A taint works the other way round: it lets a node turn Pods away, like the family table at the wedding. A taint has a key, an optional value and an **effect**. A Pod with a matching toleration, the family pass, may ignore it.\n\nBut a family pass only *allows* a guest at the family table. It doesn’t walk them there. A toleration is the same: it doesn’t pull a Pod onto a tainted node. To keep the GPU node for GPU work, Dev combines the taint with a request for the GPU itself.',
     },
     {
       kind: 'diagram',
@@ -419,7 +443,7 @@ node/node-2 labeled`,
         steps: [
           {
             title: 'Dev taints the GPU node',
-            caption: 'Dev adds a taint with the effect `NoSchedule` to gpu-1. From now on, the scheduler will not place a Pod there unless the Pod tolerates this taint. Pods already running on gpu-1 are not affected.',
+            caption: 'Dev adds a taint with the effect `NoSchedule` to gpu-1. From now on, the scheduler won’t place a Pod there unless the Pod tolerates this taint. Pods already running on gpu-1 aren’t affected.',
             focus: ['gpu'],
             nodeState: { gpu: { tone: 'warn', badge: 'NoSchedule' } },
             inspect: [
@@ -429,7 +453,7 @@ node/node-2 labeled`,
           },
           {
             title: 'A notes-api Pod arrives',
-            caption: 'The notes-api Pod has no tolerations. The `TaintToleration` filter removes gpu-1, so node-2 is the only feasible node.',
+            caption: 'The notes-api Pod has no tolerations: no family pass. The `TaintToleration` filter crosses out gpu-1, so node-2 is the only feasible node.',
             focus: ['sched', 'api', 'gpu', 'n2'],
             activeEdges: ['sched-api'],
             nodeState: {
@@ -456,7 +480,7 @@ node/node-2 labeled`,
           },
           {
             title: 'node-2 has no GPU to give',
-            caption: 'The toleration would also let this Pod run on node-2, which has no taint. But node-2 has no `nvidia.com/gpu` resource, so `NodeResourcesFit` removes it. Only gpu-1 is feasible.',
+            caption: 'The toleration would also let this Pod run on node-2, which has no taint. But node-2 has no `nvidia.com/gpu` resource, so `NodeResourcesFit` crosses it out. Only gpu-1 is feasible.',
             focus: ['sched', 'n2', 'gpu'],
             nodeState: {
               n2: { tone: 'error', badge: 'no GPU' },
@@ -466,7 +490,7 @@ node/node-2 labeled`,
           },
           {
             title: 'The training Pod lands on gpu-1',
-            caption: 'Taint and request together give the result Dev wanted. Ordinary Pods are kept off the GPU node, and GPU Pods can only run on it.',
+            caption: 'Taint and request together give Dev what they wanted. Ordinary Pods stay off the GPU node, and GPU Pods can only run on it.',
             focus: ['sched', 'api', 'gpu'],
             activeEdges: ['sched-api', 'api-gpu'],
             nodeState: { gpu: { tone: 'ok', badge: 'training' } },
@@ -474,7 +498,7 @@ node/node-2 labeled`,
           },
           {
             title: 'NoExecute removes running Pods',
-            caption: 'Later, Dev needs gpu-1 empty for maintenance and adds a `NoExecute` taint. This effect also applies to running Pods. The training Pod does not tolerate the new taint, so it is evicted right away.',
+            caption: 'Later, Dev needs gpu-1 empty for maintenance and adds a `NoExecute` taint. This effect also applies to running Pods. The training Pod doesn’t tolerate the new taint, so it’s evicted right away.',
             focus: ['gpu'],
             nodeState: { gpu: { tone: 'error', badge: 'Pod evicted' } },
             inspect: [{ label: 'Command', language: 'bash', content: '$ kubectl taint nodes gpu-1 maintenance=planned:NoExecute\nnode/gpu-1 tainted' }],
@@ -494,12 +518,12 @@ node/node-2 labeled`,
     },
     {
       kind: 'text',
-      text: 'Kubernetes uses taints itself. When a node stops responding, the control plane adds `node.kubernetes.io/unreachable` with the `NoExecute` effect. Unless a Pod sets its own, it gets an automatic toleration for this taint with `tolerationSeconds: 300`. That is why Pods on a failed node are evicted and replaced about five minutes after the node is marked unreachable. Control plane nodes are often tainted too, which keeps ordinary workloads off them.',
+      text: 'Kubernetes uses taints itself. When a node stops responding, the control plane adds `node.kubernetes.io/unreachable` with the `NoExecute` effect. Unless a Pod sets its own, it gets an automatic toleration for this taint with `tolerationSeconds: 300`. That’s why Pods on a failed node are evicted and replaced about five minutes after the node is marked unreachable. Control plane nodes are often tainted too, which keeps ordinary workloads off them.\n\n**A taint says "not you". A toleration says "I’m allowed", never "I must".**',
     },
     { kind: 'heading', text: 'Placing Pods relative to other Pods' },
     {
       kind: 'text',
-      text: 'Node rules look at node labels. Sometimes the rule you need is about *other Pods*: "near the Redis cache" or "not next to another notes-api replica". **Inter-Pod affinity** and **anti-affinity** express that.\n\nEach rule has a `labelSelector`, which picks the other Pods, and a `topologyKey`, which says what "near" means. The topology key is a node label. All nodes with the same value for it form one **topology domain**. With `kubernetes.io/hostname`, each node is its own domain. With `topology.kubernetes.io/zone`, each zone is one domain.\n\nThe code below asks for at most one notes-api replica per node (required). It also prefers zones where a Redis Pod runs (preferred).',
+      text: 'Node rules look at node labels. Sometimes the rule you need is about *other Pods*: "near the Redis cache", or "not next to another notes-api replica". These are the two uncles at different tables and the college friends seated together. **Inter-Pod affinity** and **anti-affinity** express them.\n\nEach rule has a `labelSelector`, which picks the other Pods, and a `topologyKey`, which says what "near" means. The topology key is a node label. All nodes with the same value for it form one **topology domain**. With `kubernetes.io/hostname`, each node is its own domain. With `topology.kubernetes.io/zone`, each zone is one domain.\n\nThe rules below ask for at most one notes-api replica per node (required). They also prefer zones where a Redis Pod runs (preferred).',
     },
     {
       kind: 'code',
@@ -524,12 +548,12 @@ node/node-2 labeled`,
     },
     {
       kind: 'text',
-      text: 'Required anti-affinity is blunt. With it, a domain can hold only one matching Pod. If Dev scales notes-api to 7 replicas on a 6-node cluster, the seventh Pod stays Pending. The Kubernetes documentation also warns that inter-Pod affinity takes a lot of processing, and it does not recommend these rules in clusters larger than several hundred nodes.',
+      text: 'Required anti-affinity is blunt. With it, a domain can hold only one matching Pod. If Dev scales notes-api to 7 replicas on a 6-node cluster, the seventh Pod stays Pending, because every node already holds one. The Kubernetes documentation also warns that inter-Pod affinity takes a lot of processing, and it doesn’t recommend these rules in clusters larger than several hundred nodes.',
     },
     { kind: 'heading', text: 'Topology spread constraints: even numbers per zone' },
     {
       kind: 'text',
-      text: 'Usually you do not want "exactly one per zone". You want "about the same number in each zone", even as replicas grow. **Topology spread constraints** say exactly that.\n\nA constraint counts the matching Pods in each domain. The **skew** is the difference between a domain’s count and the smallest count of any domain. `maxSkew: 1` means no zone may get more than one Pod ahead of the emptiest zone. With `whenUnsatisfiable: DoNotSchedule`, the rule is a filter. With `ScheduleAnyway`, it only affects scores.',
+      text: 'Usually you don’t want "exactly one per zone". You want "about the same number in each zone", even as replicas grow, like the cousins spread evenly across the hall. **Topology spread constraints** say exactly that.\n\nA constraint counts the matching Pods in each domain. The **skew** is the difference between a domain’s count and the smallest count of any domain. `maxSkew: 1` means no zone may get more than one Pod ahead of the emptiest zone. With `whenUnsatisfiable: DoNotSchedule`, the rule is a filter. With `ScheduleAnyway`, it only affects scores.',
     },
     {
       kind: 'diagram',
@@ -559,7 +583,7 @@ node/node-2 labeled`,
           },
           {
             title: 'Replica 2: zone 1a is ruled out',
-            caption: 'Zone 1a already has 1 replica, and the emptiest zones have 0. Another replica in 1a would make the skew 2, which is more than `maxSkew`. Both 1a nodes are filtered out.',
+            caption: 'Zone 1a already has 1 replica, and the emptiest zones have 0. Another replica in 1a would make the skew 2, which is more than `maxSkew`. Both 1a nodes are crossed out.',
             focus: ['n1', 'n4'],
             nodeState: {
               n1: { tone: 'error', badge: 'skew would be 2' },
@@ -589,7 +613,7 @@ node/node-2 labeled`,
           },
           {
             title: 'Replica 4: the zones are tied again',
-            caption: 'Dev scales to 4. Every zone has 1, so any zone gives a skew of 1. The other score plugins decide. They favor the node with the most unrequested room, here node-4 in us-east-1a, which runs no replica yet.',
+            caption: 'Dev scales to 4. Every zone has 1, so any zone gives a skew of 1, and the other score plugins decide. They favor the node with the most unrequested room: here node-4 in us-east-1a, which runs no replica yet.',
             focus: ['n4'],
             nodeState: {
               n1: { tone: 'ok', badge: 'replica 1' },
@@ -616,7 +640,7 @@ node/node-2 labeled`,
     },
     {
       kind: 'text',
-      text: 'Here is the full notes-api Deployment with the placement rules from this lesson: the CPU type, the requests and the zone spread. A Deployment, as you saw in [ReplicaSets and Deployments](lesson:replicasets-and-deployments), copies its Pod template into every replica.',
+      text: 'Here’s the full notes-api Deployment with its placement rules: the CPU type, the requests and the zone spread. A Deployment, as you saw in [ReplicaSets and Deployments](lesson:replicasets-and-deployments), copies its Pod template into every replica, so every replica carries the same rules.',
     },
     {
       kind: 'code',
@@ -670,7 +694,7 @@ spec:
     { kind: 'heading', text: 'Priority and preemption' },
     {
       kind: 'text',
-      text: 'When the cluster is full, which Pod should get the space? **Priority** answers that. A **PriorityClass** is a cluster-wide object that maps a name to a number. A Pod refers to it with `priorityClassName`. Higher numbers go first in the scheduling queue. Pods without a class get priority 0, unless a class is marked `globalDefault`.\n\nWhen a Pod finds no feasible node, the scheduler tries **preemption**. It looks for a node where evicting some lower-priority Pods would make room. If it finds one, those Pods are evicted. The waiting Pod’s `status.nominatedNodeName` records the node, and the Pod is placed once the victims have shut down.',
+      text: 'When the hall is full, who gets the last seat? **Priority** answers that. A **PriorityClass** is a cluster-wide object that maps a name to a number. A Pod refers to it with `priorityClassName`. Higher numbers go first in the scheduling queue. Pods without a class get priority 0, unless a class is marked `globalDefault`.\n\nWhen a Pod finds no feasible node, the scheduler tries **preemption**: the grandmother rule. It looks for a node where evicting some lower-priority Pods would make room. If it finds one, those Pods are evicted. The waiting Pod’s `status.nominatedNodeName` records the node, and the Pod is placed once the victims have shut down.',
     },
     {
       kind: 'code',
@@ -686,7 +710,7 @@ description: "User-facing notes services. May preempt batch jobs."`,
     },
     {
       kind: 'text',
-      text: 'Preemption has costs. Victims get their normal graceful shutdown period, so the waiting Pod is not placed instantly. A PodDisruptionBudget, an object that limits how many replicas of an app may be down at once, is respected only on a best-effort basis. And anyone who can create Pods with a high priority can push others out, so administrators often limit who may use high classes. Kubernetes reserves values above 1 billion for its own `system-cluster-critical` and `system-node-critical` classes.',
+      text: 'Preemption has costs. Victims get their normal graceful shutdown period, so the waiting Pod isn’t placed instantly. A PodDisruptionBudget, an object that limits how many replicas of an app may be down at once, is respected only on a best-effort basis. And anyone who can create Pods with a high priority can push others out, so administrators often limit who may use high classes. Kubernetes reserves values above 1 billion for its own `system-cluster-critical` and `system-node-critical` classes.\n\n**Priority decides who waits when the hall is full, and who has to give up a seat.**',
     },
     {
       kind: 'table',
@@ -705,12 +729,12 @@ description: "User-facing notes services. May preempt batch jobs."`,
     { kind: 'heading', text: 'Why is my Pod Pending?' },
     {
       kind: 'text',
-      text: 'A Pod that no node can take stays in the `Pending` phase. The scheduler records why in two places. The Pod gets a condition `PodScheduled` with status `False` and reason `Unschedulable`. And a `FailedScheduling` event is written, which `kubectl describe pod` shows. Here is what happens when a fourth notes-api Pod arrives and every node is full or unsuitable.',
+      text: 'Sooner or later a guest finds no seat at all. A Pod that no node can take stays in the `Pending` phase, and the scheduler records why in two places. The Pod gets a condition `PodScheduled` with status `False` and reason `Unschedulable`. And a `FailedScheduling` event is written, which `kubectl describe pod` shows. Here’s what happens when a fourth notes-api Pod arrives and every node is full or unsuitable.',
     },
     {
       kind: 'diagram',
       diagram: {
-        title: 'A Pod that cannot be placed, and what wakes it up',
+        title: 'A Pod that can’t be placed, and what wakes it up',
         width: 800,
         height: 380,
         nodes: [dSched, dApi, dNodes, dNew],
@@ -736,7 +760,7 @@ description: "User-facing notes services. May preempt batch jobs."`,
           },
           {
             title: 'Preemption is tried and fails',
-            caption: 'With no feasible node, the scheduler looks for lower-priority Pods to evict. Every Pod here has priority 0, the same as this one, so there are no victims. On arm-1 and gpu-1, evicting Pods would not help at all.',
+            caption: 'With no feasible node, the scheduler looks for lower-priority Pods to evict. Every Pod here has priority 0, the same as this one, so there are no victims. On arm-1 and gpu-1, evicting Pods wouldn’t help at all.',
             focus: ['sched'],
             nodeState: { sched: { tone: 'warn', badge: 'no victims' } },
             inspect: [{ label: 'Preemption check', language: 'text', content: 'node-1..3: only Pods with priority >= 0\n           -> No preemption victims found\narm-1, gpu-1: labels and taints do not change\n           -> Preemption is not helpful' }],
@@ -751,14 +775,14 @@ description: "User-facing notes services. May preempt batch jobs."`,
           },
           {
             title: 'The Pod waits',
-            caption: 'The scheduler parks the Pod in a list of unschedulable Pods instead of retrying in a tight loop. It will retry when a cluster change might help, such as a new node or a deleted Pod.',
+            caption: 'The scheduler parks the Pod in a list of unschedulable Pods instead of retrying in a tight loop. It retries when a cluster change might help, such as a new node or a deleted Pod.',
             focus: ['sched'],
             nodeState: { sched: { tone: 'busy', badge: 'Pod parked' } },
             inspect: [{ label: 'kubectl get pods', language: 'bash', content: '$ kubectl get pods -n notes\nNAME                        READY   STATUS    RESTARTS   AGE\nnotes-api-7c9d8b6f4-2xkqp   1/1     Running   0          3d\nnotes-api-7c9d8b6f4-q8wzt   1/1     Running   0          3d\nnotes-api-7c9d8b6f4-x2k8p   1/1     Running   0          2h\nnotes-api-7c9d8b6f4-m4vfs   0/1     Pending   0          4m' }],
           },
           {
             title: 'A new node joins',
-            caption: 'Dev adds node-6. Its kubelet registers the Node with the API server, and the scheduler hears about the new node. A new node could fix the problem, so the parked Pod moves back into the queue.',
+            caption: 'Dev adds node-6. Its kubelet registers the Node with the API server, and the scheduler hears about it. A new node could fix the problem, so the parked Pod moves back into the queue.',
             show: ['new', 'api-new'],
             focus: ['new', 'api', 'sched'],
             activeEdges: ['api-new', 'sched-api'],
@@ -796,29 +820,29 @@ Events:
     },
     {
       kind: 'text',
-      text: 'Read the message in two halves. Before `preemption:` is the filter result: how many nodes failed for each reason. The counts add up to the node total. After it is the preemption attempt. The table below maps the common reasons to a fix.',
+      text: 'Read the message in two halves. Before `preemption:` is the filter result: how many nodes failed for each reason, and the counts add up to the node total (1 + 1 + 3 = 5). After it comes the preemption attempt. The table below maps the common reasons to a fix.\n\n**The FailedScheduling message is the seating planner’s note: which tables were crossed out, and why.**',
     },
     {
       kind: 'table',
       caption: 'Common FailedScheduling reasons.',
       columns: ['Message contains', 'What it means', 'Typical fix'],
       rows: [
-        ['`Insufficient cpu` or `Insufficient memory`', 'The Pod’s requests do not fit in the unrequested room on those nodes', 'Lower the requests if they are too high, remove unused workloads, or add nodes (next lesson: autoscaling)'],
+        ['`Insufficient cpu` or `Insufficient memory`', 'The Pod’s requests don’t fit in the unrequested room on those nodes', 'Lower the requests if they’re too high, remove unused workloads, or add nodes (next lesson: autoscaling)'],
         ['`didn\'t match Pod\'s node affinity/selector`', 'No node has the labels the Pod requires', 'Check the label spelling, or label the right nodes'],
         ['`had untolerated taint(s)`', 'The node is tainted and the Pod has no matching toleration', 'Add a toleration if the Pod belongs there; otherwise this is working as intended'],
         ['`didn\'t match pod anti-affinity rules`', 'Required anti-affinity: every domain already holds a matching Pod', 'Add nodes, reduce replicas, or switch to a preferred rule or spread constraint'],
         ['`didn\'t match pod topology spread constraints`', 'Placing the Pod would exceed `maxSkew`', 'Check that every zone has nodes with room, or use `ScheduleAnyway`'],
-        ['`pod has unbound immediate PersistentVolumeClaims`', 'A volume the Pod needs is not ready yet', 'Check the PersistentVolumeClaim and its StorageClass ([Persistent volumes](lesson:persistent-volumes))'],
+        ['`pod has unbound immediate PersistentVolumeClaims`', 'A volume the Pod needs isn’t ready yet', 'Check the PersistentVolumeClaim and its StorageClass ([Persistent volumes](lesson:persistent-volumes))'],
       ],
     },
     {
       kind: 'think',
       question: 'node-1 shows only 30% CPU usage in your monitoring, yet the scheduler says `Insufficient cpu` for it. Is the scheduler wrong?',
-      answer: 'No. The scheduler compares **requests**, not usage. The Pods on node-1 have reserved, through their requests, almost all of its allocatable CPU, even if they use far less right now. From the scheduler’s point of view the node is full. The fix is to make the requests match real needs, which the Vertical Pod Autoscaler in the next lesson can help with, or to add capacity.',
+      answer: 'No. The scheduler compares **requests**, not usage. Through their requests, the Pods on node-1 have reserved almost all of its allocatable CPU, even if they use far less right now. From the scheduler’s point of view, every chair at that table is taken. The fix is to make the requests match real needs, which the Vertical Pod Autoscaler in the next lesson can help with, or to add capacity.',
     },
   ],
   takeaways: [
-    'The scheduler runs a cycle for each unscheduled Pod: **filter** out nodes that cannot run it, **score** the feasible ones, then **bind** the Pod to the winner through the API server.',
+    'The scheduler runs a cycle for each unscheduled Pod: **filter** out nodes that can’t run it, **score** the feasible ones, then **bind** the Pod to the winner through the API server.',
     'Filtering looks at requests (never live usage), node labels, taints, Pod affinity, spread rules and volumes. If no node passes, the Pod stays `Pending`.',
     '`nodeSelector` and node affinity let a Pod choose nodes by label. Taints let a node refuse Pods; a toleration only permits a Pod, so pair it with a label rule or a resource request.',
     'Pod anti-affinity and topology spread constraints spread replicas across nodes and zones. `maxSkew` keeps zone counts within a set difference.',
@@ -826,7 +850,7 @@ Events:
     'For a Pending Pod, read the `FailedScheduling` event: `0/N nodes are available` followed by a count of nodes per reason, then the result of preemption.',
   ],
   explainIt:
-    'The kube-scheduler watches for Pods with no node. For each one it runs a scheduling cycle. Filter plugins remove nodes that cannot run the Pod, because its requests do not fit, its node selector or affinity does not match, or a taint is not tolerated. Score plugins then rank the remaining feasible nodes, for example preferring free room and fewer replicas in the same zone. The scheduler binds the Pod to the best node through the API server, and that node’s kubelet starts it.\n\nTo steer placement I use node labels with nodeSelector or node affinity, taints and tolerations to dedicate nodes, and topology spread constraints to keep replicas even across zones. PriorityClasses decide who gets space when the cluster is full. When a Pod is Pending, the FailedScheduling event says how many nodes failed for each reason, which points straight at the fix.',
+    'The kube-scheduler watches for Pods with no node. For each one it runs a scheduling cycle. Filter plugins remove nodes that can’t run the Pod, because its requests don’t fit, its node selector or affinity doesn’t match, or a taint isn’t tolerated. Score plugins then rank the remaining feasible nodes, for example preferring free room and fewer replicas in the same zone. The scheduler binds the Pod to the best node through the API server, and that node’s kubelet starts it.\n\nTo steer placement I use node labels with nodeSelector or node affinity, taints and tolerations to dedicate nodes, and topology spread constraints to keep replicas even across zones. PriorityClasses decide who gets space when the cluster is full. When a Pod is Pending, the FailedScheduling event says how many nodes failed for each reason, which points straight at the fix.',
   references: [
     {
       title: 'Kubernetes Scheduler',

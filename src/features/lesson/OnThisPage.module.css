@@ -10,6 +10,24 @@
   scrollbar-gutter: stable;
 }
 
+.head {
+  display: grid;
+  gap: 4px;
+}
+
+/* "44% read · 12 min left": one line, fixed digits, so nothing below moves as it updates. */
+.status {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--signal);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.status[data-done='true'] {
+  color: var(--ok);
+}
+
 .label {
   font-size: 0.72rem;
   font-weight: 700;
@@ -61,6 +79,20 @@
 
 .link[data-active='true'] {
   color: var(--text);
+  font-weight: 600;
+}
+
+/* Sections already read: a small check before the title. */
+.link[data-read='true'] {
+  color: var(--text);
+}
+
+.link[data-read='true']::before {
+  content: '✓';
+  margin-right: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ok);
 }
 
 .top {
@@ -76,4 +108,10 @@
 
 .top:hover {
   color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker {
+    transition: none;
+  }
 }

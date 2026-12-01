@@ -23,7 +23,7 @@ const registry: DiagramNode = {
   x: 460,
   y: 170,
   w: 176,
-  info: 'A small database that is built to stay up. It lists which service instances exist right now, where they are, and whether they are healthy.',
+  info: 'The reception desk of the system: a small database built to stay up. It lists which service instances exist right now, where they are, and whether they’re healthy.',
 };
 
 /* ---------- Diagram 2: client-side discovery ---------- */
@@ -72,7 +72,7 @@ const proxyA: DiagramNode = {
   kind: 'gateway',
   x: 285,
   y: 185,
-  info: 'A proxy running right next to the checkout instance. This is called a **sidecar**. All network traffic in and out of checkout passes through it.',
+  info: 'A proxy running right next to the checkout instance, called a **sidecar**. All network traffic in and out of checkout passes through it.',
 };
 
 const proxyB: DiagramNode = {
@@ -110,12 +110,26 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Once a system is split into services (see [Monoliths and Microservices](lesson:monoliths-and-microservices)), the checkout service needs to call the orders service. Where is it? You could put `10.0.1.12:8080` in a config file. But that address keeps going out of date.\n\nAn autoscaler is the system that adds and removes instances as load changes (from [Vertical vs Horizontal Scaling](lesson:vertical-vs-horizontal-scaling)). It adds instances during busy hours. A crashed instance is replaced by one with a new address. And every deploy starts fresh instances and stops old ones.\n\n**Service discovery** answers the question "where are the healthy instances of service X right now?" automatically. The second half of this lesson looks at the other question. Once you can find a service, should you call it and wait, or send it an event?',
+      text: 'It’s the first evening of a big sale. The checkout service calls the orders service at `10.0.1.12:8080`, an address someone wrote into a config file months ago. At 8 pm traffic triples, and three more orders instances start up. Checkout never hears about them, so every request still goes to the first one. At 8:10 that instance crashes. A replacement comes up at a new address, and checkout keeps calling the dead one. Orders start failing.\n\nNothing was wrong with the orders code. Checkout simply didn’t know where to find it. And addresses change all the time. An **autoscaler**, the system that adds and removes instances as load changes (from [Vertical vs Horizontal Scaling](lesson:vertical-vs-horizontal-scaling)), adds instances in busy hours. A crashed instance comes back with a new address. Every deploy starts fresh instances and stops old ones.\n\n**Service discovery** answers one question automatically: where are the healthy instances of service X right now? Later we’ll take the next question too. Once you can find a service, should you call it and wait, or send it an event?',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Hard-coding an address is like keeping a colleague’s desk location on a sticky note in an office with hot desks. A service registry is the reception desk that always knows who is in today and where they are sitting.',
+      title: 'The hospital reception desk',
+      text: 'Your father has a check-up with the heart doctors at a big hospital in Pune. Last month you went to room 214, so you walk straight there. A skin doctor sits in it today. Doctors move between rooms and shifts, one calls in sick, and an extra one is added on busy days. A room number you wrote down last month is worth nothing.\n\nSo you go to the reception desk and say "cardiology". The desk knows who signed in this morning and who went home sick. It says: "Two cardiologists are in today: third floor, rooms 312 and 318."',
+    },
+    {
+      kind: 'table',
+      caption: 'A service registry is that reception desk.',
+      columns: ['At the hospital', 'In your system'],
+      rows: [
+        ['"Cardiology", the thing you ask for', 'A service name, such as `orders`'],
+        ['A cardiologist on duty in room 312', 'One healthy instance at `10.0.1.12:8080`'],
+        ['A doctor signing in when a shift starts', 'An instance registering when it starts'],
+        ['The desk checking that a doctor is still in', 'A health check'],
+        ['A doctor who went home sick', 'An instance marked unhealthy'],
+        ['A room number on last month’s slip of paper', 'A hard-coded address'],
+      ],
     },
     {
       kind: 'terms',
@@ -128,6 +142,10 @@ export default defineLesson({
       ],
     },
     { kind: 'heading', text: 'Registration and health checks' },
+    {
+      kind: 'text',
+      text: 'Let’s watch the desk at work. Over a few minutes, instances of `orders` start, one gets stuck, and a replacement takes its place.',
+    },
     {
       kind: 'diagram',
       diagram: {
@@ -143,7 +161,7 @@ export default defineLesson({
         steps: [
           {
             title: 'orders-1 starts and registers',
-            caption: 'When the instance starts, it tells the registry its service name, its address and how to check its health. Sometimes a helper program running beside it does this instead.',
+            caption: 'When the instance starts, it tells the registry its service name, its address and how to check its health, like a doctor signing in at the desk. Sometimes a helper program running beside it does this instead.',
             focus: ['orders-1', 'registry'],
             activeEdges: ['o1-r'],
             packets: [{ path: ['orders-1', 'registry'], label: 'register', tone: 'data' }],
@@ -161,7 +179,7 @@ export default defineLesson({
           },
           {
             title: 'The registry checks their health',
-            caption: 'Every 10 seconds the registry calls each instance’s `/health` endpoint, and both answer `200 OK`. In Consul, a helper program beside each instance runs this check. Some registries work the other way round. Each instance sends regular "I am alive" messages, called [heartbeats](lesson:failure-detection-and-gossip), and is removed when they stop.',
+            caption: 'Every 10 seconds the registry calls each instance’s `/health` endpoint, and both answer `200 OK`. In Consul, a helper program beside each instance runs this check. Some registries work the other way round: each instance sends regular "I’m alive" messages, called [heartbeats](lesson:failure-detection-and-gossip), and is removed when they stop.',
             focus: ['orders-1', 'orders-2', 'registry'],
             activeEdges: ['o1-r', 'o2-r'],
             nodeState: { 'orders-1': { tone: 'ok', badge: 'passing' }, 'orders-2': { tone: 'ok', badge: 'passing' } },
@@ -174,7 +192,7 @@ export default defineLesson({
           },
           {
             title: 'orders-2 stops responding',
-            caption: 'orders-2 hangs because its process is stuck. The next health check gets no answer in time.',
+            caption: 'orders-2 hangs: its process is stuck. The next health check gets no answer in time.',
             focus: ['orders-2', 'registry'],
             activeEdges: ['o2-r'],
             nodeState: { 'orders-2': { tone: 'error', badge: 'no response' }, 'orders-1': { tone: 'ok', badge: 'passing' } },
@@ -182,14 +200,14 @@ export default defineLesson({
           },
           {
             title: 'The registry marks it unhealthy',
-            caption: 'The check fails, so orders-2 is marked critical and no longer returned for `orders`. Registries usually let you require several failures in a row first. This avoids **flapping**: an instance bouncing in and out of the list because of one slow answer.',
+            caption: 'The check fails, so orders-2 is marked critical and no longer returned for `orders`. Registries usually let you require several failures in a row first. That avoids **flapping**: an instance bouncing in and out of the list because of one slow answer.',
             focus: ['registry', 'orders-2'],
             nodeState: { 'orders-2': { tone: 'error', badge: 'critical' }, registry: { tone: 'warn', badge: '1 healthy' } },
             inspect: [{ label: 'Registry: orders', content: 'id        address          health\norders-1  10.0.1.12:8080   passing\norders-2  10.0.2.7:8080    critical  (hidden)' }],
           },
           {
             title: 'A replacement starts with a new address',
-            caption: 'An autoscaler starts orders-3 on a different machine. It registers itself, passes its first health check and starts receiving traffic right away. Nobody edited a config file.',
+            caption: 'An autoscaler starts orders-3 on a different machine. It registers itself, passes its first health check and starts getting traffic right away. Nobody edited a config file.',
             show: ['orders-3', 'o3-r'],
             focus: ['orders-3', 'registry'],
             activeEdges: ['o3-r'],
@@ -201,15 +219,19 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: '**Instances sign themselves in, and failed health checks take them off the list.**',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
       title: 'The registry is critical infrastructure',
-      text: 'If nothing can look up addresses, nothing can call anything. So registries run as clusters of several nodes. Many, including Consul, etcd and ZooKeeper, use a consensus protocol to keep their copies in agreement (see [Consensus and Leader Election](lesson:consensus-and-leader-election)). Callers also usually cache the last known addresses. That way, a short registry outage does not stop traffic.',
+      text: 'If nothing can look up addresses, nothing can call anything. So registries run as clusters of several nodes. Many, including Consul, etcd and ZooKeeper, use a consensus protocol to keep their copies in agreement (see [Consensus and Leader Election](lesson:consensus-and-leader-election)). Callers also usually cache the last known addresses, so a short registry outage doesn’t stop traffic.',
     },
     { kind: 'heading', text: 'Client-side discovery' },
     {
       kind: 'text',
-      text: 'With client-side discovery, the calling service asks the registry for healthy instances. Then it chooses one itself. In other words, the caller does its own load balancing.',
+      text: 'With client-side discovery, the calling service asks the registry for the healthy instances and picks one itself. It’s like getting the room numbers from the desk and walking to a room on your own. The caller does its own load balancing.',
     },
     {
       kind: 'diagram',
@@ -233,7 +255,7 @@ export default defineLesson({
           },
           {
             title: 'The registry returns healthy instances',
-            caption: 'The registry answers with the two instances currently passing their health checks. orders-2, which failed, is not in the list.',
+            caption: 'The registry answers with the two instances passing their health checks right now. orders-2, which failed, isn’t in the list.',
             focus: ['checkout', 'registry'],
             activeEdges: ['c-r'],
             packets: [{ path: ['registry', 'checkout'], label: '2 instances', tone: 'response' }],
@@ -248,7 +270,7 @@ export default defineLesson({
           },
           {
             title: 'It calls the instance directly',
-            caption: 'Checkout sends the request straight to orders-3. There is no proxy in the middle, so no extra network hop.',
+            caption: 'Checkout sends the request straight to orders-3. There’s no proxy in the middle, so no extra network hop.',
             focus: ['checkout', 'orders-3'],
             activeEdges: ['c-o3'],
             packets: [
@@ -271,7 +293,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The upside is no extra hop, and each client can balance load in its own smart way. The downside is that every calling service needs discovery logic, in every programming language you use. Also, an out-of-date cache can send requests to an instance that has just died.',
+      text: 'The upside: no extra hop, and each client can balance load in its own smart way. The downside: every calling service needs discovery logic, in every programming language you use. And an out-of-date cache can send a request to an instance that has just died.',
     },
     {
       kind: 'callout',
@@ -282,7 +304,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Server-side discovery' },
     {
       kind: 'text',
-      text: 'With server-side discovery, callers send every request to one stable address: a [load balancer](lesson:load-balancers). The load balancer keeps track of the healthy instances.',
+      text: 'Now picture a cardiology counter on the third floor. You always go to the same counter, and the nurse there sends you to whichever doctor is free. That’s server-side discovery. Callers send every request to one stable address, a [load balancer](lesson:load-balancers), and it keeps track of the healthy instances so callers don’t have to.',
     },
     {
       kind: 'diagram',
@@ -308,7 +330,7 @@ export default defineLesson({
           },
           {
             title: 'Checkout calls a stable name',
-            caption: 'Checkout only knows one address, `orders.internal`, which never changes. It has no discovery code at all.',
+            caption: 'Checkout only knows one address, `orders.internal`, and it never changes. Checkout has no discovery code at all.',
             focus: ['checkout', 'lb'],
             activeEdges: ['c-lb'],
             packets: [{ path: ['checkout', 'lb'], label: 'GET /orders/1001' }],
@@ -316,7 +338,7 @@ export default defineLesson({
           },
           {
             title: 'The load balancer forwards to an instance',
-            caption: 'The load balancer picks orders-1 and forwards the request. This is one extra network hop compared with client-side discovery.',
+            caption: 'The load balancer picks orders-1 and forwards the request. That’s one extra network hop compared with client-side discovery.',
             focus: ['lb', 'orders-1'],
             activeEdges: ['lb-o1'],
             packets: [{ path: ['lb', 'orders-1'], label: 'GET /orders/1001' }],
@@ -330,8 +352,8 @@ export default defineLesson({
             packets: [{ path: ['orders-1', 'lb', 'checkout'], label: '200 OK', tone: 'response' }],
           },
           {
-            title: 'Instances change, callers do not notice',
-            caption: 'If orders-1 dies, the load balancer drops it and sends everything to orders-3. Checkout still calls `orders.internal`. It does not notice anything happened.',
+            title: 'Instances change, callers don’t notice',
+            caption: 'If orders-1 dies, the load balancer drops it and sends everything to orders-3. Checkout still calls `orders.internal` and never notices anything happened.',
             focus: ['lb', 'orders-1', 'orders-3'],
             activeEdges: ['lb-o3'],
             nodeState: { 'orders-1': { tone: 'error', badge: 'down' }, 'orders-3': { tone: 'ok', badge: 'all traffic' } },
@@ -342,7 +364,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'You get simple clients and one place to manage traffic. The cost is an extra hop, and a load balancer that must itself stay up at all times.',
+      text: 'You get simple clients and one place to manage traffic. The cost is an extra hop, and a load balancer that must itself stay up at all times.\n\n**Client-side: the caller finds the room. Server-side: the counter finds it for you.**',
     },
     { kind: 'heading', text: 'DNS-based discovery, for example in Kubernetes' },
     {
@@ -357,12 +379,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Inside the cluster, other pods can now call `http://orders.shop.svc.cluster.local`, or just `http://orders` from the same namespace. The name points to the Service’s stable virtual IP. Traffic sent there goes to one of the pods that are ready right now, meaning they pass their readiness checks. Pods come and go, but the name never changes. It is server-side discovery built into the platform.\n\nPlain DNS has one classic weakness. Clients and libraries cache answers, sometimes longer than they should. So a DNS name that points straight at instance addresses can keep sending traffic to an instance after it is gone. Kubernetes’ stable virtual IP avoids most of that, because the IP itself does not change.',
+      text: 'Read it from the top. The `selector` picks every pod labeled `app: orders`, however many there are today. Callers connect to port 80, and the traffic reaches the pods on port 8080.\n\nInside the cluster, other pods can now call `http://orders.shop.svc.cluster.local`, or just `http://orders` from the same namespace. The name points to the Service’s stable virtual IP. Traffic sent there goes to one of the pods that are ready right now, meaning they pass their readiness checks. Pods come and go, but the name never changes. It’s server-side discovery built into the platform.\n\nPlain DNS has one classic weakness. Clients and libraries cache answers, sometimes longer than they should. So a DNS name that points straight at instance addresses can keep sending traffic to an instance after it’s gone. Kubernetes’ stable virtual IP avoids most of that, because the IP itself doesn’t change.',
     },
     { kind: 'heading', text: 'Service meshes and sidecar proxies' },
     {
       kind: 'text',
-      text: 'Every service needs the same plumbing for its network calls: discovery, timeouts, retries, encryption and metrics. Writing it into every service, in every language, is repetitive. A **service mesh** moves this work out of your code. It puts a proxy next to each instance, called a **sidecar**. A **control plane** configures all the proxies. Istio and Linkerd are well-known meshes.',
+      text: 'Every service needs the same plumbing for its network calls: discovery, timeouts, retries, encryption and metrics. Writing it into every service, in every language, gets old fast. A **service mesh** moves this work out of your code. It puts a proxy next to each instance, called a **sidecar**, and a **control plane** configures all the proxies. Istio and Linkerd are well-known meshes.',
     },
     {
       kind: 'diagram',
@@ -396,14 +418,14 @@ export default defineLesson({
           },
           {
             title: 'Checkout makes a plain call',
-            caption: 'The checkout code calls `http://orders/orders/1001` as if nothing special were happening. The request is routed to the local sidecar proxy first.',
+            caption: 'The checkout code calls `http://orders/orders/1001` as if nothing special were happening. The request goes to the local sidecar proxy first.',
             focus: ['app-checkout', 'proxy-a'],
             activeEdges: ['ca-pa'],
             packets: [{ path: ['app-checkout', 'proxy-a'], label: 'GET /orders/1001' }],
           },
           {
             title: 'The proxies connect with mutual TLS',
-            caption: 'Proxy A picks a healthy orders instance and connects to its proxy using **mutual TLS (mTLS)**. This is like HTTPS, but *both* sides present certificates. So each side knows exactly which service is on the other end, and the traffic is encrypted.',
+            caption: 'Proxy A picks a healthy orders instance and connects to its proxy using **mutual TLS (mTLS)**. It’s like HTTPS, but *both* sides present certificates. So each side knows exactly which service is on the other end, and the traffic is encrypted.',
             focus: ['proxy-a', 'proxy-b'],
             activeEdges: ['pa-pb'],
             nodeState: { 'proxy-a': { badge: 'id: checkout' }, 'proxy-b': { badge: 'id: orders' } },
@@ -419,7 +441,7 @@ export default defineLesson({
           },
           {
             title: 'The response returns, and both proxies record it',
-            caption: 'The response travels back through both proxies. Each records the call’s latency and status. So you get the same metrics for every service without adding code to any of them. If the call had failed, proxy A could have retried it according to the rules.',
+            caption: 'The response travels back through both proxies, and each records the call’s latency and status. So every service gets the same metrics without a line of extra code. If the call had failed, proxy A could have retried it according to the rules.',
             focus: ['app-checkout', 'proxy-a', 'proxy-b', 'app-orders'],
             activeEdges: ['pb-oa', 'pa-pb', 'ca-pa'],
             nodeState: { 'app-checkout': { tone: 'ok', badge: '200' } },
@@ -431,7 +453,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'A mesh gives you encryption and identity between services, the same retries and timeouts everywhere, and uniform metrics. You get all of this without changing application code.\n\nIt is not free. Every call passes through two extra proxies, which adds a little latency and resource use per call. The mesh is also a big system to learn, upgrade and debug. Retries set in the mesh are only safe for idempotent requests, the same as anywhere else. Many teams adopt a mesh only once they have many services. Some meshes also offer modes that avoid running a sidecar next to every instance.',
+      text: 'A mesh gives you encryption and identity between services, the same retries and timeouts everywhere, and uniform metrics, all without changing application code.\n\nIt isn’t free. Every call passes through two extra proxies, which adds a little latency and resource use per call. The mesh is also a big system to learn, upgrade and debug. And retries set in the mesh are only safe for idempotent requests, the same as anywhere else. Many teams adopt a mesh only once they have many services. Some meshes also offer modes that avoid running a sidecar next to every instance.',
     },
     {
       kind: 'callout',
@@ -442,7 +464,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Synchronous calls or asynchronous events?' },
     {
       kind: 'text',
-      text: 'Finding a service is half the story. The other half is *how* to talk to it. In a **synchronous** call, the caller sends a request and waits for the answer. REST and gRPC work this way (from [APIs](lesson:apis-rest-graphql-grpc)). In **asynchronous** communication, the caller publishes a message or event and carries on without waiting (from [Message Queues](lesson:message-queues) and [Pub/Sub](lesson:pub-sub-and-event-streaming)).',
+      text: 'Finding a service is half the story. The other half is *how* you talk to it. Back at the hospital, you can wait outside the lab for your father’s report, or leave your phone number and get a message when it’s ready.\n\nIn a **synchronous** call, the caller sends a request and waits for the answer. REST and gRPC work this way (from [APIs](lesson:apis-rest-graphql-grpc)). In **asynchronous** communication, the caller publishes a message or event and carries on without waiting (from [Message Queues](lesson:message-queues) and [Pub/Sub](lesson:pub-sub-and-event-streaming)).',
     },
     {
       kind: 'table',
@@ -463,24 +485,28 @@ export default defineLesson({
       rows: [
         ['Show a product page with its current price', 'Synchronous', 'The user needs the answer to render the page.'],
         ['Check the card is valid before confirming an order', 'Synchronous', 'The response to the user depends on the result.'],
-        ['Send a confirmation email after an order', 'Asynchronous', 'The user does not need to wait, and the email service being down should not block orders.'],
+        ['Send a confirmation email after an order', 'Asynchronous', 'The user doesn’t need to wait, and the email service being down shouldn’t block orders.'],
         ['Update search, analytics and recommendations when a product changes', 'Asynchronous (pub/sub)', 'Several consumers, none of them urgent, and new ones will appear.'],
         ['Generate a video thumbnail or a large report', 'Asynchronous (queue)', 'Slow work; return `202 Accepted` ("received, will be done later") and notify when done.'],
         ['A chain of five services each calling the next', 'Rethink it', 'Latencies add up and any one failure fails the whole request. Can some steps be events?'],
       ],
     },
     {
+      kind: 'text',
+      text: '**Wait for the answer only when you need it right now.**',
+    },
+    {
       kind: 'think',
       question: 'Checkout calls orders, which calls inventory, which calls pricing, all synchronously. Each service is up 99.9% of the time. Roughly how often does checkout fail because of one of them, and what could you change?',
       answer:
-        'If failures are independent, the chance that all four are up is about 0.999 × 0.999 × 0.999 × 0.999 ≈ 0.996. So roughly 0.4% of the time at least one link is down. That is four times worse than any single service. Latencies also add up along the chain.\n\nYou have three options. Make steps the user does not need right now asynchronous. Cache data that changes rarely, such as prices, so you do not call for it on every request. And protect each call with timeouts and fallbacks. A fallback is a sensible default used when a call fails, such as the last cached price. Both are covered in [Timeouts, Retries and Backoff](lesson:timeouts-retries-and-backoff) and [Circuit Breakers and Bulkheads](lesson:circuit-breakers-and-bulkheads).',
+        'If failures are independent, the chance that all four are up is about 0.999 × 0.999 × 0.999 × 0.999 ≈ 0.996. So roughly 0.4% of the time at least one link is down. That’s four times worse than any single service. Latencies also add up along the chain.\n\nYou have three options. Make steps the user doesn’t need right now asynchronous. Cache data that changes rarely, such as prices, so you don’t call for it on every request. And protect each call with timeouts and fallbacks. A fallback is a sensible default used when a call fails, such as the last cached price. Both are covered in [Timeouts, Retries and Backoff](lesson:timeouts-retries-and-backoff) and [Circuit Breakers and Bulkheads](lesson:circuit-breakers-and-bulkheads).',
     },
   ],
   takeaways: [
-    'Instance addresses change constantly with autoscaling, failures and deploys, so services find each other by **name**, not hard-coded addresses.',
+    'Instance addresses change all the time with autoscaling, failures and deploys, so services find each other by **name**, not hard-coded addresses.',
     'A **service registry** tracks instances as they register, and uses **health checks** or heartbeats to stop returning unhealthy ones.',
     '**Client-side discovery** avoids an extra hop but puts lookup logic in every caller. **Server-side discovery** keeps callers simple by sending them to a load balancer at a stable address.',
-    'Kubernetes gives each **Service** a stable DNS name and virtual IP that forward to ready pods. A **service mesh** adds sidecar proxies for mTLS, retries and metrics, but it adds complexity.',
+    'Kubernetes gives each **Service** a stable DNS name and virtual IP that forward to ready pods. A **service mesh** adds sidecar proxies for mTLS, retries and metrics, at the cost of more moving parts.',
     'Use **synchronous** calls when the caller needs the answer now. Use **asynchronous** events for side effects, slow work and telling many services at once. Long synchronous chains multiply latency and failure.',
   ],
   explainIt:

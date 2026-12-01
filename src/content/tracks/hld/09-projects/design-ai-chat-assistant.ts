@@ -35,7 +35,7 @@ const chat: DiagramNode = {
   x: 398,
   y: 250,
   w: 140,
-  info: 'The orchestrator for one turn of a conversation. It saves the user’s message, loads history, fits a prompt into the context window, applies policies, calls the model, runs tools, and stores the answer. It is stateless, so any instance can handle any request.',
+  info: 'The orchestrator for one turn of a conversation. It saves the user’s message, loads history, fits a prompt into the context window, applies policies, calls the model, runs tools, and stores the answer. It’s stateless, so any instance can handle any request.',
 };
 
 const router: DiagramNode = {
@@ -68,7 +68,7 @@ const gpuB: DiagramNode = {
   x: 726,
   y: 340,
   w: 124,
-  info: 'Replicas of a larger, more capable model. It costs more GPU time per token, so it is offered to paid tiers and scaled separately from pool A.',
+  info: 'Replicas of a larger, more capable model. It costs more GPU time per token, so it’s offered to paid tiers and scaled separately from pool A.',
 };
 
 const tools: DiagramNode = {
@@ -112,7 +112,7 @@ const msgdb: DiagramNode = {
   x: 398,
   y: 420,
   w: 150,
-  info: 'Users, conversations and messages. Sharded by user id so one user’s conversations live together. The model itself remembers nothing between requests, so this is the only memory a conversation has.',
+  info: 'The filing cabinet: users, conversations and messages, sharded by user id so one user’s conversations live together. The model remembers nothing between requests, so this is the only memory a conversation has.',
 };
 
 const quota: DiagramNode = {
@@ -200,7 +200,7 @@ const ingestQueue: DiagramNode = {
   x: 430,
   y: 230,
   w: 140,
-  info: 'Buffers ingestion jobs so a burst of uploads does not overwhelm the workers. See [Message Queues](lesson:message-queues).',
+  info: 'Buffers ingestion jobs so a burst of uploads doesn’t overwhelm the workers. See [Message Queues](lesson:message-queues).',
 };
 const ingestWorker: DiagramNode = {
   id: 'ingestWorker',
@@ -294,21 +294,41 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In this project we design a chat assistant built on large language models (LLMs): the kind of product where you type a question, attach a file, and watch an answer appear word by word. It is a design *in the style of* the popular assistants, not a description of how any particular company built theirs.\n\nIt looks like a simple chat app, but it breaks two assumptions most web systems rely on. A single request can keep expensive hardware busy for many seconds, and two requests that look alike can differ in cost by a factor of a thousand. Almost every decision below follows from that.',
+      text: 'It’s 11 pm and Priya is still at her desk in Pune, chasing a slow Postgres query. An hour ago she asked a chat assistant "Why is my Postgres query slow?" and attached her schema as a PDF. Seventy-nine messages later she types "And would an index on user_id help?" In under half a second the first words appear, and the rest flows in faster than she can read.\n\nIt looks like a chat app, but it breaks two assumptions most web systems rely on. One request can keep expensive hardware busy for many seconds. And two requests that look alike can differ in cost by a factor of a thousand. Almost every decision below follows from that.\n\nWe’ll design that kind of assistant, built on large language models (LLMs): *in the style of* the popular assistants, not a description of how any company built theirs.',
     },
     {
       kind: 'callout',
-      tone: 'note',
-      title: 'How this lesson is organized',
-      text: 'We follow the method from [A Framework for Any Design](lesson:system-design-framework): requirements, estimates, API, data model, architecture, key flows, deep dives, then bottlenecks and trade-offs. The model-serving details come from [Serving Large Language Models](lesson:serving-llms); here we build the product around it.',
+      tone: 'analogy',
+      title: 'The help desk with a forgetful clerk',
+      text: 'Picture a help desk with one very good clerk who remembers nothing between visits. So before every answer, he reads Priya’s whole file again. Then he speaks the reply word by word as it comes to him. The thicker the file, the longer she waits for the first word.\n\nWhen the desk is busy, a guard hands out numbered slips and sometimes asks people to come back later. Files live in a filing cabinet between visits. Easy questions go to a quick junior clerk, hard ones to a pricier senior specialist. A thick file gets a summary note clipped to the front. And if Priya will be back in a minute, the clerk keeps her file open on his desk.',
+    },
+    {
+      kind: 'table',
+      caption: 'How the help desk maps to the design.',
+      columns: ['At the help desk', 'In the design'],
+      rows: [
+        ['The clerk, who remembers nothing', 'The stateless model'],
+        ['Priya’s file', 'The prompt: instructions, history, attachments'],
+        ['Reading the file before the first word', 'Prefill, which sets the time to first token'],
+        ['Speaking word by word', 'Decode, streamed to the app'],
+        ['Numbered slips and the queue at the door', 'Admission control in the model router'],
+        ['The filing cabinet', 'The message store'],
+        ['Junior clerk and senior specialist', 'The fast and large model pools'],
+        ['A summary note on a thick file', 'The rolling summary'],
+        ['Keeping the file open on the desk', 'Prefix caching with replica affinity'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'The clerk is brilliant and forgetful. **Almost everything in this design is the desk we build around him.** We’ll follow [A Framework for Any Design](lesson:system-design-framework) step by step, and lean on [Serving Large Language Models](lesson:serving-llms) for how the model runs on GPUs.',
     },
     {
       kind: 'terms',
       items: [
         { term: 'Token', meaning: 'The unit a model reads and writes: a word or a piece of a word. In English, one token is roughly 4 characters or three quarters of a word.' },
-        { term: 'Context window', meaning: 'The maximum number of tokens a model can consider at once: instructions, conversation history, attached content and the answer it is writing.' },
+        { term: 'Context window', meaning: 'The maximum number of tokens a model can consider at once: instructions, conversation history, attached content and the answer it’s writing.' },
         { term: 'Prefill and decode', meaning: '**Prefill** processes the whole prompt in one pass and produces the first token. **Decode** then generates one token at a time, each step reusing the cached work for earlier tokens (the KV cache, explained in [Serving Large Language Models](lesson:serving-llms)).' },
-        { term: 'TTFT', meaning: 'Time to first token: how long the user stares at an empty reply. It is mostly queue wait plus prefill.' },
+        { term: 'TTFT', meaning: 'Time to first token: how long the user stares at an empty reply. It’s mostly queue wait plus prefill.' },
         { term: 'Server-sent events (SSE)', meaning: 'A simple HTTP streaming format: the server keeps the response open and writes small `event:`/`data:` records as they become available. See [Real-Time: Polling, WebSockets and SSE](lesson:real-time-communication).' },
       ],
     },
@@ -320,7 +340,7 @@ export default defineLesson({
       columns: ['Requirement', 'What it means'],
       rows: [
         ['Conversations with history', 'Users create, list, rename and delete conversations. Every new message is answered with earlier messages taken into account.'],
-        ['Streaming responses', 'The answer appears as it is generated. The user can press **Stop** at any time.'],
+        ['Streaming responses', 'The answer appears as it’s generated. The user can press **Stop** at any time.'],
         ['File attachments', 'Users attach PDFs, text, code or images and ask questions about them.'],
         ['Tool use', 'The model can call tools such as web search or running Python code, then use the results in its answer.'],
         ['Models and tiers', 'A fast model for everyone and a larger model for paid tiers. Free, Plus and Team plans have different limits.'],
@@ -343,13 +363,13 @@ export default defineLesson({
     {
       kind: 'think',
       question: 'Which requirement here is least like a normal web app, and why does it matter for the design?',
-      answer: 'Streaming long, expensive responses. A typical API call finishes in milliseconds on cheap CPUs. Here one answer may hold a connection open for 10–30 seconds and occupy a slot on a GPU the whole time. That means you plan capacity in **concurrent streams and tokens per second**, not just requests per second, and you need admission control, because you cannot spin up GPUs as quickly as web servers.',
+      answer: 'Streaming long, expensive answers. A typical API call finishes in milliseconds on cheap CPUs. Here one answer can hold a connection open for 10–30 seconds and keep a slot on a GPU busy the whole time. So you plan capacity in **concurrent streams and tokens per second**, not just requests per second. And you need admission control, because you can’t add GPUs as quickly as web servers.',
     },
 
     { kind: 'heading', text: 'Estimates' },
     {
       kind: 'text',
-      text: 'These numbers are assumptions made up for the exercise, not data about any real product. The point is the arithmetic and what it tells us, as in [Back-of-the-Envelope Estimation](lesson:back-of-the-envelope).',
+      text: 'How big is this? The numbers below are made up for the exercise, not data about any real product. What matters is the arithmetic, as in [Back-of-the-Envelope Estimation](lesson:back-of-the-envelope).',
     },
     {
       kind: 'code',
@@ -378,6 +398,10 @@ Concurrent streams (Little's law: in flight = arrival rate x time)
   Peak:    5,200/s x 11 s         ≈ 57,000 open streams`,
     },
     {
+      kind: 'text',
+      text: 'The last block holds the surprise. 5,200 messages a second is modest, but each answer takes about 11 seconds, so at peak about 57,000 answers are being written at once. Now let’s turn those streams into GPUs.',
+    },
+    {
       kind: 'code',
       language: 'text',
       caption: 'GPU replicas and storage (assumptions labeled).',
@@ -402,16 +426,20 @@ Attachments
       kind: 'list',
       items: [
         '**The GPU fleet dominates.** About 1,100 replicas at peak, each several GPUs, is where nearly all the money goes. Everything else is ordinary web scale.',
-        '**Input tokens outnumber output six to one** (450B vs 75B a day). Trimming and caching the prompt is the biggest cost lever, which is why context management and prefix caching get deep dives.',
-        '**Connections are long-lived.** The open-stream numbers come from [Little’s law](lesson:latency-and-throughput): requests in flight equal arrival rate times how long each one lasts. 5,200 requests per second is modest, but tens of thousands of streams open at once shapes the gateway and the deploy process.',
+        '**Input tokens outnumber output six to one** (450B vs 75B a day): the clerk rereads the whole file every visit. Trimming and caching the prompt is the biggest cost lever, which is why context management and prefix caching get deep dives.',
+        '**Connections are long-lived.** The open-stream numbers come from [Little’s law](lesson:latency-and-throughput): requests in flight equal arrival rate times how long each one lasts. Tens of thousands of open streams shape the gateway and how we deploy.',
         '**Storage is large but routine.** Hundreds of terabytes of messages per year needs [sharding](lesson:sharding); petabytes of files belong in [object storage](lesson:object-storage).',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**The size of this system isn’t in its requests. It’s in tokens and open streams.**',
     },
 
     { kind: 'heading', text: 'API' },
     {
       kind: 'text',
-      text: 'The core call sends one message and returns the answer as a stream. We use **server-sent events** because the stream only flows one way (server to client) and runs over plain HTTP, so it passes through ordinary load balancers and proxies. A client-chosen `client_message_id` makes retries safe: if the network drops before the client sees a response, sending again does not create a duplicate (see [Delivery Guarantees and Idempotency](lesson:delivery-guarantees-and-idempotency)).',
+      text: 'Priya’s app needs one call above all: send a message and get the answer back as it’s written. The answer flows one way, server to client, so we use **server-sent events**. They run over plain HTTP and pass through ordinary load balancers and proxies.\n\nIf her phone loses signal just after she taps Send, the app can’t tell whether the message arrived, so it sends again. A `client_message_id` chosen by the app makes that retry safe: the server sees the same id and doesn’t create a duplicate (see [Delivery Guarantees and Idempotency](lesson:delivery-guarantees-and-idempotency)).',
     },
     {
       kind: 'code',
@@ -458,6 +486,10 @@ event: message_end
 data: {"stop_reason":"end_turn","usage":{"input_tokens":6390,"output_tokens":512}}`,
     },
     {
+      kind: 'text',
+      text: 'Read it from the top. `message_start` gives the app the new message’s id, `m_1204`. Each `delta` carries the next few words. The `: keep-alive` comment just keeps the connection from looking idle. `message_end` says why the model stopped and what the turn used: 6,390 tokens in, 512 out. Every event also has an `id`, which matters when a stream breaks.',
+    },
+    {
       kind: 'table',
       caption: 'The rest of the API.',
       columns: ['Endpoint', 'Purpose'],
@@ -475,7 +507,7 @@ data: {"stop_reason":"end_turn","usage":{"input_tokens":6390,"output_tokens":512
       kind: 'callout',
       tone: 'warning',
       title: 'Two streaming details that catch people out',
-      text: 'First, the browser’s built-in `EventSource` only makes GET requests and cannot set custom headers, so web clients usually read this POST stream with `fetch()` and parse the SSE format themselves. Second, once the `200 OK` and the first bytes are sent, the status code cannot change. Errors that happen mid-answer (overload, a safety stop) must be sent as an `error` event inside the stream, and clients must handle them.',
+      text: 'First, the browser’s built-in `EventSource` only makes GET requests and can’t set custom headers. So web clients usually read this POST stream with `fetch()` and parse the SSE format themselves. Second, once the `200 OK` and the first bytes are sent, the status code can’t change. An error halfway through an answer (overload, a safety stop) has to travel as an `error` event inside the stream, and clients must handle it.',
     },
     {
       kind: 'callout',
@@ -487,7 +519,7 @@ data: {"stop_reason":"end_turn","usage":{"input_tokens":6390,"output_tokens":512
     { kind: 'heading', text: 'Data model' },
     {
       kind: 'text',
-      text: 'The access pattern decides the schema (see [Data Modeling and Choosing a Database](lesson:choosing-a-database)). Almost every read is "this user’s conversations, newest first" or "the latest messages of this conversation, in order". Messages are numbered per conversation (`seq`), which gives a natural ordering and a cheap way to say "everything after message 60". We shard by `user_id` and store it on every row, so one user’s data lives on one shard and every hot query includes the shard key.',
+      text: 'Start with what the app asks most: "Priya’s conversations, newest first" and "the latest messages of this conversation, in order". The schema follows from those two reads (see [Data Modeling and Choosing a Database](lesson:choosing-a-database)).\n\nMessages are numbered within each conversation (`seq`), which gives a natural order and a cheap way to say "everything after message 60". We shard by `user_id` and store it on every row, so all of Priya’s data lives on one shard and every hot query includes the shard key.',
     },
     {
       kind: 'code',
@@ -548,11 +580,15 @@ CREATE TABLE usage_daily (
   PRIMARY KEY (user_id, day, model)
 );`,
     },
+    {
+      kind: 'text',
+      text: 'Three lines carry most of the design. The primary key `(conversation_id, seq)` keeps a conversation’s messages together and in order. `UNIQUE (conversation_id, client_msg_id)` makes a retried insert do nothing. `summary` and `summary_upto` are the note clipped to the front of the file. **The filing cabinet is shaped by the two questions it hears all day.**',
+    },
 
     { kind: 'heading', text: 'Architecture, one component at a time' },
     {
       kind: 'text',
-      text: 'We start with the smallest thing that works and add a component only when a requirement demands it. Step through and click any box to read what it does.',
+      text: 'We start with the smallest thing that works. Then we add one component at a time, and only when a requirement asks for it.',
     },
     {
       kind: 'diagram',
@@ -568,7 +604,7 @@ CREATE TABLE usage_daily (
         steps: [
           {
             title: 'The core loop',
-            caption: 'The simplest version: the app sends a message to a chat service, which forwards a prompt to a model running on GPUs and relays the tokens back as they arrive. This works for a demo, but nothing is stored, nobody is authenticated, and one model serves everyone.',
+            caption: 'The simplest version: the app sends a message to a chat service, which forwards a prompt to a model running on GPUs and passes the tokens back as they arrive. That’s enough for a demo. But nothing is stored, nobody is authenticated, and one model serves everyone.',
             focus: ['client', 'chat', 'gpuA'],
             activeEdges: ['e-client-chat', 'e-chat-gpuA'],
           },
@@ -582,14 +618,14 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Store conversations',
-            caption: 'The model remembers nothing between requests. To answer message 80 in context, the chat service must load earlier messages and send them again every turn. A sharded message store holds conversations and messages.',
+            caption: 'Like the clerk, the model remembers nothing between requests. To answer message 80 in context, the chat service must load the earlier messages and send them again every turn. A sharded message store, our filing cabinet, holds conversations and messages.',
             show: ['msgdb', 'e-chat-db'],
             focus: ['chat', 'msgdb'],
             activeEdges: ['e-chat-db'],
           },
           {
             title: 'Add a model router',
-            caption: 'GPUs cannot be added in seconds, so at peak some requests must wait or be turned away. A model router sits in front of the GPUs, decides whether to admit, queue or reject each request, and chooses a replica (one copy of the model on its own GPUs). It is the place where overload is handled deliberately.',
+            caption: 'GPUs can’t be added in seconds, so at peak some requests must wait or be turned away. A model router sits in front of the GPUs, decides whether to admit, queue or reject each request, and chooses a replica (one copy of the model on its own GPUs). It’s the guard handing out slips at the door: the one place where overload is handled on purpose.',
             show: ['router', 'e-chat-router', 'e-router-a'],
             hide: ['e-chat-gpuA'],
             focus: ['chat', 'router', 'gpuA'],
@@ -597,7 +633,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Add a second model pool',
-            caption: 'Paid tiers get a larger, slower, more expensive model. It runs in its own GPU pool, so it scales separately and a surge on one model cannot starve the other. The router now also picks the pool from the requested model.',
+            caption: 'Paid tiers also get the senior specialist: a larger, slower, more expensive model. It runs in its own GPU pool, so it scales separately and a surge on one model can’t starve the other. The router now also picks the pool from the requested model.',
             show: ['gpuB', 'fleet', 'e-router-b'],
             focus: ['router', 'gpuA', 'gpuB'],
             activeEdges: ['e-router-a', 'e-router-b'],
@@ -611,7 +647,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Store attachments in object storage',
-            caption: 'A 50-page PDF does not belong in the message store. Uploaded files go to [object storage](lesson:object-storage), which is cheap and durable; the app uploads straight to it (the attachment flow below shows how).',
+            caption: 'A 50-page PDF doesn’t belong in the message store. Uploaded files go to [object storage](lesson:object-storage), which is cheap and durable. The app uploads straight to it, as the attachment flow below shows.',
             show: ['objstore'],
             focus: ['objstore'],
           },
@@ -638,7 +674,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Add a metering consumer',
-            caption: 'A metering worker reads the log at its own pace, drops duplicates by event id, and adds up tokens per user, day and model for billing. If it is slow or down for an hour, events wait in the log and nothing is lost.',
+            caption: 'A metering worker reads the log at its own pace, drops duplicates by event id, and adds up tokens per user, day and model for billing. If it’s slow or down for an hour, events wait in the log and nothing is lost.',
             show: ['metering', 'e-usage-meter'],
             focus: ['usageQueue', 'metering'],
             activeEdges: ['e-usage-meter'],
@@ -654,7 +690,7 @@ CREATE TABLE usage_daily (
     { kind: 'heading', text: 'Key flow: sending a message' },
     {
       kind: 'text',
-      text: 'Now follow one message through the finished system. User `u_42` on the Free tier asks a follow-up question in a long conversation. Watch the inspect panels: they show the data at each hop.',
+      text: 'Back to Priya: user `u_42` on the Free tier, 79 messages into conversation `c_91d`. Let’s follow her question, "And would an index on user_id help?", through the finished system, hop by hop.',
     },
     {
       kind: 'diagram',
@@ -668,7 +704,7 @@ CREATE TABLE usage_daily (
         steps: [
           {
             title: 'The app sends the message',
-            caption: 'The app POSTs the new message and asks for an event stream in reply. It includes a `client_message_id` so a retry after a network blip cannot create a duplicate.',
+            caption: 'Priya’s app POSTs the new message and asks for an event stream in reply. It includes a `client_message_id`, so a retry after a network blip can’t create a duplicate.',
             focus: ['client', 'gateway'],
             activeEdges: ['e-client-gw'],
             packets: [{ path: ['client', 'gateway'], label: 'POST /messages' }],
@@ -681,7 +717,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'The gateway checks limits',
-            caption: 'The gateway verifies the token, then checks two things in the quota store: the per-minute request bucket and today’s token count. Both have room, so the request is admitted. If not, it would answer `429 Too Many Requests` with a `Retry-After` header right here.',
+            caption: 'The gateway verifies the token, then checks two things in the quota store: the per-minute request bucket and today’s token count. Both have room, so the request goes through. If either were full, Priya would get `429 Too Many Requests` with a `Retry-After` header right here, before any GPU work.',
             focus: ['gateway', 'quota'],
             activeEdges: ['e-gw-quota'],
             packets: [
@@ -697,7 +733,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Forward to the chat service',
-            caption: 'The gateway forwards the request on the private network, adding the verified user id and tier so the chat service does not need to re-check the token. It keeps the client’s connection open for the stream.',
+            caption: 'The gateway forwards the request on the private network, adding the verified user id and tier so the chat service doesn’t need to check the token again. It keeps the client’s connection open for the stream.',
             focus: ['gateway', 'chat'],
             activeEdges: ['e-gw-chat'],
             nodeState: { client: { note: 'waiting for first token…' } },
@@ -711,7 +747,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Save the user’s message first',
-            caption: 'Before any model work, the chat service writes the user’s message. If a GPU fails a second later, the question is not lost and the app can retry. The unique key on `client_msg_id` turns a duplicate send into a no-op.',
+            caption: 'Before any model work, the chat service writes Priya’s message. If a GPU fails a second later, her question isn’t lost and the app can retry. The unique key on `client_msg_id` turns a duplicate send into a no-op.',
             focus: ['chat', 'msgdb'],
             activeEdges: ['e-chat-db'],
             nodeState: { client: { note: 'waiting for first token…' } },
@@ -725,7 +761,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Load the history',
-            caption: 'The conversation has 79 earlier messages, too many to resend in full every time. The chat service loads the stored summary of messages 1–60 plus messages 61–79 verbatim.',
+            caption: 'The conversation has 79 earlier messages, too many to resend in full every time. So the chat service loads the summary note for messages 1–60, plus messages 61–79 word for word.',
             focus: ['chat', 'msgdb'],
             activeEdges: ['e-chat-db'],
             nodeState: { msgdb: { badge: '19 rows' }, client: { note: 'waiting for first token…' } },
@@ -739,7 +775,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Build the prompt',
-            caption: 'The chat service assembles the prompt within the model’s context window, leaving room for the answer. Stable parts go first (instructions, tool definitions, summary) so the prefix matches last turn’s and can be reused from cache. It also runs a fast input safety check on the new message.',
+            caption: 'The chat service puts the prompt together within the model’s context window, leaving room for the answer. Stable parts go first (instructions, tool definitions, summary), so the start matches last turn’s prompt and can be reused from cache. It also runs a fast input safety check on the new message.',
             focus: ['chat'],
             nodeState: { chat: { tone: 'busy', badge: 'assembling' }, client: { note: 'waiting for first token…' } },
             inspect: [
@@ -765,7 +801,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Admit and dispatch',
-            caption: 'Pool A’s queue is short, so the router admits the request and sends it to replica a-117, which served this conversation last turn and still has its prefix in cache.',
+            caption: 'Pool A’s queue is short, so the router admits the request. It sends it to replica a-117, which served this conversation last turn and still has its prefix in cache.',
             focus: ['router', 'gpuA'],
             activeEdges: ['e-router-a'],
             nodeState: { client: { note: 'waiting for first token…' } },
@@ -779,7 +815,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Prefill on the GPU',
-            caption: 'The replica finds 6,350 of the 6,390 input tokens already in its prefix cache, so prefill only has to process the 40 new ones. The first token is ready quickly. Without the cache, all 6,390 tokens would be processed again.',
+            caption: 'The clerk still has Priya’s file open. The replica finds 6,350 of the 6,390 input tokens already in its prefix cache, so prefill only has to process the 40 new ones, and the first token is ready quickly. Without the cache, all 6,390 tokens would be processed again.',
             focus: ['gpuA'],
             nodeState: { gpuA: { tone: 'busy', badge: 'prefill' }, client: { note: 'waiting for first token…' } },
             inspect: [
@@ -806,7 +842,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Store the finished answer',
-            caption: 'The model emits its end-of-turn token after 512 tokens. The chat service writes the complete answer as one row with its token counts. Partial text is not written to the database token by token; that would multiply write load hundreds of times.',
+            caption: 'The model emits its end-of-turn token after 512 tokens. The chat service writes the complete answer as one row with its token counts. It never writes partial text to the database token by token; that would multiply the write load hundreds of times.',
             focus: ['chat', 'msgdb'],
             activeEdges: ['e-chat-db'],
             packets: [{ path: ['chat', 'msgdb'], label: 'INSERT answer', tone: 'data' }],
@@ -819,7 +855,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Close the stream',
-            caption: 'Only after the answer is safely stored does the client get `message_end`, with the final usage. If the app reloads now, the answer is in the conversation.',
+            caption: 'Only after the answer is safely stored does the app get `message_end`, with the final usage. If Priya reloads now, the answer is in the conversation.',
             focus: ['chat', 'gateway', 'client'],
             activeEdges: ['e-gw-chat', 'e-client-gw'],
             nodeState: { client: { tone: 'ok', badge: 'done', note: 'answer complete' } },
@@ -853,14 +889,14 @@ CREATE TABLE usage_daily (
     },
     {
       kind: 'think',
-      question: 'Why does the chat service save the user’s message before calling the model, but write the answer only once it is complete?',
-      answer: 'They protect against different failures. The user’s message is small and irreplaceable, so it is written first: a crash later loses nothing the user typed, and the app can simply retry generation. The answer is produced over many seconds; writing every token to the database would turn one write into hundreds. Instead, in-progress events live in a short-lived stream buffer (see the resume flow below), and the database gets one row when the answer is final.',
+      question: 'Why does the chat service save the user’s message before calling the model, but write the answer only once it’s complete?',
+      answer: 'They protect against different failures. Priya’s message is small and can’t be recreated, so it’s written first: a crash later loses nothing she typed, and the app can simply retry generation. The answer is produced over many seconds, and writing every token to the database would turn one write into hundreds. So in-progress events live in a short-lived stream buffer (see the resume flow below), and the database gets one row when the answer is final. **Save the question right away; store the answer once.**',
     },
 
     { kind: 'heading', text: 'Key flow: attaching a file' },
     {
       kind: 'text',
-      text: 'Attachments take a separate, asynchronous path so that a 50-page PDF never blocks a chat request. The file bytes go straight to object storage using a [pre-signed URL](lesson:object-storage) (a short-lived URL that grants permission to upload one object), and a background pipeline prepares the file for retrieval.',
+      text: 'Rewind an hour, to the moment Priya attached `schema.pdf`. A file shouldn’t pass through the chat servers, and preparing it mustn’t hold up a chat request. So attachments take their own asynchronous path. The bytes go straight to object storage using a [pre-signed URL](lesson:object-storage): a short-lived URL that allows one upload of one object. A background pipeline then prepares the file for retrieval.',
     },
     {
       kind: 'diagram',
@@ -894,7 +930,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Upload straight to object storage',
-            caption: 'The app PUTs the bytes directly to object storage. The application servers never handle the file, so a slow upload on a phone does not tie up an API worker.',
+            caption: 'The app PUTs the bytes directly to object storage. The application servers never handle the file, so a slow upload on a phone doesn’t tie up an API worker.',
             focus: ['client', 'objstore'],
             activeEdges: ['u-c-o'],
             packets: [{ path: ['client', 'objstore'], label: 'PUT 1.8 MB', tone: 'data' }],
@@ -919,7 +955,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Embed each chunk',
-            caption: 'The worker sends chunks in batches to an embedding model and gets back one vector per chunk. Embedding is far cheaper than generation, but it is still GPU work, so it runs here in the background.',
+            caption: 'The worker sends chunks in batches to an embedding model and gets back one vector per chunk. Embedding is far cheaper than generation, but it’s still GPU work, so it runs here in the background.',
             focus: ['ingestWorker', 'embedModel'],
             activeEdges: ['u-w-e'],
             packets: [
@@ -941,13 +977,13 @@ CREATE TABLE usage_daily (
     },
     {
       kind: 'text',
-      text: 'At question time, the chat service embeds the question, asks the vector index for the top few chunks *filtered to this conversation’s attachments*, and places them in the prompt with their page numbers so the answer can cite them. Small files are often cheaper to include whole if they fit the budget, skipping retrieval entirely. Images skip chunking and go to a model that accepts images. The mechanics of embeddings and similarity search are in [RAG and Vector Search](lesson:rag-and-vector-search).',
+      text: 'Later, when Priya asks about her schema, the chat service embeds the question and asks the vector index for the top few chunks *filtered to this conversation’s attachments*. It places them in the prompt with their page numbers, so the answer can cite them. Small files are often cheaper to include whole if they fit the budget, skipping retrieval entirely. Images skip chunking and go to a model that accepts images. The mechanics of embeddings and similarity search are in [RAG and Vector Search](lesson:rag-and-vector-search).\n\n**Prepare the file once, so each question pays only for a quick search.**',
     },
 
     { kind: 'heading', text: 'Key flow: a tool call' },
     {
       kind: 'text',
-      text: 'With tools enabled, the model may answer with a **tool call** instead of text: a structured request such as "run `web_search` with this query". The chat service is the loop that runs the tool and calls the model again. The model never touches the network or a shell itself (see [AI Agents and Tool Execution](lesson:ai-agents-and-tool-execution)).',
+      text: 'Next, Priya asks whether a partial or a composite index suits her table better, and the model decides a web search would help. But a model can only write text. So instead of an answer it writes a **tool call**: a structured request such as "run `web_search` with this query". The chat service runs the tool and calls the model again; the model never touches the network or a shell itself (see [AI Agents and Tool Execution](lesson:ai-agents-and-tool-execution)).',
     },
     {
       kind: 'diagram',
@@ -965,7 +1001,7 @@ CREATE TABLE usage_daily (
         steps: [
           {
             title: 'The model asks for a tool',
-            caption: 'Instead of text, the model emits a structured tool call. It is only a request: nothing has run yet.',
+            caption: 'Instead of text, the model emits a structured tool call. It’s only a request: nothing has run yet.',
             focus: ['gpuA', 'chat'],
             activeEdges: ['t-ch-m'],
             packets: [{ path: ['gpuA', 'chat'], label: 'tool_use', tone: 'data' }],
@@ -1008,7 +1044,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Call the model again',
-            caption: 'The chat service appends the tool call and its result to the conversation and sends a second inference request. Everything before the tool result is an exact prefix of the first request, so it is served from the prefix cache.',
+            caption: 'The chat service appends the tool call and its result to the conversation and sends a second inference request. Everything before the tool result is an exact prefix of the first request, so it’s served from the prefix cache.',
             focus: ['chat', 'gpuA'],
             activeEdges: ['t-ch-m'],
             packets: [{ path: ['chat', 'gpuA'], label: 'generate again' }],
@@ -1016,7 +1052,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Stream the final answer',
-            caption: 'This time the model writes text, citing the pages it used. The stream continues on the same connection, so the user sees one answer with a short pause where the search happened.',
+            caption: 'This time the model writes text, citing the pages it used. The stream continues on the same connection, so Priya sees one answer with a short pause where the search happened.',
             focus: ['gpuA', 'chat', 'client'],
             activeEdges: ['t-ch-m', 't-c-ch'],
             packets: [{ path: ['gpuA', 'chat', 'client'], label: 'delta', tone: 'response' }],
@@ -1026,21 +1062,29 @@ CREATE TABLE usage_daily (
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**The model only asks. The chat service decides, runs the tool and checks what comes back.**',
+    },
 
     { kind: 'heading', text: 'Deep dive: context window management' },
     {
       kind: 'text',
-      text: 'Every turn resends the conversation, so long conversations get slower and more expensive, and eventually exceed the context window. The chat service needs a budget: **context window − reserved answer tokens = input budget**, filled in priority order. Token counts must come from the model’s own **tokenizer** (the exact program that splits text into that model’s tokens); counting words or characters is not accurate enough near the limit.',
+      text: 'Priya’s conversation is at message 80. Resending all 79 earlier messages would make every turn slower and pricier than the last, and one day they wouldn’t fit the context window at all.\n\nSo the chat service works to a budget: **context window − reserved answer tokens = input budget**, filled in priority order. Token counts must come from the model’s own **tokenizer**, the exact program that splits text into that model’s tokens. Counting words or characters isn’t accurate enough near the limit.',
     },
     {
       kind: 'table',
       columns: ['Technique', 'How it works', 'Cost'],
       rows: [
         ['Sliding window', 'Keep the newest messages that fit; drop the oldest.', 'Simple, but early facts ("my table has 40M rows") vanish abruptly.'],
-        ['Rolling summary', 'A small, cheap model summarizes older messages. The summary is stored on the conversation and refreshed every 20 or so messages.', 'An extra model call; summaries lose detail; each refresh changes the prefix, so the next turn misses the prefix cache.'],
+        ['Rolling summary', 'The note clipped to the file. A small, cheap model summarizes older messages. The summary is stored on the conversation and refreshed every 20 or so messages.', 'An extra model call; summaries lose detail; each refresh changes the prefix, so the next turn misses the prefix cache.'],
         ['Retrieval over history', 'Embed old messages and pull back only those relevant to the new question.', 'More infrastructure; may miss context that is relevant but phrased differently.'],
         ['Trim bulky content first', 'Old tool outputs and file excerpts are the largest items. Replace them with a short reference that can be fetched again.', 'If the model needs the detail again, the tool or retrieval runs again.'],
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Our design combines a rolling summary with a sliding window.',
     },
     {
       kind: 'code',
@@ -1065,11 +1109,15 @@ CREATE TABLE usage_daily (
   return [...fixed, ...recent, newMsg];
 }`,
     },
+    {
+      kind: 'text',
+      text: 'The budget is the window minus the space kept for the answer. Fixed parts go in first. Then the loop walks back from the newest message, taking each one while it fits; when one won’t fit, it asks for a summary refresh and stops. `unshift` keeps `recent` in reading order. **A long conversation is never just resent. It’s rebuilt to fit, every turn.**',
+    },
 
     { kind: 'heading', text: 'Deep dive: streaming and resuming after a disconnect' },
     {
       kind: 'text',
-      text: 'Phones change networks, laptops sleep, and people refresh. If the answer only lived in one server’s memory, tied to one TCP connection, every hiccup would lose it. The fix is to **decouple generation from the connection**: the instance running generation appends every event to a short-lived stream buffer, and any instance can replay it. SSE has this built in: each event carries an `id`, and a reconnecting client sends the last id it saw in a `Last-Event-ID` header.',
+      text: 'Say Priya sent her index question from a train, and answer `m_1204` is halfway out when the train goes underground. If the answer lived only in one server’s memory, tied to one TCP connection, it would be lost.\n\nThe fix is to **decouple generation from the connection**: the instance running generation appends every event to a short-lived stream buffer, and any instance can replay it. SSE has the hook for this: each event carries an `id`, and a reconnecting client sends the last id it saw in a `Last-Event-ID` header.',
     },
     {
       kind: 'diagram',
@@ -1101,7 +1149,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'The connection drops',
-            caption: 'The user’s train enters a tunnel. The connection breaks after event 57. The gateway sees the socket close.',
+            caption: 'Priya’s train enters a tunnel. The connection breaks after event 57, and the gateway sees the socket close.',
             focus: ['client', 'gateway'],
             nodeState: { client: { tone: 'error', badge: 'offline', note: 'last event seen: 57' } },
           },
@@ -1116,7 +1164,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'The client reconnects',
-            caption: 'Back online, the app calls the resume endpoint with the last id it saw. The gateway routes it to whichever instance is free, here instance 2.',
+            caption: 'Out of the tunnel, the app calls the resume endpoint with the last id it saw. The gateway routes it to whichever instance is free, here instance 2.',
             focus: ['client', 'gateway', 'chat2'],
             activeEdges: ['r-c-g', 'r-g-2'],
             packets: [{ path: ['client', 'gateway', 'chat2'], label: 'resume after 57' }],
@@ -1151,6 +1199,10 @@ CREATE TABLE usage_daily (
       },
     },
     {
+      kind: 'text',
+      text: '**The answer belongs to the buffer, not to the connection.** Four more details keep streams healthy:',
+    },
+    {
       kind: 'list',
       items: [
         '**Heartbeats.** Load balancers and proxies close connections that look idle. While the model is thinking or a tool is running, the server sends an SSE comment line (`: keep-alive`) every 15 seconds or so.',
@@ -1162,13 +1214,13 @@ CREATE TABLE usage_daily (
     {
       kind: 'think',
       question: 'A user closes the app halfway through a long answer and never comes back. Should generation stop?',
-      answer: 'It is a product and cost trade-off. Continuing means the full answer is there when they reopen the conversation, which users expect, but GPU time is spent on text nobody may read. A common compromise: an explicit **Stop** cancels immediately, while a silent disconnect keeps generating for a short grace period (or up to the output cap) and then cancels if nobody has resumed. Either way, store whatever was produced, marked as incomplete.',
+      answer: 'It’s a product and cost trade-off. Carrying on means the full answer is there when they reopen the conversation, which users expect. But GPU time goes into text nobody may read. A common compromise: an explicit **Stop** cancels at once, while a silent disconnect keeps generating for a short grace period (or up to the output cap) and then cancels if nobody has resumed. Either way, store whatever was produced, marked as incomplete.',
     },
 
     { kind: 'heading', text: 'Deep dive: rate limits and quotas by tier' },
     {
       kind: 'text',
-      text: 'There are two different limits, and it helps to name them carefully because the word "token" means two things here. A **rate limit** caps requests per minute, using a token bucket (see [Rate Limiting](lesson:rate-limiting)); its tokens are permits, not model tokens. A **quota** caps model tokens consumed per day, because that is what costs money: one request with a 100,000-token document costs as much as hundreds of short ones.',
+      text: 'Priya’s request passed two checks at the gateway, and "token" means something different in each. A **rate limit** caps requests per minute using a token bucket (see [Rate Limiting](lesson:rate-limiting)); its tokens are permits, not model tokens. A **quota** caps model tokens per day, because that’s what costs money: one request with a 100,000-token document costs as much as hundreds of short ones.',
     },
     {
       kind: 'table',
@@ -1183,17 +1235,21 @@ CREATE TABLE usage_daily (
     {
       kind: 'list',
       items: [
-        '**Check before, settle after.** The true cost is only known when the answer ends. The gateway admits a request if the worst case (input + maximum answer) fits the remaining quota; the chat service adds the actual count at the end.',
-        '**Counters are fast but approximate.** Two simultaneous requests can both pass the check and overshoot slightly. That is acceptable for a daily quota; billing uses the exact event log.',
+        '**Check before, settle after.** The true cost is only known when the answer ends. The gateway admits a request if the worst case (input + maximum answer) fits the remaining quota; the chat service adds the actual count at the end. For Priya that was ~10,500 worst case, 6,902 actual.',
+        '**Counters are fast but approximate.** Two requests at the same moment can both pass the check and overshoot slightly. That’s fine for a daily quota; billing uses the exact event log.',
         '**Answer clearly.** Over the limit, return `429` with `Retry-After` and a message the app can show ("You’ve reached today’s limit; it resets at 00:00 UTC"). Clients should back off with jitter, not retry in a loop (see [Timeouts, Retries and Backoff](lesson:timeouts-retries-and-backoff)).',
       ],
+    },
+    {
+      kind: 'text',
+      text: 'The playground below runs the free tier’s token bucket (10 requests a minute, burst 10), but per second, so you don’t wait a minute for a refill. It starts at 5 tokens a second with room for 5. Press **Burst ×10** and the extras come back `429`, with a note on when to retry. Raise **Bucket capacity** to 10 and the next burst gets through whole.',
     },
     { kind: 'lab', lab: 'rate-limiter' },
 
     { kind: 'heading', text: 'Deep dive: GPU capacity and peaks' },
     {
       kind: 'text',
-      text: 'Web servers can be added in seconds. A GPU replica needs scarce hardware, and loading tens or hundreds of gigabytes of model weights often takes minutes. So the fleet cannot follow a sudden spike; the system must decide **who waits and who is turned away**. That is admission control, and it lives in the model router.',
+      text: 'Nobody can hire and train a new clerk in the minute a crowd walks in. GPUs are the same: web servers start in seconds, but a GPU replica needs scarce hardware, and loading tens or hundreds of gigabytes of model weights often takes minutes. So the system must decide **who waits and who is turned away**. That’s admission control, and it lives in the model router.',
     },
     {
       kind: 'list',
@@ -1201,46 +1257,62 @@ CREATE TABLE usage_daily (
       items: [
         '**Measure the real limit.** A replica’s capacity is bounded by its batch size and by KV cache memory, which grows with context length. The router tracks queue length, recent queue wait and KV cache use per replica, not just CPU.',
         '**Queue with priority.** Requests wait in per-pool queues ordered by tier. Paid traffic is served first, and each tier gets a guaranteed share so free traffic is never starved completely (a form of weighted fair queueing).',
-        '**Shed early, not late.** If the expected wait for a request exceeds its tier’s limit, reject it immediately with `429` rather than letting it time out after 30 seconds of holding a connection. Failing fast keeps the queue short for everyone else.',
+        '**Shed early, not late.** If the expected wait for a request is longer than its tier allows, reject it at once with `429`. Don’t let it hold a connection for 30 seconds and then time out. Failing fast keeps the queue short for everyone else.',
         '**Degrade before refusing.** Offer the fast model when the large pool is saturated, lower the answer cap, or pause expensive features such as long-document analysis for the free tier.',
         '**Fill the troughs.** Deferrable work (conversation titles, summary refreshes, embedding backlogs) runs at the lowest priority and soaks up idle capacity at night.',
-        '**Isolate pools.** Separate pools per model, and reserved capacity for paid tiers, act as [bulkheads](lesson:circuit-breakers-and-bulkheads): a free-tier surge cannot exhaust the capacity paid users rely on.',
+        '**Isolate pools.** Separate pools per model, and reserved capacity for paid tiers, act as [bulkheads](lesson:circuit-breakers-and-bulkheads): a free-tier surge can’t exhaust the capacity paid users rely on.',
       ],
     },
     {
       kind: 'think',
       question: 'Why not simply autoscale GPU replicas like web servers?',
-      answer: 'You should autoscale, but on a schedule and a trend, not on a spike. New replicas take minutes to get hardware and load weights, so by the time they are ready a short spike has passed and the users in it have already waited or been refused. Hardware may also simply be unavailable. So you keep headroom for normal peaks, scale ahead of predictable daily patterns, and use admission control, priority and degradation to absorb what is left.',
+      answer: 'You should autoscale, but on a schedule and a trend, not on a spike. New replicas take minutes to get hardware and load weights. By the time they’re ready, a short spike has passed, and the people in it have already waited or been refused. Hardware may also simply be unavailable. So you keep headroom for normal peaks, scale ahead of the daily pattern you can predict, and let admission control, priority and degradation absorb the rest. **You can’t scale out of a spike, so decide in advance who waits.**',
     },
 
     { kind: 'heading', text: 'Deep dive: prefix caching' },
     {
       kind: 'text',
-      text: 'Consecutive turns of a conversation share almost all of their prompt: the same instructions, the same tool definitions and the same history, plus one new message. Inference servers can keep the KV cache for a prompt prefix and reuse it when a later request starts with exactly the same tokens, skipping prefill for that part. Open-source servers such as vLLM and SGLang implement this. vLLM calls it [Automatic Prefix Caching](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html): a new request with the same prefix can "skip the computation of the shared part". In the flow above, it cut prefill from 6,390 tokens to 40.',
+      text: 'Two of Priya’s turns share almost the whole prompt: the same instructions, tool definitions and history, plus one new message. Processing it all again is the clerk rereading a file still open on his desk.\n\nInference servers can keep the KV cache for a prompt prefix and reuse it when a later request starts with exactly the same tokens, skipping prefill for that part. Open-source servers such as vLLM and SGLang implement this. vLLM calls it [Automatic Prefix Caching](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html): a new request with the same prefix can "skip the computation of the shared part". In the send flow above, it cut prefill from 6,390 tokens to 40.',
     },
     {
       kind: 'list',
       items: [
         '**Order the prompt for reuse.** Put stable content first and changing content last. A timestamp near the top of the instructions would change every request and defeat the cache. OpenAI’s [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) gives its customers the same advice: stable instructions first, dynamic content at the end.',
-        '**Route with affinity.** The cache lives in one replica’s GPU memory, so send a conversation’s turns to the same replica, for example with [consistent hashing](lesson:consistent-hashing) on the conversation id, falling back to the least-loaded replica when it is busy.',
-        '**Expect evictions.** Cache memory competes with active sequences, so idle prefixes are evicted. It is an optimization, never a correctness requirement.',
-        '**The cost.** Affinity fights load balancing: a hot replica can build a queue while others sit idle. The router must be willing to break affinity when the wait would exceed the benefit.',
+        '**Route with affinity.** The cache lives in one replica’s GPU memory, so send a conversation’s turns to the same replica, for example with [consistent hashing](lesson:consistent-hashing) on the conversation id, falling back to the least-loaded replica when it’s busy.',
+        '**Expect evictions.** Cache memory competes with active sequences, so idle prefixes are evicted. It’s an optimization, never a correctness requirement.',
+        '**The cost.** Affinity fights load balancing: a hot replica can build a queue while others sit idle. The router must be willing to break affinity when the wait would cost more than the cache saves.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Same prefix, same replica, far less prefill.**',
     },
 
     { kind: 'heading', text: 'Deep dive: safety, cost and observability' },
     {
       kind: 'text',
-      text: '**Safety checks** run at three points. *Input*: a fast classifier (a small model trained to label text, for example as allowed or not) checks the new message; it can run in parallel with prefill, as long as no output is released until it passes. *Output*: streamed text is checked in small windows as it is produced, because waiting for the whole answer would remove the benefit of streaming; if a check fails mid-answer, the stream ends with an `error` event and the app replaces the partial text. *Tools*: tool calls are validated against policy, tools get only the permissions they need, and tool results are treated as untrusted data because web pages and files can contain instructions aimed at the model ([prompt injection](lesson:ai-agents-and-tool-execution)).',
+      text: '**Safety checks** run at three points.',
     },
     {
       kind: 'list',
       items: [
-        '**Cost: cap the answer.** `max_tokens` per tier bounds the worst case for every request.',
-        '**Cost: right-size the model.** Route simple requests (titles, short rewrites) to the fast model.',
-        '**Cost: shrink the input.** Input is six times the output volume: summaries, trimming and prefix caching matter more than anything on the output side.',
-        '**Cost: stop wasted work.** Honor **Stop** immediately and cancel abandoned streams after a grace period.',
-        '**Cost: know the unit cost.** Track GPU-seconds and tokens per tier and per feature, so you know what a free user costs before changing limits.',
+        '**Input.** A fast classifier checks the new message. A classifier is a small model trained to label text, for example as allowed or not. It can run in parallel with prefill, as long as no output is released until it passes.',
+        '**Output.** Streamed text is checked in small windows as it’s produced, because waiting for the whole answer would throw away the benefit of streaming. If a check fails mid-answer, the stream ends with an `error` event and the app replaces the partial text.',
+        '**Tools.** Tool calls are checked against policy, and each tool gets only the permissions it needs. Tool results are untrusted data, because web pages and files can contain instructions aimed at the model ([prompt injection](lesson:ai-agents-and-tool-execution)).',
+      ],
+    },
+    {
+      kind: 'text',
+      text: 'Cost comes down to five habits.',
+    },
+    {
+      kind: 'list',
+      items: [
+        '**Cap the answer.** `max_tokens` per tier bounds the worst case for every request.',
+        '**Right-size the model.** Route simple requests (titles, short rewrites) to the fast model.',
+        '**Shrink the input.** Input is six times the output, so summaries, trimming and prefix caching matter most.',
+        '**Stop wasted work.** Honor **Stop** immediately and cancel abandoned streams after a grace period.',
+        '**Know the unit cost.** Track GPU-seconds and tokens per tier and per feature, so you know what a free user costs before changing limits.',
       ],
     },
     {
@@ -1259,7 +1331,7 @@ CREATE TABLE usage_daily (
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'Give every turn a request id and pass it through gateway, chat service, router and replica so one trace shows where the seconds went: queue, prefill, tools or decode. Log ids and token counts, not message content.',
+      text: 'Give every turn a request id and pass it through gateway, chat service, router and replica. When an answer feels slow, one trace shows where the seconds went: queue, prefill, tools or decode. Log ids and token counts, never message content.',
     },
 
     { kind: 'heading', text: 'Bottlenecks and optimizations' },
@@ -1289,12 +1361,16 @@ CREATE TABLE usage_daily (
         ['Overload', 'Shed or downgrade free traffic first', 'Queue everyone equally', 'Paid latency stays predictable; free users see refusals at peak.'],
       ],
     },
+    {
+      kind: 'text',
+      text: '**Every choice here costs something. A good design picks each cost on purpose.**',
+    },
   ],
   takeaways: [
     'Plan capacity in **tokens per second and concurrent streams**, not just requests per second; the GPU fleet dominates cost.',
-    'The model is stateless: the chat service stores every message and rebuilds a prompt within the context window on every turn.',
+    'The model is a forgetful clerk: the chat service stores every message and rebuilds a prompt within the context window on every turn.',
     'Stream with SSE, and decouple generation from the connection with a short-lived event buffer so clients can resume with `Last-Event-ID`.',
-    'GPUs cannot scale as fast as traffic spikes, so admission control, tier priority and graceful degradation live in the model router.',
+    'GPUs can’t scale as fast as traffic spikes, so admission control, tier priority and graceful degradation live in the model router.',
     'Input tokens dwarf output tokens: rolling summaries, trimming and prefix caching with affinity routing are the biggest cost levers.',
     'Enforce limits with fast counters at the gateway, bill from a durable event log, and treat tool output as untrusted data.',
   ],

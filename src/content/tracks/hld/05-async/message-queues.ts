@@ -10,7 +10,7 @@ const browser1: DiagramNode = {
   kind: 'browser',
   x: 100,
   y: 150,
-  info: 'The user filling in the signup form. They see nothing until the server responds.',
+  info: 'Asha, filling in the signup form. She sees nothing but a spinner until the server answers.',
 };
 
 const app1: DiagramNode = {
@@ -21,7 +21,7 @@ const app1: DiagramNode = {
   x: 340,
   y: 150,
   w: 150,
-  info: 'Runs the signup code. In this version it does *everything* before it responds: create the account and send the welcome email.',
+  info: 'Runs the signup code. In this version it does *everything* before it answers: create the account, then send the welcome email.',
 };
 
 const db1: DiagramNode = {
@@ -42,7 +42,7 @@ const email1: DiagramNode = {
   x: 630,
   y: 230,
   w: 160,
-  info: 'A third-party service that sends emails. You do not control how fast it answers, or whether it is up.',
+  info: 'A third-party service that sends emails. You don’t control how fast it answers, or whether it’s up at all.',
 };
 
 /* ---------- Diagram 2: the same signup with a queue ---------- */
@@ -57,7 +57,7 @@ const app2: DiagramNode = {
   x: 270,
   y: 100,
   w: 140,
-  info: 'Creates the account, then **publishes** a message describing the email job. It does not send the email itself. In queue terms it is the **producer**.',
+  info: 'Creates the account, then **publishes** a message describing the email job. It doesn’t send the email itself. In queue terms it’s the **producer**: the waiter clipping a slip to the rail.',
 };
 
 const db2: DiagramNode = { ...db1, x: 270, y: 250 };
@@ -70,7 +70,7 @@ const queue2: DiagramNode = {
   x: 455,
   y: 100,
   w: 140,
-  info: 'Holds messages until a consumer has processed them. It is run by a **message broker** such as RabbitMQ, or by a managed service such as Amazon SQS.',
+  info: 'The rail of order slips: it holds messages until a consumer has processed them. It’s run by a **message broker** such as RabbitMQ, or by a managed service such as Amazon SQS.',
 };
 
 const worker2: DiagramNode = {
@@ -81,7 +81,7 @@ const worker2: DiagramNode = {
   x: 650,
   y: 100,
   w: 150,
-  info: 'A separate process that takes messages from the queue and does the slow work. In queue terms it is the **consumer**.',
+  info: 'A separate process that takes messages from the queue and does the slow work. In queue terms it’s the **consumer**: the cook.',
 };
 
 const email2: DiagramNode = { ...email1, x: 650, y: 250 };
@@ -107,7 +107,7 @@ const workerB: DiagramNode = {
   kind: 'worker',
   x: 430,
   y: 245,
-  info: 'The second email worker. It is healthy and asks the queue for work whenever it is free.',
+  info: 'The second email worker. It’s healthy, and asks the queue for work whenever it’s free.',
 };
 
 const email3: DiagramNode = { ...email1, x: 680, y: 160 };
@@ -126,7 +126,7 @@ const dlq4: DiagramNode = {
   x: 160,
   y: 250,
   w: 184,
-  info: 'A separate queue for messages that failed too many times. Nothing processes it automatically: it is a holding area for people and tools to inspect.',
+  info: 'A separate queue for messages that failed too many times: the manager’s spike for slips no cook can make. Nothing processes it automatically. People and tools inspect it.',
 };
 
 /* ---------- Diagram 5: competing consumers ---------- */
@@ -151,7 +151,7 @@ const workerNode = (n: number, y: number, hidden: boolean): DiagramNode => ({
   x: 620,
   y,
   hidden,
-  info: 'An identical consumer. Each worker can process roughly 100 jobs per second.',
+  info: 'An identical consumer: one more cook at the same rail. Each worker can process roughly 100 jobs per second.',
 });
 
 const edges5: DiagramEdge[] = [
@@ -165,7 +165,7 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Some work does not need to happen before you answer the user. When someone signs up, the account must exist before you reply, but the welcome email can go out a few seconds later. The same is true for resizing an uploaded photo, generating a PDF invoice or converting an uploaded video into smaller versions for phones.\n\nIf the request handler does that slow work itself, the user waits for it. And if the slow work fails, the whole request fails. Step through a signup that sends the welcome email inside the request.',
+      text: 'It’s 7:55 pm and Asha is signing up for a grocery app, hoping to catch the evening delivery slot. She types her email, taps Sign up and watches a spinner. Two seconds. Three. Then: "Signup failed, please try again." She taps again, and this time the app says "This email is already registered."\n\nSo did it work or not? Her account was actually created in a few milliseconds. What took three seconds, and then failed, was the welcome email the server tried to send before answering her. Let’s watch that request from the inside.',
     },
     {
       kind: 'diagram',
@@ -181,8 +181,8 @@ export default defineLesson({
         ],
         steps: [
           {
-            title: 'The user submits the form',
-            caption: 'The browser sends the signup details to the server and waits for an answer.',
+            title: 'Asha taps Sign up',
+            caption: 'Her browser sends the signup details to the server and waits for an answer.',
             focus: ['browser', 'app'],
             activeEdges: ['b-a'],
             packets: [{ path: ['browser', 'app'], label: 'POST /signup' }],
@@ -195,7 +195,7 @@ export default defineLesson({
           },
           {
             title: 'The server creates the account',
-            caption: 'One insert into the database. This takes a few milliseconds and the account now exists.',
+            caption: 'One insert into the database. It takes a few milliseconds, and the account now exists.',
             focus: ['app', 'db'],
             activeEdges: ['a-d'],
             nodeState: { browser: { note: 'waiting…' }, db: { tone: 'ok', badge: 'user 42 saved' } },
@@ -207,7 +207,7 @@ export default defineLesson({
           },
           {
             title: 'Then it calls the email provider',
-            caption: 'Before it can respond, the handler calls a third-party email API to send the welcome email. The user is still waiting.',
+            caption: 'Before it can answer, the handler calls a third-party email API to send the welcome email. Asha is still looking at a spinner.',
             focus: ['app', 'email'],
             activeEdges: ['a-e'],
             nodeState: { browser: { note: 'waiting…' } },
@@ -221,7 +221,7 @@ export default defineLesson({
           },
           {
             title: 'The provider is slow today',
-            caption: 'Seconds pass. The signup request is stuck until the call returns. The whole time, it holds server resources: typically a thread and an open connection. A thread is one of the limited number of tasks the server can run at once. With many signups at once, these stuck requests pile up, and new visitors have to wait for a free thread.',
+            caption: 'Seconds pass. The signup request is stuck until the call returns, and the whole time it holds server resources: typically a thread and an open connection. A thread is one of the limited number of tasks the server can run at once. With many signups at once, stuck requests pile up, and new visitors wait for a free thread.',
             focus: ['browser', 'app', 'email'],
             nodeState: {
               browser: { tone: 'warn', note: 'still waiting…' },
@@ -231,7 +231,7 @@ export default defineLesson({
           },
           {
             title: 'The provider fails',
-            caption: 'Eventually the email provider answers with an error. Maybe it is overloaded, maybe it is down for maintenance. Nothing about Asha’s signup was wrong.',
+            caption: 'Eventually the email provider answers with an error. Maybe it’s overloaded, maybe it’s down for maintenance. Nothing about Asha’s signup was wrong.',
             focus: ['app', 'email'],
             activeEdges: ['a-e'],
             nodeState: { email: { tone: 'error', badge: '503' } },
@@ -239,8 +239,8 @@ export default defineLesson({
             inspect: [{ label: 'Provider response', content: 'HTTP/1.1 503 Service Unavailable\nRetry-After: 30' }],
           },
           {
-            title: 'The user sees an error, but the account exists',
-            caption: 'The handler treats the email failure as a signup failure and returns `500`. From Asha’s point of view signup failed, yet user 42 is in the database. If she tries again, she may be told the email is already registered.',
+            title: 'Asha sees an error, but her account exists',
+            caption: 'The handler treats the email failure as a signup failure and returns `500`. Asha thinks signup failed, yet user 42 is in the database. When she tries again, she’s told the email is already registered.',
             focus: ['browser', 'app', 'db'],
             activeEdges: ['b-a'],
             nodeState: { browser: { tone: 'error', badge: '500' }, db: { tone: 'warn', badge: 'user 42 saved' } },
@@ -252,28 +252,29 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Two problems are tangled together here. The request is **slow** because the user waits for work they do not need to wait for. And it is **fragile** because a failure in a non-essential step (the email) breaks the essential one (the signup). A **message queue** fixes both by letting the server write down "this job needs doing" and move on.',
+      text: 'Two problems are tangled together here. The request is **slow**, because Asha waits for an email she doesn’t need right now. And it’s **fragile**, because a failure in an optional step, the email, broke the step that mattered, the signup.\n\nWhat if the server could write down "send Asha a welcome email" somewhere safe, answer her straight away, and let someone else send it a moment later? That’s exactly what a **message queue** does.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of the order rail in a busy restaurant kitchen. A waiter clips an order ticket to the rail and goes straight back to the dining room. Cooks take tickets off the rail when they are free. The waiter never stands at the stove waiting for a dish. And if the dinner rush brings more tickets than the cooks can handle, the tickets simply wait on the rail.',
+      title: 'Order slips on the kitchen rail',
+      text: 'Watch a busy restaurant at dinner time. A waiter takes a table’s order, writes it on a slip, clips it to the rail above the kitchen counter and goes straight back to the tables. He never stands by the stove waiting for the dal to finish. Cooks pull slips off the rail whenever they’re free. On a packed Saturday the slips pile up on the rail, but nothing is forgotten, and the waiter keeps taking orders.\n\nIn queue terms, the waiter is the **producer**, the slip is a **message**, the rail is the **queue** and each cook is a **consumer**.',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Message', meaning: 'A small piece of data describing something to do or something that happened, for example `{"type": "send_welcome_email", "userId": 42}`.' },
+        { term: 'Message', meaning: 'A small piece of data describing something to do or something that happened, such as `{"type": "send_welcome_email", "userId": 42}`.' },
         { term: 'Producer', meaning: 'The code that creates messages and **publishes** (sends) them to the queue. Here, the signup handler.' },
-        { term: 'Queue', meaning: 'A buffer that stores messages until they are processed. It runs inside a **message broker**: a server or service whose only job is to store and deliver messages.' },
+        { term: 'Queue', meaning: 'A buffer that stores messages until they’re processed. It runs inside a **message broker**: a server or service whose only job is to store and deliver messages.' },
         { term: 'Consumer', meaning: 'A process that receives messages from the queue and does the work. Often called a **worker**.' },
-        { term: 'Acknowledgement (ack)', meaning: 'The consumer telling the queue "I have finished this message, you can delete it."' },
+        { term: 'Acknowledgement (ack)', meaning: 'The consumer telling the queue "I’ve finished this message, you can delete it."' },
         { term: 'Queue depth', meaning: 'How many messages are waiting. A growing depth is called a **backlog**.' },
       ],
     },
     { kind: 'heading', text: 'Hand the slow work to a queue' },
     {
       kind: 'text',
-      text: 'Now the signup handler only does what must happen before it can answer: create the account and publish a message. A separate worker process sends the email. Step through it and watch the queue’s state change.',
+      text: 'Now the signup handler does only what must happen before it answers Asha: create the account and publish a message. A separate worker process sends the email. Keep an eye on the queue’s state as the message moves.',
     },
     {
       kind: 'diagram',
@@ -292,7 +293,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The signup request arrives',
-            caption: 'Same request as before. The browser sends the details and waits.',
+            caption: 'Same request as before. The browser sends Asha’s details and waits.',
             focus: ['browser', 'app'],
             activeEdges: ['b-a'],
             packets: [{ path: ['browser', 'app'], label: 'POST /signup' }],
@@ -310,7 +311,7 @@ export default defineLesson({
           },
           {
             title: 'The server publishes a message',
-            caption: 'Instead of calling the email provider, the server **publishes** a message to the `email-jobs` queue. The message carries everything a worker needs to do the job later.',
+            caption: 'Instead of calling the email provider, the server **publishes** a message to the `email-jobs` queue. Like a good order slip, the message carries everything a worker needs to do the job later.',
             focus: ['app', 'queue'],
             activeEdges: ['a-q'],
             nodeState: { browser: { note: 'waiting…' } },
@@ -324,7 +325,7 @@ export default defineLesson({
           },
           {
             title: 'The queue stores it and confirms',
-            caption: 'A durable queue saves the message to disk before confirming, often with copies on several machines. From now on the job will not be forgotten, even if the app server restarts.',
+            caption: 'A durable queue saves the message to disk before confirming, often with copies on several machines. From now on the job won’t be forgotten, even if the app server restarts.',
             focus: ['app', 'queue'],
             activeEdges: ['a-q'],
             nodeState: { queue: { tone: 'ok', badge: '1 ready' }, browser: { note: 'waiting…' } },
@@ -332,7 +333,7 @@ export default defineLesson({
             inspect: [{ label: 'Queue state', content: 'queue: email-jobs\nready:      1   (msg-7f3a)\nin flight:  0' }],
           },
           {
-            title: 'The user gets an answer right away',
+            title: 'Asha gets an answer right away',
             caption: 'The server responds `201 Created` without waiting for any email. The whole request took one insert and one publish: a few tens of milliseconds instead of seconds.',
             focus: ['browser', 'app'],
             activeEdges: ['b-a'],
@@ -342,7 +343,7 @@ export default defineLesson({
           },
           {
             title: 'A worker receives the message',
-            caption: 'The email worker asks for work and receives `msg-7f3a`. The message is now **in flight**: delivered but not yet acknowledged. The queue keeps it, but will not hand it to another worker.',
+            caption: 'The email worker asks for work and receives `msg-7f3a`. The message is now **in flight**: delivered but not yet acknowledged. The queue keeps it, but won’t hand it to another worker.',
             focus: ['queue', 'worker'],
             activeEdges: ['q-w'],
             nodeState: { queue: { badge: '1 in flight' }, worker: { tone: 'busy', badge: 'msg-7f3a' } },
@@ -351,7 +352,7 @@ export default defineLesson({
           },
           {
             title: 'The worker sends the email',
-            caption: 'The worker calls the email provider. If the provider is slow, only the worker waits. No user is waiting on this.',
+            caption: 'The worker calls the email provider. If the provider is slow, only the worker waits. Nobody is staring at a spinner.',
             focus: ['worker', 'email'],
             activeEdges: ['w-e'],
             nodeState: { worker: { tone: 'busy', badge: 'sending' }, queue: { badge: '1 in flight' } },
@@ -362,7 +363,7 @@ export default defineLesson({
           },
           {
             title: 'The worker acknowledges',
-            caption: 'Only after the email has been sent does the worker send an **ack**. Now the queue knows the job is done and deletes the message.',
+            caption: 'Only after the email has gone out does the worker send an **ack**. Now the queue knows the job is done and deletes the message.',
             focus: ['queue', 'worker'],
             activeEdges: ['q-w'],
             nodeState: { worker: { tone: 'ok', badge: 'done' }, queue: { tone: 'ok', badge: 'empty' } },
@@ -375,22 +376,30 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Faster responses.** The user waits only for the work that matters to them.',
-        '**Failure isolation.** If the email provider is down, signups keep working. Messages wait in the queue and are processed when it recovers.',
+        '**Faster responses.** Asha waits only for the work that matters to her.',
+        '**Failure isolation.** If the email provider is down, signups keep working. Messages wait in the queue and go out when it recovers.',
         '**Independent scaling.** You can run 2 email workers or 20 without touching the app servers.',
-        '**Loose coupling.** The producer does not know or care which process sends the email, or when.',
+        '**Loose coupling.** The producer doesn’t know or care which process sends the email, or when.',
       ],
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'What you pay',
-      text: 'The email now arrives a moment later, and the user cannot be told in the response whether it was sent. You have a new piece of infrastructure, the broker, to run and monitor. And work that used to fail loudly can now fail quietly in the background, unless you watch for it.',
+      text: 'The email now arrives a moment later, and the response can’t tell Asha whether it was sent. You have a new piece of infrastructure, the broker, to run and monitor. And work that used to fail loudly can now fail quietly in the background, unless you watch for it.',
+    },
+    {
+      kind: 'text',
+      text: '**The user waits for what matters to them. Everything else goes on the rail.**',
     },
     { kind: 'heading', text: 'Acknowledgements and redelivery' },
     {
       kind: 'text',
-      text: 'Why does the worker have to acknowledge at all? Because the queue cannot see inside the worker. Suppose the queue deleted each message the moment it handed it out. A worker that crashed halfway through would take the job with it, and the email would never be sent.\n\nSo the queue keeps every delivered message until it gets an ack. If no ack arrives, it delivers the message again. Amazon SQS does this with a **visibility timeout**, 30 seconds by default. A delivered message is hidden from other consumers for that long. If it has not been deleted by then, it reappears.\n\nRabbitMQ works differently. It notices when a consumer’s connection closes, and puts that consumer’s unacknowledged messages back in the queue. The same happens when the consumer’s **channel** closes. A channel is a lightweight virtual connection; many channels can share one TCP connection.\n\nThe rule is the same in both: a message is only gone for good once a worker says it is done. Step through what happens when a worker dies halfway.',
+      text: 'Back in the kitchen, a cook doesn’t throw a slip away the moment he takes it off the rail. He keeps it at his station until the dish leaves the counter. If he burns his hand and goes home halfway, the slip is still there, and another cook picks it up.\n\nA queue keeps messages the same way, for the same reason: it can’t see inside the worker. Suppose it deleted each message the moment it handed it out. A worker that crashed halfway would take the job with it, and Asha’s email would never go out.\n\nSo the queue keeps every delivered message until it hears an ack. If no ack comes, it delivers the message again. Amazon SQS does this with a **visibility timeout**, 30 seconds by default. A delivered message is hidden from other consumers for that long. If nobody has deleted it by then, it reappears.',
+    },
+    {
+      kind: 'text',
+      text: 'RabbitMQ works differently. It notices when a consumer’s connection closes, and puts that consumer’s unacknowledged messages back in the queue. The same happens when the consumer’s **channel** closes. A channel is a lightweight virtual connection; many channels can share one TCP connection.\n\nHere’s a worker dying halfway through Asha’s email, SQS-style.',
     },
     {
       kind: 'diagram',
@@ -417,13 +426,13 @@ export default defineLesson({
           },
           {
             title: 'Worker A crashes',
-            caption: 'Before it sends the email, worker A’s process dies. Maybe it ran out of memory, or a deploy killed it. No ack is ever sent. Nobody tells the queue anything, so it simply keeps waiting.',
+            caption: 'Before it sends the email, worker A’s process dies. Maybe it ran out of memory, or a deploy killed it. No ack is ever sent, and nobody tells the queue anything, so it simply keeps waiting.',
             focus: ['worker-a'],
             nodeState: { 'worker-a': { tone: 'error', badge: 'crashed', note: 'no ack sent' }, queue: { badge: 'in flight' } },
           },
           {
             title: 'Worker B finds nothing to do',
-            caption: 'Worker B asks for work. `msg-7f3a` is still invisible, so B does not get it. This hiding is what stops two workers doing the same job at the same time.',
+            caption: 'Worker B asks for work. `msg-7f3a` is still invisible, so B doesn’t get it. This hiding is what stops two workers doing the same job at the same time.',
             focus: ['queue', 'worker-b'],
             activeEdges: ['q-b'],
             nodeState: { 'worker-a': { tone: 'error', badge: 'crashed' }, queue: { badge: 'in flight' } },
@@ -475,12 +484,16 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'Redelivery means duplicates are possible',
-      text: 'What if worker A *had* sent the email and crashed just before acking? The message would still be redelivered, and Asha would get two welcome emails. Queues that redeliver give you **at-least-once** delivery: every message is processed, sometimes more than once. Set the visibility timeout comfortably longer than a job normally takes. Otherwise a slow worker will see its message handed to another worker while it is still working. Making duplicates harmless is the subject of [Delivery Guarantees and Idempotency](lesson:delivery-guarantees-and-idempotency).',
+      text: 'What if worker A *had* sent the email and crashed just before acking? The message would still be redelivered, and Asha would get two welcome emails. Queues that redeliver give you **at-least-once** delivery: every message is processed, sometimes more than once.\n\nSet the visibility timeout comfortably longer than a job normally takes. Otherwise a slow worker will see its message handed to another worker while it’s still working. Making duplicates harmless is the subject of [Delivery Guarantees and Idempotency](lesson:delivery-guarantees-and-idempotency).',
+    },
+    {
+      kind: 'text',
+      text: '**A message is gone for good only when a worker says it’s done.**',
     },
     { kind: 'heading', text: 'When a job keeps failing: retries and dead-letter queues' },
     {
       kind: 'text',
-      text: 'Many failures are temporary: the email provider is briefly down, or a database is restarting. Redelivering the message later usually fixes them, so a queue gives you retries almost for free. (How to space retries out is covered in [Timeouts, Retries and Backoff](lesson:timeouts-retries-and-backoff).)\n\nSome failures are permanent. A message with a malformed email address, or one that triggers a bug, will fail every single time. A message like this is called a **poison message**. Without a limit, it would be retried forever, wasting work and sometimes blocking the messages behind it. The standard fix is a **dead-letter queue (DLQ)**: after a set number of failed attempts, the message is moved aside.',
+      text: 'Many failures are temporary: the email provider is briefly down, or a database is restarting. Delivering the message again later usually fixes them, so a queue gives you retries almost for free. (How to space retries out is covered in [Timeouts, Retries and Backoff](lesson:timeouts-retries-and-backoff).)\n\nSome failures are permanent. Think of a slip for a dish that isn’t on the menu. No cook can make it, however many times it goes back on the rail. A message with a malformed email address, or one that triggers a bug, is the same: it fails every single time. It’s called a **poison message**. Without a limit, it would be retried forever, wasting work and sometimes blocking the messages behind it.\n\nA sensible kitchen moves that slip to a separate spike for the manager and keeps cooking. The queue version is a **dead-letter queue (DLQ)**: after a set number of failed attempts, the message is moved aside.',
     },
     {
       kind: 'diagram',
@@ -501,11 +514,11 @@ export default defineLesson({
             activeEdges: ['q-w'],
             nodeState: { worker: { tone: 'busy', badge: 'attempt 1' } },
             packets: [{ path: ['queue', 'worker'], label: 'msg-91c2', tone: 'event' }],
-            inspect: [{ label: 'Message body', content: '{\n  "id": "msg-91c2",\n  "type": "send_welcome_email",\n  "userId": 77,\n  "email": "sam@@example"\n}' }],
+            inspect: [{ label: 'Message body', content: '{\n  "id": "msg-91c2",\n  "type": "send_welcome_email",\n  "userId": 77,\n  "email": "kabir@@example"\n}' }],
           },
           {
             title: 'Attempt 1 fails',
-            caption: 'The worker cannot send to an invalid address, so it does not ack. The message will become available again after the visibility timeout. It comes back straight away if the worker explicitly rejects it. That rejection is a "negative acknowledgement", which RabbitMQ calls a **nack**.',
+            caption: 'The worker can’t send to an invalid address, so it doesn’t ack. The message will become available again after the visibility timeout. It comes back straight away if the worker explicitly rejects it. That rejection is a "negative acknowledgement", which RabbitMQ calls a **nack**.',
             focus: ['worker'],
             nodeState: { worker: { tone: 'error', badge: 'failed', note: 'invalid address' } },
             inspect: [{ label: 'msg-91c2', content: 'receive count:  1\nmax attempts:   3' }],
@@ -521,7 +534,7 @@ export default defineLesson({
           },
           {
             title: 'Attempt 3 fails',
-            caption: 'Third delivery, third failure. Retrying is clearly not going to help.',
+            caption: 'Third delivery, third failure. Retrying clearly isn’t going to help.',
             focus: ['queue', 'worker'],
             activeEdges: ['q-w'],
             nodeState: { worker: { tone: 'error', badge: 'failed', note: 'invalid address' } },
@@ -550,32 +563,32 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'In Amazon SQS, you attach a dead-letter queue to a queue with a **redrive policy**. This is a queue setting that names the DLQ and sets `maxReceiveCount`.\n\nRabbitMQ works slightly differently. There, producers do not write into a queue directly. They write into an **exchange**, a routing component that decides which queue or queues receive each message. Rejected or expired messages can be routed to a **dead-letter exchange**, which delivers them to a queue of your choice.\n\nThe names differ, but the idea is the same: never retry forever, and never silently drop a message you could not process.',
+      text: 'In Amazon SQS, you attach a dead-letter queue with a **redrive policy**. It’s a queue setting that names the DLQ and sets `maxReceiveCount`.\n\nRabbitMQ has one extra piece. Producers there don’t write into a queue directly. They write into an **exchange**, a routing component that decides which queue or queues get each message. Rejected or expired messages can be routed to a **dead-letter exchange**, which delivers them to a queue of your choice.\n\nThe names differ, but the rule is the same: **never retry forever, and never quietly drop a message you couldn’t process.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Slack’s job queue',
-      text: 'Slack has described its job queue in [Scaling Slack’s Job Queue](https://slack.engineering/scaling-slacks-job-queue/) (2017, updated 2020). The queue runs work that is too slow for a web request. That includes every message post, push notification, calendar reminder and billing calculation. It also includes every URL unfurl: the preview card under a pasted link. On its busiest days it processed over 1.4 billion jobs, at a peak of 33,000 per second.\n\nA failed job is retried a set number of times. Then it moves to a list of permanently failed jobs that engineers inspect and repair. This is the same idea as a dead-letter queue.',
+      text: 'Slack has described its job queue in [Scaling Slack’s Job Queue](https://slack.engineering/scaling-slacks-job-queue/) (2017, updated 2020). It runs the work that’s too slow for a web request: every message post, push notification, calendar reminder and billing calculation. It also runs every URL unfurl, the preview card under a pasted link. On its busiest days it processed over 1.4 billion jobs, at a peak of 33,000 per second.\n\nA failed job is retried a set number of times. Then it moves to a list of permanently failed jobs that engineers inspect and repair: the same idea as a dead-letter queue.',
     },
     { kind: 'heading', text: 'Absorbing spikes, and when to push back' },
     {
       kind: 'text',
-      text: 'A queue is also a **buffer**. Say a flash sale makes producers publish 500 jobs per second for five minutes, but your workers can only process 200 per second. Without a queue, the extra 300 requests per second would be slow or rejected.\n\nWith a queue, they wait. The backlog grows by about 300 every second while the spike lasts. It shrinks once traffic falls back below 200 per second. Producers never notice.\n\nThe cost is waiting time. A rough rule: wait ≈ backlog ÷ processing rate. Say 6,000 jobs are waiting and workers clear 200 per second. A new job then waits about 30 seconds. That is why the two numbers to watch on any queue are **queue depth** and the **age of the oldest message**.',
+      text: 'It’s 10 am and a big sale has just opened. For five minutes, producers publish 500 jobs per second, but your workers can finish only 200 per second. Without a queue, the extra 300 requests every second would be slow or rejected.\n\nWith a queue, they simply wait, like slips on the rail on a packed Saturday. The backlog grows by about 300 every second while the rush lasts. It shrinks once traffic falls back below 200 per second. Producers never notice.\n\nThe cost is waiting time. A rough rule: wait ≈ backlog ÷ processing rate. Say 6,000 jobs are waiting and workers clear 200 per second. A new job then waits about 30 seconds. That’s why the two numbers to watch on any queue are **queue depth** and the **age of the oldest message**.',
     },
     {
       kind: 'text',
-      text: 'A buffer only helps if the backlog eventually drains. If producers are faster than consumers *all the time*, the backlog grows without end, and something has to give. Some brokers let you cap a queue’s length and choose what happens when it is full. For example, they can reject new messages or drop the oldest ones. Amazon SQS has very high limits, but it deletes messages older than the queue’s retention period (4 days by default, up to 14 days).\n\nEither way, the right answer is **backpressure**: signal the producers to slow down instead of pretending you can keep up. For example, reject publishes or return `503` to clients. Think of a highway on-ramp with a traffic light: holding cars back at the entrance keeps the road itself moving.',
+      text: 'But a buffer only helps if the backlog drains eventually. If producers are faster than consumers *all the time*, the backlog grows without end, and something has to give. Some brokers let you cap a queue’s length and choose what happens when it’s full, such as rejecting new messages or dropping the oldest ones. Amazon SQS has very high limits, but it deletes messages older than the queue’s retention period (4 days by default, up to 14 days).\n\nEither way, the right answer is **backpressure**: tell the producers to slow down instead of pretending you can keep up. For example, reject publishes, or return `503` to clients. A good restaurant does the same on a mad night. The person at the door stops seating new tables for a while, instead of taking orders the kitchen can’t cook.\n\n**A queue can absorb a rush. It can’t absorb a kitchen that’s always too slow.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'The same Slack post describes what happens when a queue has nowhere left to grow. Slack’s queue was held in Redis, an in-memory data store. A database slowdown made jobs run slowly, and the backlog filled Redis to its configured memory limit. New jobs could not be added, so every Slack operation that needed to enqueue a job failed.\n\nSlack’s fix was to put Kafka in front of Redis as a buffer. Kafka is a durable log on disk, covered in the next lesson. A relay moves jobs from Kafka into Redis at a configurable rate.',
+      text: 'The same Slack post describes what happens when a queue has nowhere left to grow. Slack’s queue was held in Redis, an in-memory data store. A database slowdown made jobs run slowly, and the backlog filled Redis to its configured memory limit. New jobs couldn’t be added, so every Slack operation that needed to enqueue a job failed.\n\nSlack’s fix was to put Kafka in front of Redis as a buffer. Kafka is a durable log on disk, covered in the next lesson. A relay moves jobs from Kafka into Redis at a configurable rate.',
     },
     { kind: 'heading', text: 'Scaling consumers: competing consumers' },
     {
       kind: 'text',
-      text: 'Because each message is independent, you speed up a queue by running more consumers on it. They **compete** for messages: each message is delivered to exactly one of them. Many teams change the number of workers automatically, which is called [autoscaling](lesson:vertical-vs-horizontal-scaling). The trigger is usually queue depth or message age. For example: "add a worker whenever more than 1,000 messages are waiting, remove one when the queue is nearly empty".',
+      text: 'When the slips pile up, a restaurant doesn’t hire faster cooks. It puts more cooks at the same rail. Queues scale the same way. Each message is independent, so you run more consumers on one queue, and they **compete** for messages: each message goes to exactly one of them.\n\nMany teams change the number of workers automatically, which is called [autoscaling](lesson:vertical-vs-horizontal-scaling). The trigger is usually queue depth or message age. For example: "add a worker whenever more than 1,000 messages are waiting, remove one when the queue is nearly empty".',
     },
     {
       kind: 'diagram',
@@ -598,7 +611,7 @@ export default defineLesson({
             ],
           },
           {
-            title: 'One worker cannot keep up',
+            title: 'One worker can’t keep up',
             caption: 'A single worker finishes about 100 jobs per second. The other 200 per second pile up: after 10 seconds there are about 2,000 waiting.',
             focus: ['queue', 'w1'],
             activeEdges: ['p-q', 'q-w1'],
@@ -619,7 +632,7 @@ export default defineLesson({
           },
           {
             title: 'Each message goes to one worker',
-            caption: 'The queue hands `msg-1` to worker 1, `msg-2` to worker 2 and `msg-3` to worker 3. While a message is in flight with one worker, the others cannot see it. So in normal operation, no job is done twice.',
+            caption: 'The queue hands `msg-1` to worker 1, `msg-2` to worker 2 and `msg-3` to worker 3. While a message is in flight with one worker, the others can’t see it. So in normal operation, no job is done twice.',
             focus: ['queue', 'w1', 'w2', 'w3'],
             activeEdges: ['q-w1', 'q-w2', 'q-w3'],
             nodeState: { w1: { tone: 'busy', badge: 'msg-1' }, w2: { tone: 'busy', badge: 'msg-2' }, w3: { tone: 'busy', badge: 'msg-3' } },
@@ -630,8 +643,8 @@ export default defineLesson({
             ],
           },
           {
-            title: 'The backlog stops growing, but does not shrink',
-            caption: 'Three workers process about 300 per second, exactly what arrives. The backlog stays at about 2,000. To drain it, you need *more* capacity than the arrival rate. For example, add a fourth worker, or wait for the spike to end.',
+            title: 'The backlog stops growing, but doesn’t shrink',
+            caption: 'Three workers process about 300 per second, exactly what arrives. The backlog stays at about 2,000. To drain it, you need *more* capacity than the arrival rate. For example, add a fourth worker, or wait for the rush to end.',
             focus: ['producers', 'queue', 'w1', 'w2', 'w3'],
             activeEdges: ['p-q', 'q-w1', 'q-w2', 'q-w3'],
             loop: true,
@@ -650,13 +663,17 @@ export default defineLesson({
     { kind: 'heading', text: 'A caveat about ordering' },
     {
       kind: 'text',
-      text: 'A queue hands messages out roughly in the order they arrived. That does not mean they are *processed* in that order. With several consumers, `msg-1` and `msg-2` run at the same time, and `msg-2` may finish first. A message that fails and is redelivered gets processed after messages that arrived later.\n\nAmazon SQS standard queues only make a best effort at ordering in the first place. SQS FIFO queues keep strict order within a **message group**, but at a lower maximum throughput. A message group is a label the producer attaches to each message, such as the order id. Messages with the same group id are handed out one at a time, in the order they were sent. Different groups are processed in parallel.\n\nFor jobs like "send this email", order rarely matters. When it does, you have two choices. Design messages so order does not matter, or send all messages for one entity (one order, one user) through a single ordered lane. The next lesson shows how event logs do exactly that with partitions.',
+      text: 'Two tables order a minute apart, and two cooks take the slips. The second table’s food can easily come out first. Queues behave the same way. A queue hands messages out roughly in the order they arrived, but that doesn’t mean they’re *processed* in that order. With several consumers, `msg-1` and `msg-2` run at the same time, and `msg-2` may finish first. A message that fails and is redelivered gets processed after messages that arrived later.\n\nAmazon SQS standard queues only make a best effort at ordering in the first place. SQS FIFO queues keep strict order within a **message group**, at a lower maximum throughput. A message group is a label the producer attaches to each message, such as the order id. Messages with the same group id are handed out one at a time, in the order they were sent. Different groups are processed in parallel.',
+    },
+    {
+      kind: 'text',
+      text: 'For jobs like "send this email", order rarely matters. When it does, you have two choices. Design messages so order doesn’t matter, or send all messages for one entity (one order, one user) through a single ordered lane. The next lesson shows how event logs do exactly that with partitions.',
     },
     {
       kind: 'think',
-      question: 'Your queue carries "order paid" and "order shipped" messages, processed by several workers. A customer receives the "your order has shipped" email before the "payment received" email. What happened, and what could you do?',
+      question: 'Your queue carries "order paid" and "order shipped" messages, processed by several workers. A customer gets the "your order has shipped" email before the "payment received" email. What happened, and what could you do?',
       answer:
-        'The two messages were picked up by different workers, and the second one finished first. (Or the first one failed and was retried.) You have three options. Make each email self-contained, so order does not matter. Have the consumer check the order’s current state before acting. Or route all messages for one order through an ordered lane, such as an SQS FIFO message group keyed by order id, so they are processed one at a time in order. Each option costs something: extra lookups, or less parallel work for a single order.',
+        'The two messages were picked up by different workers, and the second one finished first. (Or the first one failed and was retried.) You have three options. Make each email self-contained, so order doesn’t matter. Have the consumer check the order’s current state before acting. Or route all messages for one order through an ordered lane, such as an SQS FIFO message group keyed by order id, so they’re processed one at a time, in order. Each option costs something: extra lookups, or less parallel work for a single order.',
     },
     { kind: 'heading', text: 'Real systems' },
     {
@@ -672,19 +689,19 @@ export default defineLesson({
     { kind: 'heading', text: 'Try it yourself' },
     {
       kind: 'text',
-      text: 'The simulator below runs a queue with producers on the left and consumers on the right. Push the publish rate above what the consumers can handle, fire a traffic spike, make jobs fail and crash a consumer mid-job. Watch the queue depth and the age of the oldest message.',
+      text: 'Here’s a queue you can push around. Producers are on the left, consumers on the right, and the dead-letter queue sits underneath. Push the publish rate above what the consumers can handle, fire a traffic spike, make jobs fail and click a busy consumer to crash it mid-job. Watch the queue depth and the age of the oldest message.\n\nTwo numbers are scaled down so you don’t have to wait. The visibility timeout is 4 seconds instead of SQS’s 30, and the queue holds at most 1,000 jobs. Past that, new jobs are rejected: backpressure you can see. A failed job goes straight back to the front of the queue, as if the consumer had sent a nack.',
     },
     { kind: 'lab', lab: 'message-queue' },
   ],
   takeaways: [
-    'Do only the essential work inside a request. Publish a **message** for slow or non-essential work and let a **consumer** do it later.',
-    'A queue keeps each message until the consumer **acknowledges** it. If no ack arrives, after a crash or a timeout, the message is delivered again. So duplicates are possible.',
-    'Limit retries and send messages that keep failing to a **dead-letter queue** instead of retrying forever.',
-    'A queue absorbs spikes, but a backlog only drains when consumers are faster than producers. Watch **queue depth** and **oldest message age**, and apply backpressure when it never drains.',
-    'Scale by adding **competing consumers**: each message goes to one of them. More consumers means less ordering, so do not rely on processing order unless you design for it.',
+    'Do only the essential work inside a request. Publish a **message** for slow or optional work, and let a **consumer** do it later.',
+    'A queue keeps each message until the consumer **acknowledges** it. If no ack arrives, after a crash or a timeout, the message is delivered again, so duplicates are possible.',
+    'Limit retries, and move messages that keep failing to a **dead-letter queue** instead of retrying forever.',
+    'A queue absorbs spikes, but a backlog drains only when consumers are faster than producers. Watch **queue depth** and **oldest message age**, and apply backpressure when it never drains.',
+    'Scale by adding **competing consumers**: each message goes to one of them. More consumers means less ordering, so don’t rely on processing order unless you design for it.',
   ],
   explainIt:
-    'Instead of sending the welcome email inside the signup request, the server saves the user, publishes a "send welcome email" message to a queue and responds straight away. A pool of workers takes messages from the queue, does the work and acknowledges each one. If a worker crashes before acking, the message becomes visible again and another worker retries it. So jobs can run more than once and should be safe to repeat. Messages that keep failing go to a dead-letter queue. The queue also absorbs traffic spikes. I scale by adding consumers, and I watch queue depth and the age of the oldest message to know when I am falling behind.',
+    'Instead of sending the welcome email inside the signup request, the server saves the user, publishes a "send welcome email" message to a queue and responds straight away. A pool of workers takes messages from the queue, does the work and acknowledges each one. If a worker crashes before acking, the message becomes visible again and another worker retries it. So jobs can run more than once and should be safe to repeat. Messages that keep failing go to a dead-letter queue. The queue also absorbs traffic spikes. I scale by adding consumers, and I watch queue depth and the age of the oldest message to know when I’m falling behind.',
   references: [
     {
       title: 'Amazon SQS visibility timeout',

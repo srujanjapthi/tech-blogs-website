@@ -140,7 +140,7 @@ export function HomePage() {
       <div ref={sectionsRef}>
         <Courses completed={progress.completed} />
 
-        <section className={styles.section} aria-labelledby="concepts-heading">
+        <section id="concepts" className={styles.section} aria-labelledby="concepts-heading">
           <div className={styles.sectionHead}>
             <h2 id="concepts-heading" className={styles.sectionTitle}>
               Concepts you will explore
@@ -168,7 +168,7 @@ export function HomePage() {
           </ul>
         </section>
 
-        <section className={styles.section} aria-labelledby="how-heading">
+        <section id="how-it-works" className={styles.section} aria-labelledby="how-heading">
           <div className={styles.sectionHead}>
             <h2 id="how-heading" className={styles.sectionTitle}>
               How you learn here
@@ -315,7 +315,7 @@ function Projects() {
   const coursesWithProjects = TRACKS.filter((t) => PROJECTS.some((p) => p.track.id === t.id));
 
   return (
-    <section className={styles.section} aria-labelledby="projects-heading">
+    <section id="projects" className={styles.section} aria-labelledby="projects-heading">
       <div className={styles.sectionHead}>
         <h2 id="projects-heading" className={styles.sectionTitle}>
           Real projects, end to end

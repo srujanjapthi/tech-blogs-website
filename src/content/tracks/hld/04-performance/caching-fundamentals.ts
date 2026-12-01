@@ -8,7 +8,7 @@ const browser: DiagramNode = {
   kind: 'browser',
   x: 100,
   y: 170,
-  info: 'The **client** asking for a profile. It has no idea whether the answer came from a cache or the database; it only sees how long it took.',
+  info: 'The **client** asking for Asha’s profile. It can’t tell whether the answer came from the cache or the database. It only notices how long it took.',
 };
 
 const app: DiagramNode = {
@@ -19,7 +19,7 @@ const app: DiagramNode = {
   x: 340,
   y: 170,
   w: 140,
-  info: 'Runs the application code. In this design the **app server** decides when to read the cache, when to fall back to the database, and when to store a copy.',
+  info: 'Runs the application code. Here the **app server** decides when to check the cache, when to go to the database, and when to leave a copy behind.',
 };
 
 const cache: DiagramNode = {
@@ -30,7 +30,7 @@ const cache: DiagramNode = {
   x: 620,
   y: 80,
   w: 144,
-  info: 'A **key-value store held in memory**, such as Redis. It answers lookups by key very quickly, but it only holds copies, and it can lose them at any time.',
+  info: 'A **key-value store held in memory**, such as Redis. It answers lookups by key very fast. But it only holds copies, and it can lose them at any moment.',
 };
 
 const db: DiagramNode = {
@@ -41,7 +41,7 @@ const db: DiagramNode = {
   x: 620,
   y: 260,
   w: 144,
-  info: 'The **source of truth**: the permanent, authoritative copy of the data. Slower than the cache, because queries do more work and may read from disk.',
+  info: 'The **source of truth**: the permanent copy of the data, right by definition. It’s slower than the cache, because each query does more work and may read from disk.',
 };
 
 const readEdges = [
@@ -57,28 +57,41 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Picture a popular app where every profile view runs a database query. Users request the same few thousand profiles again and again. Each time, the database does the same work to return the same rows. As traffic grows, the database becomes the bottleneck. Queries queue up and pages slow down. You are paying for work whose answer you already knew a second ago.\n\nA **cache** fixes this by keeping a copy of frequently used data somewhere much faster to reach, usually memory. The first request pays the full price. The requests after it get the copy.',
+      text: 'At 8 pm, Asha posts a recipe video, and by 8:15 it has gone viral. Thousands of people tap her name to see who she is. Every tap sends the same question to the database: give me user 42. The database finds the row, packs it up and sends it back. Then it does exactly the same thing again, two thousand times a minute.\n\nBy 8:30 the database is the slowest part of the app. Queries wait in line, and profile pages that used to open instantly now hang. The painful part? The answer hasn’t changed since the first request. You’re paying, again and again, for work whose result you knew a second ago.\n\nWhat if the app kept that answer somewhere close and fast, and simply reused it? That’s a **cache**: a copy of frequently used data, kept somewhere much faster to reach, usually memory. The first request pays the full price. Everyone after it gets the copy.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A chef keeps salt, oil and the knives they use every few minutes on the counter, and walks to the storeroom only for things they rarely need. The counter is small, so it holds only what is used most. If the chef ran to the storeroom for every pinch of salt, dinner would never be served.',
+      title: 'The masala dabba',
+      text: 'Think of a home kitchen. The big packets of turmeric, chilli powder, cumin and mustard seeds live in the storeroom. Nobody walks there for every pinch, though. Next to the stove sits a round steel masala dabba with small portions of the spices used every day.\n\nWhile cooking dinner, you reach into the dabba a dozen times and walk to the storeroom maybe once. When a spice in the dabba runs out, you fetch the packet, use it, and refill the dabba on your way back, so next time it’s right there.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the kitchen has a partner in the system.',
+      columns: ['In the kitchen', 'In the system'],
+      rows: [
+        ['The masala dabba next to the stove', 'The **cache**: small, fast, right next to the code that needs it'],
+        ['The storeroom', 'The **database**: holds everything, but every trip takes longer'],
+        ['The spice is in the dabba', 'A **cache hit**'],
+        ['A walk to the storeroom, then a refill', 'A **cache miss**, then storing a copy for next time'],
+        ['Only seven small bowls fit in the dabba', 'A cache is small, so it keeps only what’s used most'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Cache', meaning: 'A fast store that holds **copies** of data whose original lives somewhere slower, such as a database.' },
-        { term: 'Cache key', meaning: 'The name a value is stored under, for example `user:42`. The same request must always produce the same key.' },
-        { term: 'Cache hit', meaning: 'The data was in the cache, so it was returned straight away.' },
-        { term: 'Cache miss', meaning: 'The data was not in the cache, so it had to be fetched from the slower source.' },
-        { term: 'Hit ratio', meaning: 'The share of requests that are hits (also called **hit rate**). 90% means 9 out of 10 requests were served from the cache.' },
+        { term: 'Cache key', meaning: 'The name a value is stored under, for example `user:42`. The same request must always build the same key.' },
+        { term: 'Cache hit', meaning: 'The data was in the cache, so it came back straight away.' },
+        { term: 'Cache miss', meaning: 'The data wasn’t in the cache, so it had to come from the slower source.' },
+        { term: 'Hit ratio', meaning: 'The share of requests that are hits, also called the **hit rate**. 90% means 9 out of 10 requests were answered by the cache.' },
         { term: 'TTL', meaning: '**Time to live**: how long a cached copy may be used before it expires and must be fetched again.' },
       ],
     },
     { kind: 'heading', text: 'Why memory is so much faster' },
     {
       kind: 'text',
-      text: 'A cache works because some kinds of storage are far faster than others, often a thousand times or more. Reading from a server’s memory takes about a hundred nanoseconds. A database query is much more work. It has to cross the network, parse the SQL, find the row through an index, and maybe read from disk.',
+      text: 'The dabba is worth having because the storeroom is far and the dabba is right there. Computers have the same gap, only much bigger: some kinds of storage are a thousand times faster than others, or more. Reading from a server’s memory takes about a hundred nanoseconds. A database query is a much longer trip. It crosses the network, parses the SQL, finds the row through an index, and may read from disk.',
     },
     {
       kind: 'table',
@@ -93,18 +106,18 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Speed is only half the benefit. Every hit is a query the database **did not** have to run. If 90% of 10,000 reads per second are hits, the database sees 1,000 queries per second instead of 10,000. A cache is often the cheapest way to make a database last much longer before you need [replication](lesson:database-replication) or [sharding](lesson:sharding).',
+      text: 'Speed is only half the story. A hit also takes work off the database. If 90% of 10,000 reads per second are hits, the database sees 1,000 queries per second instead of 10,000. That’s why a cache is often the cheapest way to keep one database going for much longer, before you need [replication](lesson:database-replication) or [sharding](lesson:sharding).\n\n**Every hit is a query the database never had to run.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Facebook’s memcache',
-      text: 'In the 2013 paper [Scaling Memcache at Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) (NSDI 2013), Facebook engineers described how they put **memcached** in front of their databases. Memcached is a simple key-value cache held in memory. A web server asks memcache for a key first. On a miss, it reads the database and stores the result. That is the same pattern you are about to step through. At the time, the paper says, the system handled billions of requests per second and held trillions of items.',
+      text: 'In the 2013 paper [Scaling Memcache at Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) (NSDI 2013), Facebook engineers describe putting **memcached** in front of their databases. Memcached is a simple key-value cache held in memory. A web server asks memcache for a key first. On a miss, it reads the database and stores the result: the same pattern you’re about to follow below. At the time, the paper says, the system handled billions of requests per second and held trillions of items.',
     },
     { kind: 'heading', text: 'A miss, step by step' },
     {
       kind: 'text',
-      text: 'The most common way to use a cache is called **cache-aside**. The application checks the cache first. On a miss, it loads the data from the database and stores a copy. Cache-aside is one of several patterns, compared in [Caching Strategies](lesson:caching-strategies).\n\nThe cache here is Redis, the in-memory key-value store you met in [Stateless Services and Sessions](lesson:stateless-services-and-sessions). This time it holds copies of database rows instead of sessions. Step through the very first request for user 42, when the cache is empty. Watch the inspect panels: they show the exact cache commands and what the cache holds after each step.',
+      text: 'The most common way to use a cache is called **cache-aside**. The app checks the cache first. On a miss, it loads the data from the database and stores a copy, just like refilling the dabba on the way back from the storeroom. Cache-aside is one of several patterns, compared in [Caching Strategies](lesson:caching-strategies).\n\nThe cache here is Redis, the in-memory key-value store from [Stateless Services and Sessions](lesson:stateless-services-and-sessions). There it held sessions. Here it holds copies of database rows. This is the very first request for Asha’s profile, user 42, and the cache is empty. Each step shows the exact command the app sends and what the cache holds afterwards.',
     },
     {
       kind: 'diagram',
@@ -117,7 +130,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A request for user 42 arrives',
-            caption: 'The browser asks for user 42. First, the app server builds a **cache key**: a string that names this exact piece of data. Here it is `user:42`.',
+            caption: 'Someone taps Asha’s name, and the browser asks for user 42. Before anything else, the app server builds a **cache key**: a string that names this exact piece of data. Here it’s `user:42`.',
             focus: ['browser', 'app'],
             activeEdges: ['b-a'],
             packets: [{ path: ['browser', 'app'], label: 'GET /users/42' }],
@@ -128,7 +141,7 @@ export default defineLesson({
           },
           {
             title: 'Check the cache first',
-            caption: 'The server asks the cache for `user:42`. This is a quick lookup in memory. The answer comes back in about a millisecond or less, including the network hop inside the data center.',
+            caption: 'The server asks the cache for `user:42`. It’s a quick lookup in memory. The answer comes back in about a millisecond or less, including the network hop inside the data center.',
             focus: ['app', 'cache'],
             activeEdges: ['a-c'],
             nodeState: { browser: { note: 'waiting…' } },
@@ -139,8 +152,8 @@ export default defineLesson({
             ],
           },
           {
-            title: 'Miss: the key is not there',
-            caption: 'The cache has never seen this key, so it returns nothing. That is a **cache miss**. In cache-aside the cache never fetches data on its own: filling it is the application’s job.',
+            title: 'Miss: the key isn’t there',
+            caption: 'The cache has never seen this key, so it returns nothing. That’s a **cache miss**. In cache-aside, the cache never fetches data by itself. Filling it is the app’s job.',
             focus: ['app', 'cache'],
             activeEdges: ['a-c'],
             nodeState: { cache: { tone: 'warn', badge: 'MISS' }, browser: { note: 'waiting…' } },
@@ -149,7 +162,7 @@ export default defineLesson({
           },
           {
             title: 'Fall back to the database',
-            caption: 'The server queries the database, the **source of truth**: the permanent copy that is right by definition. This is the slow part. The database has to find the row through an index and may need to read from disk.',
+            caption: 'The server queries the database, the **source of truth**: the permanent copy that’s right by definition. This is the slow part. The database finds the row through an index and may have to read from disk.',
             focus: ['app', 'db'],
             activeEdges: ['a-d'],
             nodeState: { db: { tone: 'busy', badge: 'querying' }, browser: { note: 'waiting…' } },
@@ -158,7 +171,7 @@ export default defineLesson({
           },
           {
             title: 'The database returns the row',
-            caption: 'The database sends back the row. The server now has the data it needs to answer.',
+            caption: 'The row comes back. The server now has what it needs to answer.',
             focus: ['app', 'db'],
             activeEdges: ['a-d'],
             nodeState: { db: { tone: 'ok', badge: '1 row' }, browser: { note: 'waiting…' } },
@@ -167,7 +180,7 @@ export default defineLesson({
           },
           {
             title: 'Store a copy in the cache',
-            caption: 'Before replying, the server writes the result to the cache with a **TTL** of 300 seconds. `EX 300` tells Redis to delete the key after 300 seconds. That way a **stale** copy, one that is out of date, cannot live forever.',
+            caption: 'Before replying, the server writes the row to the cache with a **TTL** of 300 seconds. `EX 300` tells Redis to delete the key after 300 seconds. That way a **stale** copy, one that’s out of date, can’t live forever.',
             focus: ['app', 'cache'],
             activeEdges: ['a-c'],
             nodeState: { cache: { tone: 'ok', badge: 'stored' }, browser: { note: 'waiting…' } },
@@ -179,7 +192,7 @@ export default defineLesson({
           },
           {
             title: 'Reply to the browser',
-            caption: 'The server sends the profile back. This request paid the full price of a miss: a cache lookup, a database query and a cache write. The payoff comes on the next request.',
+            caption: 'The profile goes back to the browser. This request paid the full price of a miss: a cache lookup, a database query and a cache write. The payoff comes with the next request.',
             focus: ['browser', 'app'],
             activeEdges: ['b-a'],
             nodeState: { browser: { tone: 'ok', badge: '200 OK' }, cache: { note: 'user:42 · TTL 300 s' } },
@@ -189,10 +202,14 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**A miss does the slow work once and leaves a copy behind for everyone else.**',
+    },
     { kind: 'heading', text: 'A hit, step by step' },
     {
       kind: 'text',
-      text: 'Thirty seconds later, someone else opens the same profile. The cache now holds `user:42`, and its TTL has been counting down.',
+      text: 'Thirty seconds later, Ravi taps Asha’s name too. The cache now holds `user:42`, and its TTL has been counting down.',
     },
     {
       kind: 'diagram',
@@ -205,7 +222,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Another request for user 42',
-            caption: 'A second request arrives for the same profile. The server builds the same key, `user:42`. Same request, same key: that is what lets the cache recognize it.',
+            caption: 'Ravi’s request arrives for the same profile, and the server builds the same key, `user:42`. Same request, same key: that’s how the cache recognizes it.',
             focus: ['browser', 'app'],
             activeEdges: ['b-a'],
             nodeState: { cache: { note: 'user:42 · TTL 270 s' } },
@@ -214,7 +231,7 @@ export default defineLesson({
           },
           {
             title: 'Check the cache',
-            caption: 'Exactly as before, the server asks the cache for `user:42` first.',
+            caption: 'Just as before, the server asks the cache for `user:42` first.',
             focus: ['app', 'cache'],
             activeEdges: ['a-c'],
             nodeState: { cache: { note: 'user:42 · TTL 270 s' }, browser: { note: 'waiting…' } },
@@ -223,7 +240,7 @@ export default defineLesson({
           },
           {
             title: 'Hit: the value is there',
-            caption: 'The key exists and has not expired, so the cache returns the stored JSON. That is a **cache hit**. Reading a key does not reset its TTL: it keeps counting down to zero.',
+            caption: 'The key exists and hasn’t expired, so the cache returns the stored JSON. That’s a **cache hit**. Reading a key doesn’t reset its TTL: it keeps counting down towards zero.',
             focus: ['app', 'cache'],
             activeEdges: ['a-c'],
             nodeState: { cache: { tone: 'ok', badge: 'HIT', note: 'user:42 · TTL 270 s' }, browser: { note: 'waiting…' } },
@@ -244,10 +261,14 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**A hit is one quick trip to memory. A miss is three trips, and one of them is slow.**',
+    },
     { kind: 'heading', text: 'Hit ratio and average latency' },
     {
       kind: 'text',
-      text: 'A cache is only as good as its **hit ratio**. The average time per request mixes the fast path (hits) and the slow path (misses), in proportion to how often each happens. The **miss ratio** is what is left over: 1 − hit ratio. So a 90% hit ratio means a 10% miss ratio. Suppose a hit takes about 1 ms and a miss (mostly the database query) takes about 50 ms.',
+      text: 'So how fast is a cache overall? That depends on how often you hit. The average time per request mixes the fast path (hits) and the slow path (misses), in proportion to how often each happens. The share of hits is the **hit ratio**. The **miss ratio** is what’s left over: 1 − hit ratio, so a 90% hit ratio means a 10% miss ratio. Say a hit takes about 1 ms, and a miss, mostly the database query, takes about 50 ms.',
     },
     {
       kind: 'code',
@@ -270,12 +291,16 @@ export default defineLesson({
       kind: 'think',
       question: 'Raising the hit ratio from 90% to 99% cuts average latency by about 4×. By how much does it cut the load on the database?',
       answer:
-        'By **10×**. Database load is proportional to the miss ratio, and the miss ratio drops from 10% to 1%. This is why the last few percent of hit ratio matter so much. They barely change the average latency users feel. But they decide how much traffic reaches the database. Also, averages hide the slow requests. Even at 99%, one request in a hundred still waits the full 50 ms.',
+        'By **10×**. Database load follows the miss ratio, and the miss ratio drops from 10% to 1%. That’s why the last few percent of hit ratio matter so much. They barely change the average latency users feel, but they decide how much traffic reaches the database. Averages also hide the slow requests: even at 99%, one request in a hundred still waits the full 50 ms.',
+    },
+    {
+      kind: 'text',
+      text: '**Users feel the hit ratio. The database feels the miss ratio.**',
     },
     { kind: 'heading', text: 'Where caches live' },
     {
       kind: 'text',
-      text: 'Caching is not one box in the diagram. A request can pass through several caches on its way in, and any of them can answer if it holds a fresh copy. For example, say you open a product page in an online shop. The shop’s logo may come from your browser’s own cache. The product photo may come from a CDN server in your city, and the price from the shop’s Redis cache. Only your shopping cart is read from the database. Step through the layers from the user inward.',
+      text: 'A cache isn’t one box in the diagram. A request can pass through several caches on its way in, and any of them can answer if it holds a fresh copy. Say you open a product page in an online shop. The shop’s logo may come from your browser’s own cache. The product photo may come from a CDN server in your city, and the price from the shop’s Redis cache. Only your cart is read from the database. Here are the layers, from the user inward.',
     },
     {
       kind: 'diagram',
@@ -322,7 +347,7 @@ export default defineLesson({
             x: 480,
             y: 270,
             w: 158,
-            info: 'Each server process can keep a small cache in its own memory. It is the fastest cache of all, but every server has a separate copy that disappears on restart.',
+            info: 'Each server process can keep a small cache in its own memory. It’s the fastest cache of all, but every server has a separate copy that disappears on restart.',
           },
           {
             id: 'redis',
@@ -332,7 +357,7 @@ export default defineLesson({
             x: 615,
             y: 100,
             w: 176,
-            info: 'A separate cache service shared by every app server. One network hop away, so slower than in-process memory, but everyone sees the same entries.',
+            info: 'A separate cache service shared by every app server. It’s one network hop away, so slower than in-process memory, but everyone sees the same entries.',
           },
           {
             id: 'db',
@@ -355,14 +380,14 @@ export default defineLesson({
         steps: [
           {
             title: 'The browser’s own cache',
-            caption: 'The closest cache is inside the browser. The server can use the `Cache-Control` header to say a response may be reused. The browser then keeps it on the device and skips the network completely next time. `max-age=86400` means "reuse this for 86,400 seconds", which is one day.',
+            caption: 'The closest cache is inside the browser. With the `Cache-Control` header, the server can say a response may be reused. The browser then keeps it on the device and skips the network completely next time. `max-age=86400` means "reuse this for 86,400 seconds", which is one day.',
             focus: ['browser'],
             nodeState: { browser: { tone: 'ok', badge: 'no network' } },
             inspect: [{ label: 'Response header that allows it', content: 'HTTP/1.1 200 OK\nContent-Type: image/png\nCache-Control: max-age=86400' }],
           },
           {
             title: 'A CDN edge near the user',
-            caption: 'A **CDN** keeps copies of files such as images, scripts and stylesheets on servers in many cities. `Age: 3150` says this copy has been held at the edge for about 52 minutes. Covered fully in [Content Delivery Networks](lesson:content-delivery-networks).',
+            caption: 'A **CDN** keeps copies of files such as images, scripts and stylesheets on servers in many cities. `Age: 3150` says this copy has sat at the edge for about 52 minutes. [Content Delivery Networks](lesson:content-delivery-networks) covers this fully.',
             focus: ['browser', 'cdn'],
             activeEdges: ['e-b-c'],
             packets: [{ path: ['browser', 'cdn'], label: 'GET /logo.png' }],
@@ -370,7 +395,7 @@ export default defineLesson({
           },
           {
             title: 'The reverse proxy',
-            caption: 'A [reverse proxy](lesson:reverse-proxies-and-api-gateways) in front of your servers can cache whole responses. It suits pages and API responses that are identical for every user, such as a product catalog.',
+            caption: 'A [reverse proxy](lesson:reverse-proxies-and-api-gateways) in front of your servers can cache whole responses. It suits pages and API responses that are the same for every user, such as a product catalog.',
             focus: ['cdn', 'proxy'],
             activeEdges: ['e-c-p'],
             nodeState: { proxy: { badge: 'cached 60 s' } },
@@ -383,7 +408,7 @@ export default defineLesson({
           },
           {
             title: 'Memory inside the app server',
-            caption: 'Each app server can keep a small **in-process** cache inside the running program’s own memory. It is a simple lookup table from keys to values, each with an expiry time. There is no network hop, so it is the fastest option. The catch: every server has its own copy, the copies can disagree, and they vanish when the process restarts.',
+            caption: 'Each app server can keep a small **in-process** cache in the running program’s own memory: a simple lookup table from keys to values, each with an expiry time. There’s no network hop, so it’s the fastest option. The catch: every server has its own copy, the copies can disagree, and they vanish when the process restarts.',
             focus: ['proxy', 'app'],
             activeEdges: ['e-p-a'],
             nodeState: { app: { badge: 'per server' } },
@@ -391,7 +416,7 @@ export default defineLesson({
           },
           {
             title: 'A shared, distributed cache',
-            caption: 'A distributed cache such as **Redis** or **Memcached** runs on its own servers and is shared by all app servers. Memcached is an older, simpler in-memory key-value cache. Each lookup costs a network round trip, well under a millisecond inside a data center. In return, every server sees the same entries, and they survive app restarts.',
+            caption: 'A distributed cache such as **Redis** or **Memcached** runs on its own servers, shared by all app servers. Memcached is an older, simpler in-memory key-value cache. Each lookup costs a network round trip, well under a millisecond inside a data center. In return, every server sees the same entries, and they survive app restarts.',
             focus: ['app', 'redis'],
             activeEdges: ['e-a-r'],
             packets: [{ path: ['app', 'redis'], label: 'GET user:42' }],
@@ -399,7 +424,7 @@ export default defineLesson({
           },
           {
             title: 'The database’s buffer pool',
-            caption: 'Even the database caches. It stores tables and indexes on disk in fixed-size blocks called **pages**, 8 KB each in PostgreSQL by default. It keeps recently used pages in memory. PostgreSQL calls this *shared buffers*; MySQL’s InnoDB engine calls it the *buffer pool*. `shared hit=3` means all 3 pages this query needed were already in memory.',
+            caption: 'Even the database caches. It stores tables and indexes on disk in fixed-size blocks called **pages**, 8 KB each in PostgreSQL by default, and keeps recently used pages in memory. PostgreSQL calls this *shared buffers*; MySQL’s InnoDB engine calls it the *buffer pool*. `shared hit=3` means all 3 pages this query needed were already in memory.',
             focus: ['app', 'db'],
             activeEdges: ['e-a-d'],
             nodeState: { db: { tone: 'ok', badge: 'from RAM' } },
@@ -429,7 +454,7 @@ export default defineLesson({
     { kind: 'heading', text: 'TTL: how long a copy may live' },
     {
       kind: 'text',
-      text: 'Every cached copy can become wrong the moment the original changes. A **TTL** limits how long that can last. After it expires, the next read is a miss and fetches the current data. The transcript below shows a key expiring.',
+      text: 'Back in the kitchen, say you switch to a new, hotter chilli powder. The packet in the storeroom is new, but the dabba still holds the old powder until you refill it. A cached copy goes out of date the same way, the moment the original changes in the database.\n\nA **TTL** limits how long that can last. When it runs out, the key is gone, so the next read is a miss and fetches the current data. Here’s a key expiring in Redis.',
     },
     {
       kind: 'code',
@@ -441,39 +466,39 @@ export default defineLesson({
       kind: 'list',
       items: [
         '**Short TTL** (seconds): data stays fresh, but entries expire often, so the hit ratio falls and the database works harder.',
-        '**Long TTL** (hours): high hit ratio, but users can see old data for longer after it changes.',
-        'Pick the TTL by asking: **how stale may this data be before someone notices or something breaks?** A list of countries can live for a day. A stock price might live for a second.',
+        '**Long TTL** (hours): a high hit ratio, but users can see old data for longer after it changes.',
+        'To pick one, ask: **how stale can this data be before someone notices or something breaks?** A list of countries can live for a day. A stock price might live for a second.',
       ],
     },
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'A TTL is a safety net, not the only tool. You can also remove a key the moment its data changes. That is covered, along with what to do when the cache is full, in [Cache Invalidation and Eviction](lesson:cache-invalidation-and-eviction).',
+      text: 'A TTL is a safety net, not the only tool. You can also remove a key the moment its data changes. [Cache Invalidation and Eviction](lesson:cache-invalidation-and-eviction) covers that, and what to do when the cache is full.\n\n**However a copy goes wrong, its TTL puts a limit on how long it stays wrong.**',
     },
-    { kind: 'heading', text: 'What is worth caching' },
+    { kind: 'heading', text: 'What’s worth caching' },
     {
       kind: 'text',
-      text: 'Caching adds a second copy of your data, and second copies can be wrong. It pays off when the data has most of these properties:',
+      text: 'A cache adds a second copy of your data, and second copies can be wrong. So it pays off when the data has most of these properties:',
     },
     {
       kind: 'list',
       items: [
-        '**Read far more often than it is written.** A product page viewed 10,000 times per update is ideal. A value that changes on every request gains nothing.',
-        '**Tolerates being slightly out of date.** A follower count that lags by 30 seconds is fine. The amount of money in an account at the moment of payment is not.',
+        '**Read far more often than it’s written.** A product page viewed 10,000 times per update is ideal. A value that changes on every request gains nothing.',
+        '**Fine if slightly out of date.** A follower count that lags by 30 seconds is fine. The money in an account at the moment of payment is not.',
         '**Expensive to produce.** Slow queries, joins over many tables, calls to other services, rendered pages and computed recommendations all benefit.',
-        '**Requested again by someone.** Popular items get many hits. Data that is read once and never again just takes up space.',
+        '**Asked for again.** Popular items get many hits. Data that’s read once and never again just takes up space.',
       ],
     },
     {
       kind: 'think',
-      question: 'Should a banking app cache a customer’s account balance?',
+      question: 'Should a banking app cache Kabir’s account balance?',
       answer:
-        'It depends on what the balance is used for. For the **home screen**, a copy that is a few seconds old is usually acceptable, especially if it is removed whenever a transaction posts. For **approving a payment**, the app must read the authoritative balance from the database, inside a transaction, because acting on a stale number could let someone spend money they do not have. The same data can be cacheable for one use and not for another.',
+        'It depends on what the balance is for. On the **home screen**, a copy a few seconds old is usually fine, especially if it’s removed whenever a transaction posts. For **approving a payment**, the app must read the real balance from the database, inside a transaction. Acting on a stale number could let Kabir spend money he doesn’t have. The same data can be cacheable for one use and not for another.',
     },
     {
       kind: 'callout',
       tone: 'warning',
-      text: 'The cache is a copy, never the source of truth. It can be emptied at any moment: by a restart, a deploy, or the cache running short of memory and throwing entries out. So the application must still work without it, just more slowly.\n\nAlso watch out for a **cold cache**. Right after a restart, every request is a miss. The sudden load can overwhelm a database that normally sees only a tenth of the traffic. The opposite, a cache already full of popular entries, is called **warm**.',
+      text: 'The cache is a copy, never the source of truth. It can be emptied at any moment: by a restart, a deploy, or the cache running short of memory and throwing entries out. So the app must still work without it, just more slowly.\n\nAlso watch out for a **cold cache**. Think of an empty dabba on your first morning in a new house: every pinch means a trip to the storeroom. Right after a restart, every request is a miss. The sudden load can overwhelm a database that normally sees only a tenth of the traffic. The opposite, a cache already full of popular entries, is called **warm**.',
     },
     {
       kind: 'callout',
@@ -483,22 +508,22 @@ export default defineLesson({
     { kind: 'heading', text: 'Try it: hits, misses and hit rate' },
     {
       kind: 'text',
-      text: 'The simulator below is the same read path you just stepped through: an app server, a small cache and a database. A hit costs about 1 ms. A miss costs the 1 ms cache check plus about 50 ms for the database, so it shows as 51 ms. Click users to request them. Then turn on **Realistic traffic**, where a few users are far more popular than the rest, as in real apps. Watch how the hit rate and the number of database reads change as you resize the cache.\n\nThe cache in the lab has only a few slots. When every slot is full and a new user is requested, the cache must throw one entry out to make room. This is called **eviction**. The **Eviction policy** control decides which entry goes. Leave it on **LRU** for now. LRU means least recently used: evict the entry that has gone longest without being read. The policies are compared in [Cache Invalidation and Eviction](lesson:cache-invalidation-and-eviction).',
+      text: 'Here’s the same read path you just followed: an app server, a small cache and a database. A hit costs about 1 ms. A miss costs the 1 ms cache check plus about 50 ms for the database, so it counts as 51 ms in the average. Click a few users to request them. Then turn on **Realistic traffic**, where a few users are far more popular than the rest, as in real apps. Resize the cache and watch how the hit rate and the database reads change.\n\nThe cache has only a few slots, like the dabba’s few bowls. When every slot is full and a new user is requested, the cache must throw one entry out to make room. That’s called **eviction**. The **Eviction policy** control decides which entry goes. Leave it on **LRU** for now. LRU means least recently used: evict the entry that has gone longest without being read. [Cache Invalidation and Eviction](lesson:cache-invalidation-and-eviction) compares the policies.',
     },
     { kind: 'lab', lab: 'cache' },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where this leads',
-      text: 'This lesson used one pattern, cache-aside, for reads only. Next, [Caching Strategies](lesson:caching-strategies) covers the other patterns and what happens on **writes**.',
+      text: 'Everything so far used one pattern, cache-aside, and only for reads. Next, [Caching Strategies](lesson:caching-strategies) covers the other patterns, and what happens when data is **written**.',
     },
   ],
   takeaways: [
-    'A **cache** keeps copies of frequently read data in fast storage, usually memory, so most requests skip the slow source.',
-    'A **hit** is served from the cache; a **miss** falls back to the database and usually stores a copy for next time.',
-    'Average latency ≈ hit ratio × hit time + miss ratio × miss time. Database load is proportional to the **miss** ratio.',
-    'Caches exist at every layer: browser, CDN, reverse proxy, app memory, distributed cache and the database’s own buffer pool.',
-    'A **TTL** bounds how stale a copy can get. Cache data that is read often, tolerates slight staleness and is expensive to produce.',
+    'A **cache** keeps copies of often-read data in fast storage, usually memory, so most requests skip the slow source.',
+    'A **hit** is answered from the cache. A **miss** goes to the database and usually leaves a copy for next time.',
+    'Average latency ≈ hit ratio × hit time + miss ratio × miss time. Users feel the hit ratio; the database feels the **miss** ratio.',
+    'Caches live at every layer: browser, CDN, reverse proxy, app memory, a shared cache like Redis, and the database’s own buffer pool.',
+    'A **TTL** limits how stale a copy can get. Cache data that’s read often, can be slightly out of date, and is expensive to produce.',
   ],
   explainIt:
     'A cache keeps a copy of hot data in memory so we don’t hit the database for every read. With cache-aside, the app checks the cache for a key like `user:42`. On a hit it returns right away. On a miss it queries the database and stores the result with a TTL. If hits take 1 ms and misses 50 ms, a 90% hit ratio gives about 5.9 ms on average and cuts database load by 10×. Caches can live in the browser, a CDN, a reverse proxy, app memory, a shared store like Redis, or the database’s buffer pool. The main cost is that every copy can go stale.',

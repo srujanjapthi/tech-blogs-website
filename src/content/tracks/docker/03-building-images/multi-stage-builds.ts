@@ -65,7 +65,7 @@ const depsStage: DiagramNode = {
   x: 400,
   y: 90,
   w: 200,
-  info: 'A **build stage**: a temporary image that exists only during the build. It starts from the full `node:22` image, which has compilers and other build tools, and installs the production dependencies.',
+  info: 'A **build stage**: the kitchen. It’s a temporary image that exists only during the build. It starts from the full `node:22` image, with compilers and other build tools, and installs the production dependencies.',
 };
 
 const runtimeStage: DiagramNode = {
@@ -76,7 +76,7 @@ const runtimeStage: DiagramNode = {
   x: 400,
   y: 300,
   w: 200,
-  info: 'The last stage. It starts again from scratch on the small `node:22-slim` image and takes only what it needs from the other stage. The final image is built from this stage alone.',
+  info: 'The last stage: the tiffin. It starts fresh on the small `node:22-slim` image and takes only what it needs from the other stage. The final image is built from this stage alone.',
 };
 
 const cacheNode: DiagramNode = {
@@ -98,7 +98,7 @@ const imageNode: DiagramNode = {
   x: 680,
   y: 300,
   w: 170,
-  info: 'The image that gets tagged, pushed and run. It contains the slim base, the production `node_modules` and the app code. Nothing else.',
+  info: 'The image that gets tagged, pushed and run. It holds the slim base, the production `node_modules` and the app code. Nothing else.',
 };
 
 const flowEdges: DiagramEdge[] = [
@@ -141,7 +141,7 @@ const tDeps: DiagramNode = {
   x: 400,
   y: 60,
   w: 170,
-  info: 'Installs production dependencies with the full toolchain. `runtime` copies its `node_modules`.',
+  info: 'Installs the production dependencies with the full toolchain. `runtime` copies its `node_modules`.',
 };
 
 const tTest: DiagramNode = {
@@ -152,7 +152,7 @@ const tTest: DiagramNode = {
   x: 400,
   y: 200,
   w: 170,
-  info: 'Installs every dependency, including test tools, copies the whole project and runs the tests. No other stage uses its files.',
+  info: 'Installs every dependency, test tools included, copies the whole project and runs the tests. No other stage uses its files.',
 };
 
 const tRuntime: DiagramNode = {
@@ -163,7 +163,7 @@ const tRuntime: DiagramNode = {
   x: 680,
   y: 230,
   w: 170,
-  info: 'The last stage in the file, so it is the default build target. It needs `node:22-slim` and the `deps` stage.',
+  info: 'The last stage in the file, so it’s the default build target. It needs `node:22-slim` and the `deps` stage.',
 };
 
 const targetEdges: DiagramEdge[] = [
@@ -187,12 +187,24 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Building an app and running it need different things. To install packages that contain native code, you need compilers. To run the tests, you need test tools from `devDependencies` and the test files. To *run* notes-api, you need none of that: only Node.js, the production packages and the code.\n\nIf one image does both jobs, every server ships the build tools too. The image gets larger, so it takes longer to push and pull. Worse, every extra program is one more thing that can have a security flaw, and one more tool for an attacker who gets in. **Multi-stage builds** fix this inside a single Dockerfile.',
+      text: 'Maya’s first notes-api image took the easy road. She built it on the full `node:22` image, which comes with compilers like `gcc` and `make`, so any npm package that compiles native code would install without trouble. It worked. Then she looked at the numbers: 1.62 GB on disk, and about 431 MB for every new server to download before notes-api could start.\n\nThe problem is that building an app and running it need different things. Installing packages with native code needs compilers. Running the tests needs test tools from `devDependencies`, plus the test files. *Running* notes-api needs none of that: only Node.js, the production packages and the code.\n\nWhen one image does both jobs, every server ships the build tools too. The image gets larger, so pushes and pulls get slower. Worse, every extra program is one more thing that can have a security flaw, and one more tool for an attacker who gets in. **Multi-stage builds** fix this inside a single Dockerfile.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A carpenter builds a chair in a workshop full of saws, clamps and glue. The customer receives the chair, not the workshop. A multi-stage build is the same: one stage is the workshop, and the final image is the chair.',
+      title: 'Cook in the kitchen, pack the tiffin',
+      text: 'Every morning, Maya cooks lunch in a kitchen full of tools: a pressure cooker, a mixer-grinder, knives, a chopping board, the gas stove. Then she packs her tiffin: two rotis, dal and a little sabzi. Nobody packs the pressure cooker. It did its job, and it stays in the kitchen, ready for tomorrow.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the morning has a partner in a multi-stage build.',
+      columns: ['In Maya’s kitchen', 'In a multi-stage build'],
+      rows: [
+        ['The kitchen, with every tool', 'A build stage, such as `FROM node:22 AS deps`'],
+        ['The tiffin box', 'The final stage: the image you ship'],
+        ['Moving dal from the pot into the tiffin', '`COPY --from=deps` copies chosen files out of a stage'],
+        ['The pressure cooker stays home for tomorrow', 'Build stages stay in the build cache and never ship'],
+      ],
     },
     {
       kind: 'terms',
@@ -207,7 +219,7 @@ export default defineLesson({
     { kind: 'heading', text: 'One Dockerfile, three stages' },
     {
       kind: 'text',
-      text: 'Here is notes-api’s Dockerfile rewritten with stages. Two new pieces of syntax do all the work.\n\n`FROM image AS name` starts a stage and gives it a name.\n\n`COPY --from=name source dest` copies files from another stage instead of from the build context. Stages can also be referred to by number, starting at 0, but names keep working if you reorder the file.',
+      text: 'Here’s notes-api’s Dockerfile rewritten with stages. Two new pieces of syntax do all the work.\n\n`FROM image AS name` starts a stage and gives it a name.\n\n`COPY --from=name source dest` copies files from another stage instead of from the build context. You can also refer to stages by number, starting at 0, but names keep working when you reorder the file.',
     },
     {
       kind: 'code',
@@ -217,12 +229,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The `deps` stage installs production dependencies with the full toolchain. The `runtime` stage starts over on the slim image, copies the finished `node_modules` from `deps`, then adds the code from the build context. The `test` stage is for running tests, and you will see below why a normal build skips it.\n\nThe order inside `runtime` keeps the lesson from [The Build Cache and Layer Order](lesson:build-cache-and-layer-order): dependencies first, code last.',
+      text: 'Read it as three separate mini-builds, each starting from its own `FROM`. The `deps` stage installs the production dependencies with the full toolchain. The `runtime` stage starts over on the slim image, copies the finished `node_modules` out of `deps`, then adds the code from the build context. The `test` stage is for running tests, and you’ll see below why a normal build skips it.\n\nInside `runtime`, the order follows [The Build Cache and Layer Order](lesson:build-cache-and-layer-order): dependencies first, code last.',
     },
     { kind: 'heading', text: 'What happens in a multi-stage build' },
     {
       kind: 'text',
-      text: 'Step through a normal build of the image. The sizes are the compressed download sizes of the base images, as listed by Docker Hub in November 2026 for `linux/amd64`.',
+      text: 'Here’s a normal build of the image, stage by stage. The sizes are the compressed download sizes of the base images, as listed by Docker Hub in November 2026 for `linux/amd64`.',
     },
     {
       kind: 'diagram',
@@ -235,14 +247,14 @@ export default defineLesson({
         steps: [
           {
             title: 'Stage deps starts from the full image',
-            caption: '`FROM node:22 AS deps` starts the first stage. The full image includes compilers such as `gcc`, `g++` and `make`, plus many development libraries. Its compressed download is about 410 MB.',
+            caption: '`FROM node:22 AS deps` opens the kitchen. The full image includes compilers such as `gcc`, `g++` and `make`, plus many development libraries. Its compressed download is about 410 MB.',
             focus: ['deps'],
             nodeState: { deps: { tone: 'busy', badge: 'base ~410 MB' } },
             inspect: [{ label: 'Stage deps', language: 'dockerfile', content: 'FROM node:22 AS deps\nWORKDIR /app\nCOPY package.json package-lock.json ./\nRUN npm ci --omit=dev' }],
           },
           {
             title: 'Install the production dependencies',
-            caption: 'The two package files come from the build context, then `npm ci --omit=dev` installs only what the app needs at run time. If a package must compile native code, the tools are here.',
+            caption: 'The two package files come in from the build context, then `npm ci --omit=dev` installs only what the app needs at run time. If a package has to compile native code, the tools are right here.',
             focus: ['ctx', 'deps'],
             activeEdges: ['c-d'],
             nodeState: { deps: { tone: 'busy', badge: 'npm ci' } },
@@ -251,14 +263,14 @@ export default defineLesson({
           },
           {
             title: 'Stage runtime starts fresh',
-            caption: '`FROM node:22-slim AS runtime` starts a new stage with a new, separate filesystem. None of the files from `deps` are here. BuildKit can prepare this stage while `deps` is still running, because nothing links them yet.',
+            caption: '`FROM node:22-slim AS runtime` starts a new stage with its own, separate filesystem. None of the files from `deps` are here. BuildKit can prepare this stage while `deps` is still running, because nothing links them yet.',
             focus: ['runtime'],
             nodeState: { runtime: { tone: 'busy', badge: 'base ~80 MB' }, deps: { tone: 'busy', badge: 'npm ci' } },
             inspect: [{ label: 'Files in stage runtime', language: 'text', content: '/app/                   empty folder from WORKDIR\n\n+ everything in node:22-slim: Node.js 22, npm' }],
           },
           {
             title: 'Copy node_modules across',
-            caption: '`COPY --from=deps /app/node_modules ./node_modules` reaches into the finished `deps` stage and copies one folder. BuildKit waits for `deps` to finish before this step.',
+            caption: '`COPY --from=deps /app/node_modules ./node_modules` reaches into the finished `deps` stage and copies one folder, like dal moving from the pot to the tiffin. BuildKit waits for `deps` to finish before this step.',
             focus: ['deps', 'runtime'],
             activeEdges: ['d-r'],
             packets: [{ path: ['deps', 'runtime'], label: 'node_modules/', tone: 'data' }],
@@ -266,7 +278,7 @@ export default defineLesson({
           },
           {
             title: 'Copy the code from the build context',
-            caption: 'The ordinary `COPY` lines still read from the build context. Only `package.json`, `server.js` and `src/` are copied. The tests in `test/` stay out of the image.',
+            caption: 'The ordinary `COPY` lines still read from the build context. Only `package.json`, `server.js` and `src/` come in. The tests in `test/` stay out of the image.',
             focus: ['ctx', 'runtime'],
             activeEdges: ['c-r'],
             packets: [{ path: ['ctx', 'runtime'], label: 'server.js, src/', tone: 'data' }],
@@ -283,7 +295,7 @@ export default defineLesson({
           },
           {
             title: 'The build stage is left behind',
-            caption: 'Stage `deps`, with its compilers and its 410 MB base, is not in the image. BuildKit keeps its layers in the build cache, so the next build can reuse them. Nobody pulls them.',
+            caption: 'Stage `deps`, with its compilers and its 410 MB base, isn’t in the image. It stays in the kitchen: BuildKit keeps its layers in the build cache so the next build can reuse them. Nobody pulls them.',
             focus: ['deps', 'cache'],
             activeEdges: ['d-c'],
             nodeState: { deps: { tone: 'warn', badge: 'not shipped' }, cache: { tone: 'ok', badge: 'cached' } },
@@ -309,14 +321,18 @@ notes-api:1.4.2          3f9c2d7e1a05        331MB         86.1MB
 notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
     },
     {
+      kind: 'text',
+      text: 'Same app, same code, two images. The single-stage one is Maya’s first try. Every server that pulls it downloads about 431 MB, five times the 86 MB of the multi-stage `1.4.2`. On disk the gap is 1.62 GB against 331 MB.\n\n**Build in the big kitchen. Ship only the tiffin.**',
+    },
+    {
       kind: 'think',
       question: 'A teammate suggests skipping multi-stage builds. Instead, the last line of a single-stage Dockerfile would be `RUN apt-get purge -y gcc g++ make`. Would that make the image as small as the multi-stage one?',
-      answer: 'No. Layers are read-only and stack on top of each other. The compilers are already stored in the layers of the base image. A later `RUN` that deletes them only adds a new layer that marks the files as removed, as you saw with copy-on-write in [Image Layers and Storage](lesson:image-layers-and-storage). Every pull still downloads the original bytes. The only way to leave files out of an image is to never add them to the stages it is built from. That is what a separate build stage does.',
+      answer: 'No. Layers are read-only and stack on top of each other, and the compilers are already stored in the layers of the base image. A later `RUN` that deletes them only adds a new layer that marks the files as removed, as you saw with copy-on-write in [Image Layers and Storage](lesson:image-layers-and-storage). Every pull still downloads the original bytes. It’s like packing the pressure cooker and taping a note on it that says "ignore this": the tiffin is just as heavy. The only way to keep files out of an image is to never add them to the stages it’s built from. That’s what a separate build stage does.',
     },
     { kind: 'heading', text: 'Build targets: which stages actually run' },
     {
       kind: 'text',
-      text: 'BuildKit does not simply run a Dockerfile from top to bottom. It works out which stages the **target** needs, builds only those, and runs independent stages at the same time. The target is the last stage, unless you choose another with `--target`. That has a surprising effect on the `test` stage.',
+      text: 'You might expect BuildKit to run the Dockerfile from top to bottom. It doesn’t. It works out which stages the **target** needs, builds only those, and runs independent stages at the same time. The target is the last stage, unless you choose another with `--target`. That has a surprising effect on the `test` stage.',
     },
     {
       kind: 'diagram',
@@ -335,7 +351,7 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
           },
           {
             title: 'A normal build targets the last stage',
-            caption: 'Maya runs the usual command with no `--target`. The target is the last stage in the file: `runtime`.',
+            caption: 'Maya runs the usual command, with no `--target`. So the target is the last stage in the file: `runtime`.',
             focus: ['runtime'],
             nodeState: { runtime: { tone: 'busy', badge: 'target' } },
             inspect: [{ label: 'Terminal', content: '$ docker build -t notes-api:1.4.2 .' }],
@@ -349,7 +365,7 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
           },
           {
             title: 'Independent work runs in parallel',
-            caption: '`deps` and the start of `runtime` do not depend on each other, so BuildKit works on both at once. `runtime` waits only at the `COPY --from=deps` step.',
+            caption: '`deps` and the start of `runtime` don’t depend on each other, so BuildKit works on both at once. `runtime` waits only at the `COPY --from=deps` step.',
             focus: ['node22', 'deps', 'slim', 'runtime'],
             activeEdges: ['n-d', 's-r'],
             nodeState: { deps: { tone: 'busy', badge: 'running' }, runtime: { tone: 'busy', badge: 'running' } },
@@ -360,14 +376,14 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
           },
           {
             title: 'The test stage is skipped',
-            caption: 'Nothing the target needs comes from `test`, so BuildKit skips it entirely. The tests did not run, and the build still succeeds. This surprises many teams.',
+            caption: 'Nothing the target needs comes from `test`, so BuildKit skips it entirely. The tests didn’t run, and the build still succeeds. This catches many teams out.',
             focus: ['test'],
             nodeState: { test: { tone: 'warn', badge: 'skipped' }, runtime: { tone: 'ok', badge: 'built' } },
             inspect: [{ label: 'Build output (stage lines)', language: 'text', content: '=> [deps 4/4] RUN npm ci --omit=dev\n=> [runtime 3/5] COPY --from=deps /app/node_modules …\n=> [runtime 4/5] COPY package.json server.js ./\n=> [runtime 5/5] COPY src ./src\n\n(no lines for the test stage)' }],
           },
           {
             title: 'Building the test target',
-            caption: 'To run the tests, choose the stage with `--target test`. Now `test` is the target. It needs only `node:22`, so `deps` and `runtime` are skipped this time.',
+            caption: 'To run the tests, Maya picks the stage with `--target test`. Now `test` is the target. It needs only `node:22`, so `deps` and `runtime` are skipped this time.',
             focus: ['node22', 'test'],
             activeEdges: ['n-t'],
             nodeState: { test: { tone: 'busy', badge: 'target' }, deps: { tone: 'warn', badge: 'skipped' }, runtime: { tone: 'warn', badge: 'skipped' } },
@@ -376,7 +392,7 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
           },
           {
             title: 'A failing test fails the build',
-            caption: 'If a test fails, `npm test` exits with a non-zero code, so the `RUN` step fails and so does the build. A CI pipeline builds `--target test` first and builds the runtime image only if that succeeds.',
+            caption: 'If a test fails, `npm test` exits with a non-zero code, so the `RUN` step fails and so does the build. A CI pipeline builds `--target test` first, and builds the runtime image only if that succeeds.',
             focus: ['test'],
             nodeState: { test: { tone: 'ok', badge: 'tests passed' } },
             inspect: [{ label: 'Output of npm test', language: 'text', content: '> notes-api@1.4.2 test\n> node --test\n\nℹ tests 24\nℹ pass 24\nℹ fail 0' }],
@@ -387,12 +403,16 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'The old builder that Docker used before BuildKit built every stage up to the target, whether the target needed it or not. If you read older tutorials that rely on a test stage always running, that is why. With BuildKit, a stage runs only if the target depends on it.',
+      text: 'The old builder that Docker used before BuildKit built every stage up to the target, whether the target needed it or not. If you read an older tutorial that relies on a test stage always running, that’s why. With BuildKit, a stage runs only if the target depends on it.',
+    },
+    {
+      kind: 'text',
+      text: '**BuildKit builds what the target needs and nothing more. If you want the tests to run, ask for them.**',
     },
     { kind: 'heading', text: 'Choosing a base image for the final stage' },
     {
       kind: 'text',
-      text: 'The build stages can be as large as you like, since they never ship. The runtime stage’s base image decides most of the final size and most of what is inside. Here are the common choices for a Node.js app.',
+      text: 'The build stages can be as big as you like, since they never ship. The tiffin is what counts: the runtime stage’s base image decides most of the final size and most of what’s inside. Here are the common choices for a Node.js app.',
     },
     {
       kind: 'table',
@@ -409,9 +429,9 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
     {
       kind: 'list',
       items: [
-        '**Alpine and musl.** Most Linux distributions use the glibc C library. Alpine uses musl instead. Docker Hub’s `node` page warns that software "will often run into issues depending on the depth of their libc requirements/assumptions". A native package built for glibc will not load on musl. Build and run on the same family: do not copy `node_modules` from a `node:22` stage into an Alpine stage.',
-        '**Distroless.** There is no shell, so you cannot `docker exec` into the container with `sh`, and `CMD` must use the exec form. The image’s entrypoint is already `node`, so `CMD ["server.js"]` is enough. The `nonroot` tag runs as a non-root user. A `debug` tag adds a small shell for troubleshooting.',
-        '**scratch.** It is not a real image you can pull. `FROM scratch` simply means "start with nothing". Node.js needs a C library and other system files, so it cannot run on `scratch` alone.',
+        '**Alpine and musl.** Most Linux distributions use the glibc C library. Alpine uses musl instead. Docker Hub’s `node` page warns that software "will often run into issues depending on the depth of their libc requirements/assumptions". A native package built for glibc won’t load on musl. So build and run on the same family: don’t copy `node_modules` from a `node:22` stage into an Alpine stage.',
+        '**Distroless.** There’s no shell, so you can’t `docker exec` into the container with `sh`, and `CMD` must use the exec form. The image’s entrypoint is already `node`, so `CMD ["server.js"]` is enough. The `nonroot` tag runs as a non-root user. A `debug` tag adds a small shell for troubleshooting.',
+        '**scratch.** It isn’t a real image you can pull. `FROM scratch` simply means "start with nothing". Node.js needs a C library and other system files, so it can’t run on `scratch` alone.',
       ],
     },
     {
@@ -424,7 +444,7 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
       kind: 'callout',
       tone: 'warning',
       title: 'Smaller is not free',
-      text: 'Every step down in size removes tools you may want during an incident. On distroless there is no shell, `curl` or `ps` inside the container. You debug from outside instead, with logs, metrics and tools that attach to the container. Pick the smallest base your team can still operate confidently. `node:22-slim` is a sound default.',
+      text: 'Every step down in size removes tools you may want during an incident. On distroless there’s no shell, `curl` or `ps` inside the container. You debug from outside instead, with logs, metrics and tools that attach to the container. Pick the smallest base your team can still operate confidently. `node:22-slim` is a sound default.',
     },
     {
       kind: 'callout',
@@ -434,13 +454,13 @@ notes-api:single-stage   b81e4a6c09d2       1.62GB          431MB`,
   ],
   takeaways: [
     'Each `FROM` starts a new **stage** with a fresh filesystem. `FROM image AS name` names it, and `COPY --from=name` copies files out of it.',
-    'Only the **target stage** (by default the last one) becomes the image. Build stages stay in the build cache and are never shipped.',
-    'Deleting files in a later `RUN` does not shrink an image. Leaving them out of the final stage does.',
+    'Only the **target stage** (by default the last one) becomes the image. Build stages stay in the build cache and never ship: cook in the kitchen, pack only the tiffin.',
+    'Deleting files in a later `RUN` doesn’t shrink an image. Leaving them out of the final stage does.',
     'BuildKit builds only the stages the target needs, in parallel where it can. A `test` stage runs only with `--target test` or if the target depends on it.',
-    'For a Node.js runtime stage, `node:22-slim` is a sound default. Alpine needs musl-compatible packages, distroless has no shell, and `scratch` cannot run Node.js.',
+    'For a Node.js runtime stage, `node:22-slim` is a sound default. Alpine needs musl-compatible packages, distroless has no shell, and `scratch` can’t run Node.js.',
   ],
   explainIt:
-    'Building an image needs tools that running it does not, like compilers and test frameworks. With a multi-stage build, I install dependencies in a stage based on the full `node:22` image, then start a fresh stage on `node:22-slim` and copy in only `node_modules` with `COPY --from`. Only the last stage becomes the image, so the compilers never ship. That makes it several times smaller to pull and leaves fewer programs to patch or abuse. BuildKit only builds the stages the target needs, so I run tests explicitly with `--target test` in CI before building the runtime image.',
+    'Building an image needs tools that running it doesn’t, like compilers and test frameworks. With a multi-stage build, I install dependencies in a stage based on the full `node:22` image, then start a fresh stage on `node:22-slim` and copy in only `node_modules` with `COPY --from`. Only the last stage becomes the image, so the compilers never ship. That makes it several times smaller to pull and leaves fewer programs to patch or abuse. BuildKit only builds the stages the target needs, so I run tests explicitly with `--target test` in CI before building the runtime image.',
   references: [
     {
       title: 'Multi-stage builds',

@@ -75,6 +75,24 @@
   padding-left: 68px;
 }
 
+/*
+ * While the sidebar peeks out, the tab stays on top of it (above the panel's
+ * layer) and becomes the "Pin sidebar" button, right under the pointer.
+ */
+.sidebarTab[data-peek='true'] {
+  z-index: 41;
+  width: auto;
+  padding: 0 12px 0 10px;
+  border-color: var(--signal);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 18%, transparent);
+}
+
+.sidebarTab[data-peek='true'] .sidebarTabLabel {
+  display: inline;
+}
+
 @media (min-width: 1500px) {
   .sidebarTab {
     width: auto;
@@ -223,6 +241,8 @@
 
 .body {
   display: grid;
+  /* One column that never grows wider than the article: wide blocks scroll inside themselves on phones. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5em;
   /* backwards, not both: once finished, no transform is left behind to keep the body on its own layer. */
   animation: enter 260ms var(--ease) backwards;

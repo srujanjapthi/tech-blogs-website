@@ -7,15 +7,15 @@ const lines = (...l: string[]) => l.join('\n');
 // Diagram 1: what `docker compose up -d` does
 // ---------------------------------------------------------------------------
 
-const maya: DiagramNode = {
-  id: 'maya',
-  label: 'Maya',
+const kabir: DiagramNode = {
+  id: 'kabir',
+  label: 'Kabir',
   sublabel: 'terminal',
   kind: 'user',
   x: 75,
   y: 215,
   w: 110,
-  info: 'Maya, a developer at Acme, in a terminal inside the `notes/` folder. That folder holds the `compose.yaml` file and the API’s Dockerfile.',
+  info: 'Kabir, Maya’s new teammate, in a terminal inside the `notes/` folder. Git gave him `compose.yaml` and the API’s Dockerfile. The password file he made himself, because it never goes into Git.',
 };
 
 const composeCli: DiagramNode = {
@@ -26,7 +26,7 @@ const composeCli: DiagramNode = {
   x: 240,
   y: 120,
   w: 150,
-  info: 'Docker Compose, a plugin for the Docker CLI. It reads `compose.yaml`, works out what must exist and in which order, and sends the matching requests to the Docker Engine. It does not run containers itself.',
+  info: 'Docker Compose, a plugin for the Docker CLI. It reads `compose.yaml`, works out what must exist and in which order, and sends the matching requests to the Docker Engine. It never runs a container itself.',
 };
 
 const engine: DiagramNode = {
@@ -37,7 +37,7 @@ const engine: DiagramNode = {
   x: 240,
   y: 310,
   w: 150,
-  info: 'The Docker daemon. It receives the same API requests that `docker network create`, `docker volume create` and `docker run` would send, and does the actual work.',
+  info: 'The Docker daemon. It gets the same API requests that `docker network create`, `docker volume create` and `docker run` would send, and does the actual work.',
 };
 
 const cacheBox: DiagramNode = {
@@ -81,11 +81,11 @@ const volumeBox: DiagramNode = {
   x: 480,
   y: 360,
   w: 150,
-  info: 'A named volume that Compose created from the `volumes:` section. Compose adds the project name as a prefix, so `pgdata` becomes `notes_pgdata`. It is not removed by `docker compose down` unless you add `-v`.',
+  info: 'A named volume that Compose created from the `volumes:` section. Compose adds the project name in front, so `pgdata` becomes `notes_pgdata`. `docker compose down` leaves it alone unless you add `-v`.',
 };
 
 const upEdges: DiagramEdge[] = [
-  { id: 'm-c', from: 'maya', to: 'compose' },
+  { id: 'k-c', from: 'kabir', to: 'compose' },
   { id: 'c-e', from: 'compose', to: 'engine' },
   { id: 'a-d', from: 'api', to: 'db', hidden: true },
   { id: 'a-r', from: 'api', to: 'cache', hidden: true },
@@ -221,33 +221,60 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Acme’s notes app is three containers: the `notes-api` service, a PostgreSQL database and a Redis cache. In the earlier lessons Maya started each piece by hand. She created a network so the containers can find each other, a volume so the database keeps its data, and a secret file for the password. Then she ran three long `docker run` commands in the right order.\n\nThat works once. It does not work for a new teammate on their first day, or for Maya next month when she has forgotten a flag. The setup lives in her shell history instead of in the project. **Docker Compose** fixes this: you describe the whole app in one file, and one command creates everything in the right order.',
+      text: 'It’s Kabir’s first morning at Acme, and Maya wants the notes app running on his laptop before lunch. She scrolls up her shell history and sends him the commands: a network, a volume, two `docker run` lines for Postgres and Redis, a build, and a last `docker run` for the API. Plus a note: create the password file first, because it isn’t in Git.\n\nLunch comes and goes. One `--network` flag got lost when Kabir copied a long line, so the API couldn’t find the database. Then he had to ask what *wait until Postgres is ready* means in practice. None of Maya’s commands was wrong. The trouble is where they live: the recipe for running three containers is spread across one person’s shell history and memory.',
     },
-    {
-      kind: 'terms',
-      items: [
-        { term: 'Docker Compose', meaning: 'A tool, run as `docker compose`, that starts and stops an app made of several containers from one file.' },
-        { term: 'Compose file', meaning: 'The YAML file that describes the app, named `compose.yaml` by default. YAML is a text format that uses indentation to show structure.' },
-        { term: 'Service', meaning: 'One component of the app, such as `api` or `db`. Compose runs each service as one or more containers from the same image and settings.' },
-        { term: 'Project', meaning: 'One running copy of a Compose app. Its name, by default the folder name, prefixes every network, volume and container Compose creates.' },
-        { term: 'Healthcheck', meaning: 'A command Docker runs inside a container at regular intervals. Its exit code marks the container as `healthy` or `unhealthy`.' },
-      ],
-    },
-    { kind: 'heading', text: 'The same app, by hand' },
+    { kind: 'heading', text: 'Six commands and a wait' },
     {
       kind: 'text',
-      text: 'Here is everything Maya typed to start the app with plain Docker commands. Each line uses something from the previous lessons: a user-defined bridge network for [name-based DNS](lesson:container-networking), a [named volume](lesson:volumes-and-data) for the database and a [mounted secret file](lesson:configuration-and-secrets).',
+      text: 'Here’s what Maya sent. Every line uses something from the earlier lessons: a user-defined bridge network for [name-based DNS](lesson:container-networking), a [named volume](lesson:volumes-and-data) for the database and a [mounted secret file](lesson:configuration-and-secrets).',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'Six commands, a manual wait, and the order matters. Forget one flag and the app half works.',
+      caption: 'Six commands, one wait that no command does, and an order that matters.',
       code: byHand,
+    },
+    {
+      kind: 'text',
+      text: 'Read it the way Kabir had to. The network and the volume must exist before the containers that use them. The API finds the database only because `DB_HOST=postgres` happens to match `--name postgres`. And the comment in the middle is a step only a person can do.\n\n**When the setup lives in someone’s shell history, every new laptop is a small adventure.**',
+    },
+    { kind: 'heading', text: 'Describe the app, don’t script it' },
+    {
+      kind: 'text',
+      text: 'What Kabir needed was a description, not a sequence: these are the three parts, this is what each one needs, and this one waits for those two. That’s what **Docker Compose** gives you. You describe the whole app in one file, and one command creates everything in the right order.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'One sheet for the whole wedding',
+      text: 'Think of a family planning a wedding. Instead of phoning the hall, the caterer and the decorator themselves, they hand a wedding planner one sheet: the hall for 300 guests on the 14th, lunch from the caterer, flowers on the stage.\n\nThe planner doesn’t cook or decorate. She calls the people who do, in the right order: the caterer starts only once the hall confirms it’s open. Every booking goes under the family’s name. When it’s over, the hall is cleared, but the photo album stays. And next year, a cousin’s wedding can reuse the same sheet.',
+    },
+    {
+      kind: 'table',
+      caption: 'The wedding sheet, mapped to Compose.',
+      columns: ['At the wedding', 'In Docker Compose'],
+      rows: [
+        ['The planner’s sheet', '`compose.yaml`, the Compose file'],
+        ['One booking: the hall, the caterer, the decorator', 'One service: `db`, `cache`, `api`'],
+        ['The planner, who calls the people doing the work', 'Compose, which sends requests to the Docker Engine'],
+        ['The caterer waits until the hall is open', '`depends_on` with `condition: service_healthy`'],
+        ['The family’s name on every booking', 'The project name, `notes`, on every container, network and volume'],
+        ['The hall is cleared, the photo album stays', '`docker compose down` removes containers but keeps named volumes'],
+      ],
+    },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Compose file', meaning: 'The YAML file that describes the app, named `compose.yaml` by default. YAML is a text format that uses indentation to show structure.' },
+        { term: 'Service', meaning: 'One part of the app, such as `api` or `db`. Compose runs each service as one or more containers from the same image and settings.' },
+        { term: 'Project', meaning: 'One running copy of a Compose app. Its name, by default the folder name, goes in front of every network, volume and container Compose creates.' },
+        { term: 'Healthcheck', meaning: 'A command Docker runs inside a container at regular intervals. Its exit code marks the container as `healthy` or `unhealthy`.' },
+      ],
     },
     { kind: 'heading', text: 'The whole app in one file' },
     {
       kind: 'text',
-      text: 'The Compose file says the same thing as a description instead of a sequence of steps. Maya saves it as `compose.yaml` in the project folder, next to the Dockerfile. The `secrets/db_password.txt` file from the previous lesson stays where it is, out of Git.\n\nShe also picks shorter names. In Compose, each **service name** becomes the host name other containers use. So the database is now reached as `db` instead of `postgres`, and Redis as `cache` instead of `redis`.',
+      text: 'Here’s Maya’s sheet. She saves it as `compose.yaml` in the project folder, next to the Dockerfile. The `secrets/db_password.txt` file from the previous lesson stays where it is, out of Git.\n\nShe also picks shorter names. In Compose, each **service name** is also the host name other containers use. So the database is now reached as `db` instead of `postgres`, and Redis as `cache` instead of `redis`.',
     },
     {
       kind: 'code',
@@ -257,20 +284,20 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The file has three top-level sections. `services` lists the containers to run. `volumes` declares the named volumes they use. `secrets` declares sensitive files and where they come from. A fourth section, `networks`, is optional, and this file leaves it out on purpose: Compose creates one default network for the project.',
+      text: 'The six commands are all in there, turned into a description. The file has three top-level sections. `services` lists the containers to run. `volumes` declares the named volumes they use. `secrets` declares sensitive files and where they come from. A fourth section, `networks`, is optional, and Maya leaves it out on purpose: Compose creates one default network for the project.\n\nNow find the line that replaces Maya’s comment: `condition: service_healthy`. The wait is part of the file now.',
     },
     {
       kind: 'table',
       caption: 'Each service key, and the docker run flag it replaces.',
       columns: ['Key', 'What it does', 'docker run equivalent'],
       rows: [
-        ['`image`', 'Run this image, pulling it from a registry if it is missing.', 'the image argument'],
+        ['`image`', 'Run this image, pulling it from a registry if it’s missing.', 'the image argument'],
         ['`build`', 'Build the image from this folder’s Dockerfile first. A service needs `image`, `build` or both.', '`docker build` before `docker run`'],
         ['`ports`', 'Publish a container port on the host, as `HOST:CONTAINER`. Without a host IP, it listens on all interfaces (`0.0.0.0`).', '`-p 8080:3000`'],
         ['`environment`', 'Set environment variables in the container.', '`-e KEY=value`'],
         ['`volumes`', 'Mount a named volume (`pgdata:/path`) or a host folder (`./src:/path`).', '`-v`'],
         ['`secrets`', 'Mount a declared secret read-only at `/run/secrets/<name>`.', 'a read-only bind mount of the file'],
-        ['`depends_on`', 'Start other services first. The long form can wait until they are healthy.', 'you, waiting by hand'],
+        ['`depends_on`', 'Start other services first. The long form can wait until they’re healthy.', 'you, waiting by hand'],
         ['`healthcheck`', 'How Docker checks that the container is working.', '`--health-cmd` and related flags'],
       ],
     },
@@ -278,16 +305,16 @@ export default defineLesson({
       kind: 'callout',
       tone: 'note',
       title: 'No version line',
-      text: 'Older tutorials start the file with `version: "3.8"` and call it `docker-compose.yml`. Today’s Compose follows the **Compose Specification**. In it, the top-level `version` key is obsolete: Compose ignores it and prints a warning. The preferred file name is `compose.yaml`. Compose still finds `compose.yml`, `docker-compose.yaml` and `docker-compose.yml`, but `compose.yaml` wins if several exist.',
+      text: 'Older tutorials start the file with `version: "3.8"` and call it `docker-compose.yml`. Today’s Compose follows the **Compose Specification**, where the top-level `version` key is obsolete: Compose ignores it and prints a warning. The preferred file name is `compose.yaml`. Compose still finds `compose.yml`, `docker-compose.yaml` and `docker-compose.yml`, but `compose.yaml` wins if several exist.',
     },
     {
       kind: 'text',
-      text: 'Secrets need one more sentence. Compose mounts `secrets/db_password.txt` into each service that lists it, as the file `/run/secrets/db_password`. The official `postgres` image reads `POSTGRES_PASSWORD_FILE` and loads the password from that file. Acme’s API reads `DB_PASSWORD_FILE` the same way. The password never appears in an environment variable, so `docker inspect` and crash logs cannot leak it.',
+      text: 'One more look at the secret. Compose mounts `secrets/db_password.txt` into each service that lists it, as the file `/run/secrets/db_password`. The official `postgres` image reads `POSTGRES_PASSWORD_FILE` and loads the password from that file, and Acme’s API reads `DB_PASSWORD_FILE` the same way. The password never sits in an environment variable, so `docker inspect` and crash logs can’t leak it.\n\n**Six commands and a memory became one file that lives in Git.**',
     },
     { kind: 'heading', text: 'What docker compose up does' },
     {
       kind: 'text',
-      text: 'Maya runs one command in the `notes/` folder. Step through what Compose does with the file. Compose is only a planner: every action is an ordinary request to the Docker Engine, the same ones the commands above sent.',
+      text: 'The next morning, Kabir removes yesterday’s hand-made containers, pulls the new file and runs one command in the `notes/` folder. Every action below is an ordinary request to the Docker Engine, the same requests Maya’s six commands sent.',
     },
     {
       kind: 'diagram',
@@ -295,21 +322,21 @@ export default defineLesson({
         title: 'docker compose up -d, step by step',
         width: 800,
         height: 420,
-        nodes: [maya, composeCli, engine, { ...cacheBox, hidden: true }, { ...dbBox, hidden: true }, { ...apiBox, hidden: true }, { ...volumeBox, hidden: true }],
+        nodes: [kabir, composeCli, engine, { ...cacheBox, hidden: true }, { ...dbBox, hidden: true }, { ...apiBox, hidden: true }, { ...volumeBox, hidden: true }],
         edges: upEdges,
         groups: [{ id: 'net', label: 'Network notes_default', x: 370, y: 30, w: 410, h: 270, hidden: true }],
         steps: [
           {
-            title: 'Maya runs one command',
-            caption: 'Compose looks for `compose.yaml` in the current folder. `-d` (detached) means: start everything in the background and give the terminal back.',
-            focus: ['maya', 'compose'],
-            activeEdges: ['m-c'],
-            packets: [{ path: ['maya', 'compose'], label: 'up -d' }],
+            title: 'Kabir runs one command',
+            caption: 'Compose looks for `compose.yaml` in the current folder. `-d` means detached: start everything in the background and give the terminal back.',
+            focus: ['kabir', 'compose'],
+            activeEdges: ['k-c'],
+            packets: [{ path: ['kabir', 'compose'], label: 'up -d' }],
             inspect: [{ label: 'Command', content: lines('$ cd ~/notes', '$ docker compose up -d') }],
           },
           {
             title: 'Compose reads the file and plans',
-            caption: 'The **project name** comes from the folder: `notes`. Compose sorts the services by `depends_on`: `db` and `cache` depend on nothing, so they go first, and `api` waits until both are healthy. If the `api` image does not exist yet, Compose builds it now, before creating anything.',
+            caption: 'The **project name** comes from the folder: `notes`. Compose sorts the services by `depends_on`. `db` and `cache` depend on nothing, so they go first, and `api` waits until both are healthy. The `api` image doesn’t exist on Kabir’s laptop yet, so Compose builds it now, before creating anything.',
             focus: ['compose'],
             nodeState: { compose: { tone: 'busy', badge: 'planning' } },
             inspect: [
@@ -343,7 +370,7 @@ export default defineLesson({
           },
           {
             title: 'Create the named volume',
-            caption: 'The `volumes:` section declares `pgdata`. Compose prefixes it with the project name. If the volume already exists from an earlier run, Compose reuses it, data included.',
+            caption: 'The `volumes:` section declares `pgdata`, and Compose puts the project name in front. On a later run, Compose finds the volume already there and reuses it, data included.',
             show: ['vol'],
             focus: ['compose', 'engine', 'vol'],
             activeEdges: ['c-e'],
@@ -373,7 +400,7 @@ export default defineLesson({
           },
           {
             title: 'db passes its healthcheck',
-            caption: 'Every 5 seconds Docker runs `pg_isready` inside the `db` container. Exit code 0 means healthy. On the very first start this takes a few seconds, because Postgres first creates its database files.',
+            caption: 'Every 5 seconds, Docker runs `pg_isready` inside the `db` container. Exit code 0 means healthy. On a first start this takes a few seconds, because Postgres first creates its database files.',
             focus: ['db'],
             nodeState: { db: { tone: 'ok', badge: 'healthy' }, cache: { tone: 'busy', badge: 'starting' } },
             inspect: [
@@ -385,14 +412,14 @@ export default defineLesson({
           },
           {
             title: 'cache passes its healthcheck',
-            caption: 'For Redis, the check is `redis-cli ping`. A running Redis answers `PONG` and the command exits with 0.',
+            caption: 'For Redis, the check is `redis-cli ping`. A running Redis answers `PONG`, and the command exits with 0.',
             focus: ['cache'],
             nodeState: { db: { tone: 'ok', badge: 'healthy' }, cache: { tone: 'ok', badge: 'healthy' } },
             inspect: [{ label: 'Healthcheck command and output', content: lines('$ redis-cli ping', 'PONG') }],
           },
           {
             title: 'Now api starts',
-            caption: 'Both dependencies are healthy, so the `service_healthy` conditions are met. Compose creates and starts the `api` container from the image it built earlier. Port 8080 on the host now forwards to port 3000 inside it.',
+            caption: 'Both dependencies are healthy, so both `service_healthy` conditions are met. This is the wait from Maya’s comment, now done by Compose. It creates and starts `api` from the image it built, and port 8080 on the host now forwards to port 3000 inside it.',
             show: ['api'],
             focus: ['engine', 'api'],
             nodeState: {
@@ -424,7 +451,7 @@ export default defineLesson({
           },
           {
             title: 'The app is up',
-            caption: 'Three containers, one network and one volume, created in dependency order from one file. Running `docker compose up -d` again changes nothing unless the file or an image changed. Then Compose recreates only the affected containers.',
+            caption: 'Three containers, one network and one volume, created in dependency order from one file. Run `docker compose up -d` again and nothing changes, unless the file or an image changed. Then Compose recreates only the affected containers.',
             focus: ['api', 'db', 'cache', 'vol'],
             activeEdges: ['a-d', 'a-r', 'd-v'],
             nodeState: {
@@ -449,12 +476,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Notice the names. Compose builds them from the project name: the network is `notes_default`, the volume `notes_pgdata`, and the containers `notes-db-1`, `notes-cache-1` and `notes-api-1`. The `-1` is a replica number, because a service can run several identical containers.',
+      text: 'Look at the names. Compose builds every one from the project name, like the family name on each booking: the network is `notes_default`, the volume `notes_pgdata`, and the containers `notes-db-1`, `notes-cache-1` and `notes-api-1`. The `-1` is a replica number, because one service can run several identical containers.\n\n**Compose is the planner, not the worker. It reads the sheet and asks the Docker Engine to do each step, in order.**',
     },
     { kind: 'heading', text: 'Started is not the same as ready' },
     {
       kind: 'text',
-      text: 'Why all the healthcheck lines? The short form of `depends_on` is just a list: `depends_on: [db]`. It only makes Compose **start** `db` before `api`. Compose does not wait until the database is ready, only until its container is running. A database container can be running for several seconds before it accepts connections. Watch what happens in that gap.',
+      text: 'Remember the comment in the middle of Maya’s commands: *wait until Postgres is ready*. Why does that wait matter so much?\n\nThe short form of `depends_on` is just a list: `depends_on: [db]`. It makes Compose **start** `db` before `api`, and that’s all. Compose waits until the database container is running, not until the database is ready. A Postgres container can run for several seconds before it accepts a single connection. Watch what happens in that gap.',
     },
     {
       kind: 'diagram',
@@ -471,13 +498,13 @@ export default defineLesson({
         steps: [
           {
             title: 'The file only says "start db first"',
-            caption: 'This version of the file uses the short `depends_on` form and has no healthcheck. The promise is only about start order.',
+            caption: 'This version of the file uses the short `depends_on` form and has no healthcheck. It promises a start order, nothing more.',
             focus: ['compose'],
             inspect: [{ label: 'compose.yaml (excerpt)', language: 'yaml', content: lines('services:', '  api:', '    build: .', '    depends_on:', '      - db', '  db:', '    image: postgres:17') }],
           },
           {
             title: 'Compose starts db',
-            caption: 'The `db` container starts. Inside, the Postgres entrypoint script begins setting up an empty data directory. It is not accepting connections from other containers yet.',
+            caption: 'The `db` container starts. Inside, the Postgres entrypoint script begins setting up an empty data directory. It doesn’t accept connections from other containers yet.',
             focus: ['compose', 'db'],
             activeEdges: ['c-d'],
             nodeState: { db: { tone: 'busy', badge: 'initializing', note: 'creating the database' } },
@@ -502,14 +529,14 @@ export default defineLesson({
           },
           {
             title: 'The API has exited',
-            caption: 'The process crashed at startup, so the container stopped. Without a restart policy it stays stopped.',
+            caption: 'The process crashed at startup, so the container stopped. Without a restart policy, it stays stopped.',
             focus: ['api'],
             nodeState: { db: { tone: 'busy', badge: 'initializing' }, api: { tone: 'error', badge: 'exited (1)', note: 'not serving' } },
             inspect: [{ label: 'docker compose ps -a (trimmed)', content: lines('NAME          STATUS', 'notes-api-1   Exited (1) 2 seconds ago', 'notes-db-1    Up 4 seconds') }],
           },
           {
             title: 'Postgres becomes ready, too late',
-            caption: 'A few seconds later Postgres finishes and starts listening. Nobody is there to connect. A `service_healthy` condition with a healthcheck closes this gap: Compose waits for `healthy`, not just for the container to start.',
+            caption: 'A few seconds later, Postgres finishes and starts listening. Nobody is there to connect. A healthcheck plus `condition: service_healthy` closes this gap: Compose waits for `healthy`, not just for the container to start.',
             focus: ['db', 'api'],
             nodeState: { db: { tone: 'ok', badge: 'ready' }, api: { tone: 'error', badge: 'exited (1)' } },
             inspect: [{ label: 'docker compose logs db', content: 'db-1  | ... database system is ready to accept connections' }],
@@ -517,10 +544,14 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: 'In wedding terms, the caterer arrived at a hall that was still locked, and went home.\n\n**A running container isn’t a ready service. Wait for healthy, not for started.**',
+    },
     { kind: 'heading', text: 'Healthchecks and depends_on conditions' },
     {
       kind: 'text',
-      text: 'A healthcheck is a command Docker runs inside the container on a timer. Exit code 0 counts as a pass and 1 as a failure. The container starts in the `starting` state. One pass makes it `healthy`. After `retries` failures in a row it becomes `unhealthy`.\n\nThe `test` value is a list. If it starts with `CMD`, Docker runs the program directly. If it starts with `CMD-SHELL`, Docker runs the rest as a string through the container’s shell, which you need for pipes or `||`. A plain string means the same as `CMD-SHELL`.',
+      text: 'So how does Docker know a container is ready? You give it a test. A healthcheck is a command Docker runs inside the container on a timer. Exit code 0 counts as a pass and 1 as a failure. The container starts in the `starting` state. One pass makes it `healthy`. After `retries` failures in a row, it becomes `unhealthy`.\n\nThe `test` value is a list. If it starts with `CMD`, Docker runs the program directly. If it starts with `CMD-SHELL`, Docker runs the rest as one string through the container’s shell, which you need for pipes or `||`. A plain string means the same as `CMD-SHELL`.',
     },
     {
       kind: 'table',
@@ -530,13 +561,13 @@ export default defineLesson({
         ['`interval`', 'Time between checks.', '30s'],
         ['`timeout`', 'A check that runs longer than this counts as a failure.', '30s'],
         ['`retries`', 'Failures in a row before the container is `unhealthy`.', '3'],
-        ['`start_period`', 'Start-up time during which failures do not count towards `retries`.', '0s'],
+        ['`start_period`', 'Start-up time during which failures don’t count towards `retries`.', '0s'],
         ['`start_interval`', 'Time between checks during the start period. Needs Docker Engine 25.0 or later.', '5s'],
       ],
     },
     {
       kind: 'text',
-      text: 'The long form of `depends_on` names a **condition** for each dependency:',
+      text: 'With a healthcheck in place, the long form of `depends_on` names a **condition** for each dependency:',
     },
     {
       kind: 'list',
@@ -548,17 +579,17 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'If a dependency becomes `unhealthy` instead, Compose stops with an error such as `dependency failed to start: container notes-db-1 is unhealthy`, and does not start `api` at all. That is what you want: a clear failure at the cause, not a crash somewhere downstream.\n\nOne detail in the `db` check is deliberate. On its first start, the `postgres` image runs a temporary server that listens only on a local socket while it creates the database. The `-h 127.0.0.1` makes `pg_isready` connect over TCP, so the check only passes once the real server is listening.',
+      text: 'What if a dependency turns `unhealthy` instead? Compose stops with an error such as `dependency failed to start: container notes-db-1 is unhealthy`, and doesn’t start `api` at all. That’s what you want: a clear failure at the cause, not a crash somewhere downstream.\n\nOne detail in the `db` check is deliberate. On its first start, the `postgres` image runs a temporary server that listens only on a local socket while it creates the database. `-h 127.0.0.1` makes `pg_isready` connect over TCP instead, so the check passes only once the real server is listening.',
     },
     {
       kind: 'think',
       question: 'With `service_healthy` in place, does the API still need to retry its database connection?',
-      answer: 'Yes. `depends_on` only affects the order in which Compose starts things. Later, the database can restart, run out of connections or be briefly unreachable, and Compose will not hold the API back. A well-behaved service retries with a delay and keeps serving what it can. Compose’s `restart: true` option on a dependency helps a little: when Compose itself restarts `db`, it restarts `api` too. Health gating removes the startup race; the retries handle everything after that.',
+      answer: 'Yes. `depends_on` only affects the order in which Compose starts things. Later, the database can restart, run out of connections or be briefly unreachable, and Compose won’t hold the API back. A well-behaved service retries with a delay and keeps serving what it can. Compose’s `restart: true` option on a dependency helps a little: when Compose itself restarts `db`, it restarts `api` too. Health gating removes the startup race; retries handle everything after that.',
     },
     { kind: 'heading', text: 'Networking inside a project' },
     {
       kind: 'text',
-      text: 'Compose creates one network per project, named `<project>_default`, and attaches every service to it. Each service is registered in Docker’s DNS under its service name. That is why the API can use `db` and `redis://cache:6379` as addresses.\n\nContainers on that network talk to each other on **container ports**: the API connects to `db:5432`, not to a host port. The `ports` key matters only for traffic from outside, such as Maya’s browser on `localhost:8080`. `db` and `cache` publish no ports at all. Nothing outside the project network can reach them, which is exactly right for a database.',
+      text: 'Compose creates one network per project, named `<project>_default`, and attaches every service to it. Each service is registered in Docker’s DNS under its service name. That’s why the API can use `db` and `redis://cache:6379` as addresses.\n\nInside that network, containers talk on **container ports**: the API connects to `db:5432`, not to a host port. The `ports` key matters only for traffic from outside, such as Kabir’s browser on `localhost:8080`. `db` and `cache` publish no ports at all, so nothing outside the project network can reach them. That’s exactly right for a database.',
     },
     {
       kind: 'callout',
@@ -567,53 +598,57 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'You can still declare your own networks under a top-level `networks:` key and list them per service. A common reason is separation: put a web proxy and the API on a `frontend` network, and the API and database on a `backend` network. The proxy then cannot reach the database at all. For a three-service app, the default network is enough.',
+      text: 'You can still declare your own networks under a top-level `networks:` key and list them per service. The usual reason is separation: put a web proxy and the API on a `frontend` network, and the API and database on a `backend` network. The proxy then can’t reach the database at all. For a three-service app, the default network is enough.\n\n**Inside the project, services call each other by name. `ports` is only the front door for the outside world.**',
     },
     { kind: 'heading', text: 'Everyday commands' },
     {
       kind: 'text',
-      text: 'Run these from the folder that holds `compose.yaml`. Most commands accept a service name to act on just one service.',
+      text: 'Run these from the folder that holds `compose.yaml`. Most of them take a service name, so you can act on just one service.',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The Compose commands you will use daily.',
+      caption: 'The Compose commands you’ll use every day.',
       code: everyday,
+    },
+    {
+      kind: 'text',
+      text: '`ps` shows a lot at a glance: `db` and `cache` report their health in the status, and only `api` has a host port. `logs` and `exec` take a service name, not a container ID. And `down` comes in two strengths.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'down keeps data, down -v deletes it',
-      text: '`docker compose down` removes the containers and the project network. Named volumes survive, so the next `up` finds the database exactly as it was. `docker compose down -v` also removes the named volumes declared in the file. For this app that means every note is gone. Use `-v` when you want a clean start, and never by habit.',
+      text: '`docker compose down` removes the containers and the project network. Named volumes survive, so the next `up` finds the database exactly as it was: the hall is cleared, the photo album stays. `docker compose down -v` also removes the named volumes declared in the file. For this app, that means every note is gone. Use `-v` when you want a clean start, never out of habit.',
     },
     {
       kind: 'text',
-      text: 'Other useful commands: `docker compose up -d --build` rebuilds images before starting, `docker compose restart api` restarts one service, `docker compose stop` stops containers without removing them, and `docker compose config` prints the final file after Compose has filled in defaults and variables. `config` is the quickest way to spot a typo or indentation mistake.',
+      text: 'A few more you’ll reach for: `docker compose up -d --build` rebuilds images before starting, `docker compose restart api` restarts one service, `docker compose stop` stops containers without removing them, and `docker compose config` prints the final file after Compose has filled in defaults and variables. `config` is the quickest way to spot a typo or an indentation mistake.',
     },
     { kind: 'heading', text: 'Project names' },
     {
       kind: 'text',
-      text: 'Everything Compose creates carries the project name, and Compose uses it to find "its" containers later. By default the name is the folder’s name. You can set it in three ways: a top-level `name: notes` line in the file, the `-p` flag (`docker compose -p notes-review up -d`), or the `COMPOSE_PROJECT_NAME` environment variable.\n\nDifferent project names give fully separate copies of the app on one machine, with their own networks and volumes. Only published host ports can clash, so a second copy needs a different host port. Setting `name:` in the file is a good habit. It keeps names stable even if someone clones the repository into a folder with a different name.',
+      text: 'Everything Compose creates carries the project name, and Compose uses that name to find "its" containers later. By default, it’s the folder’s name. You can set it three ways: a top-level `name: notes` line in the file, the `-p` flag (`docker compose -p notes-review up -d`), or the `COMPOSE_PROJECT_NAME` environment variable.\n\nDifferent project names give fully separate copies of the app on one machine, each with its own network and volumes. Only published host ports can clash, so a second copy needs a different host port. Setting `name:` in the file is a good habit. Names then stay the same even if someone clones the repository into a folder with a different name.',
     },
     {
       kind: 'think',
       question: 'Maya changes `interval: 5s` to `interval: 10s` in the `db` healthcheck and runs `docker compose up -d` again. What happens to the notes she created yesterday?',
-      answer: 'They are still there. Compose sees that the `db` service’s settings changed, so it stops and removes the old `db` container and creates a new one. The data does not live in the container, though. It lives in the `notes_pgdata` volume, which Compose mounts into the new container unchanged. The `cache` container is untouched because its settings did not change. Only `docker compose down -v`, or removing the volume yourself, would delete the notes.',
+      answer: 'They’re still there. Compose sees that the `db` service’s settings changed, so it stops and removes the old `db` container and creates a new one. But the data doesn’t live in the container. It lives in the `notes_pgdata` volume, which Compose mounts into the new container unchanged. The `cache` container isn’t touched, because its settings didn’t change. Only `docker compose down -v`, or removing the volume yourself, would delete the notes.',
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where Compose stops',
-      text: 'Compose runs an app on **one** Docker host. It is ideal for development, tests in CI and small single-server deployments. It does not spread containers across machines or move them when a machine fails. That is an orchestrator’s job, which the [Kubernetes course](lesson:kubernetes/why-kubernetes) covers. The ideas carry over: services, health checks, named storage and secrets all have Kubernetes equivalents.',
+      text: 'Compose runs an app on **one** Docker host. It’s ideal for development, tests in CI and small single-server deployments. It doesn’t spread containers across machines or move them when a machine fails. That’s an orchestrator’s job, which the [Kubernetes course](lesson:kubernetes/why-kubernetes) covers. The ideas carry over: services, health checks, named storage and secrets all have Kubernetes equivalents.',
     },
   ],
   takeaways: [
     'A **Compose file** (`compose.yaml`) describes an app’s services, volumes, networks and secrets. `docker compose up -d` creates them all in dependency order.',
-    'Modern Compose files follow the Compose Specification. They need no `version:` line, which is obsolete.',
-    'Compose creates a `<project>_default` network, and every service is reachable by its **service name** on its container port. `ports` is only for traffic from outside.',
-    'Short `depends_on` waits only until a container has started. Use `condition: service_healthy` with a **healthcheck** to wait until it is ready.',
-    '`docker compose down` keeps named volumes. `down -v` deletes them, and the data with them.',
-    'The **project name** (folder name, `name:`, `-p`) prefixes everything Compose creates and keeps separate copies apart.',
+    'Compose is the planner, not the worker: it turns the file into ordinary requests to the Docker Engine.',
+    'Modern Compose files follow the Compose Specification and need no `version:` line, which is obsolete.',
+    'Every service is reachable by its **service name** on its container port inside the `<project>_default` network. `ports` is only for traffic from outside.',
+    'Short `depends_on` waits only until a container has started. Use `condition: service_healthy` with a **healthcheck** to wait until it’s ready.',
+    '`docker compose down` keeps named volumes. `down -v` deletes them, and the data with them. The **project name** (folder name, `name:`, `-p`) goes in front of everything Compose creates.',
   ],
   explainIt:
     'Docker Compose lets me describe a multi-container app in one `compose.yaml`: each service with its image or build, ports, environment, volumes and secrets. `docker compose up -d` creates a project network, the named volumes and the containers in dependency order, and services find each other by name through Docker’s DNS. Plain `depends_on` only orders startup, so for the database I add a healthcheck such as `pg_isready` and use `condition: service_healthy`. Then the API starts only when Postgres actually accepts connections. `docker compose down` removes the containers and network but keeps the data volumes unless I pass `-v`.',

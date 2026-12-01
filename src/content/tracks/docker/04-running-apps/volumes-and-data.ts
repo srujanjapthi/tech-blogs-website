@@ -35,7 +35,7 @@ const tLayer: DiagramNode = {
   y: 270,
   w: 180,
   hidden: true,
-  info: 'The thin read-write layer on top of the image layers, from [Image layers and storage](lesson:image-layers-and-storage). Every file the container changes outside a mount lands here. It is deleted with the container.',
+  info: 'The thin read-write layer on top of the image layers, from [Image layers and storage](lesson:image-layers-and-storage). Every file the container changes outside a mount lands here. It’s deleted with the container, like a hostel room cleared after you leave.',
 };
 
 const tAnon: DiagramNode = {
@@ -47,7 +47,7 @@ const tAnon: DiagramNode = {
   y: 110,
   w: 190,
   hidden: true,
-  info: 'A volume with a random 64-character name instead of one you chose. Docker created it because the `postgres` image declares `VOLUME /var/lib/postgresql/data`.',
+  info: 'A volume with a random 64-character name instead of one you chose: a locker with a number nobody will remember. Docker created it because the `postgres` image declares `VOLUME /var/lib/postgresql/data`.',
 };
 
 /* ---------- Diagram 2: a named volume ---------- */
@@ -97,19 +97,20 @@ const nDisk: DiagramNode = {
   y: 270,
   w: 210,
   hidden: true,
-  info: 'With the default `local` driver, a volume is a directory on the Docker host’s own disk. Docker owns this directory: change it only through containers.',
+  info: 'With the default `local` driver, a volume is a directory on the Docker host’s own disk. Docker owns this directory, so change it only through containers.',
 };
 
 export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Image layers and storage](lesson:image-layers-and-storage) you saw that every file a container writes goes into its own writable layer, and that this layer is deleted with the container. For `notes-api` that is fine: its code lives in the image, and it keeps no files of its own.\n\nFor Postgres it is a disaster. Containers are meant to be replaced. You remove the old one and start a new one to upgrade the image, change a setting or recover from a crash. If the database files live in the writable layer, every replacement starts with an empty database. The data needs a place that outlives any one container.',
+      text: 'On Friday evening a patched `postgres:17` image comes out with a security fix. Maya does what containers are made for. She pulls the new image, removes the old database container with `docker rm -f postgres`, and runs the same `docker run` command as before. The database is back in seconds.\n\nThen she opens the notes app. Every note is gone. The `notes` table doesn’t even exist.\n\nNothing crashed, and Docker did exactly what it was told. In [Image layers and storage](lesson:image-layers-and-storage) you saw that every file a container writes goes into its own writable layer, and that this layer is deleted with the container. For `notes-api` that’s fine: its code lives in the image, and it keeps no files of its own.\n\nFor a database it’s a disaster, because containers are meant to be replaced. You remove the old one and start a new one to upgrade the image, change a setting or recover from a crash. If every new container starts with empty storage, so does the database. The data needs a home that outlives any one container.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A container is like a hotel room. Anything you leave in it is cleared out when you check out. A volume is a storage locker that you rent separately. You can check out, take a new room, and open the same locker.',
+      title: 'A locker outside your hostel room',
+      text: 'When you move out of a hostel room, it’s cleared, and the next person gets it empty. So you rent a locker in the corridor, with your name on it. Move out, move into another room, and the locker is still there with your things inside.\n\nA container is the room. A **volume** is the locker. And the name tag matters more than it seems: a locker with your name on it is one you’ll find again.',
     },
     {
       kind: 'terms',
@@ -125,7 +126,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Watching data disappear' },
     {
       kind: 'text',
-      text: 'Maya starts a quick test database with `--rm`, which tells Docker to remove the container when it stops. She does not mount anything. The `postgres` image adds one twist: its Dockerfile contains `VOLUME /var/lib/postgresql/data`. That instruction marks the data directory as a place that should be a volume. The password `devpass` in these examples is a throwaway value for local practice; [Configuration and Secrets](lesson:configuration-and-secrets) covers real secrets.',
+      text: 'Let’s replay Friday on purpose, with a quick test database. Maya starts it with `--rm`, which tells Docker to remove the container when it stops, and she mounts nothing. The `postgres` image adds one twist: its Dockerfile contains `VOLUME /var/lib/postgresql/data`. That instruction marks the data directory as a place that should be a volume. The password `devpass` is a throwaway value for local practice; [Configuration and Secrets](lesson:configuration-and-secrets) covers real secrets.',
     },
     {
       kind: 'diagram',
@@ -143,7 +144,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Maya starts a test database',
-            caption: 'Docker creates the container `pg-test` with its own writable layer on top of the `postgres:17` image layers. `--rm` means the container will be removed the moment it stops.',
+            caption: 'Docker creates the container `pg-test`, with its own writable layer on top of the `postgres:17` image layers. Because of `--rm`, the container will be removed the moment it stops.',
             show: ['pg', 'layer', 't-p', 'p-l'],
             focus: ['term', 'pg', 'layer'],
             activeEdges: ['t-p', 'p-l'],
@@ -156,7 +157,7 @@ export default defineLesson({
           },
           {
             title: 'Docker creates an anonymous volume',
-            caption: 'The image declares a volume at `/var/lib/postgresql/data`, and Maya mounted nothing there. So Docker creates a volume with a random name and mounts it at that path.',
+            caption: 'The image declares a volume at `/var/lib/postgresql/data`, and Maya mounted nothing there. So Docker creates a volume with a random name and mounts it at that path: a locker with a number and no name tag.',
             show: ['anon', 'p-a'],
             focus: ['pg', 'anon'],
             activeEdges: ['p-a'],
@@ -195,14 +196,14 @@ export default defineLesson({
           },
           {
             title: 'Maya stops the container',
-            caption: 'Because of `--rm`, stopping also removes the container. Its writable layer is deleted with it.',
+            caption: 'Because of `--rm`, stopping also removes the container. Its writable layer goes with it.',
             focus: ['pg', 'layer'],
             nodeState: { pg: { tone: 'error', badge: 'removed' }, layer: { tone: 'error', badge: 'deleted' } },
             inspect: [{ label: 'Stop it', content: '$ docker stop pg-test\npg-test' }],
           },
           {
             title: 'The anonymous volume goes too',
-            caption: '`--rm` also removes the container’s anonymous volumes. The note is gone. Without `--rm` the volume would survive, but only under its random name, and nothing would attach it again.',
+            caption: '`--rm` also removes the container’s anonymous volumes, so the note is gone. Without `--rm` the volume would survive, but only under its random name, and nothing would attach it again. That’s where Maya’s Friday notes are: in a locker nobody will open.',
             hide: ['pg', 'layer', 't-p', 'p-l', 'p-a'],
             focus: ['anon'],
             nodeState: { anon: { tone: 'error', badge: 'deleted' } },
@@ -228,12 +229,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Most images do not declare a `VOLUME`. Their data goes straight into the writable layer and disappears on `docker rm`. The `postgres` image adds one as a safety net, but an anonymous volume is still easy to lose and hard to find again. The fix is the same either way: give the data a name.',
+      text: 'Most images don’t declare a `VOLUME` at all. Their data goes straight into the writable layer and disappears on `docker rm`. The `postgres` image adds one as a safety net, but an anonymous volume is still easy to lose and hard to find again. The fix is the same either way. **Give the data a name.**',
     },
     { kind: 'heading', text: 'Named volumes' },
     {
       kind: 'text',
-      text: 'A named volume is created once and attached to whichever container needs it. With the default driver, called `local`, Docker keeps it as a directory on the host’s disk. Docker’s documentation says volumes give the same raw file performance as the host filesystem. Watch the notes database survive a container being thrown away.',
+      text: 'A named volume is the locker with your name on it. You create it once and attach it to whichever container needs it. With the default driver, called `local`, Docker keeps it as a directory on the host’s disk, and Docker’s documentation says volumes give the same raw file performance as the host filesystem. Let’s replay Friday once more, this time with a named volume.',
     },
     {
       kind: 'diagram',
@@ -253,7 +254,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Maya creates a named volume',
-            caption: 'Docker creates the volume `notes-pgdata`: an empty directory on the host, under Docker’s own data directory. No container uses it yet.',
+            caption: 'Docker creates the volume `notes-pgdata`: an empty directory on the host, inside Docker’s own data directory. No container uses it yet.',
             show: ['vol', 'disk', 'v-d'],
             focus: ['term', 'vol', 'disk'],
             activeEdges: ['v-d'],
@@ -261,7 +262,7 @@ export default defineLesson({
           },
           {
             title: 'Postgres starts with the volume mounted',
-            caption: 'Maya mounts the volume at the data directory with `-v name:path`. The volume is empty, so the image’s startup script creates a new database in it. This first-run setup is when `POSTGRES_PASSWORD` is used.',
+            caption: 'Maya mounts the volume at the data directory with `-v name:path`. The volume is empty, so the image’s startup script creates a new database in it. That first-run setup is when `POSTGRES_PASSWORD` takes effect.',
             show: ['pg', 't-p', 'p-v'],
             focus: ['term', 'pg', 'vol'],
             activeEdges: ['t-p', 'p-v'],
@@ -284,7 +285,7 @@ export default defineLesson({
           },
           {
             title: 'The container is removed',
-            caption: 'Maya force-removes the container. Its writable layer is gone, but Docker never removes a named volume along with a container. `notes-pgdata` is still listed.',
+            caption: 'Maya force-removes the container, just as she did on Friday. Its writable layer is gone, but Docker never removes a named volume along with a container. `notes-pgdata` is still listed.',
             hide: ['pg', 't-p', 'p-v'],
             focus: ['vol'],
             nodeState: { vol: { tone: 'ok', badge: 'still here' } },
@@ -306,7 +307,7 @@ export default defineLesson({
           },
           {
             title: 'A new container mounts the same volume',
-            caption: 'Maya starts a new container with the same `-v` flag, perhaps after pulling a `postgres:17` image with security fixes. The startup script sees an existing database and leaves it alone.',
+            caption: 'Maya starts a new container with the same `-v` flag, this time from the patched `postgres:17` image. The startup script finds an existing database and leaves it alone.',
             show: ['pg2', 't-p2', 'p2-v'],
             focus: ['term', 'pg2', 'vol'],
             activeEdges: ['t-p2', 'p2-v'],
@@ -319,7 +320,7 @@ export default defineLesson({
           },
           {
             title: 'The data is still there',
-            caption: 'The query returns the note saved before the old container was removed. The container was replaced; the data was not.',
+            caption: 'The query returns the note saved before the old container was removed. The container was replaced; the data wasn’t.',
             focus: ['term', 'pg2', 'vol'],
             activeEdges: ['t-p2'],
             packets: [{ path: ['term', 'pg2'], label: 'SELECT …' }],
@@ -335,15 +336,19 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: 'Same commands as Friday, plus one `-v` flag, and the note survived. **Rooms change; the locker stays until you empty it yourself.**',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
       title: 'A volume is not an upgrade path',
-      text: 'Reusing a volume works across patch releases of the same major version, such as two `postgres:17` images. A new major version, such as PostgreSQL 18, cannot simply open a data directory written by 17. You need a dump and restore, or PostgreSQL’s `pg_upgrade` tool. The image’s documentation also notes that from version 18 the data directory path changed, to `/var/lib/postgresql/18/docker`.',
+      text: 'Reusing a volume works across patch releases of the same major version, such as two `postgres:17` images. A new major version, such as PostgreSQL 18, can’t simply open a data directory written by 17. You need a dump and restore, or PostgreSQL’s `pg_upgrade` tool. The image’s documentation also notes that from version 18 the data directory path changed, to `/var/lib/postgresql/18/docker`.',
     },
     {
       kind: 'think',
       question: 'The `postgres` image already declares a `VOLUME`. Why should Maya still create a named volume?',
-      answer: 'The anonymous volume only protects the data while the same container exists. A new container gets a new anonymous volume, so it starts empty. The old one stays behind under a random name, where it is easy to delete by accident with `--rm`, `docker rm -v` or `docker volume prune`.\n\nA named volume says on purpose "this data belongs to the notes database". Every new container can attach it by that name, and it shows up clearly in `docker volume ls`.',
+      answer: 'The anonymous volume only protects the data while the same container exists. A new container gets a new anonymous volume, so it starts empty. The old one stays behind under a random name, where it’s easy to delete by accident with `--rm`, `docker rm -v` or `docker volume prune`.\n\nA named volume says on purpose: this data belongs to the notes database. Every new container can attach it by that name, and it shows up clearly in `docker volume ls`.',
     },
     { kind: 'heading', text: 'Three kinds of mounts' },
     {
@@ -356,18 +361,18 @@ export default defineLesson({
       columns: ['Mount', 'Where the data lives', 'Survives container removal', 'Typical use'],
       rows: [
         ['Named volume', 'A Docker-managed directory on the host', 'Yes, until you remove the volume', 'Databases and any data the app must keep'],
-        ['Bind mount', 'Any host path you choose', 'Yes, it is just a host directory', 'Source code during development, a config file'],
-        ['tmpfs mount', 'Host memory only (Linux)', 'No, it is gone when the container stops', 'Scratch files, data that must never touch the disk'],
+        ['Bind mount', 'Any host path you choose', 'Yes, it’s just a host directory', 'Source code during development, a config file'],
+        ['tmpfs mount', 'Host memory only (Linux)', 'No, it’s gone when the container stops', 'Scratch files, data that must never touch the disk'],
       ],
     },
     {
       kind: 'text',
-      text: 'Bind mounts are handy while developing. Maya mounts her source folder into the container, and the app inside sees each edit at once, without a rebuild. Be careful with them, though. A bind mount gives the container write access to those host files by default, and a mount hides whatever the image had at that path. Add `readonly` when the container only needs to read.',
+      text: 'Bind mounts are handy while you develop. Maya mounts her source folder into the container, and the app inside sees every edit at once, with no rebuild. Be careful with them, though. By default the container can write to those host files, and the mount hides whatever the image had at that path. Add `readonly` when the container only needs to read.\n\n**Volumes for data the app keeps, bind mounts for files you’re editing, tmpfs for scratch.**',
     },
     { kind: 'heading', text: '-v or --mount' },
     {
       kind: 'text',
-      text: 'Docker has two flags for mounts. The short `-v` (or `--volume`) packs everything into one string with colons. The longer `--mount` uses named `key=value` fields, so it is easier to read and supports every option. Docker’s documentation recommends `--mount`.',
+      text: 'Docker has two flags for mounts. The short `-v` (or `--volume`) packs everything into one string with colons. The longer `--mount` uses named `key=value` fields, so it’s easier to read and supports every option. Docker’s documentation recommends `--mount`. Here are the same three mounts both ways.',
     },
     {
       kind: 'code',
@@ -396,7 +401,7 @@ docker run -d --name notes-api --mount type=tmpfs,dst=/tmp \\
     },
     {
       kind: 'text',
-      text: 'With `-v`, the first field decides the mount type. A name such as `notes-pgdata` means a volume; an absolute path such as `/home/maya/notes/src` means a bind mount. One difference catches people out. If a bind mount’s host path does not exist, `-v` silently creates an empty directory there. `--mount` fails with an error instead, which is usually what you want when you mistype a path. For volumes, both flags create a missing named volume for you.',
+      text: 'With `-v`, the first field decides the mount type. A name such as `notes-pgdata` means a volume; an absolute path such as `/home/maya/notes/src` means a bind mount.\n\nOne difference catches people out. If a bind mount’s host path doesn’t exist, `-v` quietly creates an empty directory there, and the app starts with nothing in it. `--mount` stops with an error instead, which is usually what you want when you’ve mistyped a path. For volumes, both flags create a missing named volume for you. **When a typo should fail loudly, use `--mount`.**',
     },
     { kind: 'heading', text: 'Managing volumes' },
     {
@@ -414,18 +419,18 @@ $ docker volume prune
 WARNING! This will remove anonymous local volumes not used by at least one container.
 Are you sure you want to continue? [y/N] y
 Deleted Volumes:
-3f9c1e0b7a5d42c8e9f81b6a0d2c4e7f5a9b3c1d8e6f20a4b7c9d1e3f5a7b9c2
+bdfd322a7f64d3ca777ccb0285987088713cc41fec21e5890d0f594d8932c612
 
 Total reclaimed space: 47.2MB`,
     },
     {
       kind: 'text',
-      text: '`docker volume rm` refuses to remove a volume while a container, even a stopped one, still uses it. `docker rm -v` removes a container together with its anonymous volumes, but never a named one. Deleting named data always takes a deliberate command.',
+      text: 'Here `prune` found one anonymous volume that no container was using, deleted it and freed 47.2MB. If that was the leftover from Maya’s Friday, her old notes went with it. That’s the risk of a locker with no name.\n\n`docker volume rm` refuses to remove a volume while any container uses it, even a stopped one. `docker rm -v` removes a container along with its anonymous volumes, but never a named one. **Deleting named data always takes a deliberate command.**',
     },
     { kind: 'heading', text: 'Backing up a volume' },
     {
       kind: 'text',
-      text: 'A volume protects data from container removal. It does not protect it from a failed disk, a bad migration or a `DROP TABLE`. You still need backups.\n\nFor a database, use the database’s own dump tool. It produces a consistent copy while the database keeps running. Copying raw data files from a running database can capture them halfway through a write. For other volumes, a common trick is a short-lived container that mounts the volume and writes a tar archive to a bind-mounted folder.',
+      text: 'A locker keeps your things safe when you change rooms. It doesn’t keep them safe from a fire. A volume is the same: it protects data from container removal, but not from a failed disk, a bad migration or a `DROP TABLE`. You still need backups.\n\nFor a database, use the database’s own dump tool. It makes a consistent copy while the database keeps running. Copying raw data files from a running database can catch them halfway through a write. For other volumes, a common trick is a short-lived container that mounts the volume and writes a tar archive to a bind-mounted folder.',
     },
     {
       kind: 'code',
@@ -444,6 +449,10 @@ docker run --rm \\
   ubuntu tar czf /backup/notes-pgdata.tar.gz -C /data .`,
     },
     {
+      kind: 'text',
+      text: '`pg_dump` runs inside the database container, and your shell’s `>` saves its SQL output as `notes-backup.sql` on the host. The restore feeds that file back into `psql`. The tar command starts a throwaway `ubuntu` container with the volume mounted read-only at `/data` and the current folder at `/backup`. It archives everything into `notes-pgdata.tar.gz`, and `--rm` cleans the container up afterwards.\n\n**A volume keeps data safe through container changes. Only a backup keeps it safe through mistakes.**',
+    },
+    {
       kind: 'callout',
       tone: 'tip',
       text: 'In [Docker Compose](lesson:docker-compose) you declare volumes in the same file as the services, and `docker compose down` keeps them unless you add `-v`. On Kubernetes the same idea becomes [persistent volumes](lesson:kubernetes/persistent-volumes).',
@@ -454,8 +463,8 @@ docker run --rm \\
     'A **named volume** is Docker-managed storage with its own lifecycle. New containers attach it by name and find the old data.',
     'An image `VOLUME` without a named volume gives you an **anonymous volume**: easy to lose, and not reused by the next container.',
     '**Bind mounts** share host paths (good for development); **tmpfs mounts** live in memory only.',
-    'Prefer `--mount`: it is explicit, and it fails on a missing bind path instead of creating an empty directory.',
-    'Volumes are not backups. Dump databases with their own tools, such as `pg_dump`.',
+    'Prefer `--mount`: it’s explicit, and it fails on a missing bind path instead of creating an empty directory.',
+    'Volumes aren’t backups. Dump databases with their own tools, such as `pg_dump`.',
   ],
   explainIt:
     'A container’s writable layer disappears when the container is removed, so a database must keep its files somewhere else. I create a named volume, for example `notes-pgdata`, and mount it at Postgres’s data directory. When I replace the container, the new one mounts the same volume and finds the existing database. Bind mounts share host folders, which I use for source code in development, and tmpfs mounts keep scratch data in memory. A volume survives container removal but not disk failure or bad queries, so I still take backups with `pg_dump`.',

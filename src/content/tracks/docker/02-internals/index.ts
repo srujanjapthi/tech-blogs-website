@@ -10,7 +10,7 @@ export const internals: Module = {
       title: "Docker Architecture",
       summary: "From the docker command to a running process: the CLI, the Docker daemon, containerd, runc and registries.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 12,
       load: () => import('./docker-architecture'),
     },
     {
@@ -18,7 +18,7 @@ export const internals: Module = {
       title: "Namespaces and cgroups",
       summary: "The two Linux features behind every container: what a process can see, and how much it can use.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 12,
       load: () => import('./namespaces-and-cgroups'),
     },
     {
@@ -26,7 +26,7 @@ export const internals: Module = {
       title: "Image Layers and Storage",
       summary: "How images are stacked from read-only layers, shared between containers, and changed with copy-on-write.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 11,
       load: () => import('./image-layers-and-storage'),
     },
     {
@@ -34,7 +34,7 @@ export const internals: Module = {
       title: "The Container Lifecycle",
       summary: "Created, running, paused, stopped and removed: states, signals, exit codes and restart policies.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 12,
       load: () => import('./container-lifecycle'),
     },
   ],

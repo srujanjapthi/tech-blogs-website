@@ -4,12 +4,13 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Imagine you build a small to-do app over a weekend. It runs on one computer, ten friends use it, and it works perfectly. Then it gets popular. Ten million people sign up, and the same code that was fine on Sunday starts to fail. Pages take seconds to load. The database fills its disk. When that one computer restarts, every user is locked out at once.\n\nNothing about the *features* changed. What changed is the **scale**, and the app was never planned for it. **System design** is the work of planning for this. You decide which parts the software is made of and how those parts talk to each other. You also decide how the whole thing behaves as usage grows and as parts break.',
+      text: 'Say you build a small to-do list app over a weekend, so your family stops forgetting the milk. It runs on one computer. Ten people use it: your parents, a few cousins, two friends from college. It works perfectly.\n\nThen a cousin shares it in a big WhatsApp group, and it spreads. A month later ten million people have signed up, and the same code that was fine on Sunday starts to fail. Pages take seconds to load. The database fills its disk. When that one computer restarts, every user is locked out at once.\n\nNothing about the *features* changed. People still add items and tick them off, exactly as before. What changed is the **scale**: how many people, how many requests, how much data. The app was never planned for it.\n\nPlanning for it is **system design**. You decide which parts the software is made of and how those parts talk to each other. You also decide how the whole thing behaves as usage grows and as parts break. **Features decide what an app does. Design decides whether it still works when everyone shows up.**',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'You can build a garden shed without drawings. A forty-story office tower is different. Before anyone pours concrete, architects and engineers plan the structure, the elevators, the plumbing and the fire exits. Those are very expensive to change later. A system design is the blueprint for software that has to serve many people reliably.',
+      title: 'A terrace room or an apartment tower',
+      text: 'A mason can add a small room on your terrace without any drawings. An apartment tower with twenty floors is different. Before anyone pours concrete, architects and engineers plan the flats, the lifts, the water tanks and the fire exits, because all of that is very expensive to change once people move in.\n\nTheir plan answers three questions. What are the parts? How do they connect: stairs, pipes, wiring? And what happens when 400 families move in, or the power goes off? A system design answers the same three questions for software. It’s the blueprint for an app that many people depend on.',
     },
     {
       kind: 'terms',
@@ -21,10 +22,10 @@ export default defineLesson({
         { term: 'Trade-off', meaning: 'A choice where gaining one thing means giving up some of another, such as speed for cost.' },
       ],
     },
-    { kind: 'heading', text: 'A system is a set of parts that work together' },
+    { kind: 'heading', text: 'How a small app grows, one box at a time' },
     {
       kind: 'text',
-      text: 'Most apps start with three parts: the **users**, an **application** that handles what they ask for, and a **database** that remembers things. As the app grows, more parts are added, each one to solve a specific problem. Step through the diagram to watch a simple app grow. Click any box to read what it does.',
+      text: 'Almost every app starts with three parts: the **users**, an **application** that handles what they ask for, and a **database** that remembers things. As the app grows, new parts join, and each one is there to fix one specific problem. Here’s your family’s to-do app growing up.',
     },
     {
       kind: 'diagram',
@@ -40,7 +41,7 @@ export default defineLesson({
             kind: 'user',
             x: 75,
             y: 170,
-            info: 'The people using the app, through a browser or a mobile app. Their devices send requests and display the answers.',
+            info: 'The people using the app, from a phone or a laptop. Their devices send requests and show the answers.',
           },
           {
             id: 'lb',
@@ -51,7 +52,7 @@ export default defineLesson({
             y: 170,
             w: 150,
             hidden: true,
-            info: 'Receives every request and passes it to one of several app servers, so no single server is overwhelmed. Covered in [Load Balancers](lesson:load-balancers).',
+            info: 'Receives every request and hands it to one of several app servers, so no single server gets swamped. Covered in [Load Balancers](lesson:load-balancers).',
           },
           {
             id: 'app',
@@ -62,7 +63,7 @@ export default defineLesson({
             y: 110,
             w: 140,
             hidden: true,
-            info: 'A computer running the application code. It receives requests, applies the rules of the app, and builds responses. The next lesson, [Clients and Servers](lesson:client-server), looks at this conversation closely.',
+            info: 'A computer running your application code. It receives requests, applies the app’s rules and builds the answers. The next lesson, [Clients and Servers](lesson:client-server), looks closely at this conversation.',
           },
           {
             id: 'app2',
@@ -73,7 +74,7 @@ export default defineLesson({
             y: 230,
             w: 150,
             hidden: true,
-            info: 'A second copy of the same application. Two servers can handle roughly twice the requests, and if one fails the other keeps the app running.',
+            info: 'A second copy of the same application. Two servers can handle roughly twice the requests, and if one fails, the other keeps the app running.',
           },
           {
             id: 'cache',
@@ -83,7 +84,7 @@ export default defineLesson({
             x: 672,
             y: 55,
             hidden: true,
-            info: 'Keeps copies of often-read data in memory. Memory (RAM) is the computer’s fast working storage, and it is wiped when the machine restarts. Reading from memory is much faster than reading from a database on disk. Covered in [Caching Fundamentals](lesson:caching-fundamentals).',
+            info: 'Keeps copies of often-read data in memory. Memory (RAM) is the computer’s fast working storage, and it’s wiped when the machine restarts. Reading from memory is much faster than reading from a database on disk. Covered in [Caching Fundamentals](lesson:caching-fundamentals).',
           },
           {
             id: 'db',
@@ -93,7 +94,7 @@ export default defineLesson({
             x: 672,
             y: 170,
             hidden: true,
-            info: 'Stores data such as users, to-do items and settings on disk, so it survives restarts. It also lets the app look things up quickly. Disks are slower than memory, but they keep data when the power goes off.',
+            info: 'Stores the users, the lists and the settings on disk, so they survive restarts, and lets the app look things up quickly. Disks are slower than memory, but they keep data when the power goes off.',
           },
           {
             id: 'replica',
@@ -120,13 +121,13 @@ export default defineLesson({
         steps: [
           {
             title: 'It starts with people',
-            caption: 'Every system exists to do something for someone. Here, people want to keep a to-do list they can reach from any device.',
+            caption: 'Every system exists to do something for someone. Here, your family wants one shared to-do list they can open from any phone or laptop.',
             focus: ['users'],
             nodeState: { users: { badge: '10 users' } },
           },
           {
             title: 'Add the application',
-            caption: 'The **app server** runs your code. Each time a user adds or reads a to-do item, their device sends a **request** to it and waits for an answer.',
+            caption: 'The **app server** runs your code. When your mother adds "buy milk", her phone sends a **request** to it and waits for the answer.',
             show: ['app', 'u-app'],
             focus: ['users', 'app'],
             activeEdges: ['u-app'],
@@ -135,7 +136,7 @@ export default defineLesson({
           },
           {
             title: 'Add a database',
-            caption: 'The app saves each item in a **database**, which writes it to disk. The list is still there tomorrow, even if the server restarts. This three-part shape is where almost every app begins.',
+            caption: 'The app saves each item in a **database**, which writes it to disk. "Buy milk" is still on the list tomorrow, even if the server restarts. Users, an app and a database: almost every app begins with this shape.',
             show: ['db', 'app-db'],
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
@@ -144,7 +145,7 @@ export default defineLesson({
           },
           {
             title: 'Usage grows a millionfold',
-            caption: 'Now ten million people use the app. The single server can only process so many requests at once. Requests start to wait, pages get slow, and if this one machine fails, the whole app is down.',
+            caption: 'Now ten million people use the app. One server can only work on so many requests at once. Requests start to queue, pages slow down, and if this one machine fails, the whole app goes down with it.',
             focus: ['users', 'app'],
             activeEdges: ['u-app'],
             nodeState: {
@@ -160,7 +161,7 @@ export default defineLesson({
           },
           {
             title: 'More servers, and a load balancer',
-            caption: 'Instead of one server, run several copies of the app. A **load balancer** sits in front and spreads requests between them. If one copy fails, the others keep serving.',
+            caption: 'So run several copies of the app instead of one. A **load balancer** sits in front and spreads the requests across them. If one copy fails, the others keep serving.',
             show: ['lb', 'app2', 'u-lb', 'lb-app', 'lb-app2', 'app2-db'],
             hide: ['u-app'],
             focus: ['users', 'lb', 'app', 'app2'],
@@ -173,7 +174,7 @@ export default defineLesson({
           },
           {
             title: 'A cache for popular data',
-            caption: 'Many requests ask for the same data again and again. A **cache** keeps a copy in memory, which is much quicker to read than a disk. Now the servers can answer without asking the database every time. For example, a user’s list is read from the cache on every page load instead of from the database. The database does less work and responses get faster.',
+            caption: 'Every time someone opens the app, their list loads again, so the same data is asked for over and over. A **cache** keeps a copy in memory, which is much quicker to read than a disk. Now the servers can answer most reads without asking the database. The database does less work, and pages load faster.',
             show: ['cache', 'app-cache', 'app2-cache'],
             focus: ['app', 'app2', 'cache'],
             activeEdges: ['app-cache', 'app2-cache'],
@@ -182,7 +183,7 @@ export default defineLesson({
           },
           {
             title: 'A copy of the database',
-            caption: 'Losing the database would mean losing everyone’s data. A **replica** keeps a live copy on a second machine. If one disk or machine fails, no data is lost. The copy can also share the reading work.',
+            caption: 'Losing the database would mean losing everyone’s lists. A **replica** keeps a live copy on a second machine. If one disk or machine dies, the data still exists on the other. The copy can also share the reading work.',
             show: ['replica', 'db-replica'],
             focus: ['db', 'replica'],
             activeEdges: ['db-replica'],
@@ -191,7 +192,7 @@ export default defineLesson({
           },
           {
             title: 'Every box is a decision',
-            caption: 'Each new part solved one problem: load, speed or safety. Each one also added cost and more things that can go wrong. Choosing which parts to add, and when, is what system design is about.',
+            caption: 'Each new part fixed one problem: load, speed or safety. Each one also added cost and one more thing that can break. Choosing which parts to add, and when, is what system design is about.',
             nodeState: { users: { badge: '10M users' } },
           },
         ],
@@ -200,12 +201,12 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'note',
-      text: 'Don’t worry if these parts are new to you. Each one has its own lesson later in the course. For now, the point is the *shape*: systems grow by adding parts that each solve a specific problem.',
+      text: 'Don’t worry if these parts are new to you. Each one gets its own lesson later in the course. For now, notice the *shape*: a system grows by adding parts, and each part solves one specific problem.',
     },
     { kind: 'heading', text: 'Why design matters: 10 users vs 10 million' },
     {
       kind: 'text',
-      text: 'At small scale, almost any design works. At large scale, small weaknesses become daily problems. The table compares the same app at both sizes.',
+      text: 'With ten users, almost any design works, and a weakness can hide for years. With ten million users, the same weakness shows up every day, for thousands of people at once. Here’s the same app at both sizes.',
     },
     {
       kind: 'table',
@@ -213,7 +214,7 @@ export default defineLesson({
       rows: [
         ['Requests', 'Rarely more than one at a time', 'Thousands every second at busy times'],
         ['Data', 'Fits easily on one machine', 'Can outgrow one machine'],
-        ['A server crashes', 'A few people wait for a restart', 'Many thousands of people are affected every minute it is down'],
+        ['A server crashes', 'A few people wait for a restart', 'Many thousands of people are affected every minute it’s down'],
         ['A slow database query', 'Nobody notices', 'Requests pile up and everyone gets slower'],
         ['Users far away', 'A friend abroad waits a little', 'A large share of users waits on every request, because data takes time to travel long distances'],
       ],
@@ -221,7 +222,7 @@ export default defineLesson({
     { kind: 'heading', text: 'High-level and low-level design' },
     {
       kind: 'text',
-      text: 'Design happens at two zoom levels. **High-level design** (HLD) is the view in the diagram above: which components exist, how they connect, where data lives and how requests flow. **Low-level design** (LLD) zooms into one of those boxes. It covers how the code is organized into modules and classes, what each function does, and how the pieces inside fit together. A class is a code template for one kind of thing, such as a `User` or a `TodoList`.\n\nThis course is about high-level design. You will draw boxes and arrows, and, more importantly, learn *why* each box is there.',
+      text: 'Think back to the apartment tower. One drawing shows the whole building: the floors, the lifts, the water tank and how they connect. Another shows the inside of one flat: where the kitchen goes and which way each door opens. Software design has the same two zoom levels.\n\n**High-level design** (HLD) is the whole-building view, like the diagram above: which components exist, how they connect, where data lives and how requests flow. **Low-level design** (LLD) zooms into one of those boxes. It covers how the code inside is organized into modules and classes, and what each function does. A class is a code template for one kind of thing, such as a `User` or a `TodoList`.\n\nThis course is about high-level design. You’ll draw boxes and arrows, and, more importantly, learn *why* each box is there.',
     },
     {
       kind: 'table',
@@ -235,29 +236,29 @@ export default defineLesson({
     { kind: 'heading', text: 'Requirements: what it must do, and how well' },
     {
       kind: 'text',
-      text: 'Every design starts from requirements, and they come in two kinds. **Functional requirements** are the features: what the system does. For a photo-sharing app: users can upload a photo, follow other users, and see a feed of photos from people they follow.\n\n**Non-functional requirements** describe *how well* the system must do those things. They are usually what makes design hard, because two systems with the same features can need completely different designs.',
+      text: 'Before you draw a single box, you need to know what the system must do, and how well. Those are its requirements, and they come in two kinds.\n\n**Functional requirements** are the features: what the system does. In a photo-sharing app, people can upload a photo, follow their friends and scroll a feed of photos from people they follow.\n\n**Non-functional requirements** describe *how well* the system must do those things. How fast must the feed load? What happens at midnight on New Year’s Eve, when everyone posts at once? These are usually what makes design hard. Two apps with exactly the same features can need completely different designs: one for a college club of 200 people, one for 20 crore.',
     },
     {
       kind: 'list',
       items: [
-        '**Scalability:** the system can handle more users and more data by adding resources, without being redesigned. For example, a shop handles a holiday sale by adding servers, not by rewriting its code.',
-        '**Availability:** the share of time the system is up and answering. 99.9% sounds high, but still allows about 8.8 hours of downtime a year. See [Availability and Redundancy](lesson:availability-and-redundancy).',
-        '**Latency:** how long a single request takes, usually measured in milliseconds. See [Latency, Throughput and Bandwidth](lesson:latency-and-throughput).',
-        '**Consistency:** whether everyone sees the latest data right after a change, or may briefly see an older version. For example, does a friend see your new profile photo the moment you upload it, or a second later? See [Consistency Models](lesson:consistency-models).',
-        '**Durability:** once the system says data is saved, it is not lost, even if a disk or machine fails. A payment that showed "confirmed" must still exist tomorrow.',
-        '**Cost:** the money spent on machines, storage and network, plus the time people spend building and running it.',
+        '**Scalability:** the system can handle more users and more data by adding resources, without being redesigned. A shopping site gets through a festival sale by adding servers, not by rewriting its code.',
+        '**Availability:** the share of time the system is up and answering. 99.9% sounds high, but it still allows about 8.8 hours of downtime a year. See [Availability and Redundancy](lesson:availability-and-redundancy).',
+        '**Latency:** how long one request takes, usually measured in milliseconds. See [Latency, Throughput and Bandwidth](lesson:latency-and-throughput).',
+        '**Consistency:** whether everyone sees the latest data right after a change, or may briefly see an older version. Does a friend see your new profile photo the moment you upload it, or a second later? See [Consistency Models](lesson:consistency-models).',
+        '**Durability:** once the system says data is saved, it isn’t lost, even if a disk or machine fails. A UPI payment that showed "Success" must still be there tomorrow.',
+        '**Cost:** the money spent on machines, storage and network, plus the time people spend building and running it all.',
         '**Security:** only the right people can see or change data, and the system resists attacks.',
       ],
     },
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'Turn vague wishes into numbers. "The feed should be fast" is hard to design for. "95 out of 100 feed loads finish in under 300 ms, for 10 million daily users" tells you exactly what you need to build, and how to check that you built it.',
+      text: 'Turn vague wishes into numbers. "The feed should be fast" is hard to design for. "95 out of 100 feed loads finish in under 300 ms, for 10 million daily users" tells you exactly what to build, and how to check that you built it.',
     },
     { kind: 'heading', text: 'Everything is a trade-off' },
     {
       kind: 'text',
-      text: 'There is no design that is best at everything. Every part you add, and every choice you make, improves some qualities and costs you others. Good designers name both sides out loud.',
+      text: 'No design is best at everything. Every part you add, and every choice you make, buys you something and costs you something. Good designers say both sides out loud.',
     },
     {
       kind: 'table',
@@ -266,35 +267,35 @@ export default defineLesson({
         ['Add a cache', 'Faster reads, less load on the database', 'Cached data can be out of date; one more component to run'],
         ['Keep copies of data on several machines', 'Data survives a machine failure; more capacity for reads', 'More storage cost; copies can briefly disagree'],
         ['Split one app into many small services', 'Teams can change and release (deploy) parts independently', 'More network calls, harder debugging, more to operate'],
-        ['Do slow work later, in the background', 'Users get a quick response; traffic spikes are absorbed', 'Results are not instant; more moving parts'],
+        ['Do slow work later, in the background', 'Users get a quick response; traffic spikes are absorbed', 'Results aren’t instant; more moving parts'],
       ],
     },
     {
       kind: 'think',
       question: 'A startup with 500 users asks you to design their app to handle 100 million users from day one. Is that a good idea?',
       answer:
-        'Usually not. A design for 100 million users has many more parts, costs far more to run, and slows the team down. All of that solves problems they do not have yet, and may never have. A better approach is to design for the scale you expect soon and keep the design simple. Know where it will break first, so you can grow it when the numbers say it is time. Over-engineering is a trade-off too.',
+        'Usually not. A design for 100 million users has many more parts, costs far more to run, and slows the team down. All of that solves problems they don’t have yet, and may never have. Design for the scale you expect soon, and keep it simple. Know where it will break first, so you can grow it when the numbers say it’s time. Over-engineering, building for a crowd that hasn’t arrived, is a trade-off too.',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Big traffic, few machines',
-      text: 'A popular product does not automatically need a huge design. In 2016, Stack Overflow engineer Nick Craver described the site’s architecture ([Nick Craver’s blog](https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/)). On February 9, 2016, its load balancers received about 209 million requests, about 66 million of them page loads. The site ran on 9 primary web servers and 4 database servers (Microsoft SQL Server). The right size for a design follows from the actual numbers and requirements, not from how famous the product is.',
+      text: 'A popular product doesn’t automatically need a huge design. In 2016, Stack Overflow engineer Nick Craver described the site’s architecture ([Nick Craver’s blog](https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/)). On February 9, 2016, its load balancers received about 209 million requests, about 66 million of them page loads. The site ran on 9 primary web servers and 4 database servers (Microsoft SQL Server). The right size for a design follows from the real numbers and requirements, not from how famous the product is.',
     },
     { kind: 'heading', text: 'The building blocks ahead' },
     {
       kind: 'text',
-      text: 'Large systems look complicated, but they are made from a small set of recurring parts. This course introduces them one at a time, in an order where each builds on the last:',
+      text: 'Big systems look complicated, but they’re built from a small set of parts that keep coming back. This course introduces them one at a time, in an order where each builds on the last:',
     },
     {
       kind: 'list',
       ordered: true,
       items: [
-        '**How the web works:** clients, servers, DNS, HTTP, APIs, and the numbers that describe speed and scale. That is this module.',
+        '**How the web works:** clients, servers, DNS, HTTP, APIs, and the numbers that describe speed and scale. That’s this module.',
         '**Scaling out:** from one server to many, with [load balancers](lesson:load-balancers) in front.',
         '**Storing data:** databases, indexes, transactions, [replication](lesson:database-replication) and [sharding](lesson:sharding).',
         '**Making it fast:** [caching](lesson:caching-fundamentals) and [content delivery networks](lesson:content-delivery-networks).',
-        '**Async work:** [message queues](lesson:message-queues) and events, so slow work does not block users.',
+        '**Async work:** [message queues](lesson:message-queues) and events, so slow work doesn’t keep users waiting.',
         '**Reliability:** surviving failures, protecting against overload, seeing inside a running system, and shipping changes safely.',
         '**Distributed systems:** how machines agree, order events and edit shared data when the network is unreliable.',
         '**AI systems:** serving large language models, grounding them in your own data, and letting them use tools safely.',
@@ -305,18 +306,18 @@ export default defineLesson({
       kind: 'callout',
       tone: 'tip',
       title: 'How to use these lessons',
-      text: 'Diagrams move one step at a time: use **Next** and **Back**, and read the panel under each step to see the exact data at that moment. Click any box in a diagram to learn what it is. Interactive labs let you change numbers and see what happens, so try to break things there.',
+      text: 'Diagrams move one step at a time: use **Next** and **Back**, and read the panel under each step to see the exact data at that moment. Click any box in a diagram to learn what it is. In the labs you can change the numbers and watch what happens, so go ahead and try to break things there.',
     },
   ],
   takeaways: [
-    'System design decides which parts software is made of, how they connect, and how they behave under growth and failure.',
-    'High-level design is boxes and arrows across the system; low-level design is the code inside one box.',
+    'System design decides which parts software is made of, how they connect, and how they behave as usage grows and parts fail.',
+    'High-level design is the boxes and arrows across the whole system. Low-level design is the code inside one box.',
     '**Functional** requirements say what the system does. **Non-functional** requirements say how well: scalability, availability, latency, consistency, durability, cost and security.',
     'Write non-functional requirements as numbers, so you can design for them and check them.',
-    'Every component solves a problem and adds cost and complexity. Every design is a set of trade-offs.',
+    'Every box solves one problem and adds cost and complexity. Every design is a set of trade-offs.',
   ],
   explainIt:
-    'System design is deciding what parts a system needs, how they talk to each other, and how they hold up as load grows and things fail. I start from requirements. The features are functional requirements. Qualities like latency, availability, durability and cost are non-functional, and they usually drive the design. Then I pick components such as load balancers, caches and replicated databases, each to solve a specific problem. I am clear about what each one costs. There is no perfect design, only trade-offs that fit the requirements.',
+    'System design is deciding what parts a system needs, how they talk to each other, and how they hold up as load grows and things fail. I start from requirements. The features are functional requirements. Qualities like latency, availability, durability and cost are non-functional, and they usually drive the design. Then I pick components such as load balancers, caches and replicated databases, each to solve a specific problem, and I’m clear about what each one costs. There’s no perfect design, only trade-offs that fit the requirements.',
   references: [
     {
       title: 'Chapter 4 - Service Level Objectives',

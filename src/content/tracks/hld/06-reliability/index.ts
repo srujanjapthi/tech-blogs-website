@@ -18,7 +18,7 @@ export const reliability: Module = {
       title: "Timeouts, Retries and Backoff",
       summary: "Waiting the right amount, trying again without making things worse.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 15,
       load: () => import('./timeouts-retries-and-backoff'),
     },
     {
@@ -26,7 +26,7 @@ export const reliability: Module = {
       title: "Circuit Breakers and Bulkheads",
       summary: "Stop calling what is broken, and keep one failure from sinking everything.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 13,
       load: () => import('./circuit-breakers-and-bulkheads'),
     },
     {
@@ -34,7 +34,7 @@ export const reliability: Module = {
       title: "Rate Limiting",
       summary: "Protecting a system from too many requests: token buckets, windows and where to enforce.",
       level: 'intermediate',
-      minutes: 20,
+      minutes: 16,
       load: () => import('./rate-limiting'),
     },
     {
@@ -42,7 +42,7 @@ export const reliability: Module = {
       title: "Logs, Metrics and Traces",
       summary: "Seeing what a running system is doing, and knowing when something is wrong.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 13,
       load: () => import('./observability'),
     },
     {
@@ -50,7 +50,7 @@ export const reliability: Module = {
       title: "Authentication and Authorization",
       summary: "Who are you and what may you do: passwords, session-based login, guest sessions and access control.",
       level: 'intermediate',
-      minutes: 23,
+      minutes: 20,
       load: () => import('./authentication-and-authorization'),
     },
     {
@@ -58,7 +58,7 @@ export const reliability: Module = {
       title: 'Access Tokens, Refresh Tokens and JWT',
       summary: 'What access and refresh tokens are (and are not), how JWTs work, where they fit, and OAuth with PKCE.',
       level: 'intermediate',
-      minutes: 42,
+      minutes: 35,
       load: () => import('./access-and-refresh-tokens'),
     },
     {
@@ -66,7 +66,7 @@ export const reliability: Module = {
       title: 'Web Security Essentials',
       summary: 'The attacks every web system must defend against: injection, XSS, CSRF, CORS mistakes, SSRF and leaked secrets.',
       level: 'intermediate',
-      minutes: 27,
+      minutes: 23,
       load: () => import('./web-security-essentials'),
     },
     {
@@ -74,7 +74,7 @@ export const reliability: Module = {
       title: "CI/CD Pipelines and Environments",
       summary: "How code travels from a branch to production: automated builds and tests, dev, QA, staging and UAT, and approval gates.",
       level: 'intermediate',
-      minutes: 32,
+      minutes: 25,
       load: () => import('./ci-cd-and-environments'),
     },
     {
@@ -82,7 +82,7 @@ export const reliability: Module = {
       title: "Deployment Strategies",
       summary: "Rolling, blue-green, canary and feature flags: shipping changes without downtime.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 16,
       load: () => import('./deployment-strategies'),
     },
   ],

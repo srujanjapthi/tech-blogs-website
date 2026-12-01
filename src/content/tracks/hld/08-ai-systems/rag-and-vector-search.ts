@@ -4,12 +4,31 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A language model knows only what was in its training data: the text it learned from (see [Serving Large Language Models](lesson:serving-llms)). That data stops at some date. The model has never seen your company wiki, your support tickets or last week’s policy change. Ask it about them and it may say it does not know. Worse, it may give a confident answer that sounds right and is not. This is often called a **hallucination**.\n\nFor example, a support chatbot for a software company might be asked "Can I export my invoices to CSV?" It should answer from the company’s own help center, which the model has never read.\n\nYou cannot paste every document into every prompt. They would not fit in the [context window](lesson:serving-llms), and long prompts are slow and expensive. **Retrieval-augmented generation (RAG)** takes a middle path. When a question arrives, find the few passages most likely to contain the answer and put them in the prompt. Then ask the model to answer from them and cite them.',
+      text: 'Neha has just joined a software company. On her third day, she asks the company’s chat assistant a simple question: "How often must I change my password?" It answers at once, in a calm, confident paragraph: every 90 days. The policy on the company wiki says every 180 days.\n\nThe assistant wasn’t lying on purpose. A language model knows only what was in its training data: the text it learned from (see [Serving Large Language Models](lesson:serving-llms)). That data stops at some date, and it never included your company wiki, your support tickets or last week’s policy change. Ask about them and the model may say it doesn’t know. Worse, it may give an answer that sounds right and isn’t. This is often called a **hallucination**.',
+    },
+    {
+      kind: 'text',
+      text: 'So how do you get your documents in front of the model? You can’t paste all of them into every prompt. They wouldn’t fit in the [context window](lesson:serving-llms), and long prompts are slow and expensive anyway.\n\n**Retrieval-augmented generation (RAG)** takes a middle path. When a question arrives, first find the few passages most likely to contain the answer, and put them in the prompt. Then ask the model to answer from those passages and cite them. Neha’s question would pull up the password policy page, and the answer would say 180 days, with a link she can check.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of an open-book exam. The student (the model) is clever but has not memorized your textbook. A good librarian (retrieval) hands them the three most relevant pages for each question. The answer is only as good as the pages the librarian picks.',
+      title: 'An open-book exam',
+      text: 'Think of an open-book exam. You’re clever, but you haven’t memorized the textbook. So for each question you do two things, in order. First you find the right pages. Then you write your answer from them, noting the page numbers so the examiner can check.\n\nThe first step decides almost everything. Open the wrong chapter, and even a brilliant student writes a confident, wrong answer.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the exam has a partner in a RAG system.',
+      columns: ['In the exam hall', 'In a RAG system'],
+      rows: [
+        ['The student', 'The language model'],
+        ['The textbook on the desk', 'Your own documents: wiki pages, help articles, policies'],
+        ['Short pages, each about one thing', 'Small passages cut from those documents'],
+        ['Finding the right pages first', 'Searching for the passages closest in meaning to the question'],
+        ['Writing the answer from those pages', 'The model answers from the passages it was given'],
+        ['Noting the page numbers', 'Citing sources, so anyone can check the answer'],
+        ['Wrong pages, wrong answer', 'Most bad answers start with a bad search'],
+      ],
     },
     {
       kind: 'terms',
@@ -17,7 +36,7 @@ export default defineLesson({
         { term: 'Embedding', meaning: 'A list of numbers (a **vector**) that represents the meaning of a piece of text. Texts with similar meaning get vectors that are close together.' },
         { term: 'Cosine similarity', meaning: 'A measure of how closely two vectors point in the same direction. Higher means more similar meaning.' },
         { term: 'Chunk', meaning: 'A passage cut from a larger document, small enough to embed and to fit several into a prompt.' },
-        { term: 'Vector index', meaning: 'A data structure (or database) that finds the stored vectors nearest to a query vector quickly.' },
+        { term: 'Vector index', meaning: 'A data structure (or database) that quickly finds the stored vectors nearest to a query vector.' },
         { term: 'Top-k', meaning: 'The k most similar results, for example the 20 nearest chunks.' },
         { term: 'Grounding', meaning: 'Making the model answer from supplied sources, so its answers can be checked against them.' },
       ],
@@ -25,11 +44,11 @@ export default defineLesson({
     { kind: 'heading', text: 'Embeddings: meaning as numbers' },
     {
       kind: 'text',
-      text: 'First, what is a **vector**? Here it is simply a list of numbers. A list of two numbers, such as `[3, 4]`, can be drawn as a point on a flat map: 3 across, 4 up. You can also picture it as an arrow from the corner of the map (the origin) to that point. Each position in the list is called a **dimension**, so `[3, 4]` has two dimensions. A list of three numbers is a point in 3D space. Nobody can picture 768 dimensions, but distance and direction are worked out the same way as with two.\n\nAn **embedding model** takes a piece of text and outputs one such vector. It is a model in the sense of [Serving Large Language Models](lesson:serving-llms). It is usually trained on large numbers of related text pairs, such as a question and its answer. That way it learns to place texts with similar meaning near each other. "How do I reset my password?" and "Steps to recover account access" share almost no words, yet their vectors end up close together.\n\nNo single dimension has a human-readable meaning like "about passwords". The meaning is spread across all of them. Real embeddings have hundreds to a few thousand dimensions. You must use the same model for documents and questions, because vectors from different models cannot be compared.',
+      text: 'The hard part is the first step: finding the right pages. Neha typed "change my password". The right page might use her words, or it might talk about "credential rotation" instead. A plain word match would miss that second page. We need a search that goes by meaning, and for that we turn meaning into numbers.\n\nFirst, what’s a **vector**? Here it’s simply a list of numbers. A list of two numbers, such as `[3, 4]`, can be drawn as a point on a flat map: 3 across, 4 up. You can also picture it as an arrow from the corner of the map (the origin) to that point. Each position in the list is a **dimension**, so `[3, 4]` has two. A list of three numbers is a point in 3D space. Nobody can picture 768 dimensions, but distance and direction are worked out the same way.\n\nAn **embedding model** takes a piece of text and outputs one such vector. It’s a model in the sense of [Serving Large Language Models](lesson:serving-llms), usually trained on large numbers of related text pairs, such as a question and its answer. That’s how it learns to place texts with similar meaning near each other. "How do I reset my password?" and "Steps to recover account access" share almost no words, yet their vectors end up close together.\n\nNo single dimension has a human-readable meaning like "about passwords". The meaning is spread across all of them. Real embeddings have hundreds to a few thousand dimensions. Use the same model for documents and questions, because vectors from different models can’t be compared. **Similar meaning, nearby arrows: that’s the whole trick.**',
     },
     {
       kind: 'text',
-      text: 'Closeness is usually measured with **cosine similarity**. It compares the directions of two arrows and ignores their lengths. Arrows pointing the same way score 1, arrows at right angles score 0, and opposite arrows score −1.\n\nTo compute it, first take the **dot product**: multiply the numbers in matching positions and add the results. Then divide by the two arrows’ lengths. A vector’s length is the square root of the sum of its squared numbers. For `[3, 4]` that is √(9 + 16) = 5. Embeddings are often **normalized**, meaning scaled so their length is exactly 1. Then cosine similarity is simply the dot product.',
+      text: 'How do we measure "nearby"? Usually with **cosine similarity**. It compares the directions of two arrows and ignores their lengths. Arrows pointing the same way score 1, arrows at right angles score 0, and opposite arrows score −1.\n\nTo compute it, first take the **dot product**: multiply the numbers in matching positions and add the results. Then divide by the two arrows’ lengths. A vector’s length is the square root of the sum of its squared numbers. For `[3, 4]` that’s √(9 + 16) = 5. Embeddings are often **normalized**, meaning scaled so their length is exactly 1. Then cosine similarity is simply the dot product.',
     },
     {
       kind: 'code',
@@ -37,24 +56,32 @@ export default defineLesson({
       caption: 'Toy 2-dimensional vectors, normalized to length 1. Real ones are far longer, but the arithmetic is the same.',
       code: 'question  "How do I reset my password?"   q  = [0.80, 0.60]\nchunk 1   "Account recovery steps"        d1 = [0.60, 0.80]\nchunk 2   "Office holiday schedule"       d2 = [0.60, -0.80]\n\ncos(q, d1) = 0.80×0.60 + 0.60×0.80 = 0.96    very similar\ncos(q, d2) = 0.80×0.60 + 0.60×(−0.80) = 0.00  unrelated',
     },
+    {
+      kind: 'text',
+      text: 'The question and the recovery chunk point almost the same way, so they score 0.96. The holiday schedule points off at a right angle and scores 0. That score is what the search sorts by.',
+    },
     { kind: 'heading', text: 'Chunking' },
     {
       kind: 'text',
-      text: 'Documents are split into chunks before they are embedded. One vector for a whole 40-page manual would blur all its topics together, and the full manual would not fit in a prompt anyway. Common practice:',
+      text: 'Remember the short pages in the exam? Documents are split into chunks before they’re embedded. One vector for a whole 40-page manual would blur all its topics together, and the full manual wouldn’t fit in a prompt anyway. Common practice:',
     },
     {
       kind: 'list',
       items: [
         '**Size**: often a few hundred tokens. Too small, and a chunk loses the context it needs to make sense. Too large, and its vector is a vague average, and fewer chunks fit in the prompt.',
         '**Follow the structure**: split at headings and paragraphs rather than in the middle of a sentence or table.',
-        '**Overlap**: repeat a little text between neighboring chunks, so a fact that crosses a boundary is not lost.',
+        '**Overlap**: repeat a little text between neighboring chunks, so a fact that crosses a boundary isn’t lost.',
         '**Keep metadata** with every chunk: document ID, title, URL, section, last-updated time, and who is allowed to read it.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**A good chunk still makes sense if it’s the only page the model gets to read.**',
     },
     { kind: 'heading', text: 'Pipeline 1: ingestion' },
     {
       kind: 'text',
-      text: 'RAG has two pipelines. **Ingestion** runs ahead of time, whenever documents are added or change, and prepares the index. Step through one document.',
+      text: 'RAG has two pipelines. **Ingestion** runs ahead of time, whenever documents are added or change, and prepares the index. Think of it as cutting the textbook into pages and labeling each one before the exam. Here’s the password policy page going through it.',
     },
     {
       kind: 'diagram',
@@ -66,7 +93,7 @@ export default defineLesson({
           { id: 'docs', label: 'Documents', sublabel: 'wiki, PDFs', kind: 'file', x: 90, y: 100, info: 'The sources you want answers from: wiki pages, PDFs, tickets, code. Each has an ID and access rules.' },
           { id: 'loader', label: 'Loader', sublabel: 'extracts text', kind: 'worker', x: 270, y: 100, info: 'Fetches each document and extracts clean text, removing navigation, markup and other noise while keeping headings.' },
           { id: 'chunker', label: 'Chunker', sublabel: 'splits text', kind: 'worker', x: 450, y: 100, info: 'Splits text into chunks of a few hundred tokens along headings and paragraphs, with a little overlap. It attaches the document’s metadata to each chunk.' },
-          { id: 'embed', label: 'Embed model', sublabel: 'text → vector', kind: 'llm', x: 650, y: 100, w: 140, info: 'The embedding model. It turns each chunk into a fixed-length vector. It is much smaller and cheaper to run than a chat model.' },
+          { id: 'embed', label: 'Embed model', sublabel: 'text → vector', kind: 'llm', x: 650, y: 100, w: 140, info: 'The embedding model. It turns each chunk into a fixed-length vector. It’s much smaller and cheaper to run than a chat model.' },
           { id: 'index', label: 'Vector index', sublabel: '+ metadata', kind: 'vector', x: 650, y: 230, w: 150, info: 'Stores each chunk’s vector, text and metadata. It can quickly find the vectors nearest to a query.' },
         ],
         edges: [
@@ -102,7 +129,7 @@ export default defineLesson({
           },
           {
             title: 'Embed each chunk',
-            caption: 'The chunks are sent to the embedding model, usually in batches, to make good use of it.',
+            caption: 'The chunks go to the embedding model, usually in batches, to make good use of it.',
             focus: ['chunker', 'embed'],
             activeEdges: ['c-e'],
             nodeState: { chunker: { badge: '3 chunks' }, embed: { tone: 'busy', badge: 'embedding' } },
@@ -110,7 +137,7 @@ export default defineLesson({
           },
           {
             title: 'One vector per chunk',
-            caption: 'Each chunk comes back as a vector of fixed length, here 768 numbers. On their own, the numbers mean nothing to a person. What matters is which other vectors they are close to.',
+            caption: 'Each chunk comes back as a vector of fixed length, here 768 numbers. On their own, the numbers mean nothing to a person. What matters is which other vectors they’re close to.',
             focus: ['embed'],
             nodeState: { embed: { tone: 'ok', badge: '3 vectors' } },
             inspect: [{ label: 'Vectors (abbreviated)', content: 'doc-118#0  [ 0.021, -0.113,  0.087, …, 0.046 ]  768 dims\ndoc-118#1  [-0.064,  0.019,  0.152, …, 0.008 ]  768 dims\ndoc-118#2  [ 0.033, -0.071, -0.024, …, 0.119 ]  768 dims' }],
@@ -125,7 +152,7 @@ export default defineLesson({
             inspect: [{ label: 'Stored record', content: '{ "id": "doc-118#0",\n  "vector": [0.021, -0.113, …],\n  "text": "Password policy. Changing your …",\n  "doc_id": "doc-118",\n  "url": "wiki/security/passwords",\n  "updated_at": "2026-11-20T09:14Z",\n  "allowed": ["staff"] }' }],
           },
           {
-            title: 'Replace, do not just add',
+            title: 'Replace, don’t just add',
             caption: 'The next time this page changes, ingestion deletes all of its old chunks before inserting the new ones. Otherwise the index keeps outdated text, and the system will retrieve and quote it.',
             focus: ['docs', 'loader', 'chunker', 'embed', 'index'],
             activeEdges: ['d-l', 'l-c', 'c-e', 'e-i'],
@@ -138,7 +165,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Pipeline 2: answering a question' },
     {
       kind: 'text',
-      text: 'The **query** pipeline runs for every question, while the user waits. It embeds the question, finds the nearest chunks, optionally reranks them, and gives the best few to the model.',
+      text: 'The **query** pipeline runs for every question, while the person waits. Let’s follow Neha’s question. The service embeds it, finds the nearest chunks, optionally reranks them, and gives the best few to the model.',
     },
     {
       kind: 'diagram',
@@ -147,11 +174,11 @@ export default defineLesson({
         width: 800,
         height: 380,
         nodes: [
-          { id: 'user', label: 'User', sublabel: 'group: staff', kind: 'user', x: 80, y: 190, info: 'An employee asking a question. They belong to the "staff" group, which decides which documents they may see.' },
+          { id: 'user', label: 'User', sublabel: 'group: staff', kind: 'user', x: 80, y: 190, info: 'Neha, an employee asking a question. She belongs to the "staff" group, which decides which documents she may see.' },
           { id: 'app', label: 'RAG service', sublabel: 'orchestrates', kind: 'server', x: 275, y: 190, w: 140, info: 'Your application code. It runs each step of the pipeline and builds the final prompt. The model never searches the index itself.' },
-          { id: 'embed', label: 'Embed model', sublabel: 'same as ingestion', kind: 'llm', x: 500, y: 70, w: 160, info: 'The **same** embedding model used during ingestion. A different model would produce vectors that cannot be compared with the stored ones.' },
+          { id: 'embed', label: 'Embed model', sublabel: 'same as ingestion', kind: 'llm', x: 500, y: 70, w: 160, info: 'The **same** embedding model used during ingestion. A different model would produce vectors that can’t be compared with the stored ones.' },
           { id: 'index', label: 'Vector index', sublabel: 'nearest neighbors', kind: 'vector', x: 700, y: 70, w: 164, info: 'Finds the stored chunk vectors closest to the question vector, applying metadata filters such as access rules.' },
-          { id: 'rerank', label: 'Reranker', sublabel: 'optional', kind: 'service', x: 700, y: 190, w: 150, info: 'A model that reads the question and each candidate chunk **together**, and scores how well the chunk answers it. It is more accurate than vector similarity, but too slow to run on the whole index.' },
+          { id: 'rerank', label: 'Reranker', sublabel: 'optional', kind: 'service', x: 700, y: 190, w: 150, info: 'A model that reads the question and each candidate chunk **together**, and scores how well the chunk answers it. It’s more accurate than vector similarity, but too slow to run on the whole index.' },
           { id: 'llm', label: 'Chat model', sublabel: 'writes the answer', kind: 'llm', x: 500, y: 310, w: 160, info: 'The language model that reads the prompt, including the retrieved chunks, and writes an answer that cites them.' },
         ],
         edges: [
@@ -164,7 +191,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A question arrives',
-            caption: 'A member of staff asks how often they need to change their password. The service knows who they are from their login, including their groups.',
+            caption: 'Neha asks how often she needs to change her password. The service knows who she is from her login, including her groups.',
             focus: ['user', 'app'],
             activeEdges: ['u-a'],
             packets: [{ path: ['user', 'app'], label: 'question' }],
@@ -184,7 +211,7 @@ export default defineLesson({
           },
           {
             title: 'Search for the nearest chunks',
-            caption: 'The service asks the index for the 20 chunks closest to the question vector, **filtered** to documents the user is allowed to read.',
+            caption: 'The service asks the index for the 20 chunks closest to the question vector, **filtered** to documents Neha is allowed to read.',
             focus: ['app', 'index'],
             activeEdges: ['a-i'],
             nodeState: { user: { note: 'waiting…' } },
@@ -193,7 +220,7 @@ export default defineLesson({
           },
           {
             title: 'Candidates come back',
-            caption: 'The index returns 20 candidates ranked by similarity. The right chunk is there, but so are near-misses. The password **requirements** chunk scores high because it is about passwords too.',
+            caption: 'The index returns 20 candidates ranked by similarity. The right chunk is there, but so are near-misses. The password **requirements** chunk scores high because it’s about passwords too.',
             focus: ['app', 'index'],
             activeEdges: ['a-i'],
             nodeState: { index: { tone: 'ok', badge: '20 results' }, user: { note: 'waiting…' } },
@@ -202,7 +229,7 @@ export default defineLesson({
           },
           {
             title: 'Rerank the candidates',
-            caption: 'A reranker reads the question together with each candidate and scores how well it actually answers it. It is slower per item than vector search, so it only sees the top 20. The service keeps the best 4.',
+            caption: 'A reranker reads the question together with each candidate and scores how well it actually answers it. It’s slower per item than vector search, so it only sees the top 20. The service keeps the best 4.',
             focus: ['app', 'rerank'],
             activeEdges: ['a-r'],
             nodeState: { rerank: { tone: 'busy', badge: 'scoring 20' }, user: { note: 'waiting…' } },
@@ -233,7 +260,7 @@ export default defineLesson({
           },
           {
             title: 'Return the answer with sources',
-            caption: 'The service checks that every citation points to a source it actually supplied. It turns `[1]` into a link and returns the answer. The user can click through and check it.',
+            caption: 'The service checks that every citation points to a source it actually supplied. It turns `[1]` into a link and returns the answer. Neha can click through and check it for herself.',
             focus: ['user', 'app'],
             activeEdges: ['u-a'],
             nodeState: { user: { tone: 'ok', badge: 'answered' } },
@@ -252,12 +279,12 @@ export default defineLesson({
     { kind: 'heading', text: 'Finding nearest neighbors fast' },
     {
       kind: 'text',
-      text: 'A query’s **nearest neighbors** are the stored vectors closest to it: the chunks most similar in meaning. The exact way to find them is to compare the question with every stored vector. With 10 million chunks of 768 dimensions, that is about 7.7 billion multiply-adds for each question. It works for small collections, but it gets slow and expensive as data grows. Maps solve this in two dimensions with [geospatial indexes](lesson:geospatial-indexing), but those tricks break down with hundreds of dimensions.\n\n**Approximate nearest neighbor (ANN)** indexes give up a little accuracy for a large gain in speed. They look at only a small fraction of the vectors, yet usually find most of the true nearest neighbors. This is measured as **recall**: the share of the true top-k that the search returns.',
+      text: 'A query’s **nearest neighbors** are the stored vectors closest to it: the chunks most similar in meaning. The exact way to find them is to compare the question with every stored vector. With 10 million chunks of 768 dimensions, that’s about 7.7 billion multiply-adds for each question. It works for small collections, but it gets slow and expensive as data grows. Maps solve this in two dimensions with [geospatial indexes](lesson:geospatial-indexing), but those tricks break down with hundreds of dimensions.\n\n**Approximate nearest neighbor (ANN)** indexes give up a little accuracy for a large gain in speed. They look at only a small fraction of the vectors, yet usually find most of the true nearest neighbors. This is measured as **recall**: the share of the true top-k that the search returns. **Look at a small slice of the data, and still find most of the right answers.**',
     },
     {
       kind: 'list',
       items: [
-        '**HNSW** (hierarchical navigable small world) links each vector to some of its near neighbors. This forms a **graph**: points joined by links, like towns joined by roads. The graph has several layers. Sparse upper layers have few points, for long jumps. Dense lower layers are for fine steps. A search starts at the top and walks **greedily**: at each step it moves to whichever linked point is closest to the query. When no neighbor is closer, it drops down a layer. It is like driving to an address by highway first, then main roads, then side streets.',
+        '**HNSW** (hierarchical navigable small world) links each vector to some of its near neighbors. This forms a **graph**: points joined by links, like towns joined by roads. The graph has several layers. Sparse upper layers have few points, for long jumps. Dense lower layers are for fine steps. A search starts at the top and walks **greedily**: at each step it moves to whichever linked point is closest to the query. When no neighbor is closer, it drops down a layer. It’s like driving to an address by highway first, then main roads, then side streets.',
         'HNSW is fast and accurate, but the graph typically lives in memory, which takes a lot of it.',
         '**IVF** (inverted file) groups similar vectors into clusters ahead of time. Each cluster is represented by its center, the average of its vectors. A search first picks the few clusters whose centers are nearest the query. It then compares only the vectors inside them, like checking only the shelves labeled with the right topic.',
         'Both have **tuning knobs**. Searching more of the graph, or more clusters, gives higher recall but takes longer.',
@@ -281,6 +308,10 @@ export default defineLesson({
       code: "CREATE EXTENSION vector;\n\nCREATE TABLE chunks (\n  id         bigserial PRIMARY KEY,\n  doc_id     bigint NOT NULL,\n  team_id    bigint NOT NULL,\n  content    text   NOT NULL,\n  embedding  vector(768)\n);\n\nCREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);\n\n-- 20 nearest chunks this team is allowed to see\nSELECT id, doc_id, content\nFROM chunks\nWHERE team_id = $2\nORDER BY embedding <=> $1\nLIMIT 20;",
     },
     {
+      kind: 'text',
+      text: 'The table keeps each chunk’s text and vector side by side, and the index is built for cosine distance. In the query, `$1` is the question’s vector and `$2` is the team. `ORDER BY embedding <=> $1` sorts chunks by how close they are to the question, and `LIMIT 20` keeps the top 20.',
+    },
+    {
       kind: 'table',
       columns: ['Option', 'Good when', 'Watch out for'],
       rows: [
@@ -296,13 +327,17 @@ export default defineLesson({
     { kind: 'heading', text: 'Hybrid search: keywords and vectors together' },
     {
       kind: 'text',
-      text: 'Vector search is good at the same meaning in different words: "recover account access" finds "reset your password". It is weaker at exact tokens: error codes like `E4021`, product names, people’s names and IDs. Keyword search with an [inverted index](lesson:search-and-inverted-indexes) is the opposite. **Hybrid search** runs both and merges the results.\n\nA simple, widely used way to merge is **reciprocal rank fusion (RRF)**. It only needs each result’s rank in each list. That matters because the two scores cannot be compared directly. A keyword score and a cosine similarity are on different scales, but "third in this list" means the same thing in both. Elasticsearch, for example, offers [reciprocal rank fusion](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion) built in, with the constant k set to 60 by default.',
+      text: 'Vector search is good at the same meaning in different words: "recover account access" finds "reset your password". It’s weaker at exact tokens: error codes like `E4021`, product names, people’s names and IDs. Keyword search with an [inverted index](lesson:search-and-inverted-indexes) is the opposite. **Hybrid search** runs both and merges the results.\n\nA simple, widely used way to merge is **reciprocal rank fusion (RRF)**. It only needs each result’s rank in each list. That matters because the two scores can’t be compared directly. A keyword score and a cosine similarity are on different scales, but "third in this list" means the same thing in both. Elasticsearch, for example, offers [reciprocal rank fusion](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion) built in, with the constant k set to 60 by default.',
     },
     {
       kind: 'code',
       language: 'text',
       caption: 'Reciprocal rank fusion. A chunk that appears high in both lists beats one that appears in only one.',
       code: 'score(chunk) = sum over each result list of  1 / (k + rank)     (k is often 60)\n\ndoc-118#0: keyword rank 1, vector rank 2   ->  1/61 + 1/62  ≈ 0.0325\ndoc-118#1: keyword rank 4, vector rank 1   ->  1/64 + 1/61  ≈ 0.0320\ndoc-342#4: vector rank 3 only              ->  1/63         ≈ 0.0159',
+    },
+    {
+      kind: 'text',
+      text: '`doc-118#1` was the top vector hit, but `doc-118#0` ranked well in both lists, so it edges ahead. The chunk that only one search found comes a distant third. **When two scores can’t be compared, compare the ranks.**',
     },
     { kind: 'heading', text: 'When RAG goes wrong' },
     {
@@ -312,31 +347,31 @@ export default defineLesson({
       rows: [
         ['Bad chunking', 'The answer is split across two chunks, or a table is cut in half, so neither chunk makes sense alone', 'Split on structure, add overlap, keep tables whole, include the section title in each chunk'],
         ['Stale index', 'The answer quotes an old policy that was changed last week', 'Re-ingest on every change, delete old chunks, show `updated_at` with sources'],
-        ['Irrelevant retrieval', 'Chunks are on the right topic but do not answer the question', 'Rerank, use hybrid search, tune k, improve chunk text'],
+        ['Irrelevant retrieval', 'Chunks are on the right topic but don’t answer the question', 'Rerank, use hybrid search, tune k, improve chunk text'],
         ['Missing knowledge', 'The model guesses because no source contains the answer', 'Instruct it to say "I don’t know" when sources are silent, and log these questions to find gaps'],
         ['Ignoring the sources', 'The answer contradicts or goes beyond the retrieved text', 'Clearer instructions, fewer and better chunks, check that citations support the claims'],
       ],
     },
     {
       kind: 'text',
-      text: '**Evaluate the two halves separately.** Build a test set of real questions, each labeled with the chunks that contain its answer. Measure **retrieval** with recall@k: how often the right chunk appears in the top k. Measure **answers** separately: are they correct, and is every claim supported by a cited source? Re-run the test set whenever you change chunking, embedding model, k or prompts, so you know whether a change helped.',
+      text: '**Test the two halves separately.** Build a test set of real questions, each labeled with the chunks that contain its answer. Measure **retrieval** with recall@k: how often the right chunk appears in the top k. Measure **answers** separately: are they correct, and is every claim backed by a cited source? Re-run the test set whenever you change chunking, the embedding model, k or prompts, so you know whether a change helped.',
     },
     { kind: 'heading', text: 'Permissions: filter before the model sees anything' },
     {
       kind: 'text',
-      text: 'A RAG system puts documents into prompts, so it can leak them. If a contractor asks about salaries and the HR spreadsheet is retrieved, the model will simply summarize it. The only safe place to enforce access is **retrieval**. Store each chunk’s access rules as metadata, and filter every search by what the current user may read. Keep those rules in sync when permissions change in the source system.',
+      text: 'A RAG system puts documents into prompts, so it can leak them. Say a contractor asks about salaries and the HR spreadsheet is retrieved: the model will simply summarize it. The only safe place to enforce access is **retrieval**. Store each chunk’s access rules as metadata, and filter every search by what the current user may read. Keep those rules in sync when permissions change in the source system. **A chunk that’s never retrieved for someone can never leak to them.**',
     },
     {
       kind: 'think',
       question: 'Why not include all relevant chunks and add an instruction like "do not reveal documents this user is not allowed to see"?',
       answer:
-        'Because instructions to a model are not a security boundary. The model may misjudge what is allowed, be tricked by a cleverly worded question, or leak content indirectly in a summary. Once restricted text is in the prompt, you have lost control of it. Access control must happen in ordinary code, before the model runs, so restricted chunks are never retrieved for that user at all.',
+        'Because instructions to a model aren’t a security boundary. The model may misjudge what is allowed, be tricked by a cleverly worded question, or leak content indirectly in a summary. Once restricted text is in the prompt, you’ve lost control of it. Access control must happen in ordinary code, before the model runs, so restricted chunks are never retrieved for that user at all.',
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where this leads',
-      text: 'Retrieved documents are written by other people, and some may contain text that tries to give the model instructions. That risk, called prompt injection, matters even more when the model can take actions. It is covered in [AI Agents and Tool Execution](lesson:ai-agents-and-tool-execution).',
+      text: 'Retrieved documents are written by other people, and some may contain text that tries to give the model instructions. That risk, called prompt injection, matters even more when the model can take actions. It’s covered in [AI Agents and Tool Execution](lesson:ai-agents-and-tool-execution).',
     },
   ],
   takeaways: [
@@ -344,11 +379,11 @@ export default defineLesson({
     'An **embedding** maps text to a vector where similar meaning means nearby vectors, usually compared with **cosine similarity**. Use the same model for documents and questions.',
     '**Ingestion**: load, chunk, embed, store vectors with text and metadata, and replace old chunks when documents change. **Query**: embed the question, find the top-k, optionally rerank, build the prompt, generate with citations.',
     '**ANN indexes** such as HNSW trade a little recall for large speedups. Vectors can live in a dedicated vector database or in an existing one, for example with pgvector.',
-    '**Hybrid search** combines keyword and vector results. Most failures are retrieval failures, so evaluate retrieval and answers separately.',
+    '**Hybrid search** combines keyword and vector results. Most failures are retrieval failures, so test retrieval and answers separately.',
     'Enforce **permissions at retrieval time**, never by asking the model to keep secrets.',
   ],
   explainIt:
-    'RAG lets a model answer from data it was never trained on. Ahead of time, we split documents into chunks, embed each chunk into a vector, and store the vectors with their text and metadata in a vector index. At question time, we embed the question with the same model. We find the nearest chunks with an approximate nearest-neighbor index like HNSW, filtered by what the user is allowed to see, and optionally rerank them. The best few go in the prompt, with instructions to answer only from them and cite them. I would add keyword search for exact terms and keep the index in sync as documents change. I would also evaluate retrieval separately from answer quality, because most bad answers come from retrieving the wrong chunks.',
+    'RAG lets a model answer from data it was never trained on, like a student in an open-book exam. Ahead of time, we split documents into chunks, embed each one, and store the vectors with their text and metadata in a vector index. At question time, we embed the question with the same model. We find the nearest chunks with an approximate nearest-neighbor index like HNSW, filtered by what the user is allowed to see, and optionally rerank them. The best few go in the prompt, with instructions to answer only from them and cite them. I’d add keyword search for exact terms, keep the index in sync as documents change, and test retrieval separately from answer quality, because most bad answers come from the wrong chunks.',
   references: [
     {
       title: 'Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs',

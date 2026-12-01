@@ -1,0 +1,65 @@
+import type { Module } from '@/content/types';
+
+export const projectsBuildingBlocks: Module = {
+  id: 'projects-building-blocks',
+  title: "Projects: Building Blocks",
+  summary: "Seven reusable components every developer meets: caches, loggers, limiters, stores, schedulers, queues and file systems.",
+  lessons: [
+    {
+      slug: 'project-lru-cache',
+      title: "Project: LRU Cache",
+      summary: "A cache that removes the least recently used item, with get and put in constant time.",
+      level: 'intermediate',
+      minutes: 21,
+      load: () => import('./project-lru-cache'),
+    },
+    {
+      slug: 'project-logging-framework',
+      title: "Project: Logging Framework",
+      summary: "Log levels, formatters and outputs that can be swapped and combined.",
+      level: 'intermediate',
+      minutes: 21,
+      load: () => import('./project-logging-framework'),
+    },
+    {
+      slug: 'project-rate-limiter',
+      title: "Project: Rate Limiter",
+      summary: "Limit how often each client can call an API, with algorithms you can swap.",
+      level: 'advanced',
+      minutes: 21,
+      load: () => import('./project-rate-limiter'),
+    },
+    {
+      slug: 'project-key-value-store',
+      title: "Project: Key-Value Store",
+      summary: "An in-memory store with expiry times and transactions that can be committed or rolled back.",
+      level: 'advanced',
+      minutes: 22,
+      load: () => import('./project-key-value-store'),
+    },
+    {
+      slug: 'project-task-scheduler',
+      title: "Project: Task Scheduler",
+      summary: "Run tasks once, after a delay or on a repeating schedule, with a pool of workers.",
+      level: 'advanced',
+      minutes: 21,
+      load: () => import('./project-task-scheduler'),
+    },
+    {
+      slug: 'project-pub-sub-system',
+      title: "Project: Pub-Sub Message Queue",
+      summary: "Topics, publishers and subscribers, with message order and delivery handled correctly.",
+      level: 'advanced',
+      minutes: 20,
+      load: () => import('./project-pub-sub-system'),
+    },
+    {
+      slug: 'project-file-system',
+      title: "Project: In-Memory File System",
+      summary: "Folders, files, paths and commands such as mkdir, ls and find, built as a tree.",
+      level: 'intermediate',
+      minutes: 18,
+      load: () => import('./project-file-system'),
+    },
+  ],
+};

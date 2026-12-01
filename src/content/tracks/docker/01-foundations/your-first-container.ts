@@ -27,7 +27,7 @@ const cli: DiagramNode = {
   x: 120,
   y: 100,
   w: 160,
-  info: 'The `docker` command you type. It is a client: it turns your command into requests to the Docker daemon and prints the answers.',
+  info: 'The `docker` command you type. It’s a client: it turns your command into requests to the Docker daemon and prints the answers.',
 };
 
 const daemon: DiagramNode = {
@@ -49,7 +49,7 @@ const hub: DiagramNode = {
   x: 690,
   y: 100,
   w: 160,
-  info: 'The public registry where the official `nginx` image lives. The daemon downloads from it only when the image is not on your machine yet.',
+  info: 'The public registry where the official `nginx` image lives. The daemon downloads from it only when the image isn’t on your machine yet.',
 };
 
 const webCtr: DiagramNode = {
@@ -88,7 +88,7 @@ const client: DiagramNode = {
   x: 100,
   y: 200,
   w: 150,
-  info: 'Anything that sends requests to your computer’s ports: a browser, `curl`, or another machine on the network.',
+  info: 'Anything that sends requests to your computer’s ports: a browser, `curl`, or another machine on the network. The caller, in office terms.',
 };
 
 const hostPort = (id: string, port: number, y: number): DiagramNode => ({
@@ -100,7 +100,7 @@ const hostPort = (id: string, port: number, y: number): DiagramNode => ({
   y,
   w: 140,
   hidden: true,
-  info: `Port ${port} on your computer. Docker listens here and forwards each connection into a container. Only one program can own a given host port at a time.`,
+  info: `Port ${port} on your computer: an extension at reception. Docker listens here and forwards each connection into a container. Only one program can own a given host port at a time.`,
 });
 
 const ctrPort = (id: string, name: string, y: number, hidden: boolean): DiagramNode => ({
@@ -119,27 +119,27 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'You know what images and containers are. Now you will run one, look inside it, and clean it up. Along the way you will see what Docker does at each command.\n\nThe example uses **nginx**, a popular web server. A web server is a program that answers HTTP requests, usually by sending back web pages. nginx is a good first container because you can see it working in a browser.',
+      text: 'Neha has Docker installed and an hour before lunch. Maya gives her a first exercise: start a web server with one command, open it in the browser, look inside it, then clean everything up. Let’s do the same exercise, and at each command, watch what Docker does behind the scenes.\n\nThe web server is **nginx** (say “engine x”). A web server is a program that answers HTTP requests, usually by sending back web pages. It makes a good first container because you can see it working in a browser tab.',
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Before you start',
-      text: 'Install **Docker Desktop** on macOS or Windows, or **Docker Engine** on Linux. Then run `docker version` in a terminal. If the output has both a Client section and a Server section, Docker is ready. If the Server part shows an error, the daemon is not running: start Docker Desktop, or start the Docker service on Linux.',
+      text: 'Install **Docker Desktop** on macOS or Windows, or **Docker Engine** on Linux. Then run `docker version` in a terminal. If the output has both a Client section and a Server section, Docker is ready. If the Server part shows an error, the daemon isn’t running: start Docker Desktop, or start the Docker service on Linux.',
     },
     {
       kind: 'terms',
       items: [
         { term: 'Docker CLI', meaning: 'The `docker` command. CLI stands for command-line interface. It sends your requests to the Docker daemon.' },
         { term: 'Docker daemon', meaning: 'The background program, `dockerd`, that pulls images and creates, starts and stops containers.' },
-        { term: 'Detached mode', meaning: 'Running a container in the background (`-d`), so your terminal is free for other commands.' },
+        { term: 'Detached mode', meaning: 'Running a container in the background (`-d`), so your terminal stays free for other commands.' },
         { term: 'Port publishing', meaning: 'Forwarding a port on your computer to a port inside a container (`-p 8080:80`), so requests can reach it.' },
       ],
     },
     { kind: 'heading', text: 'What `docker run` does, step by step' },
     {
       kind: 'text',
-      text: 'Here is the command. It asks Docker to run the `nginx` image in the background, name the container `web`, and forward port 8080 on your computer to port 80 inside the container.',
+      text: 'Here’s the command Neha types. It asks Docker to run the `nginx` image in the background, call the container `web`, and forward port 8080 on her computer to port 80 inside the container.',
     },
     {
       kind: 'code',
@@ -148,7 +148,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'It looks like one action, but several things happen in order. The CLI talks to the daemon through Docker’s API, a set of HTTP requests sent over a local connection. [Docker Architecture](lesson:docker-architecture) shows that connection and the parts inside the daemon. Step through it.',
+      text: 'It looks like one action, but several things happen in order. The `docker` command doesn’t run containers itself. It talks to the Docker daemon through Docker’s API, a set of HTTP requests sent over a local connection. [Docker Architecture](lesson:docker-architecture) shows that connection and the parts inside the daemon. Here’s the whole conversation, one request at a time.',
     },
     {
       kind: 'diagram',
@@ -167,7 +167,7 @@ export default defineLesson({
         steps: [
           {
             title: 'You type the command',
-            caption: 'The `docker` command reads your flags. It does not run containers itself. Everything from here on is a conversation with the daemon.',
+            caption: 'The `docker` command reads your flags. It doesn’t run containers itself: everything from here on is a conversation with the daemon.',
             focus: ['cli'],
             inspect: [
               {
@@ -179,7 +179,7 @@ export default defineLesson({
           },
           {
             title: 'The CLI asks the daemon to create a container',
-            caption: 'The CLI sends a "create container" request to the daemon. It names the image and the port to forward.',
+            caption: 'The CLI sends a “create container” request to the daemon, naming the image and the port to forward.',
             focus: ['cli', 'daemon'],
             activeEdges: ['c-d'],
             packets: [{ path: ['cli', 'daemon'], label: 'create web' }],
@@ -191,8 +191,8 @@ export default defineLesson({
             ],
           },
           {
-            title: 'The image is not on this machine',
-            caption: 'The daemon cannot create a container from an image it does not have, so it answers "no such image". The CLI prints its first line of output.',
+            title: 'The image isn’t on this machine',
+            caption: 'The daemon can’t create a container from an image it doesn’t have, so it answers “no such image”. The CLI prints its first line of output.',
             focus: ['cli', 'daemon'],
             activeEdges: ['c-d'],
             nodeState: { daemon: { tone: 'warn', badge: 'no such image' } },
@@ -204,7 +204,7 @@ export default defineLesson({
           },
           {
             title: 'The CLI asks the daemon to pull it',
-            caption: 'Because the image is missing, the CLI sends a second request: pull `nginx:latest`. This is why `docker run` pulls automatically.',
+            caption: 'So the CLI sends a second request: pull `nginx:latest`. That’s why `docker run` pulls a missing image automatically.',
             focus: ['cli', 'daemon'],
             activeEdges: ['c-d'],
             packets: [{ path: ['cli', 'daemon'], label: 'pull nginx:latest' }],
@@ -212,7 +212,7 @@ export default defineLesson({
           },
           {
             title: 'The daemon downloads the layers',
-            caption: 'The daemon asks Docker Hub for the image’s layer list, then downloads each layer. That is about 64 MB for `nginx` on a typical 64-bit Intel or AMD machine. The CLI shows the progress.',
+            caption: 'The daemon asks Docker Hub for the image’s layer list, then downloads each layer: about 64 MB for `nginx` on a typical 64-bit Intel or AMD machine. The CLI shows the progress.',
             focus: ['daemon', 'hub'],
             activeEdges: ['d-h'],
             nodeState: { daemon: { tone: 'busy', badge: 'pulling' } },
@@ -229,7 +229,7 @@ export default defineLesson({
           },
           {
             title: 'The daemon creates the container',
-            caption: 'The CLI repeats the create request, and now it works. The daemon adds an empty writable layer on top of the image and records the container’s settings: its name, the port to forward and the command to run. Nothing runs yet.',
+            caption: 'The CLI repeats the create request, and this time it works. The daemon adds an empty writable layer on top of the image and records the container’s settings: its name, the port to forward and the command to run. Nothing runs yet.',
             show: ['web', 'd-w'],
             focus: ['daemon', 'web'],
             activeEdges: ['d-w'],
@@ -257,14 +257,14 @@ export default defineLesson({
           },
           {
             title: 'The CLI prints the ID and exits',
-            caption: 'Because of `-d`, the CLI does not wait for nginx. It prints the container’s full ID and gives you your prompt back. The container keeps running in the background.',
+            caption: 'Because of `-d`, the CLI doesn’t wait for nginx. It prints the container’s full ID and hands your prompt back, while the container keeps running in the background.',
             focus: ['cli', 'web'],
             nodeState: { web: { tone: 'ok', badge: 'running' } },
             inspect: [{ label: 'Terminal', content: ID, language: 'text' }],
           },
           {
             title: 'A request to localhost:8080',
-            caption: 'Open `http://localhost:8080` in a browser. The request goes to port 8080 on your computer, and Docker forwards it to port 80 inside the container, where nginx is listening.',
+            caption: 'Neha opens `http://localhost:8080` in a browser. The request goes to port 8080 on her computer, and Docker forwards it to port 80 inside the container, where nginx is listening.',
             show: ['browser', 'b-w'],
             focus: ['browser', 'web'],
             activeEdges: ['b-w'],
@@ -273,7 +273,7 @@ export default defineLesson({
           },
           {
             title: 'nginx answers',
-            caption: 'nginx sends back its default welcome page. The browser shows "Welcome to nginx!". nginx has no idea it runs in a container.',
+            caption: 'nginx sends back its default welcome page, and the browser shows “Welcome to nginx!”. nginx has no idea it’s running in a container.',
             focus: ['browser', 'web'],
             activeEdges: ['b-w'],
             nodeState: { browser: { tone: 'ok', badge: '200 OK' } },
@@ -303,12 +303,30 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Run the same command again with a different name and port, and the pull steps disappear: the image is already on your disk. The CLI goes straight to create and start. In the API terms above, `docker run` is pull if missing, then create, then start. [The Container Lifecycle](lesson:container-lifecycle) covers each of those states.',
+      text: 'Run the same command again with a different name and port, and the pull steps vanish: the image is already on your disk, so the CLI goes straight to create and start. [The Container Lifecycle](lesson:container-lifecycle) covers each of those states.\n\n**`docker run` is three requests: pull if missing, create, start.**',
     },
-    { kind: 'heading', text: 'Port publishing' },
+    { kind: 'heading', text: 'Port publishing: how requests get in' },
     {
       kind: 'text',
-      text: 'A port is a number that tells a computer which program should get incoming network traffic. Each container gets its own private network, with its own IP address and its own set of ports. nginx listens on port 80 inside the container. That port is not on your computer, so nothing outside can reach it.\n\nThe `-p` flag fixes that. `-p 8080:80` means: forward port 8080 on your computer, the **host**, to port 80 in the container. The host port comes first. By default Docker listens on all of the host’s network addresses, so other machines on your network can reach the port too.',
+      text: 'Each container gets its own private network, with its own IP address and its own set of ports. nginx listens on port 80 *inside* the container. That port isn’t on your computer, so nothing outside can reach it.\n\nThe `-p` flag fixes that. `-p 8080:80` means: forward port 8080 on your computer, the **host**, to port 80 in the container. The host port always comes first. By default Docker listens on all of the host’s network addresses, so other machines on your network can reach the port too.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'Reception in an office building',
+      text: 'Picture an office building where each team has its own room with its own desk phones. Callers from outside can’t dial a desk directly. They call reception and ask for an extension, say 8080, and reception puts them through to phone 80 in the web team’s room.\n\nThe billing team’s room can have a phone 80 too, because each room numbers its own phones. But extension 8080 rings in only one room. And a room that reception has no note for gets no outside calls at all.',
+    },
+    {
+      kind: 'table',
+      caption: 'Reading `-p 8080:80` as an office.',
+      columns: ['At the office', 'In Docker'],
+      rows: [
+        ['The building and its reception desk', 'Your computer, the host'],
+        ['A team’s room with its own phone numbers', 'A container with its own network and ports'],
+        ['Extension 8080 at reception', 'Host port 8080'],
+        ['Reception’s note: 8080 goes to phone 80 in the web room', '`-p 8080:80` on the `web` container'],
+        ['Two rooms that each have a phone 80', 'Two containers that both listen on port 80'],
+      ],
     },
     {
       kind: 'diagram',
@@ -330,7 +348,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A container has its own ports',
-            caption: 'Start nginx without `-p`. It listens on port 80 inside the container’s own network. No port on your computer leads to it, so a request to your computer finds nothing listening.',
+            caption: 'Start nginx without `-p`. It listens on port 80 inside the container’s own network, but no host port leads to it, so a request to your computer finds nothing listening. A room with no note at reception.',
             focus: ['client', 'w1'],
             nodeState: { w1: { tone: 'ok', badge: 'listens on :80' }, client: { tone: 'error', note: 'cannot connect' } },
             inspect: [
@@ -356,7 +374,7 @@ export default defineLesson({
           },
           {
             title: 'A request takes the forwarded path',
-            caption: 'A request to `localhost:8080` arrives at host port 8080. Docker passes it to port 80 inside the `web` container.',
+            caption: 'A request to `localhost:8080` arrives at host port 8080, and Docker passes it to port 80 inside the `web` container.',
             focus: ['client', 'p1', 'w1'],
             activeEdges: ['c-p1', 'p1-w1'],
             packets: [{ path: ['client', 'p1', 'w1'], label: 'GET /' }],
@@ -372,7 +390,7 @@ export default defineLesson({
           },
           {
             title: 'A second container, also on port 80',
-            caption: 'Start a second nginx with `-p 8081:80`. Both containers listen on port 80, and that is fine: each has its own network. Only the host ports must differ.',
+            caption: 'Start a second nginx with `-p 8081:80`. Both containers listen on port 80, and that’s fine, because each has its own network. Only the host ports must differ.',
             show: ['p2', 'w2', 'c-p2', 'p2-w2'],
             focus: ['p1', 'p2', 'w1', 'w2'],
             activeEdges: ['p1-w1', 'p2-w2'],
@@ -397,12 +415,16 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'To make a port reachable only from your own computer, put an address in front: `-p 127.0.0.1:8080:80`. `127.0.0.1` is the address a computer uses for itself, so other machines cannot connect. [Container Networking](lesson:container-networking) explains how the forwarding works inside Linux.',
+      text: 'To make a port reachable only from your own computer, put an address in front: `-p 127.0.0.1:8080:80`. `127.0.0.1` is the address a computer uses for itself, so other machines can’t connect: an extension that only works from phones inside the building. [Container Networking](lesson:container-networking) explains how the forwarding works inside Linux.',
+    },
+    {
+      kind: 'text',
+      text: '**Host port first, container port second, and each host port has one owner.**',
     },
     { kind: 'heading', text: 'Look at running containers: ps, logs, exec' },
     {
       kind: 'text',
-      text: '`docker ps` lists running containers. Each has a full ID, shown shortened to 12 characters, and a name. Any command that takes a container accepts either one. If you do not give a name, Docker makes one up from two random words.',
+      text: 'Neha’s `web` container is running in the background. Three commands let her check on it without stopping it. First, `docker ps` lists running containers.',
     },
     {
       kind: 'code',
@@ -412,7 +434,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: '`docker logs` shows everything the container’s main process has printed. The official nginx image sends its access log and error log to that output, so Docker can collect them. Add `-f` to keep following new lines, and press Ctrl+C to stop following.',
+      text: 'Each container has a full ID, shown here cut to 12 characters, and a name. Any command that takes a container accepts either one. If you don’t give a name, Docker makes one up from two random words.\n\nNext, `docker logs` shows everything the container’s main process has printed. The official nginx image sends its access log and error log to that output, so Docker can collect them. Add `-f` to keep following new lines, and press Ctrl+C to stop following.',
     },
     {
       kind: 'code',
@@ -422,18 +444,22 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: '`docker exec` runs an extra command inside a running container. Add `-it` for an interactive shell: `-i` keeps your keyboard input connected, and `-t` gives you a proper terminal. The shell prompt shows the container’s hostname, which defaults to its short ID.',
+      text: '**What just happened.** `curl` sent one request and threw the page away. The log shows nginx’s start-up messages, then one line for that request: who asked, when, the request line, the status `200` and the size, 896 bytes.\n\nLast, `docker exec` runs an extra command inside a running container. Add `-it` for an interactive shell: `-i` keeps your keyboard input connected, and `-t` gives you a proper terminal.',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The nginx image is built on Debian. `exit` leaves the shell; the container keeps running.',
+      caption: '`exit` leaves the shell; the container keeps running.',
       code: `$ docker exec web ls /usr/share/nginx/html\n50x.html\nindex.html\n\n$ docker exec -it web bash\nroot@${SHORT_ID}:/# grep PRETTY_NAME /etc/os-release\nPRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nroot@${SHORT_ID}:/# exit`,
+    },
+    {
+      kind: 'text',
+      text: '**What just happened.** The first command ran `ls` inside the container and listed the two pages nginx serves. The second opened a shell inside it. Notice the prompt: the container’s hostname defaults to its short ID. The OS file says Debian 13, because the nginx image is built on Debian, whatever your own computer runs.',
     },
     { kind: 'heading', text: 'Stop, remove and clean up' },
     {
       kind: 'text',
-      text: '`docker stop` asks the container’s main process to shut down with a signal. If it is still running after 10 seconds, Docker forces it to stop. A stopped container still exists, with its writable layer, until you remove it with `docker rm`.',
+      text: '`docker stop` asks the container’s main process to shut down with a signal. If it’s still running after 10 seconds, Docker forces it to stop. A stopped container still exists, with its writable layer, until you remove it with `docker rm`.',
     },
     {
       kind: 'code',
@@ -443,7 +469,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Images stay on your disk after their containers are gone, so the next `docker run` is fast. `docker images` lists them. `docker pull` downloads an image without running it, which is handy before you go offline or to update a tag such as `latest`.',
+      text: 'Notice that `web` is still listed after the stop, as `Exited (0)`. It’s only gone after `docker rm`.\n\nImages stay on your disk after their containers are gone, so the next `docker run` is fast. `docker images` lists them. `docker pull` downloads an image without running it, which is handy before you go offline, or to update a tag such as `latest`.',
     },
     {
       kind: 'code',
@@ -462,7 +488,7 @@ export default defineLesson({
     },
     {
       kind: 'table',
-      caption: 'The commands from this lesson.',
+      caption: 'Every command from Neha’s first hour.',
       columns: ['Command', 'What it does'],
       rows: [
         ['`docker run -d -p 8080:80 --name web nginx`', 'Pull the image if missing, create a container, start it in the background'],
@@ -483,14 +509,14 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    '`docker run` is three steps: pull the image if it is missing, create the container, start it. The CLI asks the **Docker daemon** to do each one.',
+    '`docker run` is three steps: pull the image if it’s missing, create the container, start it. The CLI asks the **Docker daemon** to do each one.',
     '`-d` runs the container in the background, `--name` gives it a name, and `--rm` deletes it when it stops.',
-    '`-p 8080:80` forwards port 8080 on your computer to port 80 inside the container. Host port first; each host port can have only one owner.',
-    '`docker ps`, `docker logs` and `docker exec` show what is running, what it printed, and what is inside.',
+    '`-p 8080:80` forwards port 8080 on your computer to port 80 inside the container. Host port first, and each host port has only one owner.',
+    '`docker ps`, `docker logs` and `docker exec` show what’s running, what it printed, and what’s inside.',
     '`docker stop` leaves a stopped container behind. `docker rm` deletes it and its writable layer. Images stay until you remove them.',
   ],
   explainIt:
-    'When I run `docker run -d -p 8080:80 --name web nginx`, the CLI asks the Docker daemon to create a container. The daemon does not have the image, so the CLI asks it to pull nginx from Docker Hub, then repeats the create. The daemon adds a writable layer, sets up the container’s network with host port 8080 forwarded to port 80, and starts nginx. Because of `-d`, the CLI just prints the container ID. A request to localhost:8080 then reaches nginx inside the container, and docker logs shows it.',
+    'When I run `docker run -d -p 8080:80 --name web nginx`, the CLI asks the Docker daemon to create a container. The daemon doesn’t have the image, so the CLI asks it to pull nginx from Docker Hub, then repeats the create. The daemon adds a writable layer, sets up the container’s network with host port 8080 forwarded to port 80, and starts nginx. Because of `-d`, the CLI just prints the container ID. A request to localhost:8080 then reaches nginx inside the container, and docker logs shows it.',
   references: [
     {
       title: 'docker container run',

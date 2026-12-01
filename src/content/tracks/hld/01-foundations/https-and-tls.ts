@@ -10,7 +10,7 @@ const victim: DiagramNode = {
   kind: 'browser',
   x: 100,
   y: 140,
-  info: 'Your browser, connected to a public Wi-Fi network in a café.',
+  info: 'Asha’s browser, joined to the free Wi-Fi at a railway station.',
 };
 
 const attacker: DiagramNode = {
@@ -32,7 +32,7 @@ const bank: DiagramNode = {
   x: 695,
   y: 140,
   w: 140,
-  info: 'The real website you want to talk to.',
+  info: 'The real website Asha wants to talk to.',
 };
 
 /* ---------- Chain of trust diagram ---------- */
@@ -45,7 +45,7 @@ const leaf: DiagramNode = {
   x: 120,
   y: 150,
   w: 150,
-  info: 'The website’s own certificate (the **leaf**). It says "this public key belongs to www.example.com", and is signed by an intermediate CA.',
+  info: 'The website’s own certificate, called the **leaf**. It says "this public key belongs to www.example.com", and an intermediate CA signed it.',
 };
 
 const intermediate: DiagramNode = {
@@ -56,7 +56,7 @@ const intermediate: DiagramNode = {
   x: 400,
   y: 150,
   w: 150,
-  info: 'A certificate belonging to a certificate authority, used for signing site certificates day to day. It is itself signed by the CA’s root. The server sends it along with its own certificate.',
+  info: 'A certificate authority’s working certificate, used to sign site certificates day to day. The CA’s root signed it. The server sends it along with its own certificate.',
 };
 
 const rootCa: DiagramNode = {
@@ -67,7 +67,7 @@ const rootCa: DiagramNode = {
   x: 672,
   y: 150,
   w: 150,
-  info: 'A root certificate. It signs itself, so it cannot be checked against anything else. It is trusted because your operating system or browser ships with it in its **trust store**, after the CA has met strict requirements.',
+  info: 'A root certificate. It signs itself, so nothing else can vouch for it. Your device trusts it because it ships in the **trust store** of your operating system or browser, after the CA has met strict requirements.',
 };
 
 /* ---------- Handshake diagram ---------- */
@@ -79,7 +79,7 @@ const client: DiagramNode = {
   kind: 'browser',
   x: 150,
   y: 110,
-  info: 'Wants to talk privately to www.example.com, and needs proof it is really talking to www.example.com.',
+  info: 'Wants to talk privately to www.example.com, and wants proof that it really is www.example.com on the other end.',
 };
 
 const site: DiagramNode = {
@@ -97,24 +97,37 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Plain HTTP is sent as readable text. On its way from your laptop to a server, every request passes through many machines you do not control: the Wi-Fi access point, your router, your internet provider, and networks between there and the server. Any of them could read it or change it.\n\n**HTTPS** is HTTP sent inside a **TLS** (Transport Layer Security) connection. TLS makes the connection private, detects any tampering, and proves you are talking to the real server. This lesson shows how, step by step.',
+      text: 'Asha is at the railway station with forty minutes to wait. Her electricity bill is due today, so she joins the free station Wi-Fi, opens her bank’s website and logs in. She pays ₹1,840, puts her phone away and boards her train.\n\nHere’s what she didn’t see. On its way to the bank, her password passed through that Wi-Fi hotspot, an internet provider and several networks after that. She has no idea who runs any of them. With plain HTTP, every request travels as readable text. Any machine on that path could read it, or quietly change it.\n\nWhat kept her safe is the `https://` in the address bar. **HTTPS** is ordinary HTTP sent inside a **TLS** (Transport Layer Security) connection. TLS does three jobs: it hides what you send, it catches any change made on the way, and it proves you’re talking to the real bank. Let’s see how it does all three in a single round trip.',
     },
     {
       kind: 'callout',
-      tone: 'real-world',
-      text: 'Browsers now push every site toward HTTPS. In July 2018, starting with Chrome 68, Google began showing a "not secure" label on every page loaded over plain HTTP. At the time, Google reported that 76 percent of Chrome traffic on Android was already protected by HTTPS, up from 42 percent ([Google blog](https://blog.google/products/chrome/milestone-chrome-security-marking-http-not-secure/)).',
+      tone: 'analogy',
+      title: 'A sealed courier envelope',
+      text: 'Think of how a bank sends you a new cheque book. It comes by courier in a sealed envelope, so nobody on the way sees what’s inside. A tamper-proof seal shows if anyone opened it. And before you sign for it, you check the courier’s photo ID. TLS gives every connection the same three protections.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the courier delivery has a partner in TLS.',
+      columns: ['Courier delivery', 'TLS'],
+      rows: [
+        ['The envelope hides the papers inside', 'Encryption hides the request and the response'],
+        ['The tamper-proof seal shows if anyone opened it', 'A short tag on every chunk of data shows if even one byte changed'],
+        ['You check the courier’s ID at the door', 'The server shows a **certificate** that names the website'],
+        ['The ID was issued by an office you trust', 'A **certificate authority** your device trusts signed the certificate'],
+        ['A photocopied ID proves nothing: the face must match', 'The server must sign with the **private key** that matches its certificate'],
+      ],
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Encryption', meaning: 'Scrambling data with a **key** so that only someone with the right key can turn it back into the original.' },
-        { term: 'TLS', meaning: 'Transport Layer Security: the protocol that encrypts a connection and proves who is on the other end. HTTPS is HTTP over TLS. The protocol that came before it was called SSL, a name you will still hear.' },
-        { term: 'Handshake', meaning: 'The first few messages of a TLS connection, where both sides agree on keys and the server proves its identity.' },
+        { term: 'Encryption', meaning: 'Scrambling data with a **key**, so that only someone with the right key can turn it back into the original.' },
+        { term: 'TLS', meaning: 'Transport Layer Security: the protocol that encrypts a connection and proves who’s on the other end. HTTPS is HTTP over TLS. The protocol before it was called SSL, a name you’ll still hear.' },
+        { term: 'Handshake', meaning: 'The first few messages of a TLS connection, where both sides agree on keys and the server proves who it is.' },
         { term: 'Certificate', meaning: 'A document that says "this public key belongs to this domain name", signed by an organization your browser trusts. Public keys and signatures are explained below.' },
         { term: 'Certificate authority (CA)', meaning: 'An organization trusted to check who controls a domain and sign certificates for it.' },
       ],
     },
-    { kind: 'heading', text: 'Three problems with plain HTTP' },
+    { kind: 'heading', text: 'Three ways plain HTTP lets you down' },
     {
       kind: 'diagram',
       diagram: {
@@ -129,7 +142,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A login over plain HTTP',
-            caption: 'You log in to your bank over plain HTTP on café Wi-Fi. The request travels through the attacker’s hotspot on its way to the bank, as readable text.',
+            caption: 'Now imagine her bank used plain HTTP. Asha logs in on the station Wi-Fi, and her request passes through the attacker’s hotspot on its way to the bank, as readable text.',
             activeEdges: ['b-a', 'a-k'],
             packets: [{ path: ['browser', 'attacker', 'bank'], label: 'POST /login' }],
             inspect: [
@@ -141,14 +154,14 @@ export default defineLesson({
           },
           {
             title: 'Problem 1: eavesdropping',
-            caption: 'The attacker simply reads the traffic as it passes. Your password, your account details and every page you view are visible. Keeping data secret is called **confidentiality**.',
+            caption: 'The attacker doesn’t need to be clever. It just reads the traffic as it passes: her password, her account details, every page she opens. Keeping data secret is called **confidentiality**.',
             focus: ['attacker'],
             nodeState: { attacker: { tone: 'error', badge: 'reads it all' } },
             inspect: [{ label: 'What the attacker sees', content: 'user=asha\npassword=hunter2' }],
           },
           {
             title: 'Problem 2: tampering',
-            caption: 'The bank replies with a payment form. The attacker changes the account number before passing it on, and nothing in plain HTTP lets the browser notice. Detecting changes is called **integrity**.',
+            caption: 'The bank replies with a payment form. The attacker changes the account number before passing it on, and nothing in plain HTTP lets the browser notice. Catching changes like this is called **integrity**.',
             focus: ['browser', 'attacker', 'bank'],
             activeEdges: ['b-a', 'a-k'],
             nodeState: { attacker: { tone: 'error', badge: 'edits it' } },
@@ -163,15 +176,15 @@ export default defineLesson({
           },
           {
             title: 'Problem 3: impersonation',
-            caption: 'The attacker does not even need the bank. It can answer your requests itself with a copy of the bank’s login page. The browser has no way to check who is answering. Proving identity is called **authentication**.',
+            caption: 'The attacker doesn’t even need the bank. It can answer Asha itself, with a copy of the bank’s login page. Her browser has no way to check who’s answering. Proving who you are is called **authentication**.',
             focus: ['browser', 'attacker'],
             activeEdges: ['b-a'],
             nodeState: { attacker: { tone: 'error', badge: 'pretends' } },
             packets: [{ path: ['attacker', 'browser'], label: 'fake bank page', tone: 'error' }],
           },
           {
-            title: 'TLS solves all three',
-            caption: 'With HTTPS, the attacker sees only scrambled bytes (confidentiality). Any change makes the integrity check fail and the connection is dropped (integrity). And only the real bank can prove it owns `bank.example` (authentication).',
+            title: 'TLS fixes all three',
+            caption: 'Now the same login over HTTPS. The attacker sees only scrambled bytes (confidentiality). Any change breaks the integrity check, and the connection is dropped (integrity). And only the real bank can prove it owns `bank.example` (authentication).',
             activeEdges: ['b-a', 'a-k'],
             nodeState: { attacker: { tone: 'ok', badge: 'sees noise' }, browser: { tone: 'ok', badge: 'HTTPS' }, bank: { tone: 'ok', badge: 'HTTPS' } },
             packets: [{ path: ['browser', 'attacker', 'bank'], label: 'encrypted' }],
@@ -183,12 +196,17 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'note',
-      text: 'TLS hides the contents: the URL path, headers, cookies and body. An observer can still usually see which server you connect to, when, and roughly how much data flows. "Which server" means its IP address, and typically the domain name.',
+      text: 'One honest limit: TLS hides what’s inside the envelope, not the address on it. The URL path, headers, cookies and body are hidden. An observer can usually still see which server you connect to, when, and roughly how much data flows. "Which server" means its IP address, and usually the domain name too.',
+    },
+    {
+      kind: 'callout',
+      tone: 'real-world',
+      text: 'Browsers now push every site toward HTTPS. In July 2018, starting with Chrome 68, Google began showing a "not secure" label on every page loaded over plain HTTP. At the time, Google reported that 76 percent of Chrome traffic on Android was already protected by HTTPS, up from 42 percent ([Google blog](https://blog.google/products/chrome/milestone-chrome-security-marking-http-not-secure/)).',
     },
     { kind: 'heading', text: 'Two kinds of encryption' },
     {
       kind: 'text',
-      text: '**Symmetric encryption** uses one secret key to both lock and unlock data. It is very fast, so TLS uses it for all the actual traffic. Its weakness is that both sides must already share the same key. You cannot simply send a key across a network that someone is watching.\n\n**Asymmetric encryption** (also called public-key cryptography) uses a pair of keys: a **public key** that anyone may see, and a **private key** that never leaves its owner. Key pairs make two things possible. First, two strangers can agree on a shared secret over an open network. This is called **key exchange**. Second, the owner of a private key can **sign** data, and anyone with the public key can check that the signature is genuine. Asymmetric operations are much slower, so TLS uses them only during the handshake.\n\nEncryption hides the data, but how is tampering detected? TLS sends data in encrypted chunks called records. Each record also carries a short **tag** computed from the data and the key. If anyone changes even one byte on the way, the tag no longer matches, and the receiver rejects the record.',
+      text: 'Start with the envelope. Scrambling data so only the right side can read it needs a key, and keys come in two kinds.\n\n**Symmetric encryption** uses one secret key to both lock and unlock data. It’s very fast, so TLS uses it for all the real traffic. But there’s a catch. Both sides need the same key before they start, and Asha’s browser has never met the bank. You can’t just send a key across a network that someone is watching.\n\n**Asymmetric encryption** (also called public-key cryptography) gets around that. Each side has a pair of keys: a **public key** that anyone may see, and a **private key** that never leaves its owner. A key pair makes two things possible. First, two strangers can agree on a shared secret over an open network. This is called **key exchange**. Second, the owner of a private key can **sign** data, and anyone with the public key can check that the signature is genuine. Asymmetric operations are much slower, so TLS uses them only during the handshake.\n\nNow the seal. TLS sends data in encrypted chunks called records. Each record carries a short **tag**, worked out from the data and the key. Change even one byte on the way and the tag no longer matches, so the receiver rejects the record and closes the connection.',
     },
     {
       kind: 'table',
@@ -201,15 +219,13 @@ export default defineLesson({
       ],
     },
     {
-      kind: 'callout',
-      tone: 'analogy',
-      title: 'Agreeing on a secret in public',
-      text: 'Picture mixing paint. You and the server agree in public on a starting color. Each of you mixes in a secret color of your own and sends the result across. Each of you then adds your own secret color to what you received. You both end up with the same final color, but someone who saw only the two mixtures cannot separate them back into the secret colors. This is the idea behind **Diffie-Hellman key exchange** (DHE), which TLS 1.3 uses. It usually uses the elliptic-curve form (ECDHE), a kind of math that gives the same security with much smaller keys.',
+      kind: 'text',
+      text: 'How can two strangers agree on a secret while someone hears every word? The classic picture uses paint. Asha’s browser and the bank agree, in public, on a starting color. Each secretly picks a color of its own, mixes it in, and sends the mixture across. Then each adds its own secret color to the mixture it received. Both end up with exactly the same final color. Someone who saw only the two mixtures can’t un-mix them to find the secret colors.\n\nThat’s the idea behind **Diffie-Hellman key exchange** (DHE). TLS 1.3 uses it, usually in its elliptic-curve form (ECDHE): a kind of math that gives the same security with much smaller keys. **Mixing is easy and un-mixing is not, and that’s enough to build a shared secret in public.**',
     },
     { kind: 'heading', text: 'Certificates and the chain of trust' },
     {
       kind: 'text',
-      text: 'Key exchange alone would give you a private connection, but private with whom? An attacker in the middle could run a key exchange with you and another with the bank. You need proof that the other side really is `www.example.com`.\n\nThat proof is a **certificate**: a document that ties a domain name to a public key. A **certificate authority** (CA) signs it after checking that the requester controls the domain. Your browser does not know every website, but it does trust a small set of **root CAs** that ship with your operating system or browser. Every certificate must lead back to one of them through a chain of signatures.',
+      text: 'There’s still a hole. Key exchange gives Asha a private line, but private with whom? An attacker in the middle could run one key exchange with her and another with the bank, then pass messages along, reading all of them. Both sides would think the line was private. It would be, privately connected to the attacker.\n\nThis is the ID check at the door. On the web, the ID is a **certificate**: a document that ties a domain name to a public key. A **certificate authority** (CA) signs it after checking that whoever asked for it really controls the domain. Your browser can’t know every website. Instead, it trusts a small set of **root CAs** that ship with your operating system or browser. Every certificate must lead back to one of them through a chain of signatures.',
     },
     {
       kind: 'diagram',
@@ -226,7 +242,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The server sends its certificates',
-            caption: 'During the handshake, the server sends its own certificate plus the intermediate certificate that signed it. It does not need to send the root. Your device already has it.',
+            caption: 'During the handshake, the server sends its own certificate plus the intermediate certificate that signed it. It doesn’t send the root, because your device already has it.',
             focus: ['leaf', 'inter'],
             inspect: [
               {
@@ -237,27 +253,27 @@ export default defineLesson({
           },
           {
             title: 'Check the site certificate’s signature',
-            caption: 'The browser uses the intermediate’s **public key** to check the signature on the site certificate. If even one byte of the certificate had been changed, the check would fail.',
+            caption: 'The browser uses the intermediate’s **public key** to check the signature on the site certificate. If even one byte of the certificate had changed, the check would fail.',
             focus: ['leaf', 'inter'],
             activeEdges: ['l-i'],
             nodeState: { leaf: { tone: 'ok', badge: 'signature ok' } },
           },
           {
             title: 'Check the intermediate’s signature',
-            caption: 'Next, the browser checks the intermediate certificate’s signature using the root CA’s public key.',
+            caption: 'Next, the browser checks the intermediate certificate’s signature, this time with the root CA’s public key.',
             focus: ['inter', 'root'],
             activeEdges: ['i-r'],
             nodeState: { leaf: { tone: 'ok', badge: 'signature ok' }, inter: { tone: 'ok', badge: 'signature ok' } },
           },
           {
             title: 'Arrive at a trusted root',
-            caption: 'The root certificate is in the device’s trust store, so the chain ends at something the browser already trusts. If the chain led to an unknown root, the browser would show a security warning instead.',
+            caption: 'The root is already in the device’s trust store, so the chain ends at something the browser trusts. If the chain led to an unknown root, the browser would show a security warning instead.',
             focus: ['root'],
             nodeState: { leaf: { tone: 'ok', badge: 'signature ok' }, inter: { tone: 'ok', badge: 'signature ok' }, root: { tone: 'ok', badge: 'trusted' } },
           },
           {
             title: 'Check the details',
-            caption: 'Valid signatures are not enough. The browser also checks that the certificate lists the name you asked for (`www.example.com`) and that today’s date is within its validity period.',
+            caption: 'Good signatures aren’t enough. The certificate must also list the name you asked for (`www.example.com`), and today’s date must fall within its validity period.',
             focus: ['leaf'],
             nodeState: { leaf: { tone: 'ok', badge: 'name + dates ok' }, inter: { tone: 'ok', badge: 'signature ok' }, root: { tone: 'ok', badge: 'trusted' } },
             inspect: [
@@ -271,15 +287,19 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: '**A certificate is trusted because of who signed it, link by link, up to a root your device already knows.**',
+    },
+    {
       kind: 'think',
       question: 'A certificate is public: the server sends it to anyone who connects. So what stops an attacker from copying the bank’s certificate and presenting it as their own?',
       answer:
-        'A certificate on its own proves nothing about who sent it. During the handshake, the server must also sign the handshake messages with its **private key**, the one that matches the public key in the certificate. This is the `CertificateVerify` message you will see below. The attacker can copy the certificate but does not have the private key. So it cannot produce a valid signature, and the browser rejects the connection.',
+        'A photocopy of someone’s ID doesn’t make you that person: the face has to match the photo. In TLS, the face is the **private key**. During the handshake, the server must sign the handshake messages with the private key that matches the public key in its certificate. That’s the `CertificateVerify` message you’ll meet below. The attacker can copy the certificate but doesn’t have the private key. So it can’t produce a valid signature, and the browser rejects the connection.',
     },
     { kind: 'heading', text: 'The TLS 1.3 handshake, step by step' },
     {
       kind: 'text',
-      text: 'Now the pieces come together. TLS 1.3 needs **one round trip** to set up a connection. It starts after the TCP connection is open (see [HTTP and the Request Lifecycle](lesson:http-and-request-lifecycle)). Follow which messages are readable and which are already encrypted.\n\nTwo more words first. A **hash function** turns any data into a short, fixed-size fingerprint. If you change one byte of the input, the fingerprint changes completely. A **cipher suite** is a named set of algorithms that both sides agree to use. For example, `TLS_AES_128_GCM_SHA256` means AES encryption with 128-bit keys in a mode called GCM, with SHA-256 as the hash function.',
+      text: 'Now all the pieces meet. TLS 1.3 needs **one round trip** to set up a connection. It starts once the TCP connection is open (see [HTTP and the Request Lifecycle](lesson:http-and-request-lifecycle)). As you go, watch which messages anyone could read and which are already sealed.\n\nTwo more words first. A **hash function** turns any data into a short, fixed-size fingerprint. Change one byte of the input and the fingerprint changes completely. A **cipher suite** is a named set of algorithms that both sides agree to use. For example, `TLS_AES_128_GCM_SHA256` means AES encryption with 128-bit keys in a mode called GCM, with SHA-256 as the hash function.',
     },
     {
       kind: 'diagram',
@@ -292,12 +312,12 @@ export default defineLesson({
         steps: [
           {
             title: 'The TCP connection is open',
-            caption: 'The TCP handshake has finished, so the two sides can exchange bytes. Nothing is encrypted yet, and the browser does not yet know if this really is `www.example.com`.',
+            caption: 'The TCP handshake is done, so the two sides can exchange bytes. Nothing is encrypted yet, and the browser can’t yet tell whether this really is `www.example.com`.',
             nodeState: { client: { badge: 'TCP open' }, site: { badge: 'TCP open' } },
           },
           {
             title: 'ClientHello',
-            caption: 'The browser makes a fresh, temporary key pair just for this connection. Then it sends a **ClientHello** with the TLS versions and cipher suites it supports and the name of the site it wants. It also sends the public half of its key pair, called its **key share**. It keeps the private half.',
+            caption: 'The browser makes a fresh, temporary key pair just for this connection. Then it sends a **ClientHello**: the TLS versions and cipher suites it supports, and the name of the site it wants. It also sends the public half of its key pair, called its **key share**, and keeps the private half.',
             activeEdges: ['c-s'],
             nodeState: { client: { tone: 'busy', badge: 'key pair ready' } },
             packets: [{ path: ['client', 'site'], label: 'ClientHello' }],
@@ -310,7 +330,7 @@ export default defineLesson({
           },
           {
             title: 'The server chooses and computes',
-            caption: 'The server picks TLS 1.3 and one cipher suite from the client’s list. It makes its own temporary key pair and combines its private key with the client’s key share. This produces a **shared secret**, and the server works out the encryption keys from it.',
+            caption: 'The server picks TLS 1.3 and one cipher suite from the browser’s list. It makes its own temporary key pair and combines its private key with the browser’s key share. Out comes a **shared secret**, and the server works out the encryption keys from it.',
             focus: ['site'],
             nodeState: { client: { badge: 'waiting' }, site: { tone: 'busy', badge: 'has the secret' } },
             inspect: [{ label: 'Server’s choice', content: 'version:       TLS 1.3\ncipher suite:  TLS_AES_128_GCM_SHA256\nkey exchange:  x25519 (ECDHE)' }],
@@ -334,7 +354,7 @@ export default defineLesson({
           },
           {
             title: 'The browser computes the same secret',
-            caption: 'The browser combines its own private key with the server’s key share and gets exactly the same shared secret. Now it can decrypt the rest of the server’s messages. Someone watching saw both key shares but cannot compute the secret without one of the private keys.',
+            caption: 'The browser combines its own private key with the server’s key share and gets exactly the same shared secret: the same paint, by a different route. Now it can decrypt the rest of the server’s messages. An eavesdropper saw both key shares, but can’t compute the secret without one of the private keys.',
             focus: ['client'],
             nodeState: { client: { tone: 'busy', badge: 'has the secret' }, site: { badge: 'has the secret' } },
             inspect: [
@@ -346,7 +366,7 @@ export default defineLesson({
           },
           {
             title: 'The browser checks the server',
-            caption: 'The browser checks the certificate chain, name and dates, as in the previous diagram. Then it checks the **CertificateVerify** signature with the certificate’s public key. Only the holder of the private key could have made it. Finally comes **Finished**: a fingerprint of every handshake message, made with the new keys. It proves nobody altered them.',
+            caption: 'Now the ID check. The browser checks the certificate chain, name and dates, as before. Then it checks the **CertificateVerify** signature with the certificate’s public key: only the private key’s holder could have made it. Last comes **Finished**, a fingerprint of every handshake message made with the new keys. It proves nobody altered them.',
             focus: ['client'],
             nodeState: { client: { tone: 'ok', badge: 'server verified' }, site: { badge: 'has the secret' } },
             inspect: [
@@ -368,7 +388,7 @@ export default defineLesson({
           },
           {
             title: 'Encrypted application data',
-            caption: 'From here on, every request and response is encrypted and integrity-checked with fast symmetric keys. Anyone in between sees only scrambled records.',
+            caption: 'From here on, every request and response is encrypted and integrity-checked with fast symmetric keys. Anyone in between sees only sealed records.',
             activeEdges: ['c-s'],
             nodeState: { client: { tone: 'ok', badge: 'encrypted' }, site: { tone: 'ok', badge: 'encrypted' } },
             packets: [{ path: ['site', 'client'], label: '200 OK (encrypted)', tone: 'response' }],
@@ -383,15 +403,19 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: 'Count the trips. The browser spoke once, the server answered once, and the browser’s first request went out right after. **Agree on a secret, prove who you are, seal everything: all in one round trip.**',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
-      title: 'Certificates authenticate; they do not carry the session key',
-      text: 'A common misunderstanding is that the browser encrypts a secret key with the server’s public key from the certificate. Older versions of TLS did allow that, but TLS 1.3 removed it. In TLS 1.3 the session keys always come from the (EC)DHE key exchange, and the certificate’s key is used only to **sign**. Because the key pairs are temporary and thrown away, recorded traffic cannot be decrypted later even if the server’s private key is stolen. This property is called **forward secrecy**.',
+      title: 'The certificate proves identity; it doesn’t carry the key',
+      text: 'Many people picture the browser encrypting a secret key with the public key from the server’s certificate. Older versions of TLS did allow that, but TLS 1.3 removed it. In a full TLS 1.3 handshake, the session keys always come from the (EC)DHE key exchange, and the certificate’s key is used only to **sign**. The key pairs are temporary and thrown away afterwards. So even if someone records the traffic today and steals the server’s private key next year, they still can’t decrypt it. This property is called **forward secrecy**.',
     },
     { kind: 'heading', text: 'Faster reconnects: resumption and 0-RTT' },
     {
       kind: 'text',
-      text: 'After a handshake, the server can give the browser a **session ticket**. It is a small encrypted blob that only the server can read. It holds what the server needs to pick up where they left off. When the browser reconnects later, it presents the ticket and both sides can skip the certificate checks. TLS 1.3 also allows **0-RTT** ("zero round trip") resumption. The browser sends its first request along with the ClientHello, before the handshake finishes.',
+      text: 'Ten minutes later, Asha opens the bank’s site again. Does the browser have to repeat the whole handshake? Not quite. After a handshake, the server can give the browser a **session ticket**: a small encrypted blob that only the server can read. It holds what the server needs to pick up where they left off. On the next visit, the browser presents the ticket and both sides skip the certificate checks.\n\nTLS 1.3 goes one step further with **0-RTT** ("zero round trip") resumption. The browser sends its first request along with the ClientHello, before the handshake finishes.',
     },
     {
       kind: 'callout',
@@ -404,7 +428,7 @@ export default defineLesson({
       rows: [
         ['Round trips for a new connection', '2', '1'],
         ['Resumed connection', '1', '1, or 0 with 0-RTT (replay risk)'],
-        ['Key exchange', 'RSA key transport (the browser encrypts a secret with the server’s public key) or (EC)DHE', '(EC)DHE only, so always forward secret'],
+        ['Key exchange', 'RSA key transport (the browser encrypts a secret with the server’s public key) or (EC)DHE', '(EC)DHE only for new connections, so always forward secret'],
         ['Server certificate on the wire', 'Readable', 'Encrypted'],
         ['Cipher choices', 'Many, including outdated ones', 'A small set of modern ciphers'],
       ],
@@ -412,7 +436,7 @@ export default defineLesson({
     { kind: 'heading', text: 'HSTS: never fall back to plain HTTP' },
     {
       kind: 'text',
-      text: 'When someone types `bank.example` without `https://`, the browser may first try plain HTTP, and the site then redirects to HTTPS. That first unencrypted request is a gap. An attacker can intercept it and keep the user on plain HTTP. **HSTS** (HTTP Strict Transport Security) closes the gap. The site sends this response header over HTTPS:',
+      text: 'The next morning, Asha types just `bank.example` into the address bar, without `https://`. The browser may first try plain HTTP, and the site then redirects it to HTTPS. That first request goes out unsealed, and it’s a gap. An attacker can catch it and keep her on plain HTTP for the rest of the visit.\n\n**HSTS** (HTTP Strict Transport Security) closes the gap. The site sends one response header over HTTPS:',
     },
     {
       kind: 'code',
@@ -422,12 +446,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'For the next year, the browser will only connect to this domain over HTTPS. With `includeSubDomains`, the same goes for its subdomains, such as `login.bank.example`. It upgrades `http://` links itself before sending anything, and it does not let the user click past certificate errors. The very first visit is still exposed, so browsers also ship with a built-in **preload list** of domains that should only ever be reached over HTTPS. The Chrome team maintains this list at hstspreload.org. Firefox, Safari and Edge have preload lists based on it ([hstspreload.org](https://hstspreload.org/)).',
+      text: 'For the next year, the browser will connect to this domain only over HTTPS. With `includeSubDomains`, the same goes for its subdomains, such as `login.bank.example`. The browser upgrades `http://` links itself before sending anything, and it won’t let the user click past certificate errors.\n\nThe very first visit is still exposed, because the browser hasn’t seen the header yet. So browsers also ship with a built-in **preload list** of domains that should only ever be reached over HTTPS. The Chrome team maintains this list at hstspreload.org. Firefox, Safari and Edge have preload lists based on it ([hstspreload.org](https://hstspreload.org/)). **HSTS turns "please use HTTPS" into "never use anything else".**',
     },
     { kind: 'heading', text: 'Where TLS ends' },
     {
       kind: 'text',
-      text: 'In a larger system, the server that performs the TLS handshake is often not the one running your application. A **load balancer** spreads incoming requests across many application servers. A **reverse proxy** receives requests on behalf of the servers behind it. One of these, at the edge of the system, holds the certificate and decrypts incoming traffic. It then passes requests on to application servers inside a private network.\n\nThis is called **TLS termination**. It keeps certificates in one place and saves the application servers the work. The trade-off is that traffic behind that point is unencrypted unless it is encrypted again. Many systems do encrypt internal traffic too. See [Load Balancers](lesson:load-balancers) and [Reverse Proxies and API Gateways](lesson:reverse-proxies-and-api-gateways).',
+      text: 'In a big office, the courier doesn’t walk up to your desk. Reception signs for the envelope, opens it, and sends the papers up by internal mail. Larger systems work the same way. A **load balancer** spreads incoming requests across many application servers. A **reverse proxy** receives requests on behalf of the servers behind it. One of these, at the edge of the system, holds the certificate and decrypts incoming traffic. It then passes requests on to application servers inside a private network.\n\nThis is called **TLS termination**. It keeps certificates in one place and saves the application servers the work. The trade-off: behind that point, traffic is unencrypted unless it’s encrypted again, like internal mail anyone in the building could read. Many systems do encrypt internal traffic too. See [Load Balancers](lesson:load-balancers) and [Reverse Proxies and API Gateways](lesson:reverse-proxies-and-api-gateways).',
     },
     {
       kind: 'callout',
@@ -436,15 +460,15 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    'TLS solves three problems: **eavesdropping** (encryption), **tampering** (integrity checks) and **impersonation** (certificates).',
-    'Asymmetric cryptography is used to agree on keys and to sign. Fast symmetric encryption protects the actual data.',
-    'A certificate ties a domain name to a public key. It is trusted through a chain of signatures leading to a root CA in your device’s trust store.',
+    'TLS solves three problems: **eavesdropping** (encryption), **tampering** (integrity checks) and **impersonation** (certificates). The envelope, the seal and the ID check.',
+    'Slow asymmetric cryptography agrees on keys and signs. Fast symmetric encryption protects the actual data.',
+    'A certificate ties a domain name to a public key. It’s trusted through a chain of signatures that ends at a root CA in your device’s trust store.',
     'TLS 1.3 sets up a connection in **one round trip**: ClientHello with a key share, ServerHello with a key share plus encrypted EncryptedExtensions, Certificate, CertificateVerify and Finished, then the client’s Finished.',
-    'In TLS 1.3, session keys come from (EC)DHE, giving forward secrecy. The certificate only proves identity. 0-RTT resumption is faster but can be replayed.',
+    'In TLS 1.3, session keys come from (EC)DHE, which gives forward secrecy. The certificate only proves identity. 0-RTT resumption is faster but can be replayed.',
     'HSTS tells browsers to always use HTTPS for a domain. TLS is often terminated at a load balancer or reverse proxy.',
   ],
   explainIt:
-    'HTTPS is HTTP inside TLS, which gives confidentiality, integrity and authentication. In TLS 1.3, the client sends a ClientHello with its supported cipher suites and a temporary, single-use Diffie-Hellman key share. The server replies with its own key share. Both sides work out the same secret without it ever crossing the network. The server then sends its certificate and a CertificateVerify signature, encrypted. The signature proves it holds the private key for a certificate that chains up to a root CA the browser trusts. After both Finished messages, application data flows under fast symmetric encryption, all in one round trip. HSTS makes sure browsers never fall back to plain HTTP.',
+    'HTTPS is HTTP inside TLS, which gives confidentiality, integrity and authentication. In TLS 1.3, the client sends a ClientHello with its supported cipher suites and a temporary, single-use Diffie-Hellman key share. The server replies with its own key share, and both sides work out the same secret without it ever crossing the network. The server then sends its certificate and a CertificateVerify signature, encrypted. The signature proves it holds the private key for a certificate that chains up to a root CA the browser trusts. After both Finished messages, application data flows under fast symmetric encryption, all in one round trip. HSTS makes sure browsers never fall back to plain HTTP.',
   references: [
     {
       title: 'RFC 9846: The Transport Layer Security (TLS) Protocol Version 1.3',

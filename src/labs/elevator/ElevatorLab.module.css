@@ -1,0 +1,190 @@
+/* The shaft is a quiet column; the car is the one solid object in it. */
+.shaft {
+  fill: var(--surface-2);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.floorLine {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.car {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* Seen through the gap when the doors slide apart. */
+.carInside {
+  fill: var(--signal-soft);
+}
+
+.door {
+  fill: var(--surface-3);
+  stroke: var(--border-strong);
+  stroke-width: 0.75;
+}
+
+/* ---------- Buttons drawn in the SVG ---------- */
+
+.svgButton {
+  outline: none;
+}
+
+.svgButton[data-enabled='true'] {
+  cursor: pointer;
+}
+
+.svgButton[data-enabled='false'] {
+  opacity: 0.55;
+}
+
+.floorBtn,
+.hallBtn {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  transition:
+    fill var(--dur) var(--ease),
+    stroke var(--dur) var(--ease);
+}
+
+/* A lit button: a request is waiting at this floor. */
+.floorBtn[data-lit='true'],
+.hallBtn[data-lit='true'] {
+  fill: var(--signal-soft);
+  stroke: var(--signal);
+}
+
+.svgButton[data-enabled='true']:hover .floorBtn,
+.svgButton[data-enabled='true']:hover .hallBtn,
+:global(:root[data-keyboard-nav]) .svgButton[data-enabled='true']:focus-visible .floorBtn,
+:global(:root[data-keyboard-nav]) .svgButton[data-enabled='true']:focus-visible .hallBtn {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.floorNum {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.hallArrow {
+  fill: var(--text-muted);
+}
+
+.hallArrow[data-lit='true'] {
+  fill: var(--signal);
+}
+
+/* ---------- Text ---------- */
+
+.waitText,
+.listText {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-muted);
+}
+
+.waitText[data-long='true'],
+.listText[data-long='true'] {
+  fill: var(--warn);
+  font-weight: 600;
+}
+
+.stateText {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  fill: var(--text);
+}
+
+.stateText[data-dir='idle'] {
+  fill: var(--text-subtle);
+}
+
+.dirArrow {
+  fill: var(--signal);
+}
+
+.hint {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-subtle);
+}
+
+/* ---------- Comparison table ---------- */
+
+.compare {
+  display: grid;
+  gap: 8px;
+}
+
+.compareTitle {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.table th,
+.table td {
+  padding: 7px 12px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.table thead th {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+  background: var(--surface-2);
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table tbody th {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.table td {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tr[data-current='true'] {
+  background: var(--accent-soft);
+}
+
+.table td.notRun {
+  text-align: left;
+  font-family: var(--font-sans);
+  color: var(--text-subtle);
+}

@@ -1,0 +1,202 @@
+/* Thread panels: a calm card whose outline reflects what the thread is doing. */
+.panel {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  transition:
+    fill var(--dur) var(--ease),
+    stroke var(--dur) var(--ease);
+}
+
+.panel[data-tone='busy'] {
+  stroke: var(--signal);
+}
+
+.panel[data-tone='warn'] {
+  stroke: var(--warn);
+  fill: var(--warn-soft);
+}
+
+.panel[data-tone='done'] {
+  stroke: var(--ok);
+}
+
+.panel[data-tone='error'] {
+  stroke: var(--danger);
+  fill: var(--danger-soft);
+}
+
+/* Each thread keeps one identity colour, matching the history table. */
+.swatch[data-thread='A'] {
+  fill: var(--cat-1);
+}
+
+.swatch[data-thread='B'] {
+  fill: var(--cat-5);
+}
+
+.status {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--text-subtle);
+}
+
+.status[data-tone='busy'] {
+  fill: var(--signal);
+}
+
+.status[data-tone='warn'] {
+  fill: var(--warn);
+}
+
+.status[data-tone='done'] {
+  fill: var(--ok);
+}
+
+.status[data-tone='error'] {
+  fill: var(--danger);
+}
+
+.rule {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.code[data-next='true'] {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.nextLine {
+  fill: var(--signal-soft);
+}
+
+.nextLine[data-waiting='true'] {
+  fill: var(--surface);
+  stroke: var(--warn);
+  stroke-dasharray: 4 3;
+}
+
+.marker {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--signal);
+}
+
+.result {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--text-muted);
+}
+
+.result[data-tone='done'] {
+  fill: var(--ok);
+}
+
+.result[data-tone='error'] {
+  fill: var(--danger);
+}
+
+/* Shared memory and the lock in the middle. */
+.memory {
+  fill: color-mix(in srgb, var(--cat-5) 10%, var(--surface));
+  stroke: var(--cat-5);
+  stroke-width: 1.25;
+}
+
+.memory[data-alert='true'] {
+  fill: var(--danger-soft);
+  stroke: var(--danger);
+}
+
+.bigValue {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.alertText {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--danger);
+}
+
+.lockBox {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+}
+
+.lockBox[data-state='off'] {
+  fill: none;
+  stroke-dasharray: 4 3;
+}
+
+.lockBox[data-state='held'] {
+  fill: var(--signal-soft);
+  stroke: var(--signal);
+}
+
+/* History of operations: one row per step, one column per thread. */
+.historyWrap {
+  overflow-x: auto;
+}
+
+.history {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.history caption {
+  margin-bottom: 6px;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.history th {
+  padding: 4px 10px 4px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.history td {
+  padding: 4px 10px 4px 0;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.history td[data-tone='error'] {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.history td[data-tone='warn'] {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.flag {
+  font-family: var(--font-sans);
+  font-weight: 500;
+}

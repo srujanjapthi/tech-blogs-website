@@ -11,11 +11,11 @@ import { buildsOn, comesUpIn } from './lessonGraph';
 import { LessonPreviewLink } from './LessonPreview';
 import { BuildsOn, ComesUpNext } from './LessonConnections';
 import { BlockView } from './blocks/Blocks';
-import { CurriculumNav, PanelIcon } from './CurriculumNav';
+import { CurriculumNav, PanelIcon, PinIcon } from './CurriculumNav';
 import { jumpToSection, readReadingPosition, saveReadingPosition, useSidebar } from './readingState';
 import { usePrefersReducedMotion } from '@/lib/hooks';
 import { OnThisPage } from './OnThisPage';
-import { ReadingProgress } from './ReadingProgress';
+import { READING_TARGET_ATTR } from './useReadingProgress';
 import { SelectionMenu } from './SelectionMenu';
 import { SmoothSelection } from './SmoothSelection';
 import { LessonActions } from './LessonActions';
@@ -102,21 +102,22 @@ export function LessonPage() {
       data-resizing={resizing}
       style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}
     >
-      <ReadingProgress />
       {/* While the sidebar is collapsed, this stays pinned to the left edge so it can always be brought back. */}
       {sidebar.collapsed && (
         <button
           type="button"
           data-print-hide
           className={styles.sidebarTab}
+          data-peek={peek}
           onClick={() => sidebar.setCollapsed(false)}
           onPointerEnter={(e) => e.pointerType === 'mouse' && schedulePeek(true, 120)}
           onPointerLeave={(e) => e.pointerType === 'mouse' && schedulePeek(false, 260)}
           aria-label={`Show sidebar. You are on lesson ${location.index + 1}, ${lesson.title}, in ${location.module.title}.`}
-          title={`${location.module.title} · ${lesson.title}. Click to pin the sidebar (Ctrl+\\).`}
+          title={peek ? 'Click to keep the sidebar open (Ctrl+\\)' : `${location.module.title} · ${lesson.title}. Hover to look, click to pin (Ctrl+\\).`}
         >
-          <PanelIcon />
-          <span className={styles.sidebarTabLabel}>Lessons</span>
+          {/* While the sidebar peeks out, this same button sits on top of it: one click pins it. */}
+          {peek ? <PinIcon /> : <PanelIcon />}
+          <span className={styles.sidebarTabLabel}>{peek ? 'Pin sidebar' : 'Lessons'}</span>
         </button>
       )}
       <CurriculumNav
@@ -129,10 +130,9 @@ export function LessonPage() {
         onResizing={setResizing}
         peek={sidebar.collapsed && peek}
         onPeekHover={(inside) => schedulePeek(inside, inside ? 0 : 260)}
-        onPin={() => sidebar.setCollapsed(false)}
       />
 
-      <article ref={articleRef} className={styles.article}>
+      <article ref={articleRef} className={styles.article} {...{ [READING_TARGET_ATTR]: '' }}>
         <SelectionMenu containerRef={articleRef} />
         <SmoothSelection containerRef={articleRef} />
         <header className={styles.header}>
@@ -197,7 +197,7 @@ export function LessonPage() {
       </article>
 
       <aside className={styles.rail} data-print-hide>
-        {outline && <OnThisPage sections={outline.sections} activeSection={activeSection} />}
+        {outline && <OnThisPage sections={outline.sections} activeSection={activeSection} minutes={lesson.minutes} />}
       </aside>
     </div>
   );

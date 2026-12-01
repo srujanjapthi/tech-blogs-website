@@ -162,7 +162,7 @@ const youBox: DiagramNode = {
   x: 80,
   y: 215,
   w: 110,
-  info: 'An engineer, or an automated pipeline, using `kubectl`, the Kubernetes command-line tool. You describe what you want; you never start containers on machines yourself.',
+  info: 'An engineer, or an automated pipeline, using `kubectl`, the Kubernetes command-line tool. You describe what you want. You never start containers on machines yourself.',
 };
 
 const apiServer: DiagramNode = {
@@ -360,19 +360,34 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'You now have a stateless app running on several servers behind a [load balancer](lesson:load-balancers). That raises practical questions. How do you get exactly the same app, with the same libraries and settings, onto 3 servers? Or 30? And how do you add a server in seconds when traffic jumps, instead of in an hour?\n\nThree problems make this hard. First, "it works on my machine": the app runs on a laptop but fails on a server with a different library version. Second, giving every app its own machine wastes money, because most apps use only a small part of a machine. Third, setting up and booting a new machine is slow.\n\nThis lesson shows how **containers** solve the packaging problem and how an **orchestrator** such as Kubernetes runs containers across many machines. It ends with **serverless** functions, where you hand even the machines to a platform.',
+      text: 'It’s Friday evening, and Arjun is shipping a new version of the shop’s API to its three servers, behind a [load balancer](lesson:load-balancers). It passed every test on his laptop. On server 3 it crashes at once: that server has an older Node.js, installed by hand two years ago. Monday brings a sale, and the team wants a fourth server ready by 10 am. Setting one up takes most of an hour. And on normal days all three servers sit mostly idle, while the cloud bill arrives anyway.\n\nThree problems hide in that evening. Getting **exactly the same app** onto every machine. **Wasted machines**, because most apps use only a small part of one. And **slow setup**, because a new machine takes a long time to prepare and boot. **Containers** fix the packaging. An **orchestrator** such as Kubernetes runs containers across many machines and keeps them running. And **serverless** functions hand even the machines to a platform.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Virtual machines are like separate houses on one plot of land. Each has its own foundation, plumbing and wiring. Containers are like apartments in one building. They share the foundation and plumbing, which is the kernel, but each has a locked door and its own meters for water and power.',
+      title: 'Boxes, ships and the port office',
+      text: 'Before shipping containers, every cargo had its own shape: sacks of rice, crates of machine parts, barrels of oil. Loading a ship meant hours of fitting odd pieces together. Then came one standard steel box. You pack it once at the factory and seal it, and every crane, ship and truck handles it the same way, whatever is inside.\n\nA busy port adds one more piece: the planning office. It decides which box goes on which ship, based on the space left on each. If a ship breaks down, the office moves its boxes to another ship and keeps to the schedule. Nobody phones the crane drivers one by one.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the port has a partner in computing.',
+      columns: ['At the port', 'In computing'],
+      rows: [
+        ['A standard box, packed and sealed once', 'An **image**: the app with everything it needs'],
+        ['That box, loaded on a ship', 'A running **container**'],
+        ['A ship', 'A server, called a **node** in a cluster'],
+        ['The ship’s engine and crew, shared by every box on board', 'The host’s **kernel**, shared by every container'],
+        ['The seal on each box, and its weight limit', 'Namespaces and cgroups, coming up shortly'],
+        ['A ship split into sealed holds, each with its own crew', 'A server split into **virtual machines**, each with its own OS'],
+        ['The planning office that places boxes and re-books them when a ship fails', 'An **orchestrator** such as Kubernetes'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Process', meaning: 'A running program. The operating system gives it memory and CPU time and tracks it by a number, the process ID (PID).' },
         { term: 'Virtual machine (VM)', meaning: 'A whole computer imitated in software, with its own operating system, running on a real machine.' },
-        { term: 'Container', meaning: 'A process that the kernel isolates. It sees its own files, network and process list, and it has limits on CPU and memory.' },
+        { term: 'Container', meaning: 'A process that the kernel fences off. It sees its own files, network and process list, and it has limits on CPU and memory.' },
         { term: 'Image', meaning: 'A read-only package of everything an app needs: code, language runtime, libraries and settings. A container is a running copy of an image.' },
         { term: 'Registry', meaning: 'A server that stores images, so any machine can download (**pull**) them.' },
         { term: 'Orchestrator', meaning: 'Software that runs containers across many machines and keeps them running. Kubernetes is the best-known example.' },
@@ -381,12 +396,12 @@ export default defineLesson({
     { kind: 'heading', text: 'The starting point: a process' },
     {
       kind: 'text',
-      text: 'A server runs an **operating system** (OS), such as Linux. The core of the OS is the **kernel**. It is the program that controls the hardware and decides which process gets the CPU, how much memory each one has, and who may open which file.\n\nWhen you start your app, the kernel creates a **process** for it. Without extra isolation, every process on the machine shares one view of the world. They see the same files, the same installed libraries, the same network ports and each other.\n\nThat sharing causes trouble. App A needs Node.js 18 and app B needs Node.js 22. Both want to listen on port 8080. A bug in one can fill the disk or use all the memory, and the other suffers. So the classic answer was to give each app its own machine.',
+      text: 'A server runs an **operating system** (OS), such as Linux. The core of the OS is the **kernel**. It’s the program that controls the hardware. It decides which process gets the CPU, how much memory each one has, and who may open which file.\n\nWhen you start your app, the kernel creates a **process** for it. Without extra fences, every process on the machine shares one view of the world: the same files, the same installed libraries, the same network ports, and each other.\n\nThat sharing causes trouble. App A needs Node.js 18 and app B needs Node.js 22. Both want port 8080. A bug in one fills the disk or eats all the memory, and the other suffers. So the classic answer was one app per machine, which brings back the idle servers on Arjun’s cloud bill.',
     },
     { kind: 'heading', text: 'Virtual machines and containers' },
     {
       kind: 'text',
-      text: 'A **virtual machine** splits one physical server into several imitation computers. Software called a **hypervisor** gives each VM a slice of the real CPU, memory and disk. Each VM runs a complete operating system with its own kernel, so apps in different VMs are well separated. Most cloud instances, such as an EC2 instance on AWS, are virtual machines.\n\nA **container** takes a lighter route. It is still an ordinary process on the host, sharing the host’s one kernel. The kernel simply gives it a fenced-off view of the machine. Step through both on the same hardware.',
+      text: 'A **virtual machine** splits one physical server into several imitation computers, like a ship split into sealed holds. Software called a **hypervisor** gives each VM a slice of the real CPU, memory and disk. Each VM runs a complete operating system with its own kernel, so every hold has its own crew, and apps in different VMs are well separated. Most cloud instances, such as an EC2 instance on AWS, are virtual machines.\n\nA **container** takes a lighter route. It’s still an ordinary process on the host, sharing the host’s one kernel. The kernel simply gives it a fenced-off view of the machine. Here are both, side by side on the same hardware.',
     },
     {
       kind: 'diagram',
@@ -402,7 +417,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The same physical server, twice',
-            caption: 'Both pictures start with identical hardware. On the left we will split it into virtual machines. On the right we will run containers. Watch how many layers each one needs.',
+            caption: 'Both sides start with identical hardware. On the left we’ll split it into virtual machines. On the right we’ll run containers. Count the layers each one needs.',
             focus: ['hw1', 'hw2'],
           },
           {
@@ -419,7 +434,7 @@ export default defineLesson({
           },
           {
             title: 'VM A boots its own operating system',
-            caption: 'Each VM runs a complete guest OS, including its own kernel, just like a real computer. It also boots like one, which often takes tens of seconds or more. Only then can App A start.',
+            caption: 'Each VM runs a complete guest OS, with its own kernel, just like a real computer. It boots like one too, which often takes tens of seconds or more. Only then can App A start.',
             show: ['gos1', 'app1'],
             focus: ['gos1', 'app1'],
             nodeState: { gos1: { tone: 'busy', badge: 'booting' } },
@@ -432,20 +447,20 @@ export default defineLesson({
           },
           {
             title: 'VM B needs a second full OS',
-            caption: 'App B gets its own VM, so the machine now runs two complete operating systems. Isolation is strong: a crash inside VM A cannot touch VM B. The cost is a whole OS per app, each needing memory, disk and security updates.',
+            caption: 'App B gets its own VM, so the machine now runs two complete operating systems. Isolation is strong: a crash inside VM A can’t touch VM B. The cost is a whole OS per app, and each one needs memory, disk and security updates.',
             show: ['gos2', 'app2'],
             focus: ['gos1', 'gos2', 'app1', 'app2'],
             nodeState: { gos1: { badge: 'full OS' }, gos2: { badge: 'full OS' } },
           },
           {
             title: 'Containers share one host kernel',
-            caption: 'On the right, the server runs one ordinary operating system, usually Linux. All containers on this machine will share its single kernel. There is no hypervisor and no guest OS.',
+            caption: 'On the right, the server runs one ordinary operating system, usually Linux. Every container on this machine will share its single kernel, the way every box shares one ship’s crew. There’s no hypervisor and no guest OS.',
             show: ['hos'],
             focus: ['hos', 'hw2'],
           },
           {
             title: 'A container is a fenced-off process',
-            caption: 'Container A is App A’s process with two kinds of fences. **Namespaces** give it a private view: its own process list, files, network address and hostname. **Cgroups** (control groups) limit how much CPU and memory it may use.',
+            caption: 'Container A is App A’s process inside two kinds of fences. **Namespaces** give it a private view: its own process list, files, network address and hostname. **Cgroups** (control groups) limit how much CPU and memory it may use. They’re the seal and the weight limit on the box.',
             show: ['c1'],
             focus: ['c1', 'hos'],
             nodeState: { c1: { tone: 'ok', badge: 'process' } },
@@ -458,7 +473,7 @@ export default defineLesson({
           },
           {
             title: 'More containers, no extra OS',
-            caption: 'Containers B and C start the same way. None of them boots an OS, so each starts in about the time its program takes to start, often under a second. Each adds only the memory its own program uses.',
+            caption: 'Containers B and C start the same way. None of them boots an OS, so each is up in about the time its program takes to start, often under a second. Each adds only the memory its own program uses.',
             show: ['c2', 'c3'],
             focus: ['c1', 'c2', 'c3', 'hos'],
             nodeState: { c1: { tone: 'ok' }, c2: { tone: 'ok' }, c3: { tone: 'ok' } },
@@ -471,7 +486,7 @@ export default defineLesson({
           },
           {
             title: 'Side by side',
-            caption: 'Same hardware, different trade-offs. VMs give each app a whole OS and stronger isolation. Containers are lighter and faster to start, but all of them depend on one shared kernel. Many real systems use both: containers running inside cloud VMs.',
+            caption: 'Same hardware, different trade-offs. VMs give each app a whole OS and stronger isolation. Containers are lighter and start faster, but they all depend on one shared kernel. Many real systems use both: containers running inside cloud VMs.',
             focus: ['gos1', 'gos2', 'app1', 'app2', 'c1', 'c2', 'c3', 'hyp', 'hos'],
             nodeState: { gos1: { badge: 'full OS' }, gos2: { badge: 'full OS' }, c1: { tone: 'ok' }, c2: { tone: 'ok' }, c3: { tone: 'ok' } },
           },
@@ -480,30 +495,34 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Namespaces and cgroups are features of the Linux kernel. Docker Desktop on a Mac or Windows laptop runs Linux containers inside a small Linux VM for this reason. Windows also has its own kind of containers, but most server containers are Linux ones.',
+      text: 'Namespaces and cgroups are features of the Linux kernel. That’s why Docker Desktop on a Mac or Windows laptop runs Linux containers inside a small Linux VM. Windows has its own kind of containers too, but most server containers are Linux ones. The Docker course opens up both fences in [Namespaces and cgroups](lesson:docker/namespaces-and-cgroups).\n\n**A VM brings its own kernel. A container borrows the host’s.**',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'A shared kernel is a shared risk',
-      text: 'Every container on a machine talks to the same kernel. A bug in that kernel, or a container started with too many privileges, can let a process break out and reach the host. That is fine when you trust all the code you run. For code you do not trust, such as customer code, use a VM or a **microVM**: a very small, fast-booting VM. That idea returns in [AI agents and tool execution](lesson:ai-agents-and-tool-execution).',
+      text: 'Every container on a machine talks to the same kernel. A bug in that kernel, or a container started with too many privileges, can let a process break out and reach the host. That’s acceptable when you trust all the code you run. For code you don’t trust, such as customer code, use a VM or a **microVM**: a very small VM that boots fast. That idea returns in [AI agents and tool execution](lesson:ai-agents-and-tool-execution).',
     },
     { kind: 'heading', text: 'Images, layers and registries' },
     {
       kind: 'text',
-      text: 'A container needs files to run: your code, the language runtime and its libraries. These come from an **image**, a read-only package you build once and run anywhere. The image contains the files of a small Linux distribution but **no kernel**, since the container uses the host’s.\n\nWith Docker, the most widely used tool, you describe an image in a text file called a **Dockerfile**. Each instruction that changes files, such as `COPY` or `RUN`, adds a **layer**. A layer is a set of file changes: files added, changed or deleted. Layers never change after they are built.',
+      text: 'A container needs files to run: your code, the language runtime and its libraries. They come from an **image**, the sealed box: a read-only package you build once and run anywhere. It holds the files of a small Linux distribution but **no kernel**, since the container uses the host’s.\n\nWith Docker, the most widely used tool, you describe an image in a text file called a **Dockerfile**. Each instruction that changes files, such as `COPY` or `RUN`, adds a **layer**. A layer is a set of file changes: files added, changed or deleted. Once built, a layer never changes.',
     },
     {
       kind: 'code',
       language: 'dockerfile',
-      caption: 'A short, illustrative Dockerfile for a Node.js API. Comments must be on their own lines in a Dockerfile.',
+      caption: 'A short Dockerfile for a Node.js API. In a Dockerfile, comments must sit on their own lines.',
       code: dockerfile,
+    },
+    {
+      kind: 'text',
+      text: 'Read it from the top. `FROM` starts from a public base image with Node.js 22 already inside. `WORKDIR` makes `/app` the folder for everything after it. Then come the dependency list, the installed dependencies and your code, in that order. `EXPOSE` notes that the app listens on port 3000, and `CMD` is the default command a container runs when it starts. Here’s what matters once you run many copies.',
     },
     {
       kind: 'list',
       items: [
         '**Layers are shared.** `node:22-slim` is a public base image: the files of Debian, a Linux distribution, plus Node.js. Two images built on it store those base layers once. A server that already has them downloads only the layers that differ.',
-        '**Layers are cached.** When you rebuild after changing only your code, every layer before `COPY . .` is reused. That is why the dependency list is copied before the code.',
+        '**Layers are cached.** Rebuild after changing only your code, and every layer before `COPY . .` is reused. That’s why the dependency list is copied before the code.',
         '**A registry stores images.** You **push** an image to a registry, and servers **pull** it. Docker Hub, Amazon ECR and GitHub Container Registry are common examples.',
         '**Tags and digests name images.** A tag like `api:1.4` is a readable label, but it can be moved to a different image later. A **digest** like `sha256:3b7e…` is a hash of the image’s contents, so it always means exactly one build.',
         '**Images follow an open standard**, the OCI image format. An image built with Docker also runs under other engines, such as containerd, which Kubernetes commonly uses.',
@@ -553,7 +572,7 @@ export default defineLesson({
           },
           {
             title: 'The server is asked to run it',
-            caption: 'On the server, `docker run` asks the engine for a container from this image. The engine looks on its local disk first. This server has never run the image, so it must download it.',
+            caption: 'On the server, `docker run` asks the engine for a container from this image. The engine looks on its local disk first. This server has never run the image, so it has to download it.',
             focus: ['engine'],
             nodeState: { engine: { tone: 'warn', badge: 'not on disk' } },
             inspect: [
@@ -609,7 +628,7 @@ export default defineLesson({
           },
           {
             title: 'Traffic reaches the container',
-            caption: 'Add `10.0.1.11:8080` to the load balancer’s pool. Requests to that port are forwarded into the container, where the app listens on port 3000. The app cannot tell it is in a container.',
+            caption: 'Add `10.0.1.11:8080` to the load balancer’s pool. Requests to that port are forwarded into the container, where the app listens on port 3000. The app can’t tell it’s in a container.',
             show: ['lb', 'lb-c1'],
             focus: ['lb', 'c1'],
             activeEdges: ['lb-c1'],
@@ -624,7 +643,7 @@ export default defineLesson({
           },
           {
             title: 'A second copy starts without a download',
-            caption: 'Running another copy needs no pull: the layers are already on disk, and both containers share them read-only. The new one gets only its own writable layer. Add port 8081 to the pool and you have scaled out on this server.',
+            caption: 'Running another copy needs no pull: the layers are already on disk, and both containers share them read-only. The new one gets only its own writable layer. Add port 8081 to the pool, and you’ve scaled out on this server.',
             show: ['c2', 'e-c2'],
             focus: ['engine', 'c1', 'c2'],
             activeEdges: ['e-c2'],
@@ -643,11 +662,15 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Identical copies.** Every server runs the same image, byte for byte, so "works on my machine" becomes "works on every machine". The image you tested is the image you ship.',
-        '**Fast start.** A new copy starts in seconds, not minutes, so you can scale out quickly when traffic rises.',
+        '**Identical copies.** Every server runs the same image, byte for byte, so "works on my machine" becomes "works on every machine". The image you tested is the image you ship. Arjun’s server 3 would have run the same Node.js as his laptop.',
+        '**Fast start.** A new copy starts in seconds, not minutes, so you can scale out quickly when the Monday sale begins.',
         '**Better use of machines.** Several containers share one server, each with its own CPU and memory limits, instead of one app per VM.',
-        '**Disposable by design.** The writable layer is deleted with the container. So anything worth keeping must live outside it, in a database or in [object storage](lesson:object-storage), a service built for storing files. This is the [stateless service](lesson:stateless-services-and-sessions) idea again.',
+        '**Disposable by design.** The writable layer is deleted with the container. So anything worth keeping must live outside it, in a database or in [object storage](lesson:object-storage), a service built for storing files. That’s the [stateless service](lesson:stateless-services-and-sessions) idea again.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Pack the box once, and every machine runs exactly what you tested.** The [Docker course](lesson:docker/the-problem-containers-solve) builds, runs and ships images like this one, step by step.',
     },
     {
       kind: 'think',
@@ -657,7 +680,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Orchestration: containers across many machines' },
     {
       kind: 'text',
-      text: 'One server with two containers is easy to manage by hand. Fifty servers running three hundred containers is not. Someone has to answer questions all day long, and the answers keep changing as machines fail and traffic moves. An **orchestrator** is software that answers them automatically.',
+      text: 'One server with two containers is easy to manage by hand. Fifty servers running three hundred containers isn’t. Someone has to answer the questions below all day long, and the answers keep changing as machines fail and traffic moves. At the port, that’s the planning office. In computing, it’s an **orchestrator**: software that answers these questions automatically.',
     },
     {
       kind: 'list',
@@ -673,7 +696,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Kubernetes: desired state and control loops' },
     {
       kind: 'text',
-      text: '**Kubernetes** (often written K8s) is the best-known orchestrator. Its central idea is **desired state**. You do not tell it "start a container on machine 7". You write down what you want, for example "three copies of image `api:1.4`". Kubernetes then works continuously to make reality match.\n\nThe parts that do this work are **control loops**. A control loop repeats three steps forever. It observes the current state, compares it with the desired state, and acts to close the gap. The Kubernetes documentation compares this to a thermostat. You set the temperature you want, and the thermostat turns the heating on or off until the room matches.',
+      text: '**Kubernetes** (often written K8s) is the best-known orchestrator. Its central idea is **desired state**. You don’t tell it "start a container on machine 7". You write down what you want, such as "three copies of image `api:1.4`", the way the port office works from a booking list. Kubernetes then works continuously to make reality match.\n\nThe parts that do this work are **control loops**. A control loop repeats three steps forever. It looks at the current state, compares it with the desired state, and acts to close the gap. The Kubernetes documentation compares this to a thermostat. You set the temperature you want, and the thermostat turns the heating on or off until the room matches.',
     },
     {
       kind: 'terms',
@@ -681,7 +704,7 @@ export default defineLesson({
         { term: 'Cluster', meaning: 'A set of machines that Kubernetes manages together.' },
         { term: 'Node', meaning: 'One machine in the cluster, usually a VM, that runs your containers.' },
         { term: 'Control plane', meaning: 'The components that store desired state and make decisions: the API server, the etcd database, the scheduler and the controllers.' },
-        { term: 'Pod', meaning: 'The smallest unit Kubernetes runs. It is one or more containers that share a network address and always run together on one node.' },
+        { term: 'Pod', meaning: 'The smallest unit Kubernetes runs. It’s one or more containers that share a network address and always run together on one node.' },
         { term: 'Deployment', meaning: 'Desired state for a stateless app: which image to run and how many identical pods (**replicas**) to keep.' },
         { term: 'Service', meaning: 'A stable name and virtual IP address in front of a changing set of pods. It spreads traffic across the pods that are ready.' },
       ],
@@ -689,8 +712,12 @@ export default defineLesson({
     {
       kind: 'code',
       language: 'yaml',
-      caption: 'A Deployment and a Service. Kubernetes objects are usually written in YAML, a text format for structured data that uses indentation instead of brackets. They are applied with `kubectl apply -f api.yaml`.',
+      caption: 'A Deployment and a Service. Kubernetes objects are usually written in YAML, a text format for structured data that uses indentation instead of brackets. You apply them with `kubectl apply -f api.yaml`.',
       code: k8sManifest,
+    },
+    {
+      kind: 'text',
+      text: 'Two objects share one file, split by `---`. The Deployment asks for `replicas: 3` and describes each pod in `template`: the image, the port, and the CPU and memory it asks for. The label `app: api` ties everything together. The Deployment finds its pods by that label, and so does the Service, which sends its port 80 to port 3000 in each pod.',
     },
     {
       kind: 'diagram',
@@ -715,7 +742,7 @@ export default defineLesson({
         steps: [
           {
             title: 'You declare what you want',
-            caption: 'You send the Deployment and Service to the **API server**. You have said what should exist, not how or where to run it.',
+            caption: 'You send the Deployment and Service to the **API server**. You’ve said what should exist, not how or where to run it.',
             focus: ['you', 'api'],
             activeEdges: ['you-api'],
             packets: [{ path: ['you', 'api'], label: 'apply api.yaml' }],
@@ -750,7 +777,7 @@ export default defineLesson({
           },
           {
             title: 'The scheduler picks nodes',
-            caption: 'The **scheduler** watches for pods without a node. It keeps only nodes with enough free CPU and memory for each pod’s requests. It prefers spreading copies of one app across nodes, so one failure cannot take them all.',
+            caption: 'The **scheduler** watches for pods without a node. It keeps only nodes with enough free CPU and memory for each pod’s requests. It prefers spreading copies of one app across nodes, so one failure can’t take them all.',
             focus: ['sched', 'api'],
             activeEdges: ['sched-api'],
             nodeState: { sched: { tone: 'busy', badge: 'placing' } },
@@ -806,7 +833,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Notice that the components never call each other directly. Each one watches the API server and reacts to what it sees. The same loops handle everyday failures. If your app crashes, the kubelet restarts the container on the same node. You can also give it **health probes**, checks such as `GET /healthz`, much like a load balancer’s health check. If a **liveness probe** keeps failing, the kubelet restarts the container. If a **readiness probe** fails, the pod stays running but stops receiving traffic until it passes again. A whole machine failing is the harder case.',
+      text: 'Notice that the components never call each other directly. Each one watches the API server and reacts to what it sees. **You say what should be true, and the loops keep making it true.**\n\nThe same loops handle everyday failures. If your app crashes, the kubelet restarts the container on the same node. You can also give it **health probes**, checks such as `GET /healthz`, much like a load balancer’s health check. If a **liveness probe** keeps failing, the kubelet restarts the container. If a **readiness probe** fails, the pod keeps running but gets no traffic until it passes again.\n\nA whole machine failing is the harder case. That’s the ship breaking down, and the office has to re-book its boxes.',
     },
     { kind: 'heading', text: 'When a node dies' },
     {
@@ -851,7 +878,7 @@ export default defineLesson({
           },
           {
             title: 'Nodes send heartbeats',
-            caption: 'Each node’s kubelet regularly tells the control plane "I am alive". This is the same heartbeat idea as the load balancer pair in an earlier lesson.',
+            caption: 'Each node’s kubelet regularly tells the control plane "I’m alive". It’s the same heartbeat idea as the load balancer pair in an earlier lesson.',
             focus: ['cp', 'n1', 'n2', 'n3'],
             activeEdges: ['cp-n1', 'cp-n2', 'cp-n3'],
             loop: true,
@@ -881,7 +908,7 @@ export default defineLesson({
           },
           {
             title: 'The control plane marks node-2 unreachable',
-            caption: 'Heartbeats from node-2 stop. After a grace period, 50 seconds by default in current versions, the control plane marks the node’s status as unknown. It also adds a **taint**: a label meaning "pods should not be here".',
+            caption: 'Heartbeats from node-2 stop. After a grace period, 50 seconds by default in current versions, the control plane marks the node’s status as unknown. It also adds a **taint**: a mark on the node that means "pods should not be here".',
             focus: ['cp', 'n2'],
             activeEdges: ['cp-n2'],
             nodeState: { n2: { tone: 'error', badge: 'NotReady' }, cp: { tone: 'warn', badge: 'no heartbeat' } },
@@ -923,7 +950,7 @@ export default defineLesson({
           },
           {
             title: 'The old pod is evicted and a new one created',
-            caption: 'Time is up. The control plane marks the pod on node-2 for deletion. Its controller now counts 2 pods against a desired 3, so it creates a replacement pod with no node yet. This is the same control loop as before.',
+            caption: 'Time’s up. The control plane marks the pod on node-2 for deletion. Its controller now counts 2 pods against a desired 3, so it creates a replacement pod with no node yet. It’s the same control loop as before.',
             focus: ['cp'],
             nodeState: { n2: { tone: 'error', badge: 'NotReady' }, cp: { tone: 'busy', badge: 'want 3, have 2' } },
             inspect: [
@@ -966,9 +993,13 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: 'Add it up: about 50 seconds to notice, 5 minutes of waiting, then a normal pod start. So by default, a dead node costs about 6 minutes of reduced capacity before the app is whole again. The Kubernetes course follows this same failure in more detail in [ReplicaSets and Deployments](lesson:kubernetes/replicasets-and-deployments).',
+    },
+    {
       kind: 'think',
       question: 'Why does Kubernetes wait 5 minutes before replacing pods on an unreachable node, instead of replacing them at once?',
-      answer: 'An unreachable node is not always a dead node. It may have lost its network for a few seconds, or be under heavy load. Replacing pods instantly would cause churn on every short network blip. Worse, the old pods might still be running, so two copies could briefly do the same work. The cost of waiting is reduced capacity for a few minutes. You cover that by running enough replicas, spread across nodes, and you can shorten the wait per app if needed.',
+      answer: 'An unreachable node isn’t always a dead node. It may have lost its network for a few seconds, or be under heavy load. Replacing pods instantly would cause churn on every short network blip. Worse, the old pods might still be running, so two copies could briefly do the same work. The cost of waiting is reduced capacity for a few minutes. You cover that by running enough replicas, spread across nodes, and you can shorten the wait per app if needed.',
     },
     {
       kind: 'callout',
@@ -978,12 +1009,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Kubernetes is powerful but has many moving parts. Most teams use a **managed** version from a cloud provider, such as Amazon EKS, Google GKE or Azure AKS. The provider runs the control plane, and the team supplies the worker nodes or lets the provider run those too. Smaller teams often skip Kubernetes entirely and use a simpler platform that runs containers for them.',
+      text: 'Kubernetes is powerful, but it has many moving parts. Most teams use a **managed** version from a cloud provider, such as Amazon EKS, Google GKE or Azure AKS. The provider runs the control plane, and the team supplies the worker nodes or lets the provider run those too. Smaller teams often skip Kubernetes entirely and use a simpler platform that runs containers for them. To go deeper, the [Kubernetes course](lesson:kubernetes/why-kubernetes) takes every part of this section apart, one lesson at a time.',
     },
     { kind: 'heading', text: 'Serverless: the platform runs your code on demand' },
     {
       kind: 'text',
-      text: 'With **serverless functions**, sometimes called functions as a service, you go one step further. You upload only your code. The platform runs it when a request or event arrives, adds copies automatically as traffic grows, and removes them when traffic stops. You pay for the requests and the compute time used, not for idle machines. AWS Lambda is the best-known example. There are still servers, but you never see or manage them.\n\nThe main cost is the **cold start**. When no ready copy of your function exists, the platform must create one first. It downloads your code, starts the language runtime and runs your setup code. Only then can it handle the request.',
+      text: 'With **serverless functions**, sometimes called functions as a service, you go one step further. You upload only your code. The platform runs it when a request or event arrives, adds copies automatically as traffic grows, and removes them when traffic stops. You pay for the requests and the compute time used, not for idle machines. AWS Lambda is the best-known example. There are still servers, but you never see or manage them. In port terms, you stop booking ships and simply hand a parcel to a courier.\n\nThe catch is the **cold start**. When no ready copy of your function exists, the platform has to create one first. It downloads your code, starts the language runtime and runs your setup code. Only then can it handle the request.',
     },
     {
       kind: 'diagram',
@@ -1008,7 +1039,7 @@ export default defineLesson({
           },
           {
             title: 'Cold start: create an environment',
-            caption: 'The platform creates a fresh environment, downloads the code and starts the Node.js runtime. The client is waiting the whole time.',
+            caption: 'The platform creates a fresh environment, downloads the code and starts the Node.js runtime. The client waits the whole time.',
             show: ['env1', 'p-e1'],
             focus: ['platform', 'env1'],
             activeEdges: ['p-e1'],
@@ -1040,7 +1071,7 @@ export default defineLesson({
           },
           {
             title: 'The environment is kept for a while',
-            caption: 'After responding, the environment is frozen but kept for some time, in case another request comes. Nothing runs while it is frozen.',
+            caption: 'After responding, the environment is frozen but kept for some time, in case another request comes. Nothing runs while it’s frozen.',
             focus: ['env1'],
             nodeState: { env1: { badge: 'frozen' } },
           },
@@ -1058,7 +1089,7 @@ export default defineLesson({
           },
           {
             title: 'Two requests at once: scale out',
-            caption: 'Two requests arrive together. By default on AWS Lambda, an environment handles one request at a time. So the platform creates a second environment for the second request, which gets a cold start.',
+            caption: 'Two requests arrive together. By default on AWS Lambda, an environment handles one request at a time. So the platform creates a second environment for the second request, and that one gets a cold start.',
             show: ['env2', 'p-e2'],
             focus: ['client', 'platform', 'env1', 'env2'],
             activeEdges: ['c-p', 'p-e1', 'p-e2'],
@@ -1070,7 +1101,7 @@ export default defineLesson({
           },
           {
             title: 'Idle: scale to zero',
-            caption: 'When traffic stops, the platform eventually shuts the environments down. You pay nothing while idle, and the next request after a quiet spell gets a cold start again.',
+            caption: 'When traffic stops, the platform eventually shuts the environments down. You pay nothing while idle, and the first request after a quiet spell gets a cold start again.',
             hide: ['env1', 'env2', 'p-e1', 'p-e2'],
             focus: ['platform'],
             nodeState: { platform: { badge: '0 environments' } },
@@ -1103,11 +1134,11 @@ export default defineLesson({
     },
   ],
   takeaways: [
-    'A **VM** imitates a whole computer with its own OS and kernel. A **container** is an isolated process that shares the host’s kernel, so it is lighter and starts much faster.',
+    'A **VM** imitates a whole computer with its own OS and kernel. A **container** is an isolated process that shares the host’s kernel, so it’s lighter and starts much faster.',
     'Containers are isolated with Linux **namespaces**, which give a private view of files, network and processes, and **cgroups**, which limit CPU and memory.',
     'An **image** is a read-only stack of layers built from a Dockerfile, stored in a **registry** and pulled to run. The same image runs the same way everywhere.',
     'An **orchestrator** such as Kubernetes places containers on machines, restarts them, scales them, rolls out updates and gives them stable names.',
-    'Kubernetes stores **desired state**, and **control loops** keep making the current state match it. That is how a failed node’s pods get replaced without a human.',
+    'Kubernetes stores **desired state**, and **control loops** keep making the current state match it. That’s how a failed node’s pods get replaced without a human.',
     '**Serverless** functions hand even the machines to a platform: automatic scaling down to zero, at the cost of **cold starts** and less control.',
   ],
   explainIt:

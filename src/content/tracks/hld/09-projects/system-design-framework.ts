@@ -21,7 +21,7 @@ const stages: DiagramNode[] = [
     x: COL1,
     y: ROW1,
     w: W,
-    info: '**Functional requirements**: the features. Who uses the system, what they do with it, and what is explicitly out of scope.',
+    info: '**Functional requirements**: the features. Who uses the system, what they do with it, and what’s clearly out of scope.',
   },
   {
     id: 's2',
@@ -32,7 +32,7 @@ const stages: DiagramNode[] = [
     y: ROW1,
     w: W,
     hidden: true,
-    info: '**Non-functional requirements**: scale, latency, availability, consistency, durability, cost and security, written as numbers or clear rules.',
+    info: '**Non-functional requirements**: scale, latency, availability, consistency, durability, cost and security, each written as a number or a clear rule.',
   },
   {
     id: 's3',
@@ -43,7 +43,7 @@ const stages: DiagramNode[] = [
     y: ROW1,
     w: W,
     hidden: true,
-    info: '**Back-of-the-envelope estimates**: requests per second (average and peak), storage growth and bandwidth, each ending in a conclusion.',
+    info: '**Back-of-the-envelope estimates**: requests per second (average and peak), storage growth and bandwidth, each one ending in a conclusion.',
   },
   {
     id: 's4',
@@ -54,7 +54,7 @@ const stages: DiagramNode[] = [
     y: ROW2,
     w: W,
     hidden: true,
-    info: 'The **API**: the 3–5 most important operations with their inputs, outputs and status codes. It is the contract the rest of the design must honor.',
+    info: 'The **API**: the 3–5 most important operations, with their inputs, outputs and status codes. It’s the contract the rest of the design must keep.',
   },
   {
     id: 's5',
@@ -65,7 +65,7 @@ const stages: DiagramNode[] = [
     y: ROW2,
     w: W,
     hidden: true,
-    info: 'The **data model**: entities, keys and access patterns, and then the storage that fits them (relational, key-value, object storage, search index).',
+    info: 'The **data model**: entities, keys and how the data is read, and only then the storage that fits (relational, key-value, object storage, search index).',
   },
   {
     id: 's6',
@@ -76,7 +76,7 @@ const stages: DiagramNode[] = [
     y: ROW2,
     w: W,
     hidden: true,
-    info: 'The **high-level architecture**: start with the simplest design that works, then add each component only when a requirement demands it.',
+    info: 'The **high-level architecture**: the simplest design that works, with each extra component added only when a requirement asks for it.',
   },
   {
     id: 's7',
@@ -87,7 +87,7 @@ const stages: DiagramNode[] = [
     y: ROW3,
     w: W,
     hidden: true,
-    info: '**Deep dives**: go into detail on the one or two parts that are hardest for this particular product.',
+    info: '**Deep dives**: the one or two parts that are hardest for this particular product, explained in detail.',
   },
   {
     id: 's8',
@@ -109,7 +109,7 @@ const stages: DiagramNode[] = [
     y: ROW3,
     w: W,
     hidden: true,
-    info: '**Summary**: the main flows, the key decisions and their reasons, and what you would improve with more time.',
+    info: '**Summary**: the main flows, the key decisions and why you made them, and what you’d improve with more time.',
   },
 ];
 
@@ -128,12 +128,30 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'You have now met every building block in this course: load balancers, caches, queues, replication, sharding, consensus and more. Knowing the parts is not the same as designing a system. Faced with an open prompt like "design a pastebin" or "design a deployment platform", most people start drawing boxes straight away and end up with a diagram that answers questions nobody asked.\n\nThis lesson gives you a repeatable method in nine steps. Every project that follows in this module uses the same steps in the same order, so by the end of the module you will have practiced it seven times.',
+      text: 'Kabir has 45 minutes, a whiteboard and a four-word prompt: "Design a pastebin service." A pastebin is a site where you paste some text and get a short link to share it. Kabir has read about every building block there is, so he starts drawing straight away. A load balancer. Three app servers. A cache. A message queue, just in case.\n\nTen minutes in, the person across the table asks a simple question: "How many pastes a day are we expecting?" Kabir doesn’t know. He never asked. His diagram answers questions nobody asked, and skips the ones that matter.\n\nYou’ve met the same building blocks in this course: load balancers, caches, queues, replication, sharding, consensus and more. But knowing the parts isn’t the same as designing a system. What Kabir was missing is a method: a fixed order of questions that turns an open prompt into a design you can defend. Here it is, in nine steps. All nine projects after this lesson use it, so by the end of the module it’ll feel automatic.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'An architect designing a house first asks how many people will live in it, what the budget is and what the climate is like. Only then does a floor plan appear, and the roof tiles are chosen last. System design works the same way: requirements shape the structure, and details come once the structure is right.',
+      title: 'The architect’s first site visit',
+      text: 'Meera’s family wants to build a house on their plot in Mysuru. On the first visit, the architect doesn’t open her laptop. She walks the plot and asks questions. Who will live here? Can the grandparents climb stairs? Does anyone work from home? How many guests come for festivals? What’s the budget? Only when she has the answers does a floor plan appear. The tiles and taps get chosen last.\n\nShe also knows which answers change the building. "Six of us, two of them elderly" means a bedroom on the ground floor. "Twenty guests every Diwali" means a bigger hall and a bigger water tank. A system design works the same way: the answers shape the structure, and the details wait until the structure is right.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each question at the site visit has a partner step in a design.',
+      columns: ['At the site visit', 'In a system design'],
+      rows: [
+        ['"Who will live here, and what do you need?"', 'Step 1: what the system must do'],
+        ['"Grandparents can’t climb stairs. The road floods every monsoon."', 'Step 2: the qualities it must have'],
+        ['"Six people plus festival guests: how big a water tank?"', 'Step 3: estimates'],
+        ['A rough floor plan, room by room', 'Step 6: the high-level architecture'],
+        ['Working out a staircase for a narrow plot', 'Step 7: a deep dive on the hardest part'],
+        ['"What happens in a power cut?" An overhead tank, so the taps still run', 'Step 8: failure modes and their fixes'],
+      ],
+    },
+    {
+      kind: 'text',
+      text: '**Ask who will live there before you draw a single wall.**',
     },
     {
       kind: 'terms',
@@ -145,14 +163,14 @@ export default defineLesson({
         },
         { term: 'Back-of-the-envelope estimate', meaning: 'A quick, rounded calculation of load and storage, done to find out which problems are real.' },
         { term: 'Deep dive', meaning: 'A detailed look at one hard part of the design: the mechanism, the math and the edge cases.' },
-        { term: 'Failure mode', meaning: 'A specific way a component can fail (slow, down, overloaded, returning wrong data) and what that does to the system.' },
-        { term: 'Trade-off', meaning: 'A choice that gains one property by giving up another, such as lower latency in exchange for possibly stale data.' },
+        { term: 'Failure mode', meaning: 'One specific way a component can fail (slow, down, overloaded, returning wrong data) and what that does to the system.' },
+        { term: 'Trade-off', meaning: 'A choice that gains one thing by giving up another, such as lower latency in exchange for possibly stale data.' },
       ],
     },
     { kind: 'heading', text: 'The nine steps' },
     {
       kind: 'text',
-      text: 'Step through the method below. Each step adds one stage. Under each one you can see what you would actually write down at that stage for a small example: a **Pastebin-like service**, where people paste text and get a short link to share it. Click any box to read what that stage is for.',
+      text: 'Here’s Kabir’s second try at the pastebin, one stage at a time, with exactly what he writes down at each stage.',
     },
     {
       kind: 'diagram',
@@ -166,7 +184,7 @@ export default defineLesson({
           {
             title: 'Clarify what the system must do',
             caption:
-              'Start with the features. Ask who the users are and what they need, list the core features, and say out loud what is **out of scope**. Writing the scope down stops the discussion drifting toward features nobody asked for.',
+              'This time Kabir puts the marker down and asks first. Who uses it? What do they need? He lists the core features and says out loud what’s **out of scope**. That one line keeps the discussion from drifting into features nobody asked for.',
             focus: ['s1'],
             nodeState: { s1: { tone: 'busy', badge: 'min 0–3' } },
             inspect: [
@@ -190,7 +208,7 @@ export default defineLesson({
           {
             title: 'Pin down the qualities',
             caption:
-              'Next come the **non-functional requirements**: the qualities the system must have. Turn each one into a number or a clear rule. "p99 under 200 ms" means 99 of every 100 reads finish within 200 ms ([percentiles](lesson:latency-and-throughput)). These drive the architecture more than the features do: the same features at 100× the scale need a different design.',
+              'Next come the **non-functional requirements**: the qualities the system must have. He turns each one into a number or a clear rule. "p99 under 200 ms" means 99 of every 100 reads finish within 200 ms ([percentiles](lesson:latency-and-throughput)). These shape the design more than the features do: the same features at 100× the scale need a different design.',
             show: ['s2'],
             focus: ['s2'],
             activeEdges: ['e12'],
@@ -213,7 +231,7 @@ export default defineLesson({
           {
             title: 'Estimate the load',
             caption:
-              'Use the numbers from step 2 to estimate requests per second (QPS), storage and bandwidth, as in [back-of-the-envelope estimation](lesson:back-of-the-envelope). Round aggressively, and finish every estimate with a conclusion. Here the conclusion is that traffic is tiny but storage grows steadily.',
+              'Now the numbers from step 2 become requests per second (QPS), storage and bandwidth, as in [back-of-the-envelope estimation](lesson:back-of-the-envelope). He rounds hard and ends with a conclusion. Here it is: traffic is tiny, but storage grows every month.',
             show: ['s3'],
             focus: ['s3'],
             activeEdges: ['e23'],
@@ -238,7 +256,7 @@ export default defineLesson({
           {
             title: 'Write the API',
             caption:
-              'Write the few endpoints that matter, with inputs, outputs and status codes. The API is the contract: it forces you to decide exactly what the system does before deciding how it does it.',
+              'He writes the few endpoints that matter, with inputs, outputs and status codes. The API is the contract. It makes him decide exactly *what* the system does before deciding *how* it does it.',
             show: ['s4'],
             focus: ['s4'],
             activeEdges: ['e34'],
@@ -263,7 +281,7 @@ export default defineLesson({
           {
             title: 'Design the data model',
             caption:
-              'Design the data from the access patterns. Pastes are always fetched by id and never searched, so a simple key lookup is enough. Choose the storage last, and say why you chose it.',
+              'The data model follows from how the data is read. Pastes are always fetched by id and never searched, so a simple key lookup is enough. He picks the storage last, and says why.',
             show: ['s5'],
             focus: ['s5'],
             activeEdges: ['e45'],
@@ -291,7 +309,7 @@ export default defineLesson({
           {
             title: 'Sketch the architecture',
             caption:
-              'Draw the simplest architecture that meets the requirements, then add components only when a requirement asks for one. Walk one write and one read through the boxes to check nothing is missing.',
+              'Only now does he draw boxes: the simplest design that meets the requirements, with every extra box tied to one of them. Then he walks one write and one read through it to check that nothing is missing.',
             show: ['s6'],
             focus: ['s6'],
             activeEdges: ['e56'],
@@ -315,7 +333,7 @@ export default defineLesson({
           {
             title: 'Go deep on the hard parts',
             caption:
-              'Pick the one or two hardest parts and go deep. For a pastebin, those are generating unguessable ids and expiring millions of pastes cheaply. Show the mechanism and the math, not just a name. For example, an id of 7 **base62** characters has 62^7 possible values. Base62 uses the 62 symbols 0–9, a–z and A–Z.',
+              'He picks the two hardest parts: unguessable ids, and expiring millions of pastes cheaply. He shows the mechanism and the math, not just a name. An id of 7 **base62** characters has 62^7 possible values. Base62 uses the 62 symbols 0–9, a–z and A–Z.',
             show: ['s7'],
             focus: ['s7'],
             activeEdges: ['e67'],
@@ -340,7 +358,7 @@ export default defineLesson({
           {
             title: 'Attack your own design',
             caption:
-              'For each component ask what happens if it is slow, down, or hit by 10× the traffic. The fixes come from earlier lessons: [replication](lesson:database-replication), a [CDN](lesson:content-delivery-networks) for viral pastes, and [rate limiting](lesson:rate-limiting) for abuse. Then state the trade-offs you made and what each one costs.',
+              'For each box he asks: what if it’s slow, down, or hit by 10× the traffic? The fixes come from earlier lessons: [replication](lesson:database-replication), a [CDN](lesson:content-delivery-networks) for viral pastes, and [rate limiting](lesson:rate-limiting) for abuse. Then he names each trade-off and what it costs.',
             show: ['s8'],
             focus: ['s8'],
             activeEdges: ['e78'],
@@ -363,7 +381,7 @@ export default defineLesson({
           {
             title: 'Summarize',
             caption:
-              'Finish with a short summary: the main flow, the key decisions and why you made them, and what you would do next with more time. This is the part people remember.',
+              'He finishes with a short summary: the main flow, the key decisions and why he made them, and what he’d do next with more time. This is the part people remember.',
             show: ['s9'],
             focus: ['s9'],
             activeEdges: ['e89'],
@@ -386,7 +404,7 @@ export default defineLesson({
           {
             title: 'A loop, not a waterfall',
             caption:
-              'In practice you move back and forth. A deep dive can expose a missing requirement, and an estimate can change your storage choice. When that happens, go back, update what you wrote, and say so out loud.',
+              'Real discussions loop back. During the deep dive, Kabir notices that nobody said whether a creator can delete a paste early. He goes back, asks, and updates his list. An estimate can change a storage choice the same way. When that happens, go back, fix what you wrote, and say so out loud.',
             nodeState: { s1: { tone: 'ok' }, s5: { tone: 'ok' }, s9: { tone: 'ok' } },
           },
         ],
@@ -395,11 +413,11 @@ export default defineLesson({
     { kind: 'heading', text: 'Steps 1 and 2: requirements before boxes' },
     {
       kind: 'text',
-      text: 'Requirements decide everything that follows, so spend the first few minutes on them even when it feels slow. For the functional requirements, ask who the users are, what they do, and what is out of scope. Then pin down the non-functional requirements. These are what separate a toy from a real design: a pastebin for a team of ten and one for ten million users need completely different architectures, even though the features are identical.',
+      text: 'Asking first feels slow. Spend the first few minutes on it anyway, because the requirements decide everything that comes after. For the features, ask who the users are, what they do, and what’s out of scope.\n\nThen pin down the qualities. They’re what separate a toy from a real design. A pastebin for a team of ten and one for ten million users have identical features and completely different architectures. Here are the seven qualities to ask about.',
     },
     {
       kind: 'table',
-      caption: 'The seven qualities to ask about, with the pastebin answers from the diagram.',
+      caption: 'The seven qualities, with Kabir’s pastebin answers.',
       columns: ['Quality', 'Question to ask', 'Pastebin example'],
       rows: [
         ['Scale', 'How many users, requests and bytes? Is it read-heavy or write-heavy?', '10M pastes a month, 10 reads per write'],
@@ -415,12 +433,12 @@ export default defineLesson({
       kind: 'callout',
       tone: 'tip',
       title: 'Turn vague words into numbers',
-      text: '"Fast" becomes "p99 under 200 ms". "Highly available" becomes "99.9%", which allows about 43 minutes of downtime in a 30-day month (0.1% of 43,200 minutes). Numbers let you check every later decision against something concrete.',
+      text: '"Fast" becomes "p99 under 200 ms". "Highly available" becomes "99.9%", which allows about 43 minutes of downtime in a 30-day month (0.1% of 43,200 minutes). Once the words are numbers, you can check every later decision against them. **Vague words can’t be checked. Numbers can.**',
     },
     { kind: 'heading', text: 'Step 3: estimates that change decisions' },
     {
       kind: 'text',
-      text: 'Estimates are not a math test. Their job is to show which problems are real. Work out requests per second (average and peak), storage growth and bandwidth, using the method from [back-of-the-envelope estimation](lesson:back-of-the-envelope), and then say what each number means for the design.',
+      text: 'Estimates aren’t a math test. They’re the wedding caterer’s envelope from [Back-of-the-Envelope Estimation](lesson:back-of-the-envelope): rough numbers, written down fast, that tell you the size of the job. Work out requests per second (average and peak), storage growth and bandwidth. Then say what each number means for the design.',
     },
     {
       kind: 'code',
@@ -435,34 +453,34 @@ Replication            3 copies is a common default`,
     },
     {
       kind: 'text',
-      text: 'Every estimate should end in a conclusion. For example: "4 writes per second fits easily on one database". Or: "6 TB over five years belongs in object storage, not on one disk". Or: "120 reads per second does not need a cache for load, though a cache would still cut latency". If a number does not change or confirm a decision, you did not need to compute it.\n\nTry it below. Change the daily users, actions per user, read-to-write ratio and object size, and watch which inputs move the results the most.',
+      text: 'Every estimate should end in a conclusion. "4 writes per second fits easily on one database." "6 TB over five years belongs in object storage, not on one disk." "120 reads per second doesn’t need a cache for load, though a cache would still cut latency." If a number doesn’t change or confirm a decision, you didn’t need to compute it.\n\nTry it below. Move the daily active users, writes per user, read:write ratio and average write size, and watch which ones move the results most. One of the things to try: fit a service with at least a million daily users on a single server.',
     },
     { kind: 'lab', lab: 'estimation' },
     { kind: 'heading', text: 'Steps 4 and 5: API and data model' },
     {
       kind: 'text',
-      text: 'The API is the contract between clients and your system. Write the three to five most important endpoints with inputs, outputs and status codes ([APIs](lesson:apis-rest-graphql-grpc)). This forces you to decide what the system actually does.\n\nThen design the data model from the access patterns the API needs: what is looked up by which key, what must change together, and how much of it there is. Pick the storage only after that, using the reasoning from [choosing a database](lesson:choosing-a-database): a relational database when you need transactions and flexible queries, a key-value store for simple lookups at very high scale, [object storage](lesson:object-storage) for large blobs, and a [search index](lesson:search-and-inverted-indexes) for full-text search.',
+      text: 'The API is the contract between clients and your system. Write the three to five most important endpoints, with inputs, outputs and status codes ([APIs](lesson:apis-rest-graphql-grpc)). It forces you to decide what the system actually does.\n\nThen design the data around the questions the API will ask: what’s looked up by which key, what must change together, and how much of it there is. Pick the storage only after that, using the reasoning from [choosing a database](lesson:choosing-a-database). A relational database suits transactions and flexible queries. A key-value store suits simple lookups at very high scale. [Object storage](lesson:object-storage) holds large files, and a [search index](lesson:search-and-inverted-indexes) handles full-text search.\n\n**Decide what the system does before you decide how.**',
     },
     { kind: 'heading', text: 'Step 6: build the architecture up gradually' },
     {
       kind: 'text',
-      text: 'Start with the smallest design that meets the functional requirements: often a client, one app server and one database ([starting simple](lesson:single-server-setup)). Then add components one at a time. For each one, name the requirement that demands it. For example: "a [load balancer](lesson:load-balancers) and more app servers because of peak traffic and availability", "a [cache](lesson:caching-fundamentals) because reads outnumber writes ten to one", "a [queue](lesson:message-queues) because sending email must not slow down the request". If you cannot justify a box with a requirement, remove it.\n\nOnce the diagram exists, walk one write and one read through it from start to finish. Narrating a request box by box is the fastest way to find a missing piece.',
+      text: 'Start with the smallest design that meets the features: often a client, one app server and one database ([starting simple](lesson:single-server-setup)). Then add components one at a time, and name the requirement behind each. "A [load balancer](lesson:load-balancers) and more app servers, because of peak traffic and availability." "A [cache](lesson:caching-fundamentals), because reads outnumber writes ten to one." "A [queue](lesson:message-queues), because sending email mustn’t slow down the request."\n\nOnce the diagram exists, walk one write and one read through it, box by box. Telling the story of a request out loud is the fastest way to find a missing piece.\n\n**If you can’t name the requirement behind a box, rub it out.**',
     },
     { kind: 'heading', text: 'Steps 7 and 8: deep dives and failure modes' },
     {
       kind: 'text',
-      text: 'A good design discussion goes deep on one or two parts rather than shallow on ten. Pick the parts that are hardest *for this product*: code generation and hot keys for a URL shortener, concurrent editing for a collaborative editor, build isolation for a deployment platform. If someone else is leading the discussion, ask which part they would like to explore.\n\nThen attack your own design. For each component ask: what happens if it is slow, if it fails, or if traffic grows ten times? Look for single points of failure, hot spots, and requests that depend on something that might be down. The fixes usually come from earlier lessons: [replication](lesson:database-replication), [timeouts and retries](lesson:timeouts-retries-and-backoff), [circuit breakers](lesson:circuit-breakers-and-bulkheads), [rate limiting](lesson:rate-limiting) and [sharding](lesson:sharding).',
+      text: 'A good design discussion goes deep on one or two parts instead of skimming ten. Pick the parts that are hardest *for this product*: code generation and hot keys for a URL shortener, concurrent editing for a collaborative editor, build isolation for a deployment platform. If someone else is leading the discussion, ask which part they’d like to explore.\n\nThen attack your own design. For each component, ask: what if it’s slow, what if it fails, what if traffic grows ten times? Look for single points of failure, hot spots, and requests that depend on something that might be down. The fixes usually come from earlier lessons: [replication](lesson:database-replication), [timeouts and retries](lesson:timeouts-retries-and-backoff), [circuit breakers](lesson:circuit-breakers-and-bulkheads), [rate limiting](lesson:rate-limiting) and [sharding](lesson:sharding).',
     },
     {
       kind: 'think',
       question: 'Your design has a single database primary. Someone asks what happens when it fails. What should a strong answer cover?',
       answer:
-        'Three things: detection, recovery and impact. **Detection**: health checks notice the primary has stopped responding. **Recovery**: a replica is promoted to primary, either automatically by a failover system that uses [consensus](lesson:consensus-and-leader-election) to agree on the new leader, or by an operator, and clients reconnect to it. **Impact**: writes fail during the failover window (typically seconds to a minute), and with asynchronous replication the last few writes that had not yet reached the replica can be lost. Then say what you would change if that impact is unacceptable, for example synchronous replication to one replica, at the cost of higher write latency.',
+        'Three things: detection, recovery and impact. **Detection**: health checks notice the primary has stopped responding. **Recovery**: a replica is promoted to primary and clients reconnect to it. A failover system can do this automatically, using [consensus](lesson:consensus-and-leader-election) to agree on the new leader, or an operator can do it. **Impact**: writes fail during the failover window (typically seconds to a minute). With asynchronous replication, the last few writes that hadn’t reached the replica can be lost. Then say what you’d change if that impact isn’t acceptable: for example, synchronous replication to one replica, at the cost of slower writes.',
     },
     { kind: 'heading', text: 'Communicating trade-offs' },
     {
       kind: 'text',
-      text: 'Every choice in system design gives something up. The people you are designing with are rarely looking for one "right" answer. They want to see that you know what each option costs and that you chose based on the requirements you wrote down. One sentence pattern covers most cases:',
+      text: 'Every choice in system design gives something up. The people you’re designing with are rarely looking for one "right" answer. They want to see that you know what each option costs, and that you chose because of the requirements you wrote down. One sentence covers most cases:',
     },
     {
       kind: 'callout',
@@ -496,11 +514,11 @@ Replication            3 copies is a common default`,
     {
       kind: 'list',
       items: [
-        '**Jumping to components before requirements.** Drawing a message broker in the first minute shows design by habit. Ask first, draw second.',
-        '**Skipping the numbers**, or computing them and never using them. An estimate that does not change a decision is wasted time.',
+        '**Jumping to components before requirements.** A message broker in the first minute is design by habit, like Kabir’s first try. Ask first, draw second.',
+        '**Skipping the numbers**, or working them out and never using them. An estimate that doesn’t change a decision is wasted time.',
         '**Over-engineering.** Microservices, active-active regions and five kinds of database for a system that serves 50 requests per second. Start simple and add complexity only when a requirement forces it ([monoliths and microservices](lesson:monoliths-and-microservices)).',
-        '**Ignoring failure modes.** A design that only works when every component is healthy is not finished.',
-        '**Hand-waving the hard part.** "We will use a CRDT" or "we will shard it" without explaining how, or without naming the shard key.',
+        '**Ignoring failure modes.** A design that only works when every component is healthy isn’t finished.',
+        '**Hand-waving the hard part.** "We’ll use a CRDT" or "we’ll shard it", without explaining how or naming the shard key.',
         '**Going silent.** Thinking out loud lets others follow your reasoning and correct a wrong assumption early.',
       ],
     },
@@ -530,28 +548,28 @@ Replication            3 copies is a common default`,
     {
       kind: 'callout',
       tone: 'tip',
-      text: 'Write as you go. A short list of requirements and numbers in the corner of the whiteboard or document lets everyone check later decisions against them. When a decision depends on a requirement, point at it.',
+      text: 'Write as you go. A short list of requirements and numbers in the corner of the whiteboard or document lets everyone check later decisions against it. When a decision depends on a requirement, point at it.',
     },
     {
       kind: 'think',
       question: 'Halfway through, you realize your estimate was off by 100×: the system takes 4,000 writes per second, not 40. What do you do?',
       answer:
-        'Say so straight away, correct the number, and revisit the decisions that depended on it. At 4,000 writes per second a single well-tuned relational database may still cope, but you would now discuss batching writes, a write-optimized store, or [sharding](lesson:sharding) by key, and check whether the cache and replication plans still hold. Correcting yourself openly demonstrates exactly the judgment a design discussion is meant to test. Hoping nobody notices is far worse.',
+        'Say so straight away, correct the number, and revisit the decisions that depended on it. At 4,000 writes per second a single well-tuned relational database may still cope. But now you’d discuss batching writes, a write-optimized store, or [sharding](lesson:sharding) by key, and check whether the cache and replication plans still hold. Correcting yourself openly shows exactly the judgment a design discussion is meant to test. Hoping nobody notices is far worse.',
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where this leads',
-      text: 'The next lesson applies the method end to end on the classic warm-up, a [URL shortener](lesson:design-url-shortener). Then come larger products: a [collaborative workspace](lesson:design-collaborative-workspace), a [deployment platform](lesson:design-deployment-platform) and more.',
+      text: 'The next lesson runs the method end to end on the classic warm-up, a [URL shortener](lesson:design-url-shortener). Then come bigger products: a [news feed](lesson:design-news-feed), a [chat app](lesson:design-chat-app), a [collaborative workspace](lesson:design-collaborative-workspace), a [deployment platform](lesson:design-deployment-platform) and more.',
     },
   ],
   takeaways: [
     'Use the same nine steps every time: features, qualities, estimates, API, data model, architecture, deep dives, failures and trade-offs, summary.',
-    'Non-functional requirements (scale, latency, availability, consistency, durability, cost, security) shape the architecture far more than the features do.',
+    'Ask who will live there before you draw a wall. The qualities (scale, latency, availability, consistency, durability, cost, security) shape the architecture far more than the features do.',
     'Every estimate should end in a conclusion that changes or confirms a design decision.',
-    'Start with the simplest design and justify every added component with a requirement.',
+    'Start with the simplest design. If you can’t name the requirement behind a box, remove it.',
     'Go deep on the one or two hardest parts, then attack your own design with failure scenarios.',
-    'State trade-offs explicitly: what you chose, what it costs, and when you would choose differently.',
+    'State trade-offs out loud: what you chose, what it costs, and when you’d choose differently.',
   ],
   references: [
     {
@@ -568,5 +586,5 @@ Replication            3 copies is a common default`,
     },
   ],
   explainIt:
-    'I start by clarifying what the system must do and what is out of scope, then pin down the qualities that matter, such as scale, latency, availability and consistency, as numbers. A quick estimate of requests per second and storage tells me which problems are real. Next I sketch the API and the data model from the access patterns, and build the architecture up from the simplest version, adding each component only when a requirement demands it. I spend most of the remaining time on the hardest part and on what happens when things fail, and I finish by summarizing the design and the trade-offs I made.',
+    'I start by clarifying what the system must do and what’s out of scope. Then I pin down the qualities that matter, such as scale, latency, availability and consistency, as numbers. A quick estimate of requests per second and storage tells me which problems are real. Next I sketch the API and the data model from how the data is read, and build the architecture up from the simplest version, adding each component only when a requirement asks for it. I spend most of the remaining time on the hardest part and on what happens when things fail. I finish by summarizing the design and the trade-offs I made.',
 });

@@ -50,6 +50,11 @@
   transition: none;
 }
 
+/* Leaves room at the top for the "Pin sidebar" button, which sits over the peeking panel. */
+.sidebar[data-collapsed='true'][data-peek='true'] .scroll {
+  padding-top: 58px;
+}
+
 @keyframes peek-in {
   from {
     opacity: 0;
@@ -290,14 +295,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Completed lessons: the number turns green with a check mark. */
-.lesson[data-complete='true'] .lessonNumber {
-  color: var(--ok);
-}
-
-.lesson[data-complete='true'] .lessonNumber::after {
-  content: ' ✓';
-}
+/* Completed lessons show the green check badge (.doneBadge) instead of their number. */
 
 .lesson[data-current='true'] .lessonNumber {
   color: var(--signal);
@@ -474,4 +472,72 @@
   display: inline-flex;
   flex: none;
   gap: 2px;
+}
+
+/* Course progress beside the course title: a small ring and the percentage. */
+.courseRing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  /* Sits right after the title; the header's buttons stay at the far end. */
+  margin-right: auto;
+}
+
+.courseRing svg {
+  transform: rotate(-90deg);
+}
+
+.courseRingTrack {
+  fill: none;
+  stroke: var(--surface-3);
+  stroke-width: 3;
+}
+
+.courseRingFill {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 400ms var(--ease);
+}
+
+/* An empty ring would show a dot from the round cap; hide the fill until something is finished. */
+.courseRing[data-started='false'] .courseRingFill {
+  stroke: transparent;
+}
+
+.courseRingPct {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.courseRing[data-started='true'] .courseRingPct {
+  color: var(--ok);
+}
+
+/* Module count: green once started, with a thin progress bar under the title. */
+.moduleCount[data-started='true'] {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* Finished lessons: a green check badge where the number was. */
+.doneBadge {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--surface);
+  align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .courseRingFill {
+    transition: none;
+  }
 }

@@ -1,0 +1,65 @@
+import type { Module } from '@/content/types';
+
+export const principles: Module = {
+  id: 'principles',
+  title: "Design Principles",
+  summary: "Coupling and cohesion, the five SOLID principles, and the rules of thumb that keep code simple.",
+  lessons: [
+    {
+      slug: 'coupling-and-cohesion',
+      title: "Coupling and Cohesion",
+      summary: "The two measures behind every design principle: how much classes depend on each other, and how focused each one is.",
+      level: 'intermediate',
+      minutes: 15,
+      load: () => import('./coupling-and-cohesion'),
+    },
+    {
+      slug: 'single-responsibility',
+      title: "Single Responsibility Principle",
+      summary: "A class should have one reason to change. How to spot a class doing too much and split it well.",
+      level: 'intermediate',
+      minutes: 13,
+      load: () => import('./single-responsibility'),
+    },
+    {
+      slug: 'open-closed',
+      title: "Open/Closed Principle",
+      summary: "Add new behavior by adding code, not by editing code that already works.",
+      level: 'intermediate',
+      minutes: 13,
+      load: () => import('./open-closed'),
+    },
+    {
+      slug: 'liskov-substitution',
+      title: "Liskov Substitution Principle",
+      summary: "A subclass must work anywhere its parent works. Contracts, preconditions and invariants, and the classic ways it breaks.",
+      level: 'intermediate',
+      minutes: 16,
+      load: () => import('./liskov-substitution'),
+    },
+    {
+      slug: 'interface-segregation',
+      title: "Interface Segregation Principle",
+      summary: "Many small, focused interfaces beat one large one that forces classes to fake methods.",
+      level: 'intermediate',
+      minutes: 14,
+      load: () => import('./interface-segregation'),
+    },
+    {
+      slug: 'dependency-inversion',
+      title: "Dependency Inversion and Injection",
+      summary: "Depend on abstractions, not concrete classes, and pass dependencies in instead of creating them inside.",
+      level: 'intermediate',
+      minutes: 15,
+      load: () => import('./dependency-inversion'),
+    },
+    {
+      slug: 'dry-kiss-yagni',
+      title: "DRY, KISS, YAGNI and the Law of Demeter",
+      summary: "Four rules of thumb for everyday code, and how to tell when following one too far makes things worse.",
+      level: 'intermediate',
+      minutes: 15,
+      load: () => import('./dry-kiss-yagni'),
+    },
+  ],
+};

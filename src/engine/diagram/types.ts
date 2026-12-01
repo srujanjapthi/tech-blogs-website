@@ -33,6 +33,10 @@ export type NodeKind =
   | 'container'
   | 'file'
   | 'clock'
+  /** A class or interface (low-level design). Add `members` to draw a UML class box. */
+  | 'class'
+  /** A running object (an instance of a class) in low-level design diagrams. */
+  | 'object'
   | 'generic';
 
 export type Tone = 'neutral' | 'ok' | 'warn' | 'error' | 'busy';
@@ -55,7 +59,27 @@ export interface DiagramNode {
   hidden?: boolean;
   /** Shown when the learner clicks the node: what this component is and why it is here. */
   info?: string;
+  /**
+   * Draws the node as a UML class box (for low-level design): the label is the
+   * class name, and these lines are its members in UML notation, for example
+   * "- spots: Spot[]" or "+ park(car: Car): Ticket". A line of exactly "---"
+   * separates fields from methods. The box sizes itself unless w/h are given.
+   */
+  members?: string[];
+  /** UML stereotype shown above a class name, e.g. "interface", "abstract", "enum". */
+  stereotype?: string;
 }
+
+/**
+ * UML relationship drawn by an edge (low-level design class diagrams).
+ * - inherits:   from = child, to = parent. Solid line, hollow triangle at the parent.
+ * - implements: from = class, to = interface. Dashed line, hollow triangle at the interface.
+ * - composition: from = whole, to = part. Solid line, filled diamond at the whole.
+ * - aggregation: from = whole, to = part. Solid line, hollow diamond at the whole.
+ * - association: from -> to. Solid line, open arrowhead at "to".
+ * - dependency:  from uses to. Dashed line, open arrowhead at "to".
+ */
+export type UmlRelation = 'inherits' | 'implements' | 'composition' | 'aggregation' | 'association' | 'dependency';
 
 export interface DiagramEdge {
   id: string;
@@ -68,6 +92,12 @@ export interface DiagramEdge {
   /** Bend the edge sideways by this many units (useful for parallel request/response lines). */
   curve?: number;
   hidden?: boolean;
+  /** Draw a UML relationship instead of a plain arrow (see UmlRelation). */
+  relation?: UmlRelation;
+  /** Multiplicity or role text near the "from" end, e.g. "1". */
+  fromLabel?: string;
+  /** Multiplicity or role text near the "to" end, e.g. "0..*". */
+  toLabel?: string;
 }
 
 /** A labelled background region, e.g. "Region us-east-1" or "Private network". */

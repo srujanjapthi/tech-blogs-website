@@ -11,7 +11,7 @@ const aBrowser: DiagramNode = {
   x: 100,
   y: 230,
   w: 150,
-  info: 'A user opening `https://notes.example.com/notes`. It knows only the public host name.',
+  info: 'A user opening `https://notes.example.com/notes`. The browser knows only the public host name.',
 };
 
 const aDns: DiagramNode = {
@@ -55,7 +55,7 @@ const aCtrl: DiagramNode = {
   x: 500,
   y: 230,
   w: 190,
-  info: 'The **Ingress controller**: a reverse proxy running in Pods, plus a control loop that turns Ingress objects into proxy configuration. Kubernetes does not ship one; you install it.',
+  info: 'The **Ingress controller**: a reverse proxy running in Pods, plus a control loop that turns Ingress objects into proxy configuration. It’s the guard at the main gate. Kubernetes doesn’t ship one; you install it.',
 };
 
 const aApi: DiagramNode = {
@@ -77,7 +77,7 @@ const aWeb: DiagramNode = {
   x: 705,
   y: 330,
   w: 150,
-  info: 'A `notes-web` Pod behind the `notes-web` Service. It serves the web pages for every path that is not `/notes`.',
+  info: 'A `notes-web` Pod behind the `notes-web` Service. It serves the web pages for every path that isn’t `/notes`.',
 };
 
 /* ---------- Diagram B: the Gateway API, set up by two roles ---------- */
@@ -90,7 +90,7 @@ const bDev: DiagramNode = {
   x: 100,
   y: 80,
   w: 170,
-  info: 'Dev runs the cluster for Acme. In Gateway API terms this is the **cluster operator** role: they own the shared entry point, its address, its certificates and who may use it.',
+  info: 'Dev runs the cluster for Acme. In Gateway API terms this is the **cluster operator** role, like the society committee: they own the shared entry point, its address, its certificates and who may use it.',
 };
 
 const bTeam: DiagramNode = {
@@ -101,7 +101,7 @@ const bTeam: DiagramNode = {
   x: 100,
   y: 220,
   w: 170,
-  info: 'The developers of the notes app: the **application developer** role. They own only the routing rules for their own app, in their own namespace.',
+  info: 'The developers of the notes app: the **application developer** role. Like one tower’s association, they own only the rules for their own app, in their own namespace.',
 };
 
 const bClient: DiagramNode = {
@@ -134,7 +134,7 @@ const bRoute: DiagramNode = {
   x: 360,
   y: 220,
   w: 150,
-  info: 'An **HTTPRoute** object: rules that match requests by host, path or headers and send them to Services. It lives in the `notes` namespace with the app.',
+  info: 'An **HTTPRoute** object: rules that match requests by host, path or headers and send them to Services. It lives in the `notes` namespace, next to the app.',
 };
 
 const bCtrl: DiagramNode = {
@@ -253,18 +253,32 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'The [Services](lesson:services) lesson ended with a `LoadBalancer` Service: a cloud load balancer in front of one Service. That works for a single app, but it scales badly. Every exposed Service gets its own load balancer and public address, and each one costs money. Those load balancers also work at the TCP level. They cannot send `/notes` to one Service and `/` to another, and they do not manage HTTPS certificates.\n\nWhat you usually want is one HTTP-aware entry point for the whole cluster. It accepts HTTPS for many host names, decrypts it, looks at the host and path, and forwards each request to the right Service. Kubernetes has two APIs for this: the older **Ingress** and its successor, the **Gateway API**.',
+      text: 'Acme’s notes app is ready for the world at `https://notes.example.com`. Dev does what the [Services](lesson:services) lesson ended with and makes `notes-web` a `LoadBalancer` Service. Then `notes-api` needs to be public too: a second cloud load balancer, a second address, a second bill. The admin dashboard planned for next month would be a third.\n\nWorse, the browser wants one host name for everything. `/notes` should reach the API, and every other path should reach the web pages. A TCP load balancer can’t look at paths, and it doesn’t manage HTTPS certificates either.\n\nWhat Dev wants is one HTTP-aware front door for the whole cluster. It accepts HTTPS for many host names, decrypts it, reads the host and path, and forwards each request to the right Service. Kubernetes has two APIs for this: the older **Ingress** and its successor, the **Gateway API**.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of the front desk of an office building. Visitors all come through one entrance. The desk checks who they are and which company they are visiting, then sends them to the right floor. Ingress and the Gateway API are the rules you give the desk. The controller is the desk staff who follow them.',
+      title: 'The society’s main gate',
+      text: 'A big housing society has one main gate. Visitors don’t climb the wall next to their tower. They stop at the gate, where the guard checks who they are and asks where they’re going, then sends them on: "Tower B? Second left." Inside the compound, nobody checks them again.\n\nIngress and the Gateway API are the instructions you give the gate. The controller is the guard who follows them.',
+    },
+    {
+      kind: 'table',
+      caption: 'The gate and the cluster, part by part.',
+      columns: ['At the society gate', 'In the cluster'],
+      rows: [
+        ['The one main gate', 'One entry point: a single load balancer and proxy for many Services'],
+        ['"Tower B, flat 402"', 'The host name and path, such as `notes.example.com/notes`'],
+        ['The written instructions at the gate', 'An Ingress object, or a Gateway and its routes'],
+        ['The guard who follows them', 'The controller and its proxy Pods'],
+        ['Checking ID at the gate', 'TLS termination: HTTPS is decrypted at the entry point'],
+        ['Walking freely inside the compound', 'Plain HTTP from the proxy to the Pods'],
+      ],
     },
     {
       kind: 'terms',
       items: [
         { term: 'Ingress', meaning: 'A Kubernetes object with HTTP routing rules: which host name and path go to which Service, and which TLS certificate to use.' },
-        { term: 'Ingress controller', meaning: 'The reverse proxy, plus a control loop, that reads Ingress objects and does the routing. You install one; Kubernetes does not include it.' },
+        { term: 'Ingress controller', meaning: 'The reverse proxy, plus a control loop, that reads Ingress objects and does the routing. You install one; Kubernetes doesn’t include it.' },
         { term: 'IngressClass', meaning: 'An object naming one installed Ingress controller, so each Ingress can say which controller should handle it.' },
         { term: 'TLS termination', meaning: 'Decrypting HTTPS at the entry point, so the proxy can read the request. Traffic behind it is plain HTTP unless you set up encryption again.' },
         { term: 'Gateway API', meaning: 'The newer set of routing APIs that replaces Ingress. Its core objects are GatewayClass, Gateway and HTTPRoute.' },
@@ -273,11 +287,11 @@ export default defineLesson({
     { kind: 'heading', text: 'Ingress: rules plus a controller' },
     {
       kind: 'text',
-      text: 'An Ingress object on its own does nothing. The documentation is direct: "You must have an Ingress controller to satisfy an Ingress. Only creating an Ingress resource has no effect." The controller is a reverse proxy running in Pods, such as one based on NGINX, Envoy, HAProxy or Traefik, plus a control loop. The loop watches Ingress objects and rewrites the proxy’s configuration whenever they change.\n\nIn a cloud, the controller’s own Pods are usually exposed with a `LoadBalancer` Service, so the whole cluster needs only one cloud load balancer. Dev then points public DNS for `notes.example.com` at that load balancer’s address.',
+      text: 'An Ingress object on its own does nothing. The documentation is blunt: "You must have an Ingress controller to satisfy an Ingress. Only creating an Ingress resource has no effect." Instructions pinned to an empty gate stop nobody.\n\nThe controller is a reverse proxy running in Pods, such as one based on NGINX, Envoy, HAProxy or Traefik, plus a control loop. The loop watches Ingress objects and rewrites the proxy’s configuration whenever they change. In a cloud, the controller’s own Pods usually sit behind a `LoadBalancer` Service, so the whole cluster needs just one cloud load balancer. Dev then points public DNS for `notes.example.com` at that load balancer’s address.',
     },
     {
       kind: 'text',
-      text: 'Here is the Ingress for the notes app. Requests whose path starts with `/notes` go to the `notes-api` Service. Everything else goes to `notes-web`. HTTPS for `notes.example.com` uses the certificate in a **Secret** named `notes-example-com-tls`. A Secret is an object that holds sensitive data, here a certificate and its private key ([ConfigMaps and Secrets](lesson:configmaps-and-secrets) covers them).',
+      text: 'Here’s the Ingress for the notes app. Requests whose path starts with `/notes` go to the `notes-api` Service, and everything else goes to `notes-web`. HTTPS for `notes.example.com` uses the certificate in a **Secret** named `notes-example-com-tls`. A Secret is an object that holds sensitive data, here a certificate and its private key ([ConfigMaps and Secrets](lesson:configmaps-and-secrets) covers them).',
     },
     {
       kind: 'code',
@@ -288,7 +302,7 @@ export default defineLesson({
     {
       kind: 'code',
       language: 'bash',
-      caption: 'Store the certificate as a TLS Secret (it must have the keys `tls.crt` and `tls.key`, which this command creates), then apply the Ingress.',
+      caption: 'Store the certificate as a TLS Secret, then apply the Ingress.',
       code: `$ kubectl create secret tls notes-example-com-tls -n notes \\
     --cert=notes.example.com.crt --key=notes.example.com.key
 secret/notes-example-com-tls created
@@ -299,6 +313,10 @@ ingress.networking.k8s.io/notes created
 $ kubectl get ingress -n notes
 NAME    CLASS      HOSTS               ADDRESS        PORTS     AGE
 notes   external   notes.example.com   203.0.113.20   80, 443   1m`,
+    },
+    {
+      kind: 'text',
+      text: 'The first command stores the certificate and key under the two names a TLS Secret must have, `tls.crt` and `tls.key`. The last one shows the Ingress handled by the `external` class, serving `notes.example.com` on ports 80 and 443. `ADDRESS` is the controller’s load balancer, `203.0.113.20`: the same address for every host name this controller serves.',
     },
     {
       kind: 'table',
@@ -312,7 +330,7 @@ notes   external   notes.example.com   203.0.113.20   80, 443   1m`,
     },
     {
       kind: 'text',
-      text: 'The `ingressClassName` field picks the controller. A cluster can run several controllers, for example one public and one internal, and each creates an **IngressClass** naming itself. If an Ingress leaves the field out, Kubernetes assigns the IngressClass that carries the annotation `ingressclass.kubernetes.io/is-default-class: "true"`.',
+      text: 'The `ingressClassName` field picks the controller. A cluster can run several controllers, say one public and one internal, and each creates an **IngressClass** naming itself. If an Ingress leaves the field out, Kubernetes gives it the IngressClass that carries the annotation `ingressclass.kubernetes.io/is-default-class: "true"`.',
     },
     {
       kind: 'code',
@@ -327,10 +345,14 @@ metadata:
 spec:
   controller: example.com/ingress-controller`,
     },
+    {
+      kind: 'text',
+      text: '**An Ingress is the instruction sheet. Without a controller to read it, nothing happens.**',
+    },
     { kind: 'heading', text: 'Following an HTTPS request through an Ingress' },
     {
       kind: 'text',
-      text: 'Now follow one request from a browser to a `notes-api` Pod. TLS works as described in [HTTPS and TLS](lesson:system-design/https-and-tls): the client checks the server’s certificate, both sides agree on keys, and everything after that is encrypted. The interesting question is where the encryption ends.',
+      text: 'Let’s follow one request from a browser to a `notes-api` Pod. TLS works as described in [HTTPS and TLS](lesson:system-design/https-and-tls): the client checks the server’s certificate, both sides agree on keys, and everything after that is encrypted. The interesting question is where the encryption ends.',
     },
     {
       kind: 'diagram',
@@ -351,7 +373,7 @@ spec:
         steps: [
           {
             title: 'The controller loads its configuration',
-            caption: 'Before any request arrives, the controller has read the `notes` Ingress, the TLS Secret it names, and the EndpointSlices of `notes-api` and `notes-web`. It has turned them into proxy configuration. Simplified view shown.',
+            caption: 'Before any request arrives, the controller has read the `notes` Ingress, the TLS Secret it names, and the EndpointSlices of `notes-api` and `notes-web`. It has turned them into proxy configuration, shown here in simplified form.',
             focus: ['apiserver', 'ctrl'],
             activeEdges: ['as-c'],
             packets: [{ path: ['apiserver', 'ctrl'], label: 'Ingress + Secret', tone: 'event' }],
@@ -370,7 +392,7 @@ spec:
           },
           {
             title: 'A TCP connection reaches a controller Pod',
-            caption: 'The browser connects to `203.0.113.20:443`. The cloud load balancer passes the TCP connection through, still encrypted, to one controller Pod, through the node port of the controller’s Service.',
+            caption: 'The browser connects to `203.0.113.20:443`. The cloud load balancer passes the TCP connection through, still encrypted, to one controller Pod, by way of the node port of the controller’s Service.',
             focus: ['browser', 'lb', 'ctrl'],
             activeEdges: ['b-lb', 'lb-c'],
             packets: [{ path: ['browser', 'lb', 'ctrl'], label: 'TCP :443' }],
@@ -388,7 +410,7 @@ spec:
           },
           {
             title: 'TLS ends at the controller',
-            caption: 'The encrypted HTTP request arrives and the controller decrypts it. This is TLS termination. Only now can anything read the host and path. The cloud load balancer only ever saw encrypted bytes.',
+            caption: 'The encrypted HTTP request arrives, and the controller decrypts it. This is TLS termination, the ID check at the gate. Only now can anything read the host and path. The cloud load balancer only ever saw encrypted bytes.',
             focus: ['ctrl'],
             nodeState: { ctrl: { tone: 'busy', badge: 'TLS ends here' } },
             packets: [{ path: ['browser', 'lb', 'ctrl'], label: 'encrypted' }],
@@ -430,18 +452,18 @@ spec:
     },
     {
       kind: 'text',
-      text: 'The documentation states the default plainly: Ingress "assumes TLS termination at the ingress point (traffic to the Service and its Pods is in plaintext)". Inside a trusted cluster network that is common. If your rules require encryption all the way to the Pod, the Gateway API has a standard way to re-encrypt, shown later.',
+      text: 'The documentation states the default plainly: Ingress "assumes TLS termination at the ingress point (traffic to the Service and its Pods is in plaintext)". Inside a trusted cluster network, that’s common. If your rules require encryption all the way to the Pod, the Gateway API has a standard way to encrypt that last hop, which you’ll meet below.\n\n**HTTPS ends at the gate. Behind it, requests usually travel as plain HTTP.**',
     },
     {
       kind: 'callout',
       tone: 'tip',
       title: 'Certificates without manual work',
-      text: 'Certificates expire, and renewing them by hand is easy to forget. **cert-manager**, a widely used add-on, automates it. Add the annotation `cert-manager.io/cluster-issuer: <issuer name>` to an Ingress, and cert-manager creates a certificate for the hosts in its `tls` section. It stores the result in the Secret named by `secretName` and renews it before it expires.',
+      text: 'Certificates expire, and renewing them by hand is easy to forget. **cert-manager**, a widely used add-on, does it for you. Add the annotation `cert-manager.io/cluster-issuer: <issuer name>` to an Ingress, and cert-manager creates a certificate for the hosts in its `tls` section. It stores the result in the Secret named by `secretName` and renews it before it expires.',
     },
     { kind: 'heading', text: 'Why Ingress was replaced' },
     {
       kind: 'text',
-      text: 'Ingress covers only the basics: host names, path prefixes and one TLS port. Real traffic needs more. Teams want to route by header, split traffic between versions, rewrite paths or set timeouts. Each controller added those features through its own **annotations**: free-form `key: value` strings on the object, such as rewrite or timeout settings. An Ingress full of one controller’s annotations does not work with another controller.\n\nIngress also puts everything in one object. The listener, the certificate and the app’s routes all sit together, so the platform team and the app teams edit the same thing.\n\nThe Kubernetes project’s answer is the Gateway API. The Ingress API is now frozen. The documentation says it "is no longer being developed, and will have no further changes or updates made to it", and recommends Gateway instead. Ingress is not being removed: it remains a stable API, and "the Kubernetes project has no plans to remove Ingress from Kubernetes".',
+      text: 'Ingress covers only the basics: host names, path prefixes and one TLS port. Real traffic needs more. Teams want to route by header, split traffic between versions, rewrite paths or set timeouts. Each controller added those features through its own **annotations**: free-form `key: value` strings on the object, such as rewrite or timeout settings. So an Ingress full of one controller’s annotations doesn’t work with another controller.\n\nIngress also puts everything in one object. The listener, the certificate and the app’s routes all sit together, so the platform team and the app teams edit the same thing. Imagine every tower’s association editing the one instruction sheet at the main gate.\n\nThe Kubernetes project’s answer is the Gateway API, and the Ingress API is now frozen. The documentation says it "is no longer being developed, and will have no further changes or updates made to it", and recommends Gateway instead. Ingress isn’t going away: it remains a stable API, and "the Kubernetes project has no plans to remove Ingress from Kubernetes".',
     },
     {
       kind: 'callout',
@@ -452,22 +474,22 @@ spec:
     {
       kind: 'code',
       language: 'bash',
-      caption: 'The check from the retirement announcement. Run it with cluster administrator permissions. Any Pods listed mean the cluster still runs the retired controller.',
+      caption: 'The check from the retirement announcement. Run it with cluster administrator permissions. If it lists any Pods, the cluster still runs the retired controller.',
       code: 'kubectl get pods --all-namespaces --selector app.kubernetes.io/name=ingress-nginx',
     },
     { kind: 'heading', text: 'The Gateway API: one object per role' },
     {
       kind: 'text',
-      text: 'The Gateway API splits the job by who owns each part. The Kubernetes docs name three roles: the infrastructure provider, the cluster operator and the application developer. Each one manages its own kind of object.\n\nA **GatewayClass** names one implementation, such as a cloud provider’s load balancer or an Envoy-based proxy. It is installed with the implementation. A **Gateway** is one actual entry point: its listeners, ports, host names and certificates. The cluster operator owns it. An **HTTPRoute** holds the routing rules for one app. The app team owns it and attaches it to a Gateway through `parentRefs`. A Gateway decides which namespaces may attach routes to it.',
+      text: 'Back to the society gate. The managing committee owns the gate itself: the guards, the entry rules, which towers may post visitor instructions. Each tower’s association writes its own: "deliveries for Tower B go to the service lift". Nobody needs the committee’s keys to change their own tower’s rules.\n\nThe Gateway API splits the job the same way. The Kubernetes docs name three roles: the infrastructure provider, the cluster operator and the application developer. Each one manages its own kind of object.\n\nA **GatewayClass** names one implementation, such as a cloud provider’s load balancer or an Envoy-based proxy, a bit like the security agency the society hires. It’s installed with the implementation. A **Gateway** is one actual entry point, with its listeners, ports, host names and certificates. The cluster operator owns it. An **HTTPRoute** holds the routing rules for one app. The app team owns it and attaches it to a Gateway through `parentRefs`. The Gateway decides which namespaces may attach routes to it.',
     },
     {
       kind: 'text',
-      text: 'The Gateway API is not built into Kubernetes the way Ingress is. Its kinds are **custom resources**: object types added to a cluster by installing their definitions, called CRDs. You install the CRDs yourself, or the implementation you choose installs them for you. They are released separately from Kubernetes under the API group `gateway.networking.k8s.io`.',
+      text: 'The Gateway API isn’t built into Kubernetes the way Ingress is. Its kinds are **custom resources**: object types added to a cluster by installing their definitions, called CRDs. You install the CRDs yourself, or the implementation you choose installs them for you. They’re released separately from Kubernetes, under the API group `gateway.networking.k8s.io`.',
     },
     {
       kind: 'code',
       language: 'bash',
-      caption: 'Installing the standard Gateway API CRDs at v1.7.0, the latest release when this lesson was written. Check your implementation’s docs first: many install the CRDs themselves.',
+      caption: 'Installing the standard Gateway API CRDs at v1.7.0, the latest release as of late 2026. Check your implementation’s docs first: many install the CRDs themselves.',
       code: 'kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml',
     },
     {
@@ -505,7 +527,7 @@ spec:
           },
           {
             title: 'The controller sees a Gateway of its class',
-            caption: 'The controller watches Gateways. This one names its class, `external`, so the controller takes responsibility for it.',
+            caption: 'The controller watches Gateways. This one names its class, `external`, so the controller takes charge of it.',
             focus: ['gateway', 'controller'],
             activeEdges: ['g-c'],
             packets: [{ path: ['gateway', 'controller'], label: 'Gateway added', tone: 'event' }],
@@ -530,7 +552,7 @@ spec:
           },
           {
             title: 'The controller checks the attachment',
-            caption: 'The controller checks that the listener allows routes from `notes` and that the host names overlap. Both pass, and `notes-api` exists. It records the result in the route’s status, so the team can see the route is live without asking anyone.',
+            caption: 'The controller checks that the listener allows routes from `notes` and that the host names overlap. Both pass, and `notes-api` exists. It records the result in the route’s status, so the team can see their route is live without asking anyone.',
             focus: ['route', 'controller'],
             activeEdges: ['r-c'],
             nodeState: { route: { tone: 'ok', badge: 'Accepted' } },
@@ -563,7 +585,7 @@ spec:
           },
           {
             title: 'The response returns',
-            caption: 'The Pod answers and the proxy returns the response to the browser over TLS. Dev never touched the route, and the notes team never touched the Gateway.',
+            caption: 'The Pod answers, and the proxy returns the response to the browser over TLS. Dev never touched the route, and the notes team never touched the Gateway.',
             focus: ['client', 'proxy', 'pods'],
             activeEdges: ['p-s', 'cl-p'],
             nodeState: { client: { tone: 'ok', badge: '200 OK' } },
@@ -586,7 +608,11 @@ spec:
     },
     {
       kind: 'text',
-      text: 'Features that needed annotations with Ingress are fields in the Gateway API, so they work the same with every conforming implementation. For example, a rule can split traffic between two versions by weight. That is the basis of a canary release: send a small share of requests to the new version and watch it.',
+      text: 'Read the two files as a handshake. The route names its parent in `parentRefs`: the `https` listener of the `public` Gateway in `infra`. The Gateway’s `allowedRoutes` agrees to take routes from the `notes` namespace. If either side says no, the route isn’t attached, and its status says why. The second rule has no `matches`, so it catches every path that `/notes` didn’t, like the `/` path in the Ingress.',
+    },
+    {
+      kind: 'text',
+      text: 'Features that needed annotations with Ingress are plain fields in the Gateway API, so they work the same with every conforming implementation. For example, a rule can split traffic between two versions by weight. That’s the basis of a canary release: send a small share of requests to the new version and watch it.',
     },
     {
       kind: 'code',
@@ -610,10 +636,14 @@ spec:
       question: 'Why does the Gateway API split the entry point (Gateway) and the routing rules (HTTPRoute) into separate objects, often in separate namespaces?',
       answer: 'Because different people own them. The Gateway holds shared, sensitive settings: the public address, the ports, the certificates and which namespaces may use it. The platform team controls those. Routes change often and belong to each app. With separate objects, the notes team can change its own routes without edit access to the shared Gateway, and the platform team can limit which namespaces may attach. Many teams can share one Gateway, and one load balancer, without stepping on each other.',
     },
+    {
+      kind: 'text',
+      text: '**The committee owns the gate. Each tower writes its own visitor rules.**',
+    },
     { kind: 'heading', text: 'What is stable in the Gateway API' },
     {
       kind: 'text',
-      text: 'Gateway API features ship in two release channels. The **Standard** channel holds the stable, generally available (GA) parts, with a promise of no breaking changes. The **Experimental** channel holds features still being designed. These are the GA resources as of v1.7, by the release in which each joined the Standard channel.',
+      text: 'Gateway API features ship in two release channels. The **Standard** channel holds the stable, generally available (GA) parts, with a promise of no breaking changes. The **Experimental** channel holds features still being designed. Here are the GA resources as of v1.7, with the release in which each joined the Standard channel.',
     },
     {
       kind: 'table',
@@ -643,7 +673,7 @@ spec:
     },
     {
       kind: 'text',
-      text: 'Moving from Ingress is a one-time conversion. The docs note that the Gateway API "does not include the Ingress kind", so each Ingress must be rewritten as a Gateway and routes. Annotations need the most care, because each one must be mapped to a standard field or an implementation-specific setting.\n\nThe Kubernetes project’s **Ingress2Gateway** tool helps. It translates Ingress manifests, including many ingress-nginx annotations, into Gateway API objects, and warns about anything it cannot translate. Its announcement calls it "a migration assistant, not a one-shot replacement", so review its output and test it before moving traffic.',
+      text: 'Moving from Ingress is a one-time conversion. The docs note that the Gateway API "does not include the Ingress kind", so each Ingress must be rewritten as a Gateway and routes. Annotations need the most care, because each one must be mapped to a standard field or an implementation-specific setting.\n\nThe Kubernetes project’s **Ingress2Gateway** tool helps. It translates Ingress manifests, including many ingress-nginx annotations, into Gateway API objects, and warns about anything it can’t translate. Its announcement calls it "a migration assistant, not a one-shot replacement", so review its output and test it before moving traffic.\n\n**New work belongs on the Gateway API. Ingress keeps working, but it won’t learn anything new.**',
     },
   ],
   takeaways: [

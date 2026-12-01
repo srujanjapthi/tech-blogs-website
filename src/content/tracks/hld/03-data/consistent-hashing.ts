@@ -14,7 +14,7 @@ const zero: DiagramNode = {
   x: 400,
   y: 60,
   w: 150,
-  info: 'Positions run clockwise from 0 to 99 in this example, then wrap back to 0. Real systems use a much bigger range, such as 0 to 2³² − 1, but the idea is identical.',
+  info: 'Positions run clockwise from 0 to 99 in this example, then wrap back to 0. Real systems use a much bigger range, such as 0 to 2³² − 1, but the idea is the same.',
 };
 
 const serverA: DiagramNode = {
@@ -116,46 +116,62 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Sharding](lesson:sharding) you saw the simplest way to spread keys over servers: `hash(key) mod N`. It spreads data evenly, but it has a nasty property. The moment N changes, because you add a server or one dies, almost every key computes a different server. For a database that means copying most of your data. For a cache (a fast in-memory copy of data) it means most lookups suddenly miss at once and fall through to the database.\n\n**Consistent hashing** is a way to assign keys to servers so that adding or removing a server moves only a small share of the keys. It was introduced in a 1997 paper by Karger and colleagues for spreading web caches across many machines, and it is now used throughout distributed storage.',
+      text: 'It’s the night of a cricket final, and Kabir’s team runs ten cache servers in front of their database. A cache is a fast in-memory store that keeps copies of popular data, so most reads never reach the database. At 9 pm, with traffic climbing, they add an eleventh.\n\nWithin seconds, the database dashboards turn red. Keys were spread with `hash(key) mod N`, as in [Sharding](lesson:sharding). N went from 10 to 11, and about 91% of the keys now map to a different server. Almost every lookup misses at the same moment and falls through to the database. One extra server, added to help, nearly took the site down.\n\n**Consistent hashing** assigns keys to servers so that adding or removing a server moves only a small share of the keys. Karger and colleagues introduced it in a 1997 paper, to spread web caches across many machines. Today it’s used throughout distributed storage.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'Dabbawalas on a circular route',
+      text: 'Picture a team of dabbawalas sharing one long circular route through the city. Each one waits at a fixed spot on the loop and delivers to every stop between the previous dabbawala’s spot and his own.\n\nOne evening, Imran quits. Only his stretch needs a new owner, and it simply goes to the next dabbawala along the route. Nobody else’s list changes. When Joseph joins, he takes part of one stretch, from the one dabbawala just ahead of him.',
+    },
+    {
+      kind: 'table',
+      columns: ['On the dabbawala route', 'On the hash ring'],
+      rows: [
+        ['The circular route', 'The **hash ring**'],
+        ['A stop on the route', 'A key, placed by its hash'],
+        ['A dabbawala’s fixed spot', 'A server’s **position** on the ring'],
+        ['His stretch: from the previous spot up to his own', 'The arc a server owns: from the previous server up to itself'],
+        ['Imran quits, and only his stops change hands', 'Removing a server moves only its keys, to the next server clockwise'],
+        ['Stop number mod the number of dabbawalas', '`hash mod N`: one change reshuffles almost everything'],
+      ],
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Hash function', meaning: 'Turns any input (a key, a server name) into a number that looks random but is always the same for the same input.' },
         { term: 'Hash ring', meaning: 'The range of possible hash values bent into a circle, so the largest value is followed by 0.' },
         { term: 'Position (token)', meaning: 'Where something sits on the ring: the hash of its name. Cassandra calls a server’s positions **tokens**.' },
-        { term: 'Owner', meaning: 'The server responsible for a key: the first server you meet walking clockwise from the key’s position.' },
         { term: 'Virtual node (vnode)', meaning: 'One of several positions a single physical server takes on the ring, so each server owns many small arcs instead of one big one.' },
       ],
     },
     { kind: 'heading', text: 'The problem with hash mod N' },
     {
       kind: 'text',
-      text: 'Take eight keys and pretend their hashes are the small numbers below. With 3 servers each key goes to `hash mod 3`. Now add a fourth server and recompute with `mod 4`.',
+      text: 'Take eight keys and pretend their hashes are the small numbers below. With 3 servers, each key goes to `hash mod 3`. Now add a fourth server and recompute with `mod 4`.',
     },
     {
       kind: 'table',
       caption: '6 of the 8 keys (75%) changed server, although only one server was added. Keys moved between the old servers too, not just to the new one.',
       columns: ['Key', 'Hash (pretend)', 'mod 3 (3 servers)', 'mod 4 (4 servers)', 'Moved?'],
       rows: [
-        ['`alice`', '15', '0', '3', 'yes'],
-        ['`bob`', '22', '1', '2', 'yes'],
-        ['`carol`', '37', '1', '1', 'no'],
-        ['`dave`', '41', '2', '1', 'yes'],
-        ['`erin`', '58', '1', '2', 'yes'],
-        ['`frank`', '64', '1', '0', 'yes'],
-        ['`grace`', '73', '1', '1', 'no'],
-        ['`heidi`', '89', '2', '1', 'yes'],
+        ['`priya`', '15', '0', '3', 'yes'],
+        ['`ravi`', '22', '1', '2', 'yes'],
+        ['`meera`', '37', '1', '1', 'no'],
+        ['`arjun`', '41', '2', '1', 'yes'],
+        ['`neha`', '58', '1', '2', 'yes'],
+        ['`kabir`', '64', '1', '0', 'yes'],
+        ['`rohan`', '73', '1', '1', 'no'],
+        ['`lakshmi`', '89', '2', '1', 'yes'],
       ],
     },
     {
       kind: 'text',
-      text: 'This is not bad luck. A key stays put only if `hash mod N` and `hash mod (N+1)` happen to be equal, which is true for about 1 key in N+1. So going from N to N+1 servers moves about **N/(N+1)** of all keys: 75% when going from 3 to 4 servers, about 91% when going from 10 to 11. The bigger your cluster, the worse it gets.',
+      text: 'This isn’t bad luck. A key stays put only if `hash mod N` and `hash mod (N+1)` happen to be equal, which is true for about 1 key in N+1. So going from N to N+1 servers moves about **N/(N+1)** of all keys: 75% when going from 3 to 4 servers, about 91% when going from 10 to 11. The bigger your cluster, the worse it gets.\n\n**Under mod N, change N and almost every key moves.**',
     },
     { kind: 'heading', text: 'The hash ring' },
     {
       kind: 'text',
-      text: 'Consistent hashing places **both servers and keys** on the same circle, using the same hash function. A key belongs to the first server you reach walking **clockwise** from the key’s position. Here the ring has 100 positions to keep the numbers readable, and the nodes are spaced for clarity rather than to scale.',
+      text: 'Consistent hashing places **both servers and keys** on the same circle, using the same hash function. A key belongs to the first server you reach walking **clockwise** from the key’s position, the way a stop belongs to the next dabbawala along the route. To keep the numbers readable, the ring below has just 100 positions, and the boxes are spaced for clarity rather than to scale.',
     },
     {
       kind: 'diagram',
@@ -188,7 +204,7 @@ export default defineLesson({
           },
           {
             title: 'Walk clockwise to the first server',
-            caption: 'From 35, walking clockwise, the first server is B at 50. So B owns `user:42`. In code this is not a real walk. It is a **binary search** of the sorted server positions: check the middle one, keep the half that holds the answer, and repeat.',
+            caption: 'From 35, walking clockwise, the first server is B at 50. So B owns `user:42`. In code this isn’t a real walk. It’s a **binary search** of the sorted server positions: check the middle one, keep the half that holds the answer, and repeat.',
             focus: ['k1', 'B'],
             activeEdges: ['k1-B'],
             nodeState: { B: { tone: 'ok', badge: 'owner' } },
@@ -209,7 +225,7 @@ export default defineLesson({
           },
           {
             title: 'Keys near the end wrap around',
-            caption: '`order:9` hashes to 92. No server sits between 92 and 99, so the walk continues past 0 and reaches A at 20. That is why A’s arc wraps around the top of the ring.',
+            caption: '`order:9` hashes to 92. No server sits between 92 and 99, so the walk continues past 0 and reaches A at 20. That’s why A’s arc wraps around the top of the ring.',
             focus: ['k3', 'zero', 'A'],
             activeEdges: ['k3-z', 'z-A'],
             nodeState: { A: { tone: 'ok', badge: 'owner' } },
@@ -234,10 +250,14 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
   return servers[lo === positions.length ? 0 : lo];  // wrap around
 }`,
     },
+    {
+      kind: 'text',
+      text: 'Notice the last line. For `order:9` at 92, every position is smaller, so the search runs off the end and wraps to the first server, A. That one line turns a sorted list into a circle.',
+    },
     { kind: 'heading', text: 'Adding and removing a server' },
     {
       kind: 'text',
-      text: 'Now the payoff. Watch what happens to each key when a server joins, and then when one leaves.',
+      text: 'Now the payoff: add a server, then remove one, and watch where every key ends up.',
     },
     {
       kind: 'diagram',
@@ -286,7 +306,7 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
           },
           {
             title: 'Everyone else is untouched',
-            caption: '`user:42` is still on B and `order:9` is still on A. A new server takes keys only from the server that follows it on the ring. On average that is about 1/(N+1) of all keys: just the new server’s fair share.',
+            caption: '`user:42` is still on B and `order:9` is still on A. A new server takes keys only from the server that follows it on the ring. On average that’s about 1/(N+1) of all keys: just the new server’s fair share.',
             focus: ['A', 'B', 'k1', 'k3'],
             nodeState: { A: { tone: 'ok', badge: 'unchanged' }, B: { tone: 'ok', badge: 'unchanged' } },
             inspect: [{ label: 'Ownership before → after', content: '81–99, 0–20 : A → A\n21–50       : B → B\n51–65       : C → D   (the only change)\n66–80       : C → C' }],
@@ -301,7 +321,7 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
           },
           {
             title: 'B’s keys walk on to D',
-            caption: '`user:42` at 35 no longer meets B, so its walk continues to D at 65. Only B’s keys moved; A’s and C’s keys stayed put.',
+            caption: '`user:42` at 35 no longer meets B, so its walk continues to D at 65. Only B’s keys moved, like Imran’s stops going to the next dabbawala. A’s and C’s keys stayed put.',
             focus: ['k1', 'k2', 'D'],
             activeEdges: ['k1-k2', 'k2-D'],
             nodeState: { B: { tone: 'error', badge: 'removed' } },
@@ -309,7 +329,7 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
           },
           {
             title: 'Where does B’s data come from?',
-            caption: 'If B is retired on purpose, it copies its keys to D first. If B crashes, D can serve them only if it already has copies. That is why storage systems usually also keep each key on the next few servers clockwise. A cache can simply refill misses from the database.',
+            caption: 'If B is retired on purpose, it copies its keys to D first. If B crashes, D can serve them only if it already has copies. That’s why storage systems usually also keep each key on the next few servers clockwise. A cache can simply refill misses from the database.',
             focus: ['B', 'D'],
             nodeState: { B: { tone: 'error', badge: 'removed' }, D: { tone: 'warn', badge: 'needs B’s keys' } },
           },
@@ -328,39 +348,43 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
       ],
     },
     {
+      kind: 'text',
+      text: 'Back to the cricket final. Had Kabir’s caches been on a ring, the eleventh server would have taken about 9% of the keys on average.\n\n**On the ring, a new server takes only its own share, and every other key stays put.**',
+    },
+    {
       kind: 'think',
       question: 'With one position per server, server B fails and all of its keys move to D. What problem does that create, even though few keys moved?',
       answer:
-        'D suddenly carries its own load **plus all of B’s**, while A and C get nothing extra. If the servers were evenly loaded before, D now has about twice the work and may be overwhelmed, possibly failing in turn and pushing everything onto the next server. Moving few keys is good; dumping them all on one neighbor is not. Virtual nodes, next, fix this.',
+        'D suddenly carries its own load **plus all of B’s**, while A and C get nothing extra. If the servers were evenly loaded before, D now has about twice the work and may be overwhelmed. It could fail in turn and push everything onto the next server. Moving few keys is good; dumping them all on one neighbor isn’t. Virtual nodes, next, fix this.',
     },
     { kind: 'heading', text: 'Uneven arcs and virtual nodes' },
     {
       kind: 'text',
-      text: 'Hash positions are effectively random, so with one point per server the arcs come out uneven. One server can easily own half the ring while another owns a sliver, and its load follows its arc size.\n\nThe fix is **virtual nodes**: give every physical server many points on the ring by hashing variations of its name (`A#0`, `A#1`, `A#2`, …). Each server now owns many small arcs scattered around the circle. This helps in three ways:',
+      text: 'Hash positions are effectively random, so with one point per server the arcs come out uneven. One server can easily own half the ring while another owns a sliver, and its load follows its arc size.\n\nThe fix is **virtual nodes**: give every physical server many points on the ring by hashing variations of its name (`A#0`, `A#1`, `A#2`, …). Each server now owns many small arcs scattered around the circle. On the route, that’s each dabbawala covering a few short stretches instead of one long one, so several people share Imran’s stops when he quits. This helps in three ways:',
     },
     {
       kind: 'list',
       items: [
-        '**Better balance.** The sum of many small random arcs is much closer to an even share than one big random arc. The more points per server, the closer the shares get, though it is a statistical effect, not a guarantee.',
+        '**Better balance.** The sum of many small random arcs is much closer to an even share than one big random arc. The more points per server, the closer the shares get, though it’s a statistical effect, not a guarantee.',
         '**Gentler failures and additions.** When a server leaves, its many small arcs are picked up by many different servers instead of one neighbor. A new server takes a little from everyone.',
         '**Weighting.** A machine with twice the capacity can be given twice as many points, so it owns about twice as much of the ring.',
       ],
     },
     {
       kind: 'text',
-      text: 'The cost is a bigger lookup table (servers × points per server entries to keep sorted and search), and more, smaller pieces of data to track and move. That is cheap compared with the benefit, which is why practical systems almost always use them. Cassandra, for example, exposes the number of tokens per node as a setting (`num_tokens`).',
+      text: 'The cost is a bigger lookup table (servers × points per server entries to keep sorted and search), and more, smaller pieces of data to track and move. That’s cheap next to the benefit, which is why practical systems almost always use virtual nodes. Cassandra, for example, exposes the number of tokens per node as a setting (`num_tokens`).',
     },
     { kind: 'heading', text: 'Try it' },
     {
       kind: 'text',
-      text: 'The lab places 32 keys on a real hash ring. Add and remove servers and compare how many keys move on the ring versus with `hash mod N`. Then raise the virtual nodes per server and watch the load bars even out.',
+      text: 'The lab places 32 keys, `user:1` to `user:32`, on a real hash ring with 2³² positions. It starts with three servers, A, B and C, each with one point. Add and remove servers, and compare how many keys move on the ring with how many would move under `hash mod N`. Then raise the virtual nodes per server and watch the load bars even out.',
     },
     { kind: 'lab', lab: 'consistent-hashing' },
     { kind: 'heading', text: 'Where consistent hashing is used' },
     {
       kind: 'list',
       items: [
-        '**Distributed caches.** A cache is a fast in-memory store of copies of data (covered in [Caching fundamentals](lesson:caching-fundamentals)). Some cache clients spread keys over a pool of cache servers themselves. Many memcached client libraries, for example, use a hash ring for this. Then adding a cache server sends only a small share of keys to a different server, instead of nearly all of them. Those keys start out as misses on their new server.',
+        '**Distributed caches.** Some cache clients spread keys over a pool of cache servers themselves ([Caching fundamentals](lesson:caching-fundamentals) covers caches in depth). Many memcached client libraries, for example, use a hash ring for this. Then adding a cache server sends only a small share of keys to a different server, instead of nearly all of them. Those keys start out as misses on their new server.',
         '**Dynamo-style databases.** Amazon’s 2007 Dynamo paper used a ring with virtual nodes and stored each key on the next few servers clockwise. Apache Cassandra and Riak partition data in a similar way (see the callout below).',
         '**Load balancing with affinity.** Sometimes you want the same user or key to keep reaching the same backend, for example because that backend’s local cache already holds the user’s data, while backends come and go. NGINX (`hash … consistent`) and HAProxy (`hash-type consistent`) both offer consistent hashing for this.',
       ],
@@ -369,7 +393,7 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
       kind: 'callout',
       tone: 'real-world',
       title: 'From the Dynamo paper to Cassandra',
-      text: 'Amazon’s 2007 Dynamo paper gives each server many points on the ring and copies each key to the next few servers clockwise, so one crashed server does not lose the key ([Amazon’s Dynamo](https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html)). Cassandra uses the same design; its [documentation](https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html) notes that Cassandra 2.x used 256 tokens per node by default to keep data balanced.',
+      text: 'Amazon’s 2007 Dynamo paper gives each server many points on the ring and copies each key to the next few servers clockwise, so one crashed server doesn’t lose the key ([Amazon’s Dynamo](https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html)). Cassandra uses the same design; its [documentation](https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html) notes that Cassandra 2.x used 256 tokens per node by default to keep data balanced.',
     },
     {
       kind: 'callout',
@@ -381,13 +405,13 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
   takeaways: [
     'With `hash mod N`, changing N moves about N/(N+1) of all keys: almost everything.',
     'Consistent hashing puts servers and keys on the same ring; a key belongs to the first server clockwise from it.',
-    'Adding a server moves only the keys between it and the server before it, about 1/(N+1) of keys on average. Removing a server moves only its keys.',
+    'Adding a server moves only the keys between it and the server before it, about 1/(N+1) of keys on average. Removing a server moves only its keys, like one dabbawala’s stops going to the next.',
     'With one point per server, arcs are uneven and a failed server’s load lands on one neighbor.',
     '**Virtual nodes** give each server many points: better balance, gentler failures, and weighting for bigger machines.',
-    'It is used in distributed caches, Dynamo-style databases such as Cassandra, and load balancers that need key affinity.',
+    'It’s used in distributed caches, Dynamo-style databases such as Cassandra, and load balancers that need key affinity.',
   ],
   explainIt:
-    'If I assign keys with `hash mod N`, adding or removing a server changes N and remaps almost every key, which means a huge data migration or a cache that suddenly misses everywhere. With consistent hashing, servers and keys are hashed onto the same ring, and each key belongs to the first server clockwise from it. Adding a server only takes the keys between it and its predecessor, roughly 1/(N+1) of them, and removing one only hands its keys to the next server. To avoid uneven arcs and a single neighbor absorbing a failed server’s load, each server gets many virtual nodes on the ring, which also lets bigger machines take a bigger share.',
+    'If I assign keys with `hash mod N`, adding or removing a server changes N and remaps almost every key, which means a huge data migration or a cache that suddenly misses everywhere. With consistent hashing, servers and keys are hashed onto the same ring, and each key belongs to the first server clockwise from it. Adding a server only takes the keys between it and its predecessor, roughly 1/(N+1) of them, and removing one only hands its keys to the next server. To avoid uneven arcs and a single neighbor absorbing a failed server’s load, I give each server many virtual nodes on the ring, which also lets bigger machines take a bigger share.',
   references: [
     {
       title: 'Amazon’s Dynamo',

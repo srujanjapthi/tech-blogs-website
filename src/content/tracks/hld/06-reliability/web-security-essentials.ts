@@ -43,7 +43,7 @@ const qDb: DiagramNode = {
   x: 670,
   y: 170,
   w: 150,
-  info: 'Holds every customer’s orders in one table. It runs whatever SQL text it receives, so it cannot tell your code from text an attacker slipped in.',
+  info: 'Holds every customer’s orders in one table. It runs whatever SQL text it receives, so it can’t tell your code from text an attacker slipped in.',
 };
 
 /* ---------- Diagram 2: stored XSS ---------- */
@@ -59,9 +59,9 @@ const xMallory: DiagramNode = {
   info: 'The attacker. She posts a product review that contains a script instead of plain text.',
 };
 
-const xBen: DiagramNode = {
-  id: 'ben',
-  label: 'Ben’s browser',
+const xRohan: DiagramNode = {
+  id: 'rohan',
+  label: 'Rohan’s browser',
   sublabel: 'logged in',
   kind: 'browser',
   x: 100,
@@ -105,14 +105,14 @@ const xEvil: DiagramNode = {
 
 /* ---------- Diagram 3: CSRF ---------- */
 
-const cBen: DiagramNode = {
-  id: 'ben',
-  label: 'Ben’s browser',
+const cRohan: DiagramNode = {
+  id: 'rohan',
+  label: 'Rohan’s browser',
   kind: 'browser',
   x: 110,
   y: 180,
   w: 160,
-  info: 'Ben is logged in to his bank in one tab. In another tab he opens a page he found through a link.',
+  info: 'Rohan is logged in to his bank in one tab. In another tab he opens a page he found through a link.',
 };
 
 const cBank: DiagramNode = {
@@ -134,7 +134,7 @@ const cEvil: DiagramNode = {
   x: 620,
   y: 280,
   w: 170,
-  info: 'A web page the attacker controls. It cannot read anything from the bank, but it can make Ben’s browser send requests there.',
+  info: 'A web page the attacker controls. It can’t read anything from the bank, but it can make Rohan’s browser send requests there.',
 };
 
 /* ---------- Diagram 4: CORS preflight ---------- */
@@ -312,12 +312,13 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [Authentication and authorization](lesson:authentication-and-authorization) you made sure every request comes from a known user who is allowed to make it. That is necessary, but attackers have other doors. A logged-in user can type SQL into a search box. A review can contain a script that runs in other people’s browsers. Another website can make your browser send requests without asking you.\n\nThis lesson walks through the attacks every web system must defend against, one at a time, with the fix for each. They all share one root cause: something trusted data it should not have trusted.',
+      text: 'Asha buys hand-painted mugs from a small online shop. Its login is solid: as in [Authentication and authorization](lesson:authentication-and-authorization), every request comes from a known user who’s allowed to make it.\n\nThen Mallory signs up. She types a strange status into the order filter and gets back every customer’s orders. She posts a review that runs a script in the browser of everyone who reads it. Elsewhere, she builds a page that makes Rohan’s browser move ₹5,000 out of his bank account while he reads it. She never needed anyone’s password.\n\nEach attack worked because a system trusted something it shouldn’t have: text typed into a box, a review, a request that arrived with a valid cookie. Let’s take the attacks one at a time, each with its fix.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A bank does not rely on its front door alone. It has a guard, a vault, cameras, and a limit on how much cash each teller holds. If one layer fails, the next still holds. Good web security works the same way.',
+      title: 'A building with a lock on every door',
+      text: 'Think of a big apartment building. A guard checks ID at the gate. Every flat still has its own lock, because one day someone will slip past the gate. And a visitor, even a trusted plumber, is taken to one flat. Nobody hands them the master key.\n\nWeb security works the same way, and the three rules below map onto that building.',
     },
     {
       kind: 'terms',
@@ -335,15 +336,15 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Never trust input.** Anything from outside your code can be crafted by an attacker, including fields your own frontend fills in. Check input when it arrives, and handle it safely wherever you use it.',
-        '**Defense in depth.** Assume any single defense will fail one day. Stack independent layers, so that one bug does not become a breach.',
-        '**Least privilege.** Give every user, service, database account and key only the access it needs. You met this idea in [Authentication and authorization](lesson:authentication-and-authorization). When an attack does succeed, it can then do less damage.',
+        '**Never trust input: the ID check at the gate.** Anything from outside your code can be crafted by an attacker, including fields your own frontend fills in. Check input when it arrives, and handle it safely wherever you use it.',
+        '**Defense in depth: a lock on every door.** Assume any single defense will fail one day. Stack independent layers, so that one bug doesn’t become a breach.',
+        '**Least privilege: no master key for visitors.** Give every user, service, database account and key only the access it needs. You met this idea in [Authentication and authorization](lesson:authentication-and-authorization). When an attack does succeed, it can then do less damage.',
       ],
     },
     { kind: 'heading', text: 'SQL injection' },
     {
       kind: 'text',
-      text: '**Injection** happens when a program builds a command by gluing text together, and part of that text comes from the user. The program that runs the command cannot tell your code apart from the attacker’s text. SQL injection is the classic case. The query language here is the SQL from [Databases: SQL vs NoSQL](lesson:databases-sql-vs-nosql).\n\nIn this example, a shop lets customers filter their orders by status. The server puts the status from the URL straight into the SQL text.',
+      text: 'Back to Asha’s orders page. She picks "shipped" in a filter, and the URL ends in `?status=shipped`. The server glues that status straight into its SQL text, the query language from [Databases: SQL vs NoSQL](lesson:databases-sql-vs-nosql).\n\nWhat if the status isn’t a status at all? When a program builds a command by gluing text together, and part of the text comes from a user, whatever runs the command can’t tell your code apart from the user’s text. That’s **injection**, and SQL injection is the classic case.',
     },
     {
       kind: 'diagram',
@@ -371,7 +372,7 @@ export default defineLesson({
           },
           {
             title: 'The query works as intended',
-            caption: 'The database returns Asha’s two shipped orders, and she sees them. With normal input, the bug is invisible. That is why it survives testing.',
+            caption: 'The database returns Asha’s two shipped orders, ₹380 and ₹125, and she sees them. With normal input, the bug is invisible. That’s why it survives testing.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { db: { tone: 'ok', badge: '2 rows' } },
@@ -379,7 +380,7 @@ export default defineLesson({
               { path: ['app', 'db'], label: 'SELECT …' },
               { path: ['db', 'app'], label: '2 rows', tone: 'data', delay: 1 },
             ],
-            inspect: [{ label: 'Rows returned', content: 'id     total    (user 42 only)\n1017   38.00\n1093   12.50' }],
+            inspect: [{ label: 'Rows returned', content: 'id     total    (user 42 only)\n1017   380.00\n1093   125.00' }],
           },
           {
             title: 'Mallory sends SQL as the status',
@@ -438,7 +439,7 @@ export default defineLesson({
           },
           {
             title: 'The attack is just a strange status',
-            caption: 'No order has the status `x\' OR \'1\'=\'1`, so the database finds nothing. Mallory gets an empty list. Her input never had a chance to become code.',
+            caption: 'No order has the status `x\' OR \'1\'=\'1`, so the database finds nothing, and Mallory gets an empty list. Her input never had a chance to become code.',
             focus: ['mallory', 'app', 'db'],
             activeEdges: ['m-app', 'app-db'],
             nodeState: { db: { tone: 'ok', badge: '0 rows' }, mallory: { badge: 'empty list' } },
@@ -453,17 +454,21 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Use parameters for every value.** ORMs and query builders, libraries that write SQL for you, do this automatically, as long as you do not hand them raw SQL strings built from input.',
-        '**Some parts of SQL cannot be parameters**: table names, column names and keywords like `ASC` or `DESC`. Pick these from a fixed allowlist in your code and reject anything else.',
+        '**Use parameters for every value.** ORMs and query builders, libraries that write SQL for you, do this automatically, as long as you don’t hand them raw SQL strings built from input.',
+        '**Some parts of SQL can’t be parameters**: table names, column names and keywords like `ASC` or `DESC`. Pick these from a fixed allowlist in your code and reject anything else.',
         '**Give the app’s database account least privilege.** OWASP, a nonprofit that publishes widely used web security guidance, puts it bluntly: "DO NOT ASSIGN DBA OR ADMIN TYPE ACCESS TO YOUR APPLICATION ACCOUNTS."',
-        '**Validate input as a second layer.** If status must be `shipped`, `pending` or `cancelled`, reject anything else. Validation helps, but it does not replace parameters.',
+        '**Validate input as a second layer.** If status must be `shipped`, `pending` or `cancelled`, reject anything else. Validation helps, but it doesn’t replace parameters.',
         '**The same flaw appears wherever text becomes a command**: shell commands, NoSQL query objects, file paths, and HTML pages, which is the next attack.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**Send the SQL and the values separately, and user text can only ever be data.**',
     },
     { kind: 'heading', text: 'The browser’s main rule: same origin' },
     {
       kind: 'text',
-      text: 'The next three attacks happen in the user’s browser, so you need the browser’s main security rule first. An **origin** is the scheme, host and port of a URL taken together.\n\nThe **same-origin policy** says that a script on a page from one origin cannot read data from another origin. It cannot read another site’s pages, its responses, or its stored data. Without this rule, any page you visit could read your email open in another tab.\n\nThe policy limits **reading**, not **sending**. A page can still make the browser send many requests to other origins. It can submit a form, load an image, or make a simple `fetch` call. The browser sends them and only hides the response from the script. Cookies follow older rules based on the domain. They go along with requests to their site no matter which page started the request, unless the cookie’s `SameSite` attribute, or the browser’s default for it, says otherwise.',
+      text: 'The next three attacks happen in the user’s browser, so you need the browser’s main security rule first. An **origin** is the scheme, host and port of a URL taken together.\n\nThe **same-origin policy** says that a script on a page from one origin can’t read data from another origin. It can’t read another site’s pages, its responses, or its stored data. Without this rule, any page you visit could read your email open in another tab.\n\nHere’s the part that surprises people: the policy limits **reading**, not **sending**. In the building, a visitor can ring any flat’s bell, but can’t walk in and read the mail. A page can still make the browser send many requests to other origins. It can submit a form, load an image, or make a simple `fetch` call. The browser sends them and only hides the response from the script.\n\nCookies follow older rules based on the domain. They go along with requests to their site no matter which page started the request, unless the cookie’s `SameSite` attribute, or the browser’s default for it, says otherwise.',
     },
     {
       kind: 'table',
@@ -480,7 +485,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Cross-site scripting (XSS)' },
     {
       kind: 'text',
-      text: '**Cross-site scripting** gets the attacker’s JavaScript to run on your site, in another user’s browser. The browser believes that script came from your origin. So the same-origin policy does not help: the script can read the page, read any cookie that scripts may access, and send requests as the user.\n\nThe most damaging kind is **stored XSS**. The script is saved in your database and served to everyone who views a page.',
+      text: 'Mallory’s next move needs no SQL. She wants her own JavaScript to run on the shop’s pages, inside other people’s browsers. That’s **cross-site scripting** (XSS). The browser believes the script came from the shop’s origin, so the same-origin policy doesn’t help: the script can read the page, read any cookie that scripts may access, and send requests as the user.\n\nThe most damaging kind is **stored XSS**. The script is saved in your database and served to everyone who views a page. Here, it hides in a product review.',
     },
     {
       kind: 'diagram',
@@ -488,12 +493,12 @@ export default defineLesson({
         title: 'Stored XSS through a product review',
         width: 800,
         height: 400,
-        nodes: [xMallory, xBen, xApp, xDb, xEvil],
+        nodes: [xMallory, xRohan, xApp, xDb, xEvil],
         edges: [
           { id: 'm-app', from: 'mallory', to: 'app' },
           { id: 'app-db', from: 'app', to: 'db' },
-          { id: 'b-app', from: 'ben', to: 'app' },
-          { id: 'b-evil', from: 'ben', to: 'evil' },
+          { id: 'b-app', from: 'rohan', to: 'app' },
+          { id: 'b-evil', from: 'rohan', to: 'evil' },
         ],
         steps: [
           {
@@ -514,11 +519,11 @@ export default defineLesson({
             inspect: [{ label: 'Row stored', content: 'product_id: 17\nauthor_id:  77\ntext:       Great mug.\n            <script>fetch(…)</script>' }],
           },
           {
-            title: 'Ben opens the product page',
-            caption: 'Later, Ben views product 17. His browser sends his session cookie, as usual. In this vulnerable app the cookie is missing the `HttpOnly` attribute, so scripts on the page can read it.',
-            focus: ['ben', 'app'],
+            title: 'Rohan opens the product page',
+            caption: 'Later, Rohan views product 17. His browser sends his session cookie, as usual. In this vulnerable app the cookie is missing the `HttpOnly` attribute, so scripts on the page can read it.',
+            focus: ['rohan', 'app'],
             activeEdges: ['b-app'],
-            packets: [{ path: ['ben', 'app'], label: 'GET /products/17' }],
+            packets: [{ path: ['rohan', 'app'], label: 'GET /products/17' }],
             inspect: [{ label: 'HTTP request', content: 'GET /products/17 HTTP/1.1\nHost: shop.example.com\nCookie: session=Vt3mQ8xL2pR7kW9z' }],
           },
           {
@@ -534,36 +539,36 @@ export default defineLesson({
           {
             title: 'The review is pasted into the HTML raw',
             caption: 'The server inserts each review into the page exactly as stored. To the browser, Mallory’s `<script>` element now looks like part of the shop’s own page.',
-            focus: ['ben', 'app'],
+            focus: ['rohan', 'app'],
             activeEdges: ['b-app'],
             nodeState: { app: { tone: 'error', badge: 'no encoding' } },
-            packets: [{ path: ['app', 'ben'], label: '200 OK (HTML)', tone: 'response' }],
+            packets: [{ path: ['app', 'rohan'], label: '200 OK (HTML)', tone: 'response' }],
             inspect: [{ label: 'HTML response', content: xssPage }],
           },
           {
             title: 'The script runs as the shop',
-            caption: 'Ben’s browser runs the script with the full power of `shop.example.com`. Here it sends his session cookie to the attacker’s server. Mallory can now use the cookie to act as Ben.',
-            focus: ['ben', 'evil'],
+            caption: 'Rohan’s browser runs the script with the full power of `shop.example.com`. Here it sends his session cookie to the attacker’s server. Mallory can now use the cookie to act as Rohan.',
+            focus: ['rohan', 'evil'],
             activeEdges: ['b-evil'],
-            nodeState: { ben: { tone: 'error', badge: 'script ran' }, evil: { tone: 'error', badge: 'cookie stolen' } },
-            packets: [{ path: ['ben', 'evil'], label: 'session cookie', tone: 'error' }],
+            nodeState: { rohan: { tone: 'error', badge: 'script ran' }, evil: { tone: 'error', badge: 'cookie stolen' } },
+            packets: [{ path: ['rohan', 'evil'], label: 'session cookie', tone: 'error' }],
             inspect: [{ label: 'Request the script sends', content: 'GET /c?session=Vt3mQ8xL2pR7kW9z HTTP/1.1\nHost: evil.example' }],
           },
           {
             title: 'The fix: encode output for HTML',
             caption: 'Fix it where text enters the page. Characters with special meaning in HTML are encoded: `<` becomes `&lt;` and `\'` becomes `&#39;`. The browser now shows the review as harmless text. Most template engines, and frameworks such as React, do this by default.',
-            focus: ['ben', 'app'],
+            focus: ['rohan', 'app'],
             activeEdges: ['b-app'],
-            nodeState: { app: { tone: 'ok', badge: 'encoded' }, ben: { tone: 'ok', badge: 'shows text' } },
-            packets: [{ path: ['app', 'ben'], label: '200 OK (HTML)', tone: 'response' }],
+            nodeState: { app: { tone: 'ok', badge: 'encoded' }, rohan: { tone: 'ok', badge: 'shows text' } },
+            packets: [{ path: ['app', 'rohan'], label: '200 OK (HTML)', tone: 'response' }],
             inspect: [{ label: 'HTML response (encoded)', content: xssEncoded }],
           },
           {
             title: 'Two more layers, in case of a slip',
             caption: 'A **Content-Security-Policy** (CSP) header tells the browser which scripts may run and where the page may connect. This one blocks inline scripts and requests to `evil.example`. `HttpOnly` hides the session cookie from scripts entirely.',
-            focus: ['ben', 'app', 'evil'],
+            focus: ['rohan', 'app', 'evil'],
             activeEdges: ['b-app'],
-            nodeState: { ben: { tone: 'ok', badge: 'CSP enforced' }, evil: { badge: 'nothing arrives' } },
+            nodeState: { rohan: { tone: 'ok', badge: 'CSP enforced' }, evil: { badge: 'nothing arrives' } },
             inspect: [
               {
                 label: 'Response headers',
@@ -576,14 +581,14 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'There are two other kinds of XSS. In **reflected XSS**, the script travels in a link, and the server echoes it straight back into the page. The attacker only has to get the victim to click. In **DOM-based XSS**, the page’s own JavaScript copies untrusted data into the page, for example with `innerHTML`. The DOM is the browser’s live model of the page, which scripts can change. The server never sees the script at all.',
+      text: 'XSS comes in two other kinds. In **reflected XSS**, the script travels in a link, and the server echoes it straight back into the page. The attacker only has to get the victim to click. In **DOM-based XSS**, the page’s own JavaScript copies untrusted data into the page, for example with `innerHTML`. The DOM is the browser’s live model of the page, which scripts can change. Here the server never sees the script at all.',
     },
     {
       kind: 'list',
       items: [
         '**Encode for the context.** Text inside HTML, inside an HTML attribute, inside JavaScript and inside a URL each needs different encoding. Let your template engine or framework do it.',
         '**Watch for escape hatches.** React’s `dangerouslySetInnerHTML`, the browser’s `innerHTML` property and similar features skip the automatic encoding. OWASP’s cheat sheet names unsanitized `dangerouslySetInnerHTML` as a risky pattern.',
-        '**If users may submit rich text, sanitize it.** Run it through a well-tested HTML sanitizer, such as DOMPurify, which keeps safe tags and removes scripts. Do not write your own filter.',
+        '**If users may submit rich text, sanitize it.** Run it through a well-tested HTML sanitizer, such as DOMPurify, which keeps safe tags and removes scripts. Don’t write your own filter.',
         '**Treat CSP as a backup.** OWASP says CSP "should not be your primary defense mechanism". It limits the damage when an encoding bug slips through.',
         '**`HttpOnly` limits damage too, but only some.** The script can no longer steal the cookie. While the page is open, though, it can still send requests as the user.',
       ],
@@ -594,10 +599,14 @@ export default defineLesson({
       caption: 'A strict starting CSP. `default-src \'self\'` allows only your own origin for scripts, images, styles and connections, unless a more specific rule says otherwise. Inline scripts are blocked.',
       code: `Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'`,
     },
+    {
+      kind: 'text',
+      text: 'Read it rule by rule. `script-src \'self\'` runs only script files served from your own origin, so Mallory’s inline `<script>` never runs. `object-src \'none\'` blocks old plugin content entirely. `base-uri \'self\'` stops an injected `<base>` tag from quietly pointing the page’s relative links at another site.\n\n**Encode user text where it enters the page, and a script becomes harmless text. CSP is the lock on the next door.**',
+    },
     { kind: 'heading', text: 'Cross-site request forgery (CSRF)' },
     {
       kind: 'text',
-      text: 'You met CSRF briefly in the authentication lesson. Browsers attach a site’s cookies to requests for that site, even when another site triggered the request. A malicious page cannot read your bank’s pages. But it can make your browser **send** a request to the bank, with your cookie attached.\n\nOne more word is needed here. A **site** is broader than an origin. It is the scheme plus the registrable domain, the part you buy from a registrar, such as `example.com`. So `app.example.com` and `api.example.com` are different origins but the same site. The `SameSite` cookie attribute works at this level.',
+      text: 'Rohan is logged in to his bank in one tab. In another, he opens a link from a forum. The page looks like an ordinary blog post. Hidden inside it is a form that asks the bank to send ₹5,000 to Mallory.\n\nHow can a page on another site do that? Browsers attach a site’s cookies to requests for that site, even when another site triggered the request. A malicious page can’t read the bank’s pages, but it can make Rohan’s browser **send** a request to the bank, with his cookie attached. The visitor can’t read the mail, but can still ring the bell. You met this attack briefly in the authentication lesson: it’s **cross-site request forgery** (CSRF).\n\nOne more word is needed here. A **site** is broader than an origin. It is the scheme plus the registrable domain, the part you buy from a registrar, such as `example.com`. So `app.example.com` and `api.example.com` are different origins but the same site. The `SameSite` cookie attribute works at this level.',
     },
     {
       kind: 'diagram',
@@ -605,39 +614,39 @@ export default defineLesson({
         title: 'A forged transfer, and two defenses',
         width: 800,
         height: 360,
-        nodes: [cBen, cBank, cEvil],
+        nodes: [cRohan, cBank, cEvil],
         edges: [
-          { id: 'b-bank', from: 'ben', to: 'bank' },
-          { id: 'b-evil', from: 'ben', to: 'evil' },
+          { id: 'b-bank', from: 'rohan', to: 'bank' },
+          { id: 'b-evil', from: 'rohan', to: 'evil' },
         ],
         steps: [
           {
-            title: 'Ben is logged in to his bank',
+            title: 'Rohan is logged in to his bank',
             caption: 'The bank set its session cookie with `SameSite=None`, perhaps for an embedded widget. That tells the browser to send the cookie on cross-site requests too.',
-            focus: ['ben', 'bank'],
+            focus: ['rohan', 'bank'],
             activeEdges: ['b-bank'],
-            nodeState: { ben: { badge: 'cookie stored' } },
-            packets: [{ path: ['bank', 'ben'], label: 'Set-Cookie', tone: 'response' }],
+            nodeState: { rohan: { badge: 'cookie stored' } },
+            packets: [{ path: ['bank', 'rohan'], label: 'Set-Cookie', tone: 'response' }],
             inspect: [{ label: 'Response header', content: 'Set-Cookie: session=Qm8vT2xR9kL4pW7z; Secure;\n  HttpOnly; SameSite=None; Path=/' }],
           },
           {
-            title: 'Ben opens the attacker’s page',
-            caption: 'In another tab, Ben follows a link to `evil.example`. The page contains a hidden form aimed at the bank, plus one line of script that submits it at once.',
-            focus: ['ben', 'evil'],
+            title: 'Rohan opens the attacker’s page',
+            caption: 'In another tab, Rohan follows a link to `evil.example`. The page contains a hidden form aimed at the bank, plus one line of script that submits it at once.',
+            focus: ['rohan', 'evil'],
             activeEdges: ['b-evil'],
             packets: [
-              { path: ['ben', 'evil'], label: 'GET /' },
-              { path: ['evil', 'ben'], label: 'page + form', tone: 'response', delay: 1 },
+              { path: ['rohan', 'evil'], label: 'GET /' },
+              { path: ['evil', 'rohan'], label: 'page + form', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'HTML on evil.example', content: csrfForm }],
           },
           {
             title: 'The browser sends the forged request',
-            caption: 'The form submits to the bank. The browser attaches Ben’s bank cookie automatically, as the cookie told it to. The `Origin` header shows the request started on `evil.example`, but only if the server checks it.',
-            focus: ['ben', 'bank'],
+            caption: 'The form submits to the bank. The browser attaches Rohan’s bank cookie automatically, as the cookie told it to. The `Origin` header shows the request started on `evil.example`, but only if the server checks it.',
+            focus: ['rohan', 'bank'],
             activeEdges: ['b-bank'],
-            nodeState: { ben: { tone: 'warn', badge: 'sent for evil' } },
-            packets: [{ path: ['ben', 'bank'], label: 'POST /transfer', tone: 'error' }],
+            nodeState: { rohan: { tone: 'warn', badge: 'sent for evil' } },
+            packets: [{ path: ['rohan', 'bank'], label: 'POST /transfer', tone: 'error' }],
             inspect: [
               {
                 label: 'HTTP request',
@@ -647,44 +656,44 @@ export default defineLesson({
           },
           {
             title: 'The bank moves the money',
-            caption: 'The bank sees a valid session for Ben and makes the transfer. The attacker never sees the response, and does not need to. The damage happened when the request was processed.',
+            caption: 'The bank sees a valid session for Rohan and sends ₹5,000 to Mallory. The attacker never sees the response, and doesn’t need to. The damage happened when the request was processed.',
             focus: ['bank'],
             nodeState: { bank: { tone: 'error', badge: 'transfer done' } },
-            packets: [{ path: ['bank', 'ben'], label: '303 See Other', tone: 'response' }],
+            packets: [{ path: ['bank', 'rohan'], label: '303 See Other', tone: 'response' }],
           },
           {
             title: 'Defense 1: SameSite cookies',
-            caption: 'With `SameSite=Lax`, the browser leaves the cookie off cross-site `POST` requests. The forged request arrives without a session, and the bank refuses it. Ben’s own form posts from `bank.example` still carry the cookie.',
-            focus: ['ben', 'bank'],
+            caption: 'With `SameSite=Lax`, the browser leaves the cookie off cross-site `POST` requests. The forged request arrives without a session, and the bank refuses it. Rohan’s own form posts from `bank.example` still carry the cookie.',
+            focus: ['rohan', 'bank'],
             activeEdges: ['b-bank'],
             nodeState: { bank: { tone: 'ok', badge: 'no session' } },
             packets: [
-              { path: ['ben', 'bank'], label: 'POST /transfer' },
-              { path: ['bank', 'ben'], label: '401', tone: 'error', delay: 1 },
+              { path: ['rohan', 'bank'], label: 'POST /transfer' },
+              { path: ['bank', 'rohan'], label: '401', tone: 'error', delay: 1 },
             ],
             inspect: [{ label: 'Forged request now', content: 'POST /transfer HTTP/1.1\nHost: bank.example\nOrigin: https://evil.example\n(no Cookie header)\n\nto=mallory&amount=5000' }],
           },
           {
             title: 'Defense 2: a CSRF token in the real form',
-            caption: 'The bank also puts a random **CSRF token**, tied to Ben’s session, in a hidden field of its own form. Ben’s real transfers include it, and the bank checks it on every state-changing request.',
-            focus: ['ben', 'bank'],
+            caption: 'The bank also puts a random **CSRF token**, tied to Rohan’s session, in a hidden field of its own form. Rohan’s real transfers include it, and the bank checks it on every state-changing request.',
+            focus: ['rohan', 'bank'],
             activeEdges: ['b-bank'],
             nodeState: { bank: { tone: 'ok', badge: 'token matches' } },
             packets: [
-              { path: ['ben', 'bank'], label: 'POST + token' },
-              { path: ['bank', 'ben'], label: '303 See Other', tone: 'response', delay: 1 },
+              { path: ['rohan', 'bank'], label: 'POST + token' },
+              { path: ['bank', 'rohan'], label: '303 See Other', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'The bank’s own form', content: '<form action="/transfer" method="POST">\n  <input type="hidden" name="csrf_token"\n         value="b8Fq2Lw9zR4mT1xK7pV3">\n  …\n</form>' }],
           },
           {
             title: 'The forged form has no valid token',
-            caption: 'The attacker’s page cannot read the bank’s pages, because of the same-origin policy. So it cannot learn the token, and its forged request is rejected with `403`.',
-            focus: ['ben', 'bank', 'evil'],
+            caption: 'The attacker’s page can’t read the bank’s pages, because of the same-origin policy. So it can’t learn the token, and its forged request is rejected with `403`.',
+            focus: ['rohan', 'bank', 'evil'],
             activeEdges: ['b-bank'],
             nodeState: { bank: { tone: 'ok', badge: 'token missing' }, evil: { badge: 'cannot read it' } },
             packets: [
-              { path: ['ben', 'bank'], label: 'POST /transfer' },
-              { path: ['bank', 'ben'], label: '403 Forbidden', tone: 'error', delay: 1 },
+              { path: ['rohan', 'bank'], label: 'POST /transfer' },
+              { path: ['bank', 'rohan'], label: '403 Forbidden', tone: 'error', delay: 1 },
             ],
           },
         ],
@@ -695,16 +704,20 @@ export default defineLesson({
       items: [
         '**Set `SameSite=Lax` or `Strict` on session cookies.** OWASP calls this a defense-in-depth control that "does not replace a proper CSRF defense in most deployments".',
         '**Use CSRF tokens** on every state-changing request. Most web frameworks have this built in.',
-        '**Check the `Origin` header** on state-changing requests and reject origins you do not expect.',
+        '**Check the `Origin` header** on state-changing requests and reject origins you don’t expect.',
         '**Never change state with `GET`.** Links and images trigger `GET` requests from anywhere, and `SameSite=Lax` still sends cookies on top-level `GET` navigations.',
-        '**APIs that use `Authorization: Bearer` tokens** instead of cookies are not exposed to classic CSRF. The browser never attaches that header on its own.',
+        '**APIs that use `Authorization: Bearer` tokens** instead of cookies aren’t exposed to classic CSRF. The browser never attaches that header on its own.',
         '**XSS beats every CSRF defense.** A script running on your own origin can read the token. OWASP’s cheat sheet warns that XSS can defeat all CSRF mitigation techniques.',
       ],
+    },
+    {
+      kind: 'text',
+      text: '**A forged request carries a real cookie, so make every request prove it came from your own page.**',
     },
     { kind: 'heading', text: 'CORS: when another origin should read your API' },
     {
       kind: 'text',
-      text: 'Sometimes you **want** another origin to read your responses. Your frontend at `app.example.com` calls your API at `api.example.com`. Those are different origins, so by default the browser hides the API’s responses from the frontend’s script. **CORS** is how the API says, with response headers, which other origins may read them.\n\nTwo facts about CORS are often misunderstood. First, CORS **relaxes** the same-origin policy. It never adds protection. Second, the browser enforces it to protect the user. Tools like `curl`, scripts and other servers ignore it completely. So CORS never protects your API from anyone. Authentication and authorization do that.\n\nFor requests a plain HTML form could not send, such as a `PUT`, a JSON body or a custom header, the browser asks first. It sends a **preflight**: an `OPTIONS` request describing the real one. Simple requests skip the preflight. These are `GET`, `HEAD`, and `POST` with a form-style content type, and no custom headers. They are sent at once, and the browser decides afterward whether the script may read the response.',
+      text: 'Sometimes you **want** another origin to read your responses. Your frontend at `app.example.com` calls your API at `api.example.com`. Those are different origins, so by default the browser hides the API’s responses from the frontend’s script. **CORS** is how the API says, with response headers, which other origins may read them. Think of it as a resident telling the guard, "this visitor may come up and read my mail".\n\nTwo facts about CORS are often misunderstood. First, CORS **relaxes** the same-origin policy. It never adds protection. Second, the browser enforces it to protect the user. Tools like `curl`, scripts and other servers ignore it completely. So CORS never protects your API from anyone. Authentication and authorization do that.\n\nFor requests a plain HTML form couldn’t send, such as a `PUT`, a JSON body or a custom header, the browser asks first. It sends a **preflight**: an `OPTIONS` request describing the real one. Simple requests skip the preflight. These are `GET`, `HEAD`, and `POST` with a form-style content type, and no custom headers. They are sent at once, and the browser decides afterward whether the script may read the response.',
     },
     {
       kind: 'diagram',
@@ -717,7 +730,7 @@ export default defineLesson({
           { id: 'a-api', from: 'app', to: 'api' },
           { id: 'e-api', from: 'evil', to: 'api' },
         ],
-        groups: [{ id: 'browser', label: 'Ben’s browser', x: 30, y: 30, w: 240, h: 310 }],
+        groups: [{ id: 'browser', label: 'Rohan’s browser', x: 30, y: 30, w: 240, h: 310 }],
         steps: [
           {
             title: 'The frontend calls the API',
@@ -741,7 +754,7 @@ export default defineLesson({
           },
           {
             title: 'The API allows this origin',
-            caption: 'The API finds `https://app.example.com` on its allowlist and answers with CORS headers. The browser may cache this answer for `Max-Age` seconds, so it does not ask before every call.',
+            caption: 'The API finds `https://app.example.com` on its allowlist and answers with CORS headers. The browser may cache this answer for `Max-Age` seconds, so it doesn’t ask before every call.',
             focus: ['app', 'api'],
             activeEdges: ['a-api'],
             nodeState: { api: { tone: 'ok', badge: 'origin allowed' } },
@@ -782,7 +795,7 @@ export default defineLesson({
           },
           {
             title: 'Another site tries the same call',
-            caption: 'A script on `evil.example`, open in another tab, makes the same `fetch` call. The browser sends a preflight with that page’s true origin. The script cannot change this header.',
+            caption: 'A script on `evil.example`, open in another tab, makes the same `fetch` call. The browser sends a preflight with that page’s true origin. The script can’t change this header.',
             focus: ['evil', 'api'],
             activeEdges: ['e-api'],
             packets: [{ path: ['evil', 'api'], label: 'OPTIONS preflight' }],
@@ -822,19 +835,23 @@ export default defineLesson({
       kind: 'list',
       items: [
         '**Match exact origins.** A check like "ends with `example.com`" also accepts `https://evilexample.com`. A check like "contains `example.com`" accepts `https://example.com.evil.example`.',
-        '**Do not allow the origin `null`.** Some pages, such as sandboxed frames, send `Origin: null`, and an attacker can create one.',
+        '**Don’t allow the origin `null`.** Some pages, such as sandboxed frames, send `Origin: null`, and an attacker can create one.',
         '**`Access-Control-Allow-Origin: *` cannot be combined with credentials.** Browsers refuse it. For truly public data that needs no login, `*` without credentials is fine.',
       ],
     },
     {
       kind: 'think',
-      question: 'A teammate says: "We do not need CSRF tokens, because our API only allows our own origin in CORS." Are they right?',
-      answer: 'No. CORS decides whether a script may **read** a response, and when a preflight is needed. A plain HTML form posting `application/x-www-form-urlencoded` is a simple request. It needs no preflight, so the browser sends it, with cookies, whatever the CORS headers say. The forged transfer happens, and the attacker just cannot read the reply. CSRF needs its own defenses: `SameSite` cookies, CSRF tokens and `Origin` checks.',
+      question: 'A teammate says: "We don’t need CSRF tokens, because our API only allows our own origin in CORS." Are they right?',
+      answer: 'No. CORS decides whether a script may **read** a response, and when a preflight is needed. A plain HTML form posting `application/x-www-form-urlencoded` is a simple request. It needs no preflight, so the browser sends it, with cookies, whatever the CORS headers say. The forged transfer happens, and the attacker just can’t read the reply. CSRF needs its own defenses: `SameSite` cookies, CSRF tokens and `Origin` checks.',
+    },
+    {
+      kind: 'text',
+      text: '**CORS decides which pages may read a response. It never decides who may send a request.**',
     },
     { kind: 'heading', text: 'Server-side request forgery (SSRF)' },
     {
       kind: 'text',
-      text: 'Many features make your server fetch a URL that a user supplies: link previews, "import from URL", webhooks that call a URL the customer registered, and image or PDF generators. **SSRF** abuses them. The attacker supplies an address that only your server can reach, and your server fetches it for them.\n\nYour server sits inside your private network, so it can reach things the internet cannot. That includes internal admin tools, databases and the cloud **metadata service**. On AWS and other large clouds, every VM can ask a fixed internal address, `169.254.169.254`, about itself. Among other things, it can return temporary credentials for the cloud permissions assigned to that VM.',
+      text: 'Paste a news link into a chat app, and a neat preview appears: the headline, a picture, a line of text. To make it, the chat server fetched that URL for you. Many features work like this: link previews, "import from URL", webhooks that call a URL the customer registered, and image or PDF generators.\n\nNow imagine pasting an address that only the server itself can reach. The server fetches it, and shows you what came back. That’s **server-side request forgery** (SSRF): your server becomes the attacker’s errand runner, inside your own building.\n\nYour server sits inside your private network, so it can reach things the internet can’t. That includes internal admin tools, databases and the cloud **metadata service**. On AWS and other large clouds, every VM can ask a fixed internal address, `169.254.169.254`, about itself. Among other things, it can return temporary credentials for the cloud permissions assigned to that VM.',
     },
     {
       kind: 'diagram',
@@ -872,7 +889,7 @@ export default defineLesson({
           },
           {
             title: 'The attacker pastes an internal address',
-            caption: 'Now an attacker pastes the metadata address. The server does not check where the URL points.',
+            caption: 'Now an attacker pastes the metadata address. The server doesn’t check where the URL points.',
             focus: ['client', 'app'],
             activeEdges: ['c-app'],
             nodeState: { client: { tone: 'warn', badge: 'attacker' } },
@@ -922,7 +939,7 @@ export default defineLesson({
           },
           {
             title: 'Fix 1: check where the URL really points',
-            caption: 'The server resolves the name and checks every address it gets. It refuses loopback, private and link-local addresses. Link-local is the `169.254.x.x` range, which holds the metadata address. Then it connects only to the address it checked. It also does not follow redirects. An allowlist of known hosts is even better, when the feature allows one.',
+            caption: 'The server resolves the name and checks every address it gets. It refuses loopback, private and link-local addresses. Link-local is the `169.254.x.x` range, which holds the metadata address. Then it connects only to the address it checked. It also doesn’t follow redirects. An allowlist of known hosts is even better, when the feature allows one.',
             focus: ['client', 'app'],
             activeEdges: ['c-app'],
             nodeState: { app: { tone: 'ok', badge: 'URL refused' } },
@@ -958,9 +975,9 @@ export default defineLesson({
       items: [
         '**Allowlist destinations** when the feature allows it, and build the request yourself from the approved entry.',
         '**Otherwise check the resolved address**, not just the name, and connect to the address you checked. OWASP notes that "Domain allowlisting alone does not prevent DNS rebinding". In DNS rebinding, a name points to a safe address when you check it and an internal one when you connect.',
-        '**Turn off redirects**, or check every hop, so a safe URL cannot bounce the request inward.',
+        '**Turn off redirects**, or check every hop, so a safe URL can’t bounce the request inward.',
         '**Restrict outbound traffic** from services that fetch URLs. Better still, run URL fetching in a separate, isolated service that can reach nothing internal.',
-        '**Require authentication on internal services.** "Only reachable from inside" is not a defense, because SSRF puts the attacker inside.',
+        '**Require authentication on internal services.** "Only reachable from inside" isn’t a defense, because SSRF puts the attacker inside. It’s a lock on every door again, not just the gate.',
       ],
     },
     {
@@ -972,7 +989,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Secrets management' },
     {
       kind: 'text',
-      text: 'Your system needs secrets: database passwords, API keys for payment and email providers, and private keys for signing tokens. A leaked secret often needs no bug at all. Whoever holds it simply logs in.',
+      text: 'Your system runs on secrets: database passwords, API keys for payment and SMS providers, and private keys for signing tokens. A leaked secret is a copied master key. The attacker needs no bug at all: whoever holds it simply logs in.',
     },
     {
       kind: 'list',
@@ -982,7 +999,7 @@ export default defineLesson({
         '**Give each service only its own secrets**, read at startup or at runtime using the service’s own identity. This is least privilege again.',
         '**Rotate secrets**, which means replacing them with new values on a schedule. OWASP: "regularly rotate secrets so that any stolen credentials will only work for a short time." Short-lived credentials that the platform issues automatically are better still.',
         '**Scan for leaks** before code is committed, and again in your [CI pipeline](lesson:ci-cd-and-environments): the automated checks that run on every change.',
-        '**If a secret leaks, revoke and replace it at once.** Deleting the commit is not enough: the repository may already have been copied.',
+        '**If a secret leaks, revoke and replace it at once.** Deleting the commit isn’t enough: the repository may already have been copied.',
       ],
     },
     {
@@ -994,7 +1011,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Encryption in transit and at rest' },
     {
       kind: 'text',
-      text: 'Use HTTPS for every connection from the internet, and turn on HSTS so browsers never fall back to plain HTTP. Both are covered in [HTTPS and TLS](lesson:https-and-tls). Inside your network, encrypt traffic too, for example by re-encrypting after the [load balancer](lesson:load-balancers) and using TLS to the database. An attacker who gets into one machine should not be able to read everything passing by.\n\n**Encryption at rest** protects stored data: disks, databases, backups and object storage. The keys usually live in a **key management service** (KMS), a service that holds encryption keys and uses them on request, so keys never sit next to the data. Be honest about what this buys you. It protects against stolen disks and leaked backups. It does not stop an attacker who gets in through your app, because the app decrypts data for anyone it serves.',
+      text: 'Use HTTPS for every connection from the internet, and turn on HSTS so browsers never fall back to plain HTTP. Both are covered in [HTTPS and TLS](lesson:https-and-tls). Inside your network, encrypt traffic too, for example by re-encrypting after the [load balancer](lesson:load-balancers) and using TLS to the database. An attacker who gets into one machine shouldn’t be able to read everything passing by: that’s a lock on the inside doors too.\n\n**Encryption at rest** protects stored data: disks, databases, backups and object storage. The keys usually live in a **key management service** (KMS), a service that holds encryption keys and uses them on request, so keys never sit next to the data. Be honest about what this buys you. It protects against stolen disks and leaked backups. It doesn’t stop an attacker who gets in through your app, because the app decrypts data for anyone it serves.',
     },
     { kind: 'heading', text: 'Dependencies and the supply chain' },
     {
@@ -1006,9 +1023,9 @@ export default defineLesson({
       items: [
         '**Pin exact versions with a lockfile**, a file that records the exact version of every dependency, such as `package-lock.json`. Builds are then repeatable, and nothing changes without review.',
         '**Scan dependencies** for known vulnerabilities, and use automated tools that open update requests when a fix is released.',
-        '**Remove dependencies you do not use.** Every package is code you have to trust.',
+        '**Remove dependencies you don’t use.** Every package is code you have to trust.',
         '**Keep a software bill of materials (SBOM)**: a list of every component and version in each build. When the next big vulnerability is announced, you can answer "are we affected?" in minutes.',
-        '**Pin container base images by digest**, the content hash from [Containers](lesson:containers-and-orchestration), so a changed image cannot slip in unnoticed.',
+        '**Pin container base images by digest**, the content hash from [Containers](lesson:containers-and-orchestration), so a changed image can’t slip in unnoticed.',
       ],
     },
     {
@@ -1020,7 +1037,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Defense in depth, layer by layer' },
     {
       kind: 'text',
-      text: 'No single control stops everything, so each layer of the system gets its own defenses. One term in the table is new. A **web application firewall** (WAF) inspects HTTP requests at the edge and blocks ones that match known attack patterns. It is a useful extra layer, never a substitute for fixing the code.',
+      text: 'Time to put the whole building together. No single control stops everything, so each layer of the system gets its own locks. One term in the table is new. A **web application firewall** (WAF) inspects HTTP requests at the edge and blocks ones that match known attack patterns. It’s a useful extra layer, never a substitute for fixing the code.',
     },
     {
       kind: 'table',
@@ -1037,12 +1054,12 @@ export default defineLesson({
     },
     {
       kind: 'think',
-      question: 'An internal API, reachable only from the office network, returns `Access-Control-Allow-Origin: *` and uses no cookies or other login. "It is internal and has no login, so CORS does not matter." What is the risk?',
+      question: 'An internal API, reachable only from the office network, returns `Access-Control-Allow-Origin: *` and uses no cookies or other login. "It’s internal and has no login, so CORS doesn’t matter." What’s the risk?',
       answer: 'Any website an employee visits can run a script in their browser, and that browser is inside the office network. Because of `*`, the script may call the internal API and read the responses, then send them to the attacker. The API’s data leaks through employees’ browsers. The fixes are to require authentication even on internal services, and to remove the `*` header, or replace it with an exact allowlist, so outside pages cannot read responses.',
     },
   ],
   takeaways: [
-    'Never trust input, stack independent defenses, and give everything least privilege.',
+    'Never trust input, stack independent defenses, and give everything least privilege: an ID check at the gate, a lock on every door, and no master key for visitors.',
     'Stop **SQL injection** with parameterized queries for every value. Use an allowlist for parts like column names, and keep database accounts low-privileged.',
     'Stop **XSS** by encoding output for its context. Add CSP and `HttpOnly` cookies as backup layers, not replacements.',
     'Stop **CSRF** with `SameSite` cookies, CSRF tokens and `Origin` checks. Never change state with `GET`.',

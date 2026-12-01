@@ -1,0 +1,65 @@
+import type { Module } from '@/content/types';
+
+export const projectsGamesMachines: Module = {
+  id: 'projects-games-machines',
+  title: "Projects: Games and Machines",
+  summary: "Seven designs built around rules and states: board games, machines and buildings.",
+  lessons: [
+    {
+      slug: 'project-tic-tac-toe',
+      title: "Project: Tic-Tac-Toe",
+      summary: "Players, a board and win checks: a small first project that shows the full method.",
+      level: 'beginner',
+      minutes: 20,
+      load: () => import('./project-tic-tac-toe'),
+    },
+    {
+      slug: 'project-snake-and-ladder',
+      title: "Project: Snake and Ladder",
+      summary: "A board with jumps, dice and turns, designed so the rules are easy to change.",
+      level: 'beginner',
+      minutes: 21,
+      load: () => import('./project-snake-and-ladder'),
+    },
+    {
+      slug: 'project-parking-lot',
+      title: "Project: Parking Lot",
+      summary: "Floors, spots, vehicles, tickets and payments, with strategies for spot choice and pricing.",
+      level: 'intermediate',
+      minutes: 22,
+      load: () => import('./project-parking-lot'),
+    },
+    {
+      slug: 'project-vending-machine',
+      title: "Project: Vending Machine",
+      summary: "Coins, products and change, built around the State pattern.",
+      level: 'intermediate',
+      minutes: 24,
+      load: () => import('./project-vending-machine'),
+    },
+    {
+      slug: 'project-atm',
+      title: "Project: ATM",
+      summary: "Cards, PINs, accounts and cash: states for each step and a chain of note dispensers.",
+      level: 'intermediate',
+      minutes: 23,
+      load: () => import('./project-atm'),
+    },
+    {
+      slug: 'project-elevator-system',
+      title: "Project: Elevator System",
+      summary: "Several elevators, requests from every floor, and a scheduler that decides who goes where.",
+      level: 'advanced',
+      minutes: 24,
+      load: () => import('./project-elevator-system'),
+    },
+    {
+      slug: 'project-chess-game',
+      title: "Project: Chess Game",
+      summary: "Board, pieces, moves and rules: polymorphism and game state in one design.",
+      level: 'advanced',
+      minutes: 24,
+      load: () => import('./project-chess-game'),
+    },
+  ],
+};

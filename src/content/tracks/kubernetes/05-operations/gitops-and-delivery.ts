@@ -23,7 +23,7 @@ const argoInfo =
   '**Argo CD**, a GitOps controller that runs inside the cluster. It fetches manifests from the config repo, compares them with the live objects, and applies the difference. It talks to the cluster through the API server, using its own ServiceAccount and [RBAC](lesson:namespaces-and-rbac) permissions.';
 
 const configRepoInfo =
-  'The **config repo** (`notes-config`) holds only Kubernetes manifests: a Kustomize base and one overlay per environment ([Helm and Kustomize](lesson:helm-and-kustomize)). It is the desired state of the cluster. Nobody builds code here.';
+  'The **config repo** (`notes-config`) holds only Kubernetes manifests: a Kustomize base and one overlay per environment ([Helm and Kustomize](lesson:helm-and-kustomize)). It’s the desired state of the cluster, the register. Nobody builds code here.';
 
 /* ------------------------------------------------------------------ */
 /* Diagram 1: push-based delivery                                       */
@@ -32,12 +32,13 @@ const configRepoInfo =
 const pushNodes: DiagramNode[] = [
   {
     id: 'dev',
-    label: 'Developer',
+    label: 'Neha',
+    sublabel: 'developer',
     kind: 'user',
     x: 75,
     y: 90,
     w: 120,
-    info: 'A developer on the notes team. They change code and push it. They never touch the cluster directly in this setup: the pipeline does.',
+    info: 'Neha, a developer on the notes team. She changes code and pushes it. In this setup she never touches the cluster directly: the pipeline does.',
   },
   { id: 'repo', label: 'App repo', sublabel: 'notes-api source', kind: 'git', x: 250, y: 90, w: 150, info: appRepoInfo },
   {
@@ -105,13 +106,13 @@ const driftNodes: DiagramNode[] = [
   { id: 'config', label: 'Config repo', sublabel: 'replicas: 3', kind: 'git', x: 120, y: 80, w: 150, info: configRepoInfo },
   {
     id: 'eng',
-    label: 'Engineer',
+    label: 'Kabir',
     sublabel: 'kubectl, by hand',
     kind: 'user',
     x: 120,
     y: 230,
     w: 150,
-    info: 'Someone with `kubectl` access who changes a live object directly instead of changing Git. They may have a good reason (an incident), but the change exists only in the cluster.',
+    info: 'Kabir, on call this week, has `kubectl` access and changes a live object directly instead of changing Git. He may have a good reason, such as an incident, but the change exists only in the cluster.',
   },
   { id: 'argo', label: 'Argo CD', sublabel: 'selfHeal: true', kind: 'service', x: 430, y: 80, w: 150, info: argoInfo },
   { id: 'api', label: 'API server', sublabel: 'kube-apiserver', kind: 'server', x: 430, y: 230, w: 140, info: apiInfo },
@@ -129,7 +130,27 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Dev, Acme’s platform engineer, now has everything the notes app needs: manifests organized with Kustomize, a Deployment with probes, a Service and an HTTPRoute. One question is left. When a developer finishes a change to `notes-api`, how does the new version reach the cluster?\n\nThe easy answer is that someone runs `kubectl apply` from a laptop. That works for one person and one cluster. It stops working when five people deploy, nobody remembers who changed what, and the live cluster slowly stops matching the files in Git. This lesson shows how teams automate delivery, and why many of them move to a model called **GitOps**.',
+      text: 'Friday, 5:30 pm. Dev opens the live `notes-api` Deployment and finds two surprises. It runs 6 replicas, though the manifests in Git say 3. And it has an environment variable that appears in no file anywhere. Production was changed three ways this week: by Dev from a laptop, by the CI pipeline after every merge, and by Kabir with a quick `kubectl edit` during Tuesday’s incident. Which of these changes were meant to stay? Nobody can say.\n\nThe notes app itself is in good shape: manifests organized with Kustomize, a Deployment with probes, a Service and an HTTPRoute. What’s missing is a clear answer to one question. When a developer finishes a change to `notes-api`, how does the new version reach the cluster, and how does the cluster stay the way Git describes it? Many teams answer with a model called **GitOps**.',
+    },
+    {
+      kind: 'callout',
+      tone: 'analogy',
+      title: 'The society register',
+      text: 'A housing society keeps a register: which flat owns which parking slot, which renovations are approved, whose name is on the gate list. Every change is written in the register first, and the committee signs it. Then the manager makes the building match: he repaints slot numbers and updates the gate list.\n\nOn his rounds, if someone has painted their own slot number, he paints it back to what the register says. And if an entry was a mistake, the committee strikes it out, and the manager undoes the change.',
+    },
+    {
+      kind: 'table',
+      caption: 'Every part of the society register has a partner in GitOps.',
+      columns: ['In the housing society', 'In GitOps'],
+      rows: [
+        ['The register', 'The config repo: the desired state of the cluster'],
+        ['Writing a change and getting it signed', 'A pull request, reviewed and merged'],
+        ['The manager', 'A controller in the cluster, such as Argo CD or Flux'],
+        ['The manager’s rounds', 'Continuous reconciliation'],
+        ['A slot number someone painted themselves', 'Drift: a manual `kubectl` change'],
+        ['Painting it back to match the register', 'Self-heal'],
+        ['Striking out a wrong entry', 'A rollback with `git revert`'],
+      ],
     },
     {
       kind: 'terms',
@@ -139,7 +160,7 @@ export default defineLesson({
         { term: 'Config repo', meaning: 'A Git repository that holds only deployment manifests. It describes what should run, not how the code is built.' },
         { term: 'GitOps', meaning: 'Delivery in which the desired state lives in Git and a controller inside the cluster pulls it and keeps the cluster matching it.' },
         { term: 'Drift', meaning: 'Any difference between the desired state in Git and the live objects in the cluster, for example after a manual `kubectl` change.' },
-        { term: 'Sync', meaning: 'One run of applying the desired state from Git to the cluster. After a successful sync, the application is *Synced*; when they differ, it is *OutOfSync*.' },
+        { term: 'Sync', meaning: 'One run of applying the desired state from Git to the cluster. After a successful sync, the application is *Synced*; when they differ, it’s *OutOfSync*.' },
       ],
     },
     { kind: 'heading', text: 'Step one: CI turns a commit into an image' },
@@ -154,7 +175,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Push-based delivery: the pipeline runs kubectl' },
     {
       kind: 'text',
-      text: 'In the push model, the CI pipeline deploys as its last step. It holds a kubeconfig for the cluster, stored as a CI secret, and runs `kubectl apply` or `helm upgrade`. Step through one release.',
+      text: 'In the push model, the CI pipeline deploys as its last step. It holds a kubeconfig for the cluster, stored as a CI secret, and runs `kubectl apply` or `helm upgrade`. In society terms, it’s a contractor with a master key: he lets himself in, makes the change and leaves. Here’s one release, start to finish.',
     },
     {
       kind: 'diagram',
@@ -167,8 +188,8 @@ export default defineLesson({
         groups: [{ id: 'cluster', label: 'Kubernetes cluster', x: 360, y: 200, w: 420, h: 125 }],
         steps: [
           {
-            title: 'A developer pushes a commit',
-            caption: 'The developer merges a change to `main` in the app repo. The Git server notifies the CI system, which starts a pipeline run for this commit.',
+            title: 'Neha pushes a commit',
+            caption: 'Neha merges a change to `main` in the app repo. The Git server notifies the CI system, which starts a pipeline run for this commit.',
             focus: ['dev', 'repo'],
             packets: [{ path: ['dev', 'repo'], label: 'git push' }],
             inspect: [{ label: 'Terminal', content: lines('$ git push origin main', 'To git.example.com:acme/notes-api.git', '   3f9a1c2..8d41e7b  main -> main') }],
@@ -201,7 +222,7 @@ export default defineLesson({
           },
           {
             title: 'CI runs kubectl against the cluster',
-            caption: 'The pipeline sets the new image on the Deployment, authenticating with the kubeconfig stored in its secrets. This is the defining trait of push: a system **outside** the cluster holds credentials that can change it.',
+            caption: 'The pipeline sets the new image on the Deployment, using the kubeconfig stored in its secrets. This is the defining trait of push: a system **outside** the cluster holds credentials that can change it. The contractor has the master key.',
             focus: ['ci', 'api'],
             packets: [{ path: ['ci', 'api'], label: 'set image 1.5.0' }],
             nodeState: { ci: { badge: 'cluster creds', tone: 'warn' } },
@@ -228,7 +249,7 @@ export default defineLesson({
           },
           {
             title: 'The pipeline finishes, and nobody watches',
-            caption: 'The job ends once the rollout succeeds. If someone later edits the Deployment by hand, nothing notices: the cluster and Git now disagree until the next pipeline run overwrites the change. The cluster only matches Git at the moment of a deploy.',
+            caption: 'The job ends once the rollout succeeds. If someone later edits the Deployment by hand, nothing notices: the cluster and Git disagree until the next pipeline run overwrites the change. The cluster matches Git only at the moment of a deploy.',
             focus: ['deploy'],
             nodeState: {
               ci: { tone: 'ok', badge: 'done' },
@@ -240,12 +261,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Push-based delivery is simple and widely used, and it is a fine starting point. It has two structural weaknesses. First, the CI system holds credentials that can change production. Anyone who can change a pipeline file, or who compromises the CI system, can deploy anything. Second, nothing keeps the cluster matching Git between deploys.',
+      text: 'Push-based delivery is simple and widely used, and it’s a fine starting point. It has two built-in weaknesses, though. First, the CI system holds credentials that can change production. Anyone who can change a pipeline file, or who breaks into the CI system, can deploy anything. Second, nothing keeps the cluster matching Git between deploys. That’s how Dev ended up with Friday’s two surprises.\n\n**The contractor makes the change and leaves. Nobody checks the building afterwards.**',
     },
     { kind: 'heading', text: 'Pull-based delivery: GitOps' },
     {
       kind: 'text',
-      text: 'GitOps flips the direction. A controller runs **inside** the cluster, watches a Git repository, and applies whatever it finds there. CI never talks to the cluster. To deploy, you change Git.\n\nIf this sounds familiar, it should. It is the [control loop](lesson:desired-state-and-controllers) from the start of this course, one level up. A Deployment controller makes Pods match a Deployment. A GitOps controller makes the cluster match a Git repository. The OpenGitOps project, part of the CNCF, defines GitOps with four principles:',
+      text: 'GitOps turns the direction around. A controller runs **inside** the cluster, watches a Git repository, and applies whatever it finds there. CI never talks to the cluster. To deploy, you change Git: you write in the register, and the manager does the rest.\n\nIf this sounds familiar, it should. It’s the [control loop](lesson:desired-state-and-controllers) from the start of this course, one level up. A Deployment controller makes Pods match a Deployment. A GitOps controller makes the cluster match a Git repository. The OpenGitOps project, part of the CNCF, defines GitOps with four principles:',
     },
     {
       kind: 'list',
@@ -301,7 +322,7 @@ spec:
     },
     {
       kind: 'text',
-      text: 'Without `syncPolicy.automated`, Argo CD only reports differences and waits for someone to press Sync. With it, Argo CD syncs whenever Git changes. Two options matter. `prune: true` deletes live objects whose manifests were removed from Git; without it, automated sync never deletes anything. `selfHeal: true` makes Argo CD also sync when the **cluster** changes, not only when Git does.\n\nArgo CD checks Git for new commits every 120 seconds plus up to 60 seconds of random delay by default, so at most about 3 minutes. A webhook from the Git server removes that delay.',
+      text: 'Read it as one sentence: take `main` of `notes-config`, build the production overlay, and keep it applied in the `notes` namespace of this cluster.\n\nWithout `syncPolicy.automated`, Argo CD only reports differences and waits for someone to press Sync. With it, Argo CD syncs whenever Git changes. Two options matter. `prune: true` deletes live objects whose manifests were removed from Git; without it, automated sync never deletes anything. `selfHeal: true` makes Argo CD also sync when the **cluster** changes, not only when Git does.\n\nArgo CD checks Git for new commits every 120 seconds plus up to 60 seconds of random delay by default, so at most about 3 minutes. A webhook from the Git server removes that delay.',
     },
     {
       kind: 'text',
@@ -337,6 +358,10 @@ spec:
   targetNamespace: notes`,
     },
     {
+      kind: 'text',
+      text: 'Same register, same building, two objects. The `GitRepository` checks Git every minute. The `Kustomization` builds the production overlay into `notes`, re-applies it at least every 10 minutes, and with `prune: true` deletes what was removed from Git.',
+    },
+    {
       kind: 'callout',
       tone: 'note',
       title: 'Private repositories',
@@ -345,20 +370,20 @@ spec:
     { kind: 'heading', text: 'Shipping a new version: the image tag bump' },
     {
       kind: 'text',
-      text: 'With GitOps, deploying `notes-api` 1.5.0 means changing one line in the config repo: the image tag. Acme keeps two repositories. The **app repo** holds code; the **config repo** holds manifests. Argo CD’s own best-practice guide recommends this split for several reasons:',
+      text: 'With GitOps, deploying `notes-api` 1.5.0 means changing one line in the register: the image tag in the config repo. Acme keeps two repositories. The **app repo** holds code; the **config repo** holds manifests. Argo CD’s own best-practice guide recommends this split for several reasons:',
     },
     {
       kind: 'list',
       items: [
-        'Changing a manifest, such as a resource limit, should not trigger a full code build and test run.',
+        'Changing a manifest, such as a resource limit, shouldn’t trigger a full code build and test run.',
         'The config repo’s history becomes a clean audit log of what was deployed and when.',
-        'People who can commit code do not automatically get the right to change production.',
+        'People who can commit code don’t automatically get the right to change production.',
         'If CI committed manifest changes back to the app repo, each commit would trigger another build: an endless loop.',
       ],
     },
     {
       kind: 'text',
-      text: 'The CI job gains one last step. Instead of running `kubectl`, it edits the image tag in the production overlay and opens a pull request. A pull request is a proposed change that others review before it is merged.',
+      text: 'The CI job gains one last step. Instead of running `kubectl`, it edits the image tag in the production overlay and opens a pull request. A pull request is a proposed change that others review before it’s merged.',
     },
     {
       kind: 'code',
@@ -375,6 +400,10 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
   --title "notes-api: deploy 1.5.0" --body "Built from 8d41e7b"`,
     },
     {
+      kind: 'text',
+      text: 'Notice what’s missing: no kubeconfig and no `kubectl`. The pipeline proposes an entry in the register and stops there. Here’s the whole release, from commit to running Pods.',
+    },
+    {
       kind: 'diagram',
       diagram: {
         title: 'From commit to rollout with GitOps',
@@ -386,7 +415,7 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
         steps: [
           {
             title: 'A change lands in the app repo',
-            caption: 'A developer merges a change to `notes-api`. CI starts a run for commit `8d41e7b`, exactly as in the push model.',
+            caption: 'Neha merges a change to `notes-api`. CI starts a run for commit `8d41e7b`, exactly as in the push model.',
             focus: ['repo', 'ci'],
             packets: [{ path: ['repo', 'ci'], label: 'commit 8d41e7b' }],
           },
@@ -420,7 +449,7 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
           },
           {
             title: 'A reviewer merges it',
-            caption: 'A teammate reviews and merges the pull request. The merge commit on `main` is now the desired state of production, with a name and a timestamp attached.',
+            caption: 'A teammate reviews and merges the pull request. The merge commit on `main` is now the desired state of production, with a name and a timestamp attached: a signed entry in the register.',
             focus: ['config'],
             nodeState: { config: { tone: 'ok', badge: 'merged' } },
             inspect: [{ label: 'git log', content: lines('$ git log --oneline -1', 'c72d0e4 notes-api: deploy 1.5.0 (#214)') }],
@@ -453,7 +482,7 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
           },
           {
             title: 'The rolling update runs',
-            caption: 'From here on it is a normal [rolling update](lesson:rolling-updates-and-rollbacks): a new ReplicaSet, new Pods that pull `1.5.0` from the registry, and old Pods removed as new ones become ready.',
+            caption: 'From here on it’s a normal [rolling update](lesson:rolling-updates-and-rollbacks): a new ReplicaSet, new Pods that pull `1.5.0` from the registry, and old Pods removed as new ones become ready.',
             focus: ['api', 'deploy', 'registry'],
             packets: [
               { path: ['api', 'deploy'], label: 'new Pod template', tone: 'data' },
@@ -477,10 +506,14 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
       answer:
         'Because the merge **is** the deployment. A pull request gives a human, or an automated policy, a chance to approve each production change, and it records who approved it. Teams often let CI commit directly to a staging overlay so staging always runs the newest build, and keep pull requests for production. Tools can also open these pull requests for you: Flux has image automation controllers that write new tags to a branch, and Argo CD has a separate project called Argo CD Image Updater.',
     },
+    {
+      kind: 'text',
+      text: '**In GitOps, a deploy is a signed entry in the register. The merge is the release.**',
+    },
     { kind: 'heading', text: 'Drift detection and self-heal' },
     {
       kind: 'text',
-      text: 'Continuous reconciliation is what makes GitOps more than "CI with extra steps". The controller compares Git with the cluster all the time, not only when Git changes. Watch what happens when someone scales `notes-api` by hand during a busy afternoon.',
+      text: 'Continuous reconciliation is what makes GitOps more than "CI with extra steps". The controller compares Git with the cluster all the time, not only when Git changes: those are the manager’s rounds. Watch what happens when Kabir scales `notes-api` by hand during a busy afternoon.',
     },
     {
       kind: 'diagram',
@@ -500,8 +533,8 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
             inspect: [{ label: 'kubectl get applications', content: lines('$ kubectl get applications -n argocd', 'NAME        SYNC STATUS   HEALTH STATUS', 'notes-api   Synced        Healthy') }],
           },
           {
-            title: 'An engineer scales the Deployment by hand',
-            caption: 'An engineer sees high load and runs `kubectl scale` directly against the cluster. The API server accepts it: the engineer has the RBAC permission to do so.',
+            title: 'Kabir scales the Deployment by hand',
+            caption: 'Kabir sees high load and runs `kubectl scale` directly against the cluster. The API server accepts it: he has the RBAC permission to do so.',
             focus: ['eng', 'api'],
             packets: [{ path: ['eng', 'api'], label: 'replicas: 6' }],
             inspect: [{ label: 'Terminal', content: lines('$ kubectl -n notes scale deployment/notes-api --replicas=6', 'deployment.apps/notes-api scaled') }],
@@ -537,7 +570,7 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
           },
           {
             title: 'Back to Synced',
-            caption: 'Live matches Git again. The lesson for the engineer: in a GitOps cluster, the way to change production is a commit. If 6 replicas are really needed, change the overlay, or better, let an autoscaler decide.',
+            caption: 'Live matches Git again. The lesson for Kabir: in a GitOps cluster, the way to change production is a commit. If 6 replicas are really needed, change the overlay, or better, let an autoscaler decide.',
             focus: ['config', 'argo', 'deploy'],
             nodeState: { argo: { tone: 'ok', badge: 'Synced' }, deploy: { tone: 'ok', badge: '3 replicas' } },
           },
@@ -556,14 +589,18 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
     },
     {
       kind: 'think',
-      question: 'It is 3 a.m. and production is overloaded. Self-heal keeps undoing your `kubectl scale`. What are your options?',
+      question: 'It’s 3 a.m. and production is overloaded. Self-heal keeps undoing your `kubectl scale`. What are your options?',
       answer:
-        'The GitOps-native fix is a small commit that raises the replica count (or the HPA’s `maxReplicas`). It is reviewed quickly, recorded, and applied in about a minute. If you truly need to act on the cluster directly, pause automation first: turn off automated sync for that one Application in Argo CD, or run `flux suspend kustomization notes-api`. Afterwards, write the fix into Git and re-enable syncing, otherwise the next sync silently undoes your change.',
+        'The GitOps-native fix is a small commit that raises the replica count (or the HPA’s `maxReplicas`). It’s reviewed quickly, recorded, and applied in about a minute. If you truly need to act on the cluster directly, pause automation first: turn off automated sync for that one Application in Argo CD, or run `flux suspend kustomization notes-api`. Afterwards, write the fix into Git and re-enable syncing, otherwise the next sync silently undoes your change.',
+    },
+    {
+      kind: 'text',
+      text: '**The register always wins. Change the register, not the building.**',
     },
     { kind: 'heading', text: 'Rollbacks and secrets' },
     {
       kind: 'text',
-      text: '**Rollback is a revert.** If 1.5.0 misbehaves, revert the commit that bumped the tag. The controller syncs the old tag, and the Deployment rolls back with a normal rolling update. Running `kubectl rollout undo` in a self-healing cluster does not stick, because the controller re-applies 1.5.0 from Git. Argo CD’s own rollback button refuses to run while automated sync is enabled, for the same reason.\n\n**Secrets must not sit in Git in plain form.** A Kubernetes Secret manifest is only base64-encoded ([ConfigMaps and Secrets](lesson:configmaps-and-secrets)), and Git keeps every old version forever. Three common patterns solve this:',
+      text: '**Rollback is a revert.** If 1.5.0 misbehaves, strike out the entry: revert the commit that bumped the tag. The controller syncs the old tag, and the Deployment rolls back with a normal rolling update. Running `kubectl rollout undo` in a self-healing cluster doesn’t stick, because the controller re-applies 1.5.0 from Git. Argo CD’s own rollback button refuses to run while automated sync is enabled, for the same reason.\n\n**Secrets must not sit in Git in plain form.** A Kubernetes Secret manifest is only base64-encoded ([ConfigMaps and Secrets](lesson:configmaps-and-secrets)), and Git keeps every old version forever. Three common patterns solve this:',
     },
     {
       kind: 'list',
@@ -580,7 +617,7 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
     { kind: 'heading', text: 'Progressive delivery' },
     {
       kind: 'text',
-      text: 'A rolling update checks readiness probes, nothing more. If 1.5.0 passes its readiness probe (`/readyz`) but returns errors on `POST /notes`, the rollout completes and every user gets the bug. A Deployment can pause a rollout, but it cannot judge the new version by its error rate and roll back on its own.\n\n**Progressive delivery** adds that judgment. The new version first receives a small share of traffic, a **canary** ([deployment strategies](lesson:system-design/deployment-strategies)). A controller compares its metrics, such as error rate and latency, with thresholds you set. If they stay healthy, it shifts more traffic step by step; if not, it rolls back automatically.',
+      text: 'A rolling update checks readiness probes, nothing more. If 1.5.0 passes its readiness probe (`/readyz`) but returns errors on `POST /notes`, the rollout completes and every user gets the bug. A Deployment can pause a rollout, but it can’t judge the new version by its error rate and roll back on its own.\n\n**Progressive delivery** adds that judgment. The new version first receives a small share of traffic, a **canary** ([deployment strategies](lesson:system-design/deployment-strategies)). A controller compares its metrics, such as error rate and latency, with thresholds you set. If they stay healthy, it shifts more traffic step by step; if not, it rolls back automatically.',
     },
     {
       kind: 'list',
@@ -591,7 +628,7 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
     },
     {
       kind: 'text',
-      text: 'Both fit GitOps: you still deploy by changing the tag in Git, and the progressive controller decides how fast the new version takes over. Start with plain rolling updates and good readiness probes. Add progressive delivery when you have reliable metrics to base decisions on, since an automated rollback is only as good as the signal behind it.',
+      text: 'Both fit GitOps: you still deploy by changing the tag in Git, and the progressive controller decides how fast the new version takes over. Start with plain rolling updates and good readiness probes. Add progressive delivery when you have reliable metrics to base decisions on.\n\n**An automated rollback is only as good as the signal behind it.**',
     },
   ],
   takeaways: [

@@ -14,5 +14,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Randomized model checks (thousands of simulated steps) can exceed the 5 s default on a busy machine.
+    testTimeout: 30_000,
   },
 });

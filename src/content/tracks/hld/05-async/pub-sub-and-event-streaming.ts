@@ -11,7 +11,7 @@ const publisher: DiagramNode = {
   x: 110,
   y: 185,
   w: 150,
-  info: 'Publishes an `OrderPlaced` event whenever a customer places an order. It does not know who is listening.',
+  info: 'Publishes an `OrderPlaced` event whenever a customer places an order. It doesn’t know who’s listening, the way the principal never knows who reads her notice.',
 };
 
 const topic: DiagramNode = {
@@ -21,7 +21,7 @@ const topic: DiagramNode = {
   kind: 'queue',
   x: 350,
   y: 185,
-  info: 'A named channel for one kind of event. Publishers send to the topic. Each receiving service attaches its own **subscription** to it, like one mailbox per household on a newsletter list. Every subscription receives its own copy of each event.',
+  info: 'A named channel for one kind of event. Publishers send to the topic. Each receiving service attaches its own **subscription**, like each household that takes the newspaper, and every subscription gets its own copy of each event.',
 };
 
 const subscriber = (id: string, label: string, y: number, info: string, hidden = false): DiagramNode => ({
@@ -37,7 +37,7 @@ const subscriber = (id: string, label: string, y: number, info: string, hidden =
 });
 
 const subEmail = subscriber('email', 'Email', 50, 'Sends the customer a receipt. It has its own subscription, so it gets every order event.');
-const subInventory = subscriber('inventory', 'Inventory', 140, 'Reserves stock for the items in each order.');
+const subInventory = subscriber('inventory', 'Inventory', 140, 'Sets stock aside for the items in each order.');
 const subAnalytics = subscriber('analytics', 'Analytics', 230, 'Counts orders and revenue for dashboards. Nobody is waiting on it in real time.');
 const subFraud = subscriber('fraud', 'Fraud check', 320, 'A new team’s service, added later without changing the order service at all.', true);
 
@@ -110,17 +110,30 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In the [previous lesson](lesson:message-queues) each message was a job, and each job was done by exactly one worker. Now think about what happens when a customer places an order. The email service should send a receipt. The inventory service should reserve stock. Analytics should count the sale. And next month, a fraud team will want to check every order too.\n\nThe order service could send a separate message to each of them. But then it has to know about every interested service, and change every time a new one appears. What you want is to announce "an order was placed" **once** and let anyone who cares react to it.',
+      text: 'It’s 9:40 pm and Ravi orders a pressure cooker for ₹1,499. Within a minute, three things happen. A receipt lands in his inbox. The warehouse sets one cooker aside for him. On a screen in the sales team’s office, today’s order count ticks up by one. And next month, a new fraud team will want to look at every order too.\n\nIn [Message Queues](lesson:message-queues), each message was a job for exactly one worker. This is different: one fact, "Ravi placed an order", matters to many services. The order service could send a separate message to each of them. But then it must know every interested service, and change and redeploy whenever a new one turns up. What you want is to announce "an order was placed" **once**, and let anyone who cares react to it.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'A work queue is like a shared to-do list: when one person takes a task, nobody else does it. Pub/sub is like a newsletter: you publish one issue and every subscriber gets their own copy. Event streaming is like a newspaper archive: every issue is kept, and a new reader can start from any date.',
+      title: 'A notice board and a newspaper',
+      text: 'Think back to school. When the principal moved sports day to Friday, she didn’t walk into forty classrooms. She pinned one notice on the board outside the staff room, and every class that cared read it. She never needed a list of who reads the board. That’s **pub/sub**: announce once, and whoever is interested reacts.\n\nA notice board has two weaknesses. If you were absent the day it went up, you might miss it. And the notice comes down after a week, so a student who joins next month never sees it. A newspaper fixes both. Every subscriber gets their own copy at the door, and pub/sub systems do the same: each subscriber gets its own copy of every event. The newspaper also keeps back issues, so a new reader can go back and read last week’s. That’s **event streaming**: every event is kept for a while, and each reader starts wherever they like.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the notice board and the newspaper has a partner in the design.',
+      columns: ['At school and at home', 'In the design'],
+      rows: [
+        ['The principal pins one notice instead of visiting every class', 'A publisher sends one event to a **topic**'],
+        ['Every subscribing household gets its own newspaper', 'Every **subscription** gets its own copy of each event'],
+        ['Papers pile up at the door while you’re away', 'A durable subscription holds events until its subscriber is back'],
+        ['Back issues kept at the newspaper office', '**Retention**: the log keeps events for days'],
+        ['Your bookmark: "read up to Tuesday’s paper"', 'An **offset**: how far one reader has got'],
+      ],
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Event', meaning: 'A record of something that happened, named in the past tense: `OrderPlaced`, `PaymentFailed`. Compare with a command like `SendEmail`, which asks for something to be done.' },
+        { term: 'Event', meaning: 'A record of something that happened, named in the past tense: `OrderPlaced`, `PaymentFailed`. Compare a command like `SendEmail`, which asks for something to be done.' },
         { term: 'Publish/subscribe (pub/sub)', meaning: 'A pattern where publishers send events to a **topic** without knowing who receives them. A topic is a named channel, such as `orders`. Each receiving service attaches its own **subscription** to the topic and gets its own copy of every event.' },
         { term: 'Fan-out', meaning: 'One event delivered to many independent receivers.' },
         { term: 'Log', meaning: 'An ordered, append-only sequence of records. New records are added to the end; existing ones are never changed.' },
@@ -129,6 +142,10 @@ export default defineLesson({
       ],
     },
     { kind: 'heading', text: 'One event, many subscribers' },
+    {
+      kind: 'text',
+      text: 'Here’s Ravi’s order going through a topic, and what happens when one subscriber is down and a new one shows up.',
+    },
     {
       kind: 'diagram',
       diagram: {
@@ -146,14 +163,14 @@ export default defineLesson({
         steps: [
           {
             title: 'The order service publishes one event',
-            caption: 'A customer places order 1001. The order service publishes a single `OrderPlaced` event to the `orders` topic and moves on. It does not know which services are subscribed.',
+            caption: 'Ravi places order 1001. The order service publishes a single `OrderPlaced` event to the `orders` topic and moves on. It doesn’t know which services are subscribed.',
             focus: ['orders', 'topic'],
             activeEdges: ['o-t'],
             packets: [{ path: ['orders', 'topic'], label: 'OrderPlaced', tone: 'event' }],
             inspect: [
               {
                 label: 'Event',
-                content: '{\n  "type": "OrderPlaced",\n  "orderId": 1001,\n  "customerId": 42,\n  "total": 59.90,\n  "placedAt": "2026-03-14T10:02:11Z"\n}',
+                content: '{\n  "type": "OrderPlaced",\n  "orderId": 1001,\n  "customerId": 42,\n  "totalPaise": 149900,\n  "placedAt": "2026-03-14T10:02:11Z"\n}',
               },
             ],
           },
@@ -171,7 +188,7 @@ export default defineLesson({
           },
           {
             title: 'Each subscriber reacts on its own',
-            caption: 'Each service does its own job with its copy and acknowledges it separately. Each one moves at its own pace: a slow analytics job does not slow down receipts.',
+            caption: 'Each service does its own job with its copy and acknowledges it separately. Each moves at its own pace: a slow analytics job doesn’t slow down receipts.',
             focus: ['email', 'inventory', 'analytics'],
             nodeState: {
               email: { tone: 'ok', badge: 'receipt sent' },
@@ -181,7 +198,7 @@ export default defineLesson({
           },
           {
             title: 'One subscriber is down',
-            caption: 'The next event arrives while analytics is down. Email and inventory are unaffected. A **durable** subscription stores events while its subscriber is away, like a mailbox holding letters while you are on vacation. With one, analytics’ copy waits and is delivered when it comes back.',
+            caption: 'The next event arrives while analytics is down. Email and inventory carry on. A **durable** subscription stores events while its subscriber is away, like newspapers piling up at the door while you’re on holiday. With one, analytics’ copy waits and is delivered when it comes back.',
             focus: ['topic', 'email', 'inventory', 'analytics'],
             activeEdges: ['t-e', 't-i'],
             nodeState: {
@@ -196,7 +213,7 @@ export default defineLesson({
           },
           {
             title: 'A new team subscribes',
-            caption: 'The fraud team creates a new subscription on the same topic. The order service is not changed or redeployed. In a plain pub/sub system, the new subscription receives events published from now on.',
+            caption: 'The fraud team creates a new subscription on the same topic. The order service isn’t changed or redeployed. In a plain pub/sub system, the new subscription gets events published from now on, like a new subscriber whose first paper comes tomorrow.',
             show: ['fraud', 't-f'],
             focus: ['topic', 'fraud'],
             nodeState: { fraud: { badge: 'new' }, analytics: { tone: 'ok', badge: 'caught up' } },
@@ -230,12 +247,20 @@ export default defineLesson({
     {
       kind: 'callout',
       tone: 'real-world',
-      text: 'On AWS, a common way to build fan-out is to combine two managed services. Amazon SNS (Simple Notification Service) provides the topic. Each consuming service subscribes its own Amazon SQS queue to it. AWS documents this pattern as [fanout to Amazon SQS queues](https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html): one publish to the topic puts a copy of the message in every subscribed queue.\n\nEach service reads its own queue. So a slow or broken service only builds a backlog in its own queue. And each queue gets everything from the previous lesson: acks, retries and dead-letter queues.',
+      text: 'On AWS, a common way to build fan-out is to combine two managed services. Amazon SNS (Simple Notification Service) provides the topic. Each consuming service subscribes its own Amazon SQS queue to it. AWS documents this pattern as [fanout to Amazon SQS queues](https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html): one publish to the topic puts a copy of the message in every subscribed queue.\n\nEach service reads its own queue, so a slow or broken service only builds a backlog in its own queue. And each queue gets everything from the previous lesson: acks, retries and dead-letter queues.',
+    },
+    {
+      kind: 'text',
+      text: '**Publish once, and let whoever cares react. The publisher never keeps a list.**',
     },
     { kind: 'heading', text: 'Event streaming: a log you can read again' },
     {
       kind: 'text',
-      text: 'A queue deletes a message once it is acknowledged. An **event streaming** platform such as Apache Kafka works differently: a topic is a durable, append-only **log**. Records are written to the end and kept for a configured **retention** period, whether or not anyone has read them. Kafka’s default is 7 days. Reading a record does not remove it. Instead, each reader remembers its own position, its **offset**, and moves forward through the log.\n\nOne log on one machine would be a bottleneck. So a topic is split into **partitions** spread across machines, and each partition is its own ordered log. Each partition is also copied to other machines, in the same way as [database replication](lesson:database-replication), so losing one machine does not lose data.\n\nThe producer decides which partition each record goes to, usually from the record’s **key**. The key is a value attached to each record, such as the customer id, that says which thing the event is about.',
+      text: 'A queue throws a message away once it’s acknowledged. But what if a new service wants last week’s orders, or a fixed service needs to read them again? For that you need the newspaper with its back issues.\n\nAn **event streaming** platform such as Apache Kafka works that way. A topic is a durable, append-only **log**. Records are written to the end and kept for a set **retention** period, whether or not anyone has read them. Kafka’s default is 7 days. Reading a record doesn’t remove it. Instead, each reader keeps a bookmark, its **offset**, and moves forward through the log at its own pace.',
+    },
+    {
+      kind: 'text',
+      text: 'One log on one machine would be a bottleneck. So a topic is split into **partitions** spread across machines, and each partition is its own ordered log. Each partition is also copied to other machines, in the same way as [database replication](lesson:database-replication), so losing one machine doesn’t lose data.\n\nWhich partition does a record go to? The producer decides, usually from the record’s **key**. The key is a value attached to each record, such as the customer id, that says which thing the event is about.',
     },
     {
       kind: 'diagram',
@@ -253,7 +278,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Pick a partition from the key',
-            caption: 'Customer 42 places an order. The record’s key is `customer-42`. By default, Kafka hashes the key and takes the result modulo the number of partitions. This is the `hash mod N` idea from [Consistent Hashing](lesson:consistent-hashing). So the same key always lands in the same partition, as long as the partition count stays the same.',
+            caption: 'Ravi, customer 42, places his order. The record’s key is `customer-42`. By default, Kafka hashes the key and takes the result modulo the number of partitions: the `hash mod N` idea from [Consistent Hashing](lesson:consistent-hashing). So the same key always lands in the same partition, as long as the partition count stays the same.',
             focus: ['producer'],
             inspect: [
               { label: 'Record', content: 'key:   "customer-42"\nvalue: { "type": "OrderPlaced", "orderId": 1001 }' },
@@ -271,7 +296,7 @@ export default defineLesson({
           },
           {
             title: 'Same key, same partition, next offset',
-            caption: 'Customer 42 pays. That record also has key `customer-42`, so it also goes to partition 1 and gets offset 8, after the order. Every reader of partition 1 will see 7 before 8.',
+            caption: 'Ravi pays. That record also has the key `customer-42`, so it also goes to partition 1 and gets offset 8, right after the order. Every reader of partition 1 will see 7 before 8.',
             focus: ['producer', 'p1'],
             activeEdges: ['pr-p1'],
             nodeState: { p1: { tone: 'ok', badge: 'offset 8' } },
@@ -289,17 +314,21 @@ export default defineLesson({
           },
           {
             title: 'Order exists only within a partition',
-            caption: 'Within partition 1, offset 7 always comes before offset 8. Between partitions there is no defined order: a reader may see customer 7’s order before or after customer 42’s. If two events must stay in order, give them the same key.',
+            caption: 'Within partition 1, offset 7 always comes before offset 8. Between partitions there’s no defined order: a reader may see customer 7’s order before or after Ravi’s. If two events must stay in order, give them the same key.',
             focus: ['p0', 'p1', 'p2'],
             nodeState: { p0: { badge: 'next: 5' }, p1: { badge: 'next: 9' }, p2: { badge: 'next: 12' } },
           },
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**Reading a log doesn’t use it up. Each reader just moves its own bookmark.**',
+    },
     { kind: 'heading', text: 'Consumer groups: sharing the work and reading independently' },
     {
       kind: 'text',
-      text: 'Kafka combines both patterns from the start of this lesson with **consumer groups**. Every consumer belongs to a group, usually one group per service. Each partition is assigned to exactly one member of a group at a time, so the members split the work like competing consumers. Different groups read the same log completely independently, like separate subscriptions. For each partition, a group records the offset of the next record it will read. This is its **committed offset**.',
+      text: 'So far you’ve seen two needs. The email service runs two copies, and they should *share* the orders, like cooks at one rail. The analytics service should see *every* order, like its own newspaper. Kafka gives you both with **consumer groups**.\n\nEvery consumer belongs to a group, usually one group per service. Each partition is assigned to exactly one member of a group at a time, so the members split the work. Different groups read the same log completely independently, like separate subscriptions. For each partition, a group records the offset of the next record it will read. This is its **committed offset**: the group’s bookmark.',
     },
     {
       kind: 'diagram',
@@ -343,7 +372,7 @@ export default defineLesson({
           },
           {
             title: 'Group "analytics" reads at its own pace',
-            caption: 'Analytics has one instance, so it owns both partitions. It was restarted earlier and is behind: it is reading offset 2 of partition 0 and offset 3 of partition 1. Its **lag** is how many records it is behind the end of each partition: 4 + 6 = 10. Its position has no effect on the email group.',
+            caption: 'Analytics has one instance, so it owns both partitions. It was restarted earlier and is behind: it’s reading offset 2 of partition 0 and offset 3 of partition 1. Its **lag** is how many records it’s behind the end of each partition: 4 + 6 = 10. Its position has no effect on the email group.',
             focus: ['p0', 'p1', 'analytics-1'],
             activeEdges: ['p0-an', 'p1-an'],
             nodeState: { 'analytics-1': { tone: 'warn', badge: 'lag 10' } },
@@ -355,7 +384,7 @@ export default defineLesson({
           },
           {
             title: 'A new service replays history',
-            caption: 'The fraud service starts in a new group with no committed offsets. It is configured to start from the earliest record, so it reads both partitions from offset 0. That means every order still within retention, including ones placed before the service existed.',
+            caption: 'The fraud service starts in a new group with no committed offsets. It’s configured to start from the earliest record, so it reads both partitions from offset 0. That’s every order still within retention, including ones placed before the service existed: the new reader going through the back issues.',
             show: ['fraud-1', 'p0-fr', 'p1-fr'],
             focus: ['p0', 'p1', 'fraud-1'],
             activeEdges: ['p0-fr', 'p1-fr'],
@@ -368,7 +397,7 @@ export default defineLesson({
           },
           {
             title: 'A member fails and the group rebalances',
-            caption: 'email-2 crashes. The group **rebalances**: partition 1 is reassigned to email-1. It resumes from the group’s committed offset for partition 1. Records that email-2 processed after its last commit will be read again.',
+            caption: 'email-2 crashes. The group **rebalances**: partition 1 is reassigned to email-1, which resumes from the group’s committed offset for partition 1. Records that email-2 processed after its last commit will be read again.',
             show: ['p1-e1'],
             hide: ['p1-e2'],
             focus: ['p0', 'p1', 'email-1', 'email-2'],
@@ -381,28 +410,36 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Two consequences follow from "one member per partition". First, **the number of partitions limits how many members of a group can work in parallel**. With 6 partitions, at most 6 members of one group do useful work. Second, ordering survives scaling. A partition is only read by one member at a time, so records with the same key are processed in order, even when the group has many members.',
+      text: 'Two things follow from "one member per partition". First, **the number of partitions limits how many members of a group can work in parallel**. With 6 partitions, at most 6 members of one group do useful work. Second, ordering survives scaling. A partition is read by only one member at a time, so records with the same key are processed in order, even when the group has many members.\n\n**Within a group, members share the partitions. Across groups, everyone reads everything.**',
     },
     {
       kind: 'think',
       question: 'Your topic has 6 partitions. To handle a busy period, you scale the consumer group from 6 instances to 10. What happens?',
       answer:
-        'Only 6 of the 10 instances get a partition. The other 4 sit idle as standbys, and throughput does not improve. To use more consumers, you need more partitions. That is why teams often create topics with more partitions than they need today. Adding partitions later is possible in Kafka, but it changes which partition each key maps to. So per-key ordering can break around the change.',
+        'Only 6 of the 10 instances get a partition. The other 4 sit idle as standbys, and throughput doesn’t improve. To use more consumers, you need more partitions. That’s why teams often create topics with more partitions than they need today. Adding partitions later is possible in Kafka, but it changes which partition each key maps to. So per-key ordering can break around the change.',
     },
     { kind: 'heading', text: 'Choosing a partition key' },
     {
       kind: 'list',
       items: [
         '**Key by the thing whose events must stay in order.** For order events, the order id or customer id. All events for that entity then go to one partition, in order.',
-        '**Watch for hot keys.** If one customer produces half of all events, their partition gets half of the load and one consumer has to keep up with it. A key with many evenly used values spreads load best.',
+        '**Watch for hot keys.** If one customer produces half of all events, their partition gets half the load, and one consumer has to keep up with it. A key with many evenly used values spreads load best.',
         '**No key means no per-entity order.** Records without a key are spread across partitions for balance, so two events about the same thing may be processed in either order.',
         '**Plan the partition count.** It limits how many consumers can work in parallel, and changing it later remaps keys.',
       ],
     },
+    {
+      kind: 'text',
+      text: '**Same key, same partition, same order.**',
+    },
     { kind: 'heading', text: 'Retention and replay' },
     {
       kind: 'text',
-      text: 'Because the log keeps records for the whole retention period, a reader can go back. A new service can build its data from history instead of starting empty. And if a bug corrupted a consumer’s output, you can repair it.\n\nSay the analytics service counted every refund as a sale for two days. You fix the code and reset the `analytics` group’s offsets to just before the bug was deployed. Then you let it process those two days of records again.\n\nRetention can be set by time or by size. In Kafka, it can also use **log compaction**, which keeps only the latest record for each key.\n\nThe costs: you pay to store the log, and consumers must cope with seeing records again, both on replay and after a rebalance. That is the subject of the next lesson. Records are also usually small facts, not large files. Put big payloads in [object storage](lesson:object-storage) and send a reference.',
+      text: 'Because the log keeps records for the whole retention period, a reader can go back. A new service can build its data from history instead of starting empty. And if a bug corrupted a consumer’s output, you can repair it.\n\nSay the analytics service counted every refund as a sale for two days. You fix the code and reset the `analytics` group’s offsets to just before the bug was deployed. Then you let it process those two days of records again.\n\nRetention can be set by time or by size. In Kafka, it can also use **log compaction**, which keeps only the latest record for each key.',
+    },
+    {
+      kind: 'text',
+      text: 'What does it cost? You pay to store the log, and consumers must cope with seeing records again, both on replay and after a rebalance. That’s the subject of the next lesson. Records are also usually small facts, not large files. Put big payloads in [object storage](lesson:object-storage) and send a reference.',
     },
     { kind: 'heading', text: 'Real systems' },
     {
@@ -420,21 +457,21 @@ export default defineLesson({
       kind: 'callout',
       tone: 'real-world',
       title: 'Kafka began at LinkedIn',
-      text: 'LinkedIn [says](https://www.linkedin.com/blog/engineering/open-source/apache-kafka-trillion-messages) Kafka was originally developed in-house as a stream processing platform and was later open-sourced. In [Running Kafka At Scale](https://engineering.linkedin.com/kafka/running-kafka-scale) (March 2015), LinkedIn wrote that its Kafka ecosystem was sent over 800 billion messages per day, more than 175 terabytes. They were handled by over 1,100 Kafka servers (brokers) in more than 60 clusters. That is the kind of volume where splitting each topic into partitions spread over many machines stops being optional.',
+      text: 'LinkedIn [says](https://www.linkedin.com/blog/engineering/open-source/apache-kafka-trillion-messages) Kafka was originally developed in-house as a stream processing platform and later open-sourced. In [Running Kafka At Scale](https://engineering.linkedin.com/kafka/running-kafka-scale) (March 2015), LinkedIn wrote that its Kafka ecosystem was sent over 800 billion messages per day, more than 175 terabytes. They were handled by over 1,100 Kafka servers (brokers) in more than 60 clusters. At that volume, splitting each topic into partitions spread over many machines stops being optional.',
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'Redis Pub/Sub is not Redis Streams',
-      text: 'Redis also has a separate, older **Pub/Sub** feature. It is fire-and-forget: a message is delivered only to subscribers connected at that moment and is not stored. That makes it useful for live notifications between servers, but not for events you cannot afford to lose. You will see it in [Real-Time Communication](lesson:real-time-communication).',
+      text: 'Redis also has a separate, older **Pub/Sub** feature. It’s fire-and-forget: a message is delivered only to subscribers connected at that moment, and isn’t stored. Think of an announcement over the school loudspeaker: if you weren’t in the building, you missed it. That makes it useful for live notifications between servers, but not for events you can’t afford to lose. You’ll see it in [Real-Time Communication](lesson:real-time-communication).',
     },
   ],
   takeaways: [
-    'A **work queue** gives each message to one consumer. **Pub/sub** gives every subscription its own copy (fan-out), so publishers do not need to know who is listening.',
+    'A **work queue** gives each message to one consumer. **Pub/sub** gives every subscription its own copy (fan-out), so publishers don’t need to know who’s listening.',
     'An **event log** keeps records for a retention period. Readers track their own **offset** instead of deleting what they read, so many services can read the same data independently.',
     'A topic is split into **partitions**. Order is guaranteed only within a partition, so records that must stay in order need the same **key**.',
     'In a **consumer group**, each partition is read by exactly one member. The partition count limits how many members can work in parallel. Separate groups read independently.',
-    'Retention enables **replay**: new services can read history and fixed consumers can reprocess, as long as they handle seeing records more than once.',
+    'Retention enables **replay**: new services can read history and fixed consumers can reprocess, as long as they cope with seeing records more than once.',
   ],
   explainIt:
     'When an order is placed, the order service publishes one OrderPlaced event to a topic. Every interested service gets its own copy, so adding a new consumer never touches the publisher. With an event log like Kafka, the topic is split into partitions. Records are appended with an offset and kept for a retention period, and each consumer group tracks its own offsets. Inside a group, each partition goes to one consumer. That gives parallelism up to the partition count and keeps records with the same key in order. Because the log is retained, a new service can replay history from the beginning.',

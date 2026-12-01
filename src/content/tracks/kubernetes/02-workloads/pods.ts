@@ -44,7 +44,7 @@ const aSidecar: DiagramNode = {
   x: 410,
   y: 210,
   w: 190,
-  info: 'A **sidecar container**: a helper that runs next to the app for the whole life of the Pod. It is declared under `initContainers` with `restartPolicy: Always`, so it starts before the app and keeps running.',
+  info: 'A **sidecar container**: a helper that runs next to the app for the whole life of the Pod. It’s declared under `initContainers` with `restartPolicy: Always`, so it starts before the app and keeps running.',
 };
 
 const aApp: DiagramNode = {
@@ -67,7 +67,7 @@ const aSandbox: DiagramNode = {
   y: 90,
   w: 170,
   hidden: true,
-  info: 'The shared environment the containers join. It holds the Pod’s network namespace, so every container in the Pod gets the same IP address and the same set of ports.',
+  info: 'The shared space every container in the Pod joins. It holds the Pod’s network namespace, which is why all the containers get the same IP address and the same set of ports.',
 };
 
 const aVolume: DiagramNode = {
@@ -195,16 +195,29 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'In [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod), Dev created a Pod with a single container. You may have wondered why Kubernetes adds this extra wrapper. Why not just run containers?\n\nThe reason is that some programs belong together. Acme’s `notes-api` writes an access log to a file. A small helper program, a **log shipper**, reads that file and sends each line to a central log store. The two must run on the same machine, see the same files and start together. If you scheduled them as two separate containers, nothing would keep them side by side.',
+      text: 'It’s Monday morning, and a user in Pune writes in: a note she saved on Friday has vanished. Dev wants to check the access log for her requests. But `notes-api` writes that log to a file inside its own container, and the container restarted twice over the weekend. A restarted container starts again from its image, so the file is gone.\n\nThe usual fix is a small helper program, a **log shipper**. It follows the log file and sends each new line to a central log store, where anyone can search it, long after the container is gone. Simple enough. But think about what the helper needs. It must run on the same machine as the app, read the same file, and start and stop with it. Run the two as unrelated containers, and nothing keeps them together: the scheduler could put them on different nodes.',
     },
     {
       kind: 'text',
-      text: 'A **Pod** solves this. It is a group of one or more containers that Kubernetes always places on the same node and treats as one unit. This lesson shows what the containers in a Pod share, how a Pod starts, and why a Pod on its own is easy to lose.',
+      text: 'You’ve already used Kubernetes’ answer without looking closely: the **Pod**. In [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod), Dev’s Pod held one container. A Pod can hold several. Kubernetes always places them on the same node, starts them together and treats them as one unit.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'Think of a Pod as a small apartment and its containers as roommates. They share one street address (the IP address) and one kitchen (a shared volume). Each roommate still has a private room: their own files and their own processes. And when the lease ends, everyone moves out together.',
+      title: 'A tiffin carrier',
+      text: 'Think of a steel tiffin carrier. Three compartments sit on one frame, held by one clip: dal in one, rice in the next, sabzi on top. Each compartment keeps its own food. But nobody carries the compartments separately. The whole tiffin travels as one piece, with one name tag on the handle, to one desk.',
+    },
+    {
+      kind: 'table',
+      caption: 'Each part of the tiffin has a partner in the Pod.',
+      columns: ['The tiffin', 'The Pod'],
+      rows: [
+        ['The whole carrier', 'The Pod'],
+        ['One compartment, with its own food', 'One container, with its own image, files and processes'],
+        ['Carried as one piece, to one desk', 'All its containers run on the same node'],
+        ['One name tag on the handle', 'One IP address for the whole Pod'],
+        ['A lost tiffin isn’t found again; a fresh one gets packed', 'A lost Pod isn’t brought back; a controller makes a new one'],
+      ],
     },
     {
       kind: 'terms',
@@ -219,11 +232,11 @@ export default defineLesson({
     { kind: 'heading', text: 'What the containers in a Pod share' },
     {
       kind: 'text',
-      text: 'With plain Docker, each container gets its own network namespace, which is its own private view of the network ([Namespaces and cgroups](lesson:docker/namespaces-and-cgroups)). So each container has its own IP address and its own ports.\n\nIn a Pod, all containers join **one** network namespace. They share one IP address and one set of ports. They can reach each other at `localhost`. Two containers in the same Pod cannot both listen on port 3000, just as two programs on one laptop cannot.',
+      text: 'Start with the network. With plain Docker, each container gets its own network namespace: its own private view of the network, with its own IP address and its own ports ([Namespaces and cgroups](lesson:docker/namespaces-and-cgroups)).\n\nIn a Pod, all the containers join **one** network namespace. That’s the name tag on the tiffin: one IP address and one set of ports for the whole Pod. The containers reach each other at `localhost`. It also means two containers in one Pod can’t both listen on port 3000, just as two programs on your laptop can’t.',
     },
     {
       kind: 'text',
-      text: 'Containers in a Pod can also share **volumes**. A volume is a directory that the Pod defines and each container chooses to mount, at a path of its choice. Here both containers mount a volume called `logs` at `/var/log/notes`.\n\nOther things stay separate. Each container runs its own image, so it has its own root filesystem. Its processes are its own too. Each container can have its own CPU and memory limits ([Resource Requests and Limits](lesson:resource-requests-and-limits)).',
+      text: 'Next, files. Here the tiffin picture runs out, because compartments never share food. Containers in a Pod can share a folder, called a **volume**. The Pod defines it, and each container that wants it mounts it at a path of its choice. In Acme’s Pod, both containers mount a volume called `logs` at `/var/log/notes`. The app writes its log there, and the log shipper reads it from the same place.\n\nEverything else stays in its own compartment. Each container runs its own image, so it has its own root filesystem. Its processes are its own too. And each container can have its own CPU and memory limits ([Resource Requests and Limits](lesson:resource-requests-and-limits)).',
     },
     {
       kind: 'table',
@@ -233,15 +246,19 @@ export default defineLesson({
         ['IP address and ports', 'Yes', 'One IP for the Pod. Containers reach each other at `localhost:<port>`.'],
         ['Volumes', 'Yes, if each container mounts them', 'A file one container writes, another can read.'],
         ['Root filesystem', 'No', 'Each container sees the files from its own image.'],
-        ['Processes', 'No (by default)', 'A process in one container cannot see processes in another.'],
+        ['Processes', 'No (by default)', 'A process in one container can’t see processes in another.'],
         ['CPU and memory limits', 'No', 'Set per container.'],
         ['Node', 'Yes', 'All containers of a Pod always run on the same node.'],
       ],
     },
+    {
+      kind: 'text',
+      text: '**Same node, same address, shared folders when you ask for them. Everything else stays in its own compartment.**',
+    },
     { kind: 'heading', text: 'A Pod starts up, step by step' },
     {
       kind: 'text',
-      text: 'Here is the manifest for Acme’s Pod. It has two entries under `initContainers` and one under `containers`.\n\nThe first init container, `wait-for-postgres`, holds back the app until the database answers. It uses `pg_isready`, a small tool that ships in the `postgres:17` image. The name `postgres` is how the database is reached inside the cluster. You will see how such names work in [Services](lesson:services).\n\nThe second entry, `log-shipper`, has `restartPolicy: Always`. That one line turns it into a **sidecar**: it starts before the app and keeps running. It uses Fluent Bit, a common log shipper. To keep the example small, it prints the lines it collects. A real setup would send them to a log store.',
+      text: 'Here’s the manifest for Acme’s Pod. Read it from top to bottom, because that’s roughly the order things start in.',
     },
     {
       kind: 'code',
@@ -251,7 +268,11 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The scheduler has already picked `node-2` for this Pod, as you saw in [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod). Now follow what the kubelet on that node does.',
+      text: 'Two entries sit under `initContainers`, and one under `containers`. Each has its own job.\n\n`wait-for-postgres` is a regular **init container**. It holds the app back until the database answers. It loops on `pg_isready`, a small tool that ships in the `postgres:17` image, and exits once Postgres accepts connections. The name `postgres` is how the database is reached inside the cluster; [Services](lesson:services) shows how such names work.\n\n`log-shipper` also sits under `initContainers`, but it has `restartPolicy: Always`. That one line turns it into a **sidecar**: it starts before the app and keeps running next to it. It runs Fluent Bit, a common log shipper. Ours just prints the lines it collects; a real one would send them to a log store.\n\n`notes-api` is the app. It starts last and writes its access log into the shared `logs` volume.',
+    },
+    {
+      kind: 'text',
+      text: 'The scheduler has already picked `node-2` for this Pod, as you saw in [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod). Now the kubelet on that node takes over.',
     },
     {
       kind: 'diagram',
@@ -285,14 +306,14 @@ export default defineLesson({
           },
           {
             title: 'The kubelet creates the volume',
-            caption: 'Volumes come first, so they are ready before any container needs them. For an `emptyDir` volume, the kubelet simply makes an empty directory on the node’s disk. It belongs to this Pod and will be deleted with it.',
+            caption: 'Volumes come first, so they’re ready before any container needs them. For an `emptyDir` volume, the kubelet simply makes an empty directory on the node’s disk. It belongs to this Pod and will be deleted with it.',
             show: ['volume'],
             focus: ['kubelet', 'volume'],
             nodeState: { volume: { tone: 'ok', badge: 'empty' } },
           },
           {
             title: 'The runtime creates the Pod sandbox',
-            caption: 'The kubelet asks containerd, through the CRI, to create a **Pod sandbox**. containerd creates a network namespace and starts a tiny `pause` container whose only job is to hold it. A network plugin gives the sandbox an IP address. Every container joins this sandbox.',
+            caption: 'The kubelet asks containerd, through the CRI, to create a **Pod sandbox**. containerd creates a network namespace and starts a tiny `pause` container whose only job is to hold it. A network plugin gives the sandbox an IP address. Every container will join this sandbox.',
             show: ['sandbox'],
             focus: ['kubelet', 'runtime', 'sandbox'],
             activeEdges: ['k-r'],
@@ -308,7 +329,7 @@ export default defineLesson({
           },
           {
             title: 'The init container runs first',
-            caption: 'Init containers run one at a time, in the order listed. `wait-for-postgres` starts and checks the database every 2 seconds. The database is not up yet, so it keeps looping. The app has not started. `kubectl get pod` shows `Init:0/2`: zero of two init containers are done.',
+            caption: 'Init containers run one at a time, in the order listed. `wait-for-postgres` starts and checks the database every 2 seconds. The database isn’t up yet, so it keeps looping, and the app waits. `kubectl get pod` shows `Init:0/2`: zero of two init containers are done.',
             focus: ['runtime', 'init'],
             activeEdges: ['r-init'],
             packets: [{ path: ['runtime', 'init'], label: 'start' }],
@@ -338,7 +359,7 @@ export default defineLesson({
           },
           {
             title: 'The sidecar starts and keeps running',
-            caption: 'Next in the list is `log-shipper`. Because it has `restartPolicy: Always`, the kubelet does not wait for it to finish. It waits only until the container has **started**, then moves on. The sidecar will run for as long as the Pod does.',
+            caption: 'Next in the list is `log-shipper`. Because it has `restartPolicy: Always`, the kubelet doesn’t wait for it to finish. It waits only until the container has **started**, then moves on. The sidecar will run for as long as the Pod does.',
             hide: ['init', 'r-init'],
             focus: ['runtime', 'sidecar'],
             activeEdges: ['r-side'],
@@ -347,7 +368,7 @@ export default defineLesson({
           },
           {
             title: 'The app container starts',
-            caption: 'All init containers have finished or started, so the kubelet starts the app. `notes-api` begins listening on port 3000 of the sandbox’s IP. The READY column counts the sidecar too, so it shows `2/2`.',
+            caption: 'Every init container has finished or started, so the kubelet starts the app. `notes-api` begins listening on port 3000 of the sandbox’s IP. The READY column counts the sidecar too, so it shows `2/2`.',
             focus: ['runtime', 'app'],
             activeEdges: ['r-app'],
             packets: [{ path: ['runtime', 'app'], label: 'start' }],
@@ -361,7 +382,7 @@ export default defineLesson({
           },
           {
             title: 'Both containers use the same directory',
-            caption: 'The app appends a line to `/var/log/notes/access.log`. The sidecar sees that path as the same directory, because both mount the `logs` volume. It reads the new line and ships it. Neither program knows anything about the other.',
+            caption: 'The app appends a line to `/var/log/notes/access.log`. The sidecar sees the same directory, because both mount the `logs` volume. It reads the new line and ships it. Neither program knows the other exists.',
             show: ['side-vol', 'app-vol'],
             focus: ['app', 'volume', 'sidecar'],
             activeEdges: ['app-vol', 'side-vol'],
@@ -389,12 +410,12 @@ export default defineLesson({
       kind: 'callout',
       tone: 'note',
       title: 'Sidecars before Kubernetes 1.28',
-      text: 'For years, a sidecar was just a second entry under `containers`. That caused real problems. Kubernetes started all regular containers with no order guarantee, so the app could start before its helper was ready. In a Pod meant to finish its work, the never-ending sidecar kept the Pod from completing. At shutdown, the sidecar could stop before the app.\n\nDeclaring the sidecar as an init container with `restartPolicy: Always` fixes all three. It starts before the app, keeps running, and stops only after the app containers have stopped. This feature arrived as alpha in Kubernetes 1.28, was on by default from 1.29, and has been stable since 1.33.',
+      text: 'For years, a sidecar was just a second entry under `containers`, and that caused three real headaches. Kubernetes started regular containers in no guaranteed order, so the app could start before its helper was ready. In a Pod meant to finish its work, the never-ending sidecar kept the Pod from ever completing. And at shutdown, the sidecar could stop before the app, so the app’s last log lines might never be shipped.\n\nDeclaring the sidecar as an init container with `restartPolicy: Always` fixes all three. It starts before the app, keeps running, and stops only after the app containers have stopped. The feature arrived as alpha in Kubernetes 1.28, was on by default from 1.29, and has been stable since 1.33.',
     },
-    { kind: 'heading', text: 'What the containers share at run time' },
+    { kind: 'heading', text: 'What survives a crash, and what doesn’t' },
     {
       kind: 'text',
-      text: 'Now the Pod is running. Step through normal traffic, then a container crash, then the end of the Pod. Watch what survives each event.',
+      text: 'The Pod is up. Now let’s put it through a normal request, a crash and a deletion, and see what survives each one.',
     },
     {
       kind: 'diagram',
@@ -443,7 +464,7 @@ export default defineLesson({
           },
           {
             title: 'The sidecar ships it',
-            caption: 'The sidecar sends the line to the central log store. The app never had to know where logs go. You could swap the log store without changing the app’s image.',
+            caption: 'The sidecar sends the line to the central log store. The app never had to know where logs go, so you could swap the log store without touching the app’s image.',
             focus: ['sidecar', 'store'],
             activeEdges: ['side-store'],
             packets: [{ path: ['sidecar', 'store'], label: 'ship logs', tone: 'data' }],
@@ -464,7 +485,7 @@ export default defineLesson({
           },
           {
             title: 'The kubelet restarts only that container',
-            caption: 'The Pod’s `restartPolicy` is `Always`, the default, so the kubelet starts the container again on the same node. It keeps the same Pod, the same IP and the same volume. The log file still holds every earlier line. RESTARTS goes up by one.',
+            caption: 'The Pod’s `restartPolicy` is `Always`, the default, so the kubelet starts the container again on the same node. Same Pod, same IP, same volume. This time the log file still holds every earlier line. RESTARTS goes up by one.',
             focus: ['kubelet', 'app'],
             activeEdges: ['k-app'],
             packets: [{ path: ['kubelet', 'app'], label: 'restart' }],
@@ -489,7 +510,7 @@ export default defineLesson({
           },
           {
             title: 'Nothing replaces it',
-            caption: 'The Pod is gone, and no component brings it back. A Pod on its own has no owner watching it. Logs that reached the log store are safe. Anything left only in the volume is lost.',
+            caption: 'The Pod is gone, and nothing brings it back: a Pod on its own has no owner watching it. Logs that reached the log store are safe. Anything left only in the volume is lost.',
             hide: ['app', 'sidecar', 'volume', 'c-app', 'k-app', 'app-vol', 'vol-side', 'side-store'],
             focus: ['kubelet', 'store'],
             nodeState: { store: { tone: 'ok', badge: 'logs kept' } },
@@ -500,12 +521,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Two lessons stand out. First, **restarting a container is not the same as replacing a Pod**. The kubelet restarts containers in place, and the Pod keeps its IP and volumes. Second, **a Pod does not heal itself** once it is deleted, evicted, or lost with its node.',
+      text: 'Two things stand out. First, **restarting a container isn’t the same as replacing a Pod**. The kubelet restarts a crashed container in place, and the Pod keeps its IP and its volumes. That’s what would have saved Monday’s log file: in a volume, it outlives the container. Second, **a Pod doesn’t heal itself** once it’s deleted, evicted, or lost with its node. Only what was shipped out survives that.',
     },
-    { kind: 'heading', text: 'Common multi-container patterns' },
+    { kind: 'heading', text: 'When two containers belong in one Pod' },
     {
       kind: 'text',
-      text: 'Most Pods run one container. The Kubernetes documentation calls this the most common case. Put several containers in one Pod only when they are tightly coupled: they must share files or `localhost`, and they make no sense apart.\n\nNever add containers to a Pod just to get more copies of the app. Copies of an app are separate Pods, managed by a controller. That is the next lesson.',
+      text: 'Most Pods run one container, and the Kubernetes documentation calls that the most common case. Put several containers in one Pod only when they’re tightly coupled: they must share files or `localhost`, and neither makes sense without the other. Like dal and rice in one tiffin, they’re one meal.\n\nNever add containers to a Pod just to get more copies of the app. Copies of an app are separate Pods, managed by a controller. That’s the next lesson.',
     },
     {
       kind: 'table',
@@ -519,48 +540,48 @@ export default defineLesson({
     },
     {
       kind: 'think',
-      question: 'Acme’s app needs PostgreSQL. Why not put `notes-api` and `postgres` in the same Pod? They would share `localhost`, and the app could connect to `localhost:5432`.',
-      answer: 'Because a Pod is a unit of scaling and of failure. To run three copies of the API you would also get three separate databases, each with its own data. Every time the API Pod is replaced, the database would be stopped and started with it. And both would always be forced onto one node. The app and the database have different lives, so they belong in different Pods. They find each other over the network, using a stable name ([Services](lesson:services)).',
+      question: 'Acme’s app needs PostgreSQL. Why not put `notes-api` and `postgres` in the same Pod? They’d share `localhost`, and the app could connect to `localhost:5432`.',
+      answer: 'Because a Pod is a unit of scaling and of failure. Run three copies of the API, and you’d also get three separate databases, each with its own data. Every time an API Pod is replaced, its database would stop and start with it. And both would always be stuck on one node. The app and the database live different lives, so they belong in different Pods. They find each other over the network, by a stable name ([Services](lesson:services)).',
     },
     { kind: 'heading', text: 'Pod phases and container states' },
     {
       kind: 'text',
-      text: 'Each Pod has a **phase** in its `status`. The phase is a short summary of where the Pod is in its life. Kubernetes also tracks a **state** for each container: `Waiting`, `Running` or `Terminated`. A waiting container shows a reason, such as `ContainerCreating`. A terminated one shows its exit code.',
+      text: '`kubectl get pods` shows one word of status per Pod, but there are two layers underneath. Each Pod has a **phase** in its `status`: a short summary of where it is in its life. Each container also has a **state**: `Waiting`, `Running` or `Terminated`. A waiting container shows a reason, such as `ContainerCreating`. A terminated one shows its exit code.',
     },
     {
       kind: 'table',
       caption: 'The five Pod phases.',
       columns: ['Phase', 'Meaning', 'For the notes-api Pod'],
       rows: [
-        ['`Pending`', 'Accepted by the cluster, but some container is not running yet. Includes waiting to be scheduled and pulling images.', 'Waiting for a node, pulling images, or running init containers.'],
+        ['`Pending`', 'Accepted by the cluster, but some container isn’t running yet. Includes waiting to be scheduled and pulling images.', 'Waiting for a node, pulling images, or running init containers.'],
         ['`Running`', 'Bound to a node, all containers created, and at least one is running, starting or restarting.', 'The normal state for a server.'],
-        ['`Succeeded`', 'All containers exited with code 0 and will not be restarted.', 'Expected for one-off tasks, not for an API.'],
+        ['`Succeeded`', 'All containers exited with code 0 and won’t be restarted.', 'Expected for one-off tasks, not for an API.'],
         ['`Failed`', 'All containers have stopped, at least one with an error, and none will be restarted.', 'Seen with `restartPolicy: Never` after a crash.'],
-        ['`Unknown`', 'The Pod’s state could not be obtained, usually because the node cannot be reached.', 'The node lost its network connection.'],
+        ['`Unknown`', 'The Pod’s state couldn’t be obtained, usually because the node can’t be reached.', 'The node lost its network connection.'],
       ],
     },
     {
       kind: 'callout',
       tone: 'warning',
       title: 'STATUS is not the phase',
-      text: 'The STATUS column of `kubectl get pods` often shows more than the phase. `Init:0/2`, `CrashLoopBackOff` and `Terminating` are all display values that kubectl builds from container states. A Pod showing `CrashLoopBackOff` is still in the `Running` phase. That status means Kubernetes keeps restarting a crashing container, waiting longer each time ([Probes and Pod Health](lesson:probes-and-pod-health)).',
+      text: 'The STATUS column of `kubectl get pods` often shows more than the phase. `Init:0/2`, `CrashLoopBackOff` and `Terminating` are display values that kubectl builds from container states. A Pod showing `CrashLoopBackOff` is still in the `Running` phase. That status means Kubernetes keeps restarting a crashing container, waiting longer each time ([Probes and Pod Health](lesson:probes-and-pod-health)).',
     },
     {
       kind: 'text',
-      text: 'When a container exits, the Pod’s `restartPolicy` decides what happens. `Always`, the default, restarts it after any exit. `OnFailure` restarts it only after a non-zero exit code. `Never` leaves it stopped. The policy applies to app containers and regular init containers. Sidecars ignore it and always restart.',
+      text: 'When a container exits, the Pod’s `restartPolicy` decides what happens next. `Always`, the default, restarts it after any exit. `OnFailure` restarts it only after a non-zero exit code. `Never` leaves it stopped. The policy covers app containers and regular init containers. Sidecars ignore it and always restart.',
     },
     { kind: 'heading', text: 'Pods are disposable' },
     {
       kind: 'text',
-      text: 'A Pod is scheduled once in its life. It is bound to one node and never moves. If that node fails, or the Pod is deleted or evicted, that Pod is gone for good. Kubernetes can create a new, near-identical Pod, but it will have a new name or at least a new UID, and often a new node and IP.\n\nSo you rarely create Pods directly, even when you want only one. You describe the Pod in a **template**, and a controller creates and replaces Pods from it. The next lesson, [ReplicaSets and Deployments](lesson:replicasets-and-deployments), adds that controller.',
+      text: 'Here’s the part that surprises people. A Pod is scheduled once in its life. It’s bound to one node and never moves. If that node fails, or the Pod is deleted or evicted, that Pod is gone for good. Kubernetes can make a new, near-identical Pod, but it gets a new name or at least a new UID, and often a new node and IP. It’s the lost tiffin again: nobody finds it, a fresh one gets packed.\n\nSo you rarely create Pods yourself, even when you want only one. You describe the Pod in a **template**, and a controller creates and replaces Pods from it. The next lesson, [ReplicaSets and Deployments](lesson:replicasets-and-deployments), adds that controller.\n\n**Containers get restarted. Pods get replaced, and something else has to do the replacing.**',
     },
   ],
   takeaways: [
-    'A **Pod** is one or more containers that always run together on one node and are managed as one unit.',
+    'A **Pod** is one or more containers that always travel together: one node, one unit, like the compartments of one tiffin.',
     'Containers in a Pod share one IP address and port space (they reach each other at `localhost`) and can share volumes. Each keeps its own filesystem and processes.',
     '**Init containers** run in order and must exit with code 0 before the app starts. A **sidecar** is an init container with `restartPolicy: Always`: it starts first and runs for the whole life of the Pod.',
     'The kubelet restarts a crashed container inside the same Pod, which keeps its IP and volumes. A deleted or lost Pod is never brought back on its own.',
-    'Most Pods run one container. Add more only when they are tightly coupled, never to get more copies of the app.',
+    'Most Pods run one container. Add more only when they’re tightly coupled, never to get more copies of the app.',
   ],
   explainIt:
     'A Pod is the smallest thing Kubernetes schedules: one or more containers that always land on the same node and share one network namespace, so they share an IP and can talk over localhost. They can also share volumes, which is how a log-shipping sidecar reads files the app writes. Init containers run first, one at a time, and must succeed before the app starts. In current Kubernetes versions, a sidecar is declared as an init container with restartPolicy Always, so it starts before the app and stops after it. Pods are disposable: the kubelet restarts crashed containers, but a deleted Pod or one on a dead node is not recreated unless a controller such as a Deployment owns it.',

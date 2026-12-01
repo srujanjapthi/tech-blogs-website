@@ -10,7 +10,7 @@ export const buildingImages: Module = {
       title: "Writing a Dockerfile",
       summary: "The instructions that turn source code into an image, one line at a time.",
       level: 'beginner',
-      minutes: 14,
+      minutes: 12,
       load: () => import('./writing-a-dockerfile'),
     },
     {
@@ -18,7 +18,7 @@ export const buildingImages: Module = {
       title: "The Build Cache and Layer Order",
       summary: "Why the order of Dockerfile lines decides whether a rebuild takes two seconds or two minutes.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 11,
       load: () => import('./build-cache-and-layer-order'),
     },
     {
@@ -26,7 +26,7 @@ export const buildingImages: Module = {
       title: "Multi-Stage Builds and Small Images",
       summary: "Build with every tool you need, then ship only what runs: smaller, faster and safer images.",
       level: 'intermediate',
-      minutes: 11,
+      minutes: 9,
       load: () => import('./multi-stage-builds'),
     },
     {
@@ -34,7 +34,7 @@ export const buildingImages: Module = {
       title: "Tags, Digests and Registries",
       summary: "Naming images, pushing and pulling them, and why the latest tag is a trap.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 12,
       load: () => import('./tags-and-registries'),
     },
   ],

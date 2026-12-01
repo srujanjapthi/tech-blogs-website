@@ -18,7 +18,7 @@ export const foundations: Module = {
       title: "Clients and Servers",
       summary: "The basic conversation behind every app: one side asks, the other answers.",
       level: 'beginner',
-      minutes: 8,
+      minutes: 7,
       load: () => import('./client-server'),
     },
     {
@@ -26,7 +26,7 @@ export const foundations: Module = {
       title: "IP Addresses and DNS",
       summary: "How computers find each other, and how a name like example.com becomes an address.",
       level: 'beginner',
-      minutes: 17,
+      minutes: 15,
       load: () => import('./ip-addresses-and-dns'),
     },
     {
@@ -34,7 +34,7 @@ export const foundations: Module = {
       title: "HTTP and the Request Lifecycle",
       summary: "The language browsers and servers speak: methods, status codes, headers and the full journey of a request.",
       level: 'beginner',
-      minutes: 16,
+      minutes: 14,
       load: () => import('./http-and-request-lifecycle'),
     },
     {
@@ -58,7 +58,7 @@ export const foundations: Module = {
       title: "Latency, Throughput and Bandwidth",
       summary: "The three numbers that describe how fast a system feels and how much it can handle.",
       level: 'beginner',
-      minutes: 13,
+      minutes: 12,
       load: () => import('./latency-and-throughput'),
     },
     {
@@ -66,7 +66,7 @@ export const foundations: Module = {
       title: "Back-of-the-Envelope Estimation",
       summary: "Turning \"millions of users\" into requests per second, storage and bandwidth in minutes.",
       level: 'beginner',
-      minutes: 13,
+      minutes: 10,
       load: () => import('./back-of-the-envelope'),
     },
   ],

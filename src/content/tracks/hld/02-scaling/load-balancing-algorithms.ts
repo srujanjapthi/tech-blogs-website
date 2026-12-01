@@ -52,7 +52,19 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'A [load balancer](lesson:load-balancers) has to choose a server for every single request, often many thousands of times per second. The rule it uses is its **load balancing algorithm**. A good choice keeps every server comfortably busy. A poor one can overload one server while others sit idle.\n\nAlgorithms fall into two groups. **Static** algorithms follow a fixed rule and ignore how busy servers are right now. **Dynamic** algorithms look at live information, such as how many requests each server is handling, and adapt.',
+      text: 'Back at the restaurant door, it’s Friday night. A dozen families are waiting, and three waiters are on the floor. Two are old hands. The third joined last week and is still slow. Each time a family steps in, the host has a second to decide: which waiter gets them?\n\nHosts fall into a few habits. Seat families with each waiter in turn. Look for the waiter with the fewest tables right now. Or always give a regular the same waiter, who already knows their order. A [load balancer](lesson:load-balancers) faces the same choice for every request, often thousands of times a second. The rule it follows is its **load balancing algorithm**.\n\nA good rule keeps every server comfortably busy. A poor one buries one server while the others sit idle. The rules fall into two groups. **Static** algorithms follow a fixed rule and ignore how busy servers are right now. **Dynamic** algorithms look at live information, such as how many requests each server is handling, and adapt.',
+    },
+    {
+      kind: 'table',
+      caption: 'The host’s habits, and the algorithms they become.',
+      columns: ['At the restaurant door', 'Algorithm'],
+      rows: [
+        ['Seat families with each waiter in turn', 'Round robin'],
+        ['Give the new waiter fewer tables on purpose', 'Weighted round robin'],
+        ['Send the family to the waiter with the fewest tables', 'Least connections'],
+        ['Regulars always get the same waiter', 'Hash-based'],
+        ['Glance at two waiters and pick the less busy one', 'Power of two random choices'],
+      ],
     },
     {
       kind: 'terms',
@@ -67,7 +79,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Round robin, and where it goes wrong' },
     {
       kind: 'text',
-      text: '**Round robin** sends requests to each server in turn: A, B, C, A, B, C, and so on. It is simple, needs no information about the servers, and spreads requests evenly by count. Step through it, then watch what happens when the servers are not equal.',
+      text: '**Round robin** sends requests to each server in turn: A, B, C, A, B, C, and so on. It’s simple, needs no information about the servers, and spreads requests evenly by count. That’s perfect when the servers are equal. Ours aren’t: server C is the slow new waiter.',
     },
     {
       kind: 'diagram',
@@ -116,7 +128,7 @@ export default defineLesson({
           },
           {
             title: 'After 300 requests: perfectly even',
-            caption: 'Each server has received exactly 100 requests. That is fair only if every server is equally fast and every request costs about the same.',
+            caption: 'Each server has received exactly 100 requests. That’s fair only if every server is equally fast and every request costs about the same.',
             focus: ['users', 'lb', 'a', 'b', 'c'],
             activeEdges: ['u-lb', 'lb-a', 'lb-b', 'lb-c'],
             loop: true,
@@ -129,7 +141,7 @@ export default defineLesson({
           },
           {
             title: 'But server C is slower',
-            caption: 'C is an older machine: it handles about 60 requests per second, while A and B handle about 150. Traffic is 270 per second, so each server receives 90. A and B cope easily. C falls behind by 30 requests every second.',
+            caption: 'C is an older machine: it handles about 60 requests per second, while A and B handle about 150. Traffic is 270 per second, so each server gets 90. A and B cope easily. C falls behind by 30 requests every second.',
             focus: ['users', 'lb', 'a', 'b', 'c'],
             activeEdges: ['u-lb', 'lb-a', 'lb-b', 'lb-c'],
             loop: true,
@@ -152,7 +164,7 @@ export default defineLesson({
           },
           {
             title: 'Ten seconds later, C is drowning',
-            caption: 'About 300 requests are now waiting on C. At 60 per second, a new request there waits roughly 5 seconds, and many time out. One request in three has a bad experience while A and B still have spare capacity. Round robin never looks at how busy a server is.',
+            caption: 'About 300 requests are now waiting on C. At 60 per second, a new request there waits roughly 5 seconds, and many time out. One request in three has a bad time while A and B still have room to spare. Round robin never looks at how busy a server is.',
             focus: ['users', 'lb', 'c'],
             activeEdges: ['lb-c'],
             nodeState: {
@@ -171,12 +183,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The same problem appears with equal servers when requests have very different costs. Suppose most requests take 5 ms, but some, such as generating a report, take 5 seconds. Round robin may happen to hand several slow ones to the same server. It will keep sending that server its normal share anyway.',
+      text: 'Equal servers can hit the same problem when requests cost very different amounts. Say most requests take 5 ms, but some, such as generating a report, take 5 seconds. Round robin may hand several slow ones to the same server, and it keeps sending that server its normal share anyway.\n\n**Round robin is fair by count, not by effort.**',
     },
     { kind: 'heading', text: 'Weighted round robin' },
     {
       kind: 'text',
-      text: '**Weighted round robin** gives each server a weight, and each server gets turns in proportion to it. Say A and B can each do 150 requests per second and C can do 60. Weights of 5, 5 and 2 match their capacity exactly: out of every 12 requests, A gets 5, B gets 5 and C gets 2. At 270 requests per second that is about 112, 112 and 45, which keeps all three servers about 75% busy. Good implementations spread the turns out rather than sending five requests in a row to A.\n\nWeights are still static. They work well when the differences are known in advance, such as different machine sizes. But they cannot react to a server that becomes slow for some other reason.',
+      text: 'A sensible host gives the new waiter fewer tables on purpose. **Weighted round robin** does exactly that: each server gets a weight, and turns in proportion to it. A and B can each do 150 requests per second and C can do 60, so weights of 5, 5 and 2 match their capacity exactly. Out of every 12 requests, A gets 5, B gets 5 and C gets 2.\n\nAt 270 requests per second, that’s about 112, 112 and 45, which keeps all three servers about 75% busy. Good implementations spread the turns out instead of sending five requests in a row to A.\n\nWeights are still static, though. They work well when you know the differences in advance, such as different machine sizes. They can’t react to a server that turns slow for some other reason.',
     },
     {
       kind: 'code',
@@ -187,7 +199,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Least connections' },
     {
       kind: 'text',
-      text: '**Least connections** sends each new request to the server with the fewest active requests right now. Some products call it **least outstanding requests**. AWS’s Application Load Balancer, for example, offers it under that name, with round robin as its default. The lab at the end of this lesson calls it **least busy**. The load balancer must keep a live count for each server. That is easy, because every request and response passes through it.',
+      text: 'The best hosts don’t follow a fixed order at all. They look at the floor and send the family to the waiter with the fewest tables right now. **Least connections** does the same: each new request goes to the server with the fewest active requests.\n\nSome products call it **least outstanding requests**. AWS’s Application Load Balancer, for example, offers it under that name, with round robin as its default. The lab at the end of this lesson calls it **least busy**. The load balancer has to keep a live count for each server. That’s easy, because every request and every response passes through it.',
     },
     {
       kind: 'diagram',
@@ -200,14 +212,14 @@ export default defineLesson({
         steps: [
           {
             title: 'The load balancer counts active requests',
-            caption: 'At this moment A is handling 3 requests, B is handling 1, and C is handling 2.',
+            caption: 'Right now A is handling 3 requests, B is handling 1, and C is handling 2.',
             focus: ['lb', 'a', 'b', 'c'],
             nodeState: { a: { badge: '3 active' }, b: { badge: '1 active' }, c: { badge: '2 active' } },
             inspect: [{ label: 'Active requests', content: 'A: 3\nB: 1\nC: 2' }],
           },
           {
             title: 'A new request goes to B',
-            caption: 'B has the fewest active requests, so the new request goes to B, and B’s count goes up to 2.',
+            caption: 'B has the fewest active requests, so the new request goes to B, and B’s count rises to 2.',
             focus: ['users', 'lb', 'b'],
             activeEdges: ['u-lb', 'lb-b'],
             nodeState: { a: { badge: '3 active' }, b: { tone: 'busy', badge: '2 active' }, c: { badge: '2 active' } },
@@ -216,7 +228,7 @@ export default defineLesson({
           },
           {
             title: 'A finishes two requests',
-            caption: 'Two of A’s requests complete and their responses go back through the load balancer, which lowers A’s count to 1.',
+            caption: 'Two of A’s requests finish, and their responses pass back through the load balancer, which lowers A’s count to 1.',
             focus: ['users', 'lb', 'a'],
             activeEdges: ['u-lb', 'lb-a'],
             nodeState: { a: { tone: 'ok', badge: '1 active' }, b: { badge: '2 active' }, c: { badge: '2 active' } },
@@ -237,7 +249,7 @@ export default defineLesson({
           },
           {
             title: 'The slow server limits itself',
-            caption: 'Remember that C is slower. Its requests take longer to finish, so its active count drops more slowly, and it is less often the server with the fewest. It receives fewer new requests. The counts stay level, but each server gets traffic roughly in proportion to its speed, with no weights configured.',
+            caption: 'Remember that C is slower. Its requests take longer to finish, so its count drops more slowly, and it’s less often the one with the fewest. So it gets fewer new requests. The counts stay level, but each server gets traffic roughly in proportion to its speed, with no weights configured.',
             focus: ['users', 'lb', 'a', 'b', 'c'],
             activeEdges: ['u-lb', 'lb-a', 'lb-b', 'lb-c'],
             loop: true,
@@ -261,12 +273,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Least connections is a strong default. It has two weak spots. First, an active connection is not the same as real load: a long-lived connection that sits mostly idle counts the same as a heavy one. Second, when there are several load balancer instances, each one only sees the requests that passed through it.\n\n**Least response time** goes a step further and prefers servers that have been answering fastest recently, often combined with the active count. It reacts to slowness from any cause. But response times are measured after the fact, so the information always lags a little behind reality.',
+      text: 'Least connections is a strong default, with two weak spots. First, an active connection isn’t the same as real load: a long-lived connection that sits mostly idle counts the same as a heavy one. Second, when there are several load balancer instances, each one only sees the requests that passed through it.\n\n**Least response time** goes a step further. It prefers servers that have been answering fastest recently, often combined with the active count. It reacts to slowness from any cause. But response times are measured after the fact, so the information always lags a little behind reality.\n\n**Count the work in flight, and each server’s speed sets its own share.**',
     },
     { kind: 'heading', text: 'Hash-based: the same client to the same server' },
     {
       kind: 'text',
-      text: 'Sometimes you want requests from the same client to keep landing on the same server. For example, a server may keep a **cache**: copies of data it fetched recently, held in its own memory. The next request for the same thing can then skip the database. If user 42’s requests keep reaching the same server, that server’s copy of user 42’s data stays useful. Caches get their own module, starting with [Caching fundamentals](lesson:caching-fundamentals).\n\n**Hash-based** balancing computes a hash of something in the request, most often the client’s IP address (**IP hash**), and uses it to choose the server. The same input always gives the same hash, so the same client goes to the same server, with no table to remember. The simplest version divides the hash by the number of servers and uses the remainder, written `hash mod N`. For example, `7 mod 3 = 1`, because 7 is 2 × 3 with 1 left over. The remainder is always between 0 and N − 1, so it can be used directly as a position in the server list.',
+      text: 'Every restaurant has its regulars. Joseph comes in every Thursday, and his waiter already knows his order: filter coffee, no sugar. Send him to a different waiter each week, and that knowledge goes to waste.\n\nServers have regulars too. A server may keep a **cache**: copies of data it fetched recently, held in its own memory, so the next request for the same thing can skip the database. If user 42’s requests keep reaching the same server, that server’s copy of user 42’s data stays useful. Caches get their own module, starting with [Caching fundamentals](lesson:caching-fundamentals).\n\n**Hash-based** balancing computes a hash of something in the request, most often the client’s IP address (**IP hash**), and uses it to choose the server. The same input always gives the same hash, so the same client goes to the same server, with no table to remember. Think of a host with a fixed rule, such as "surnames A to H go to the first waiter", instead of a memory for faces.\n\nThe simplest version divides the hash by the number of servers and uses the remainder, written `hash mod N`. For example, `7 mod 3 = 1`, because 7 is 2 × 3 with 1 left over. The remainder is always between 0 and N − 1, so it works directly as a position in the server list.',
     },
     {
       kind: 'diagram',
@@ -286,7 +298,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Client X is hashed to server B',
-            caption: 'The load balancer hashes X’s IP address and gets a number. With 3 servers it takes the remainder after dividing by 3. The remainder is 1, which is position 1 in the list: server B.',
+            caption: 'The load balancer hashes X’s IP address and gets a number. With 3 servers, it takes the remainder after dividing by 3. The remainder is 1, which is position 1 in the list: server B.',
             focus: ['cx', 'lb', 'b'],
             activeEdges: ['x-lb', 'lb-b'],
             nodeState: { b: { tone: 'busy', badge: 'client X' } },
@@ -295,7 +307,7 @@ export default defineLesson({
           },
           {
             title: 'Client X again: B again',
-            caption: 'X sends another request. Same address, same hash, same remainder, so it reaches B again. The load balancer did not need to remember anything.',
+            caption: 'X sends another request. Same address, same hash, same remainder, so it reaches B again. The load balancer didn’t need to remember anything.',
             focus: ['cx', 'lb', 'b'],
             activeEdges: ['x-lb', 'lb-b'],
             nodeState: { b: { tone: 'busy', badge: 'client X' } },
@@ -313,7 +325,7 @@ export default defineLesson({
           },
           {
             title: 'Add server D: clients get reshuffled',
-            caption: 'A fourth server joins, so N becomes 4. Y still lands on C, but X now lands on A. Going from 3 to 4 servers with `mod N` sends about 3 in every 4 clients to a different server. Anything cached for them is lost.',
+            caption: 'A fourth server joins, so N becomes 4. Y still lands on C, but X now lands on A. Going from 3 to 4 servers with `mod N` sends about 3 in every 4 clients to a different server, and anything cached for them is lost.',
             show: ['d', 'lb-d'],
             focus: ['cx', 'cy', 'lb', 'a', 'c', 'd'],
             activeEdges: ['x-lb', 'y-lb', 'lb-a', 'lb-c'],
@@ -329,12 +341,12 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'That reshuffling is the main weakness of simple hashing. [Consistent hashing](lesson:consistent-hashing), covered later, fixes it: adding a fourth server moves only about a quarter of the clients.\n\nThere are two more caveats. First, many users can share one IP address. The laptops in an office use private addresses inside the building and reach the internet through one public address (the private addresses from the [DNS lesson](lesson:ip-addresses-and-dns)). Mobile carriers do the same for many phones. All of them hash to the same server. Nginx’s `ip_hash`, for example, is documented to use only the first three parts of an IPv4 address (`198.51.100` for `198.51.100.7`). So even neighbors with different addresses land together.\n\nSecond, hashing ignores load completely. You can also hash other values, such as a user ID from a header or cookie, or the URL.',
+      text: 'That reshuffle is the main weakness of simple hashing. It’s the host redrawing all the surname ranges the day a fourth waiter joins: most regulars meet a stranger who doesn’t know their order. [Consistent hashing](lesson:consistent-hashing), covered later, fixes it: adding a fourth server moves only about a quarter of the clients.\n\nThere are two more catches. First, many users can share one IP address. The laptops in an office use private addresses inside the building and reach the internet through one public address (the private addresses from the [DNS lesson](lesson:ip-addresses-and-dns)). Mobile carriers do the same for many phones. All of them hash to the same server. Nginx’s `ip_hash`, for example, is documented to use only the first three parts of an IPv4 address (`198.51.100` for `198.51.100.7`). So even neighbors with different addresses land together.\n\nSecond, hashing ignores load completely. You can also hash other values, such as a user ID from a header or cookie, or the URL.\n\n**Hashing remembers nobody, yet sends everyone back to the same place, until the list of servers changes.**',
     },
     { kind: 'heading', text: 'Random, and the power of two random choices' },
     {
       kind: 'text',
-      text: '**Random** picks any server with equal probability. It needs no shared state at all, and over many requests it evens out. Over short periods, though, some servers get noticeably more than others. Like round robin, it ignores load.\n\n**Power of two random choices** adds one small step: pick **two** servers at random, then send the request to whichever has fewer active requests. Step through it.',
+      text: '**Random** picks any server with equal probability. It needs no shared state at all, and over many requests it evens out. Over short stretches, though, some servers get noticeably more than others. Like round robin, it ignores load.\n\n**Power of two random choices** adds one small step, like a host who glances at just two waiters and picks the less busy one. Pick **two** servers at random, then send the request to whichever has fewer active requests.',
     },
     {
       kind: 'diagram',
@@ -381,7 +393,7 @@ export default defineLesson({
           },
           {
             title: 'The busiest server is left alone',
-            caption: 'C is the busiest server, so it loses every comparison it is drawn into and gets no new work until its count drops below another server’s. The method does not always find the least busy server: B was never drawn. But it reliably avoids the worst ones, and that gives most of the benefit.',
+            caption: 'C is the busiest server, so it loses every comparison it’s drawn into and gets no new work until its count drops below another server’s. The method doesn’t always find the least busy server: B was never drawn. But it reliably avoids the worst ones, and that gives most of the benefit.',
             focus: ['lb', 'a', 'b', 'c', 'd', 'e'],
             nodeState: { a: { badge: '4 active' }, b: { badge: '1 active' }, c: { tone: 'ok', badge: 'draining: 6' }, d: { badge: '3 active' }, e: { badge: '4 active' } },
             inspect: [{ label: 'Active requests', content: 'A: 4   B: 1   C: 6   D: 3   E: 4' }],
@@ -391,18 +403,18 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Why not always pick the single least busy server? Because load information is often slightly out of date, and large systems usually run several load balancers side by side. If every load balancer sends its next request to "the least busy server", they can all pick the **same** one at the same moment and flood it. This is called **herding**. A brand-new server with zero connections is especially at risk, since it looks like the best choice to everyone at once.\n\nWith two random choices, each load balancer compares a different random pair, so their decisions spread out naturally while still steering away from busy servers. A well-known result in probability shows that this single extra choice makes the busiest server far less overloaded than picking purely at random. Michael Mitzenmacher analyzed it in his 1996 PhD thesis, [The Power of Two Choices in Randomized Load Balancing](https://www.eecs.harvard.edu/~michaelm/abstracts/mythesis.html).',
+      text: 'Why not always pick the single least busy server? Because load information is often slightly out of date, and large systems usually run several load balancers side by side. If every load balancer sends its next request to "the least busy server", they can all pick the **same** one at the same moment and flood it. Picture a wedding hall with a host at each of five doors, all spotting the same idle waiter at once. This is called **herding**. A brand-new server with zero connections is especially at risk, since it looks like the best choice to everyone at once.\n\nWith two random choices, each load balancer compares a different random pair, so their decisions spread out naturally while still steering away from busy servers. A well-known result in probability shows that this single extra choice makes the busiest server far less overloaded than picking purely at random. Michael Mitzenmacher analyzed it in his 1996 PhD thesis, [The Power of Two Choices in Randomized Load Balancing](https://www.eecs.harvard.edu/~michaelm/abstracts/mythesis.html).\n\n**One extra random look is enough to stay away from the worst servers.**',
     },
     {
       kind: 'callout',
       tone: 'real-world',
       title: 'Two random choices in Envoy and Nginx',
-      text: 'Envoy, a widely used open-source proxy, uses this method for its **least request** balancer. According to its [documentation](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers), when servers have equal weights, it picks a configurable number of random servers, two by default. It sends the request to the one with the fewest active requests. Nginx offers the same idea with one line in its configuration, `random two least_conn;` (see its [upstream module documentation](https://nginx.org/en/docs/http/ngx_http_upstream_module.html)).',
+      text: 'Envoy, a widely used open-source proxy, uses this method for its **least request** balancer. According to its [documentation](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers), when servers have equal weights, it picks a configurable number of random servers, two by default, and sends the request to the one with the fewest active requests. Nginx offers the same idea with one line in its configuration, `random two least_conn;` (see its [upstream module documentation](https://nginx.org/en/docs/http/ngx_http_upstream_module.html)).',
     },
     { kind: 'heading', text: 'Sticky sessions' },
     {
       kind: 'text',
-      text: 'Some applications need every request from one user to reach the same server. Usually that is because the server keeps the user’s login **session** in its own memory, where other servers cannot see it. A session is the server’s record that "this browser belongs to user 42, who is logged in". Load balancers can do this with **sticky sessions**, also called **session affinity**. A layer 7 balancer adds a cookie naming the chosen server, or the balancer uses IP hashing. It works, but it fights against good balancing, and a user’s session is lost if their server dies. The [next lesson](lesson:stateless-services-and-sessions) explains the problem and the better fixes.',
+      text: 'Sometimes keeping a user on one server isn’t just helpful: it’s required. Usually that’s because the server keeps the user’s login **session** in its own memory, where other servers can’t see it. A session is the server’s record that "this browser belongs to user 42, who is logged in". Load balancers can handle this with **sticky sessions**, also called **session affinity**. A layer 7 balancer adds a cookie naming the chosen server, or the balancer uses IP hashing.\n\nIt works, but it fights against good balancing, and a user’s session is lost if their server dies. The [next lesson](lesson:stateless-services-and-sessions) explains the problem and the better fixes.',
     },
     {
       kind: 'table',
@@ -420,14 +432,14 @@ export default defineLesson({
     },
     {
       kind: 'think',
-      question: 'You use IP hash across 10 servers. A large company with 5,000 employees starts using your product, and all of their traffic leaves the office through a single IP address. What happens?',
+      question: 'You use IP hash across 10 servers. A company in Bengaluru with 5,000 employees starts using your product, and all of their traffic leaves the office through a single IP address. What happens?',
       answer:
         'Every one of those 5,000 users has the same client IP, so they all hash to the **same** server. That server gets a large share of total traffic while the other nine are unaffected. Hashing on a user ID instead of the IP, or using a load-aware algorithm, avoids the problem.',
     },
     { kind: 'heading', text: 'Compare algorithms in the lab' },
     {
       kind: 'text',
-      text: 'This is the same playground as in the previous lesson, now focused on the **Algorithm** setting. It offers round robin, random, and **Least busy**. Least busy is a least-connections variant that also accounts for speed. It picks the server whose queue is shortest compared with how fast that server works. The "Make server 1 slow" toggle turns server 1 into an older machine that handles 60 requests per second instead of 150. Try this:',
+      text: 'This is the same playground as in the previous lesson, now with the focus on the **Algorithm** setting. It offers round robin, random, and **Least busy**. Least busy is a least-connections variant that also accounts for speed: it picks the server whose queue is shortest compared with how fast that server works. The "Make server 1 slow" toggle turns server 1 into the slow waiter, an older machine that handles 60 requests per second instead of 150. Try this:',
     },
     {
       kind: 'list',
@@ -442,8 +454,8 @@ export default defineLesson({
     { kind: 'lab', lab: 'load-balancer' },
   ],
   takeaways: [
-    '**Round robin** takes turns. It is simple but breaks down when servers differ in speed or requests differ in cost.',
-    '**Weighted round robin** handles known differences in capacity. It is still static.',
+    '**Round robin** takes turns. It’s simple but breaks down when servers differ in speed or requests differ in cost.',
+    '**Weighted round robin** handles known differences in capacity. It’s still static.',
     '**Least connections** sends work to the server with the fewest active requests and adapts to slow servers automatically.',
     '**Hash-based** balancing keeps a client on the same server, but plain `hash mod N` reshuffles most clients when servers change.',
     '**Power of two random choices** compares two random servers and picks the less busy one, which avoids overloaded servers without herding.',
@@ -469,5 +481,5 @@ export default defineLesson({
     },
   ],
   explainIt:
-    'The load balancer runs an algorithm for every request. Round robin just takes turns, which is fine when all servers and requests are alike. But a slow server still gets an equal share and falls behind. Weighted round robin fixes known differences in capacity. Least connections adapts while running by sending work to whichever server has the fewest requests in flight. Hashing on the client IP keeps a user on the same server. But plain hash mod N reshuffles most users when the pool changes, which is why consistent hashing exists. With many load balancers, I would consider power of two random choices. It compares two random servers and picks the less busy one, which avoids herding onto a single server.',
+    'The load balancer runs an algorithm for every request. Round robin just takes turns, which is fine when all servers and requests are alike, but a slow server still gets an equal share and falls behind. Weighted round robin fixes known differences in capacity. Least connections adapts while running by sending work to whichever server has the fewest requests in flight. Hashing on the client IP keeps a user on the same server, but plain hash mod N reshuffles most users when the pool changes, which is why consistent hashing exists. With many load balancers, I’d consider power of two random choices. It compares two random servers and picks the less busy one, which avoids herding onto a single server.',
 });

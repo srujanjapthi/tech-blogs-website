@@ -10,7 +10,7 @@ const users: DiagramNode = {
   x: 90,
   y: 160,
   w: 110,
-  info: 'People using the shop. Some are checking out, others are just browsing products.',
+  info: 'People using the shop on sale day. Neha is checking out. Kabir is just looking at a product.',
 };
 
 const api: DiagramNode = {
@@ -21,7 +21,7 @@ const api: DiagramNode = {
   x: 360,
   y: 160,
   w: 170,
-  info: 'Handles every request with a small, fixed pool of worker threads. We show 4 to keep it simple. Real servers have more, but the limit is just as real. A thread is one independent line of work inside the server program. It stays busy until its request finishes, even if it is only waiting.',
+  info: 'Handles every request with a small, fixed pool of worker threads. We show 4 to keep it simple. Real servers have more, but the limit is just as real. A thread stays busy until its request finishes, even if all it’s doing is waiting.',
 };
 
 const payments: DiagramNode = {
@@ -32,7 +32,7 @@ const payments: DiagramNode = {
   x: 660,
   y: 90,
   w: 160,
-  info: 'A payment provider the shop calls during checkout. Today it has a problem: it accepts connections but never answers.',
+  info: 'The payment provider the shop calls during checkout. Today it has a problem: it accepts connections but never answers.',
 };
 
 const catalog: DiagramNode = {
@@ -43,7 +43,7 @@ const catalog: DiagramNode = {
   x: 660,
   y: 240,
   w: 160,
-  info: 'Holds product data. It is perfectly healthy throughout this story.',
+  info: 'Holds the product data. It’s perfectly healthy throughout this story.',
 };
 
 /* ---------- Diagram 2: deadline propagation ---------- */
@@ -65,7 +65,7 @@ const dlGateway: DiagramNode = {
   x: 280,
   y: 150,
   w: 150,
-  info: 'Receives the request, does its own work, and forwards it with the time that is left.',
+  info: 'Receives the request, does its own work, and forwards the request with the time that’s left.',
 };
 
 const dlOrders: DiagramNode = {
@@ -85,7 +85,7 @@ const dlDb: DiagramNode = {
   x: 700,
   y: 150,
   w: 140,
-  info: 'Stores orders. Many database clients let you set a per-query timeout, which can be derived from the remaining deadline.',
+  info: 'Stores orders. Many database clients let you set a timeout per query, which can be worked out from the remaining deadline.',
 };
 
 /* ---------- Diagram 3: retry storm ---------- */
@@ -97,7 +97,7 @@ const rsClient: DiagramNode = {
   x: 85,
   y: 150,
   w: 120,
-  info: 'Makes one request and retries up to 3 attempts in total.',
+  info: 'Makes one request and retries, up to 3 attempts in total.',
 };
 
 const rsApi: DiagramNode = {
@@ -107,7 +107,7 @@ const rsApi: DiagramNode = {
   x: 285,
   y: 150,
   w: 120,
-  info: 'Calls the Orders service and also retries up to 3 attempts in total.',
+  info: 'Calls the Orders service and also retries, up to 3 attempts in total.',
 };
 
 const rsOrders: DiagramNode = {
@@ -117,7 +117,7 @@ const rsOrders: DiagramNode = {
   x: 485,
   y: 150,
   w: 120,
-  info: 'Calls the database and also retries up to 3 attempts in total.',
+  info: 'Calls the database and also retries, up to 3 attempts in total.',
 };
 
 const rsDb: DiagramNode = {
@@ -157,27 +157,28 @@ export default defineLesson({
   blocks: [
     {
       kind: 'text',
-      text: 'Every call over a network can fail in three ways. It can get an error back, get no answer at all, or get an answer far too late. The first is easy to handle. The second and third are the dangerous ones. By default, many clients will wait a very long time, sometimes forever.\n\nThis lesson covers the two most basic defenses in any distributed system. A **timeout** means you stop waiting. A **retry** means you try again. You will also see how to retry without turning a small problem into an outage.',
+      text: 'It’s the first evening of a big sale. Neha has a pair of running shoes in her cart, ₹2,499, and she taps **Pay**. The spinner turns. And turns. Meanwhile Kabir, on the same app, only wants to look at a product page, and that won’t load either.\n\nNothing has crashed. The payment provider is up, it accepts connections, and then it never answers. That one silent dependency is about to take the whole shop down, browsing included.\n\nA network call can go wrong in three ways. You get an error back, you get no answer at all, or you get an answer far too late. Errors are easy to handle. Silence and slowness are the dangerous ones, because many clients will wait a very long time by default, sometimes forever. Two habits defend against them. A **timeout** means you stop waiting. A **retry** means you try again. The hard part is retrying without turning a small problem into an outage.',
     },
     {
       kind: 'callout',
       tone: 'analogy',
-      text: 'If you phone a shop and nobody picks up, you hang up after a minute instead of holding the phone all day (a timeout). You try again a bit later, and if it is still busy you wait longer before the next try (backoff). If everyone in town redialed in the same second, the line would stay jammed. So each person waits a slightly different amount (jitter).',
+      title: 'Calling a friend who doesn’t pick up',
+      text: 'You call Rohan about tomorrow’s plan. It rings and rings. You don’t hold the phone for an hour: after about thirty seconds you hang up. That’s a **timeout**.\n\nA little later you try again. That’s a **retry**. Still no answer? You don’t redial every five seconds. If he’s busy, a flood of calls won’t free him any sooner. It just keeps his phone buzzing while he tries to finish. So you wait one minute, then two, then four. That’s **backoff**.\n\nNow picture twenty classmates trying to reach Rohan about the same exam. If everyone waits exactly two minutes, all twenty calls land in the same second, and nineteen of them hear "busy". If each waits a slightly different, random time, the calls spread out. That randomness is **jitter**.',
     },
     {
       kind: 'terms',
       items: [
-        { term: 'Timeout', meaning: 'The maximum time a caller will wait for a response before giving up and treating the call as failed.' },
-        { term: 'Deadline', meaning: 'An absolute point in time by which the whole operation must finish. It is passed along so every service knows how much time is left.' },
+        { term: 'Timeout', meaning: 'The longest a caller will wait for a response before giving up and treating the call as failed.' },
+        { term: 'Deadline', meaning: 'A fixed point in time by which the whole operation must finish. It’s passed along, so every service knows how much time is left.' },
         { term: 'Retry', meaning: 'Sending the same request again after a failure, in the hope that the failure was temporary.' },
-        { term: 'Exponential backoff', meaning: 'Waiting longer before each retry, typically doubling the wait each time.' },
-        { term: 'Jitter', meaning: 'Randomness added to the wait so that many clients do not retry at the same instant.' },
+        { term: 'Exponential backoff', meaning: 'Waiting longer before each retry, usually doubling the wait each time.' },
+        { term: 'Jitter', meaning: 'Randomness added to the wait, so that many clients don’t retry at the same instant.' },
       ],
     },
     { kind: 'heading', text: 'Why every network call needs a timeout' },
     {
       kind: 'text',
-      text: 'A server handles requests with limited resources. The most important one is its **worker threads**. A thread is one independent line of work inside the server program. It takes a request, runs the code, waits for any calls it makes, and sends the response. Each thread costs memory, so most servers create a fixed number of them up front. This fixed set is called a **thread pool**. Think of a restaurant with 4 waiters. Each waiter serves one table at a time, and a fifth party has to wait at the door until a waiter is free.\n\nThe same idea applies to a **connection pool**. It is a fixed set of already-open connections to the database, which requests borrow and give back. A request holds its thread, pooled connections and memory until it finishes. If a dependency stops answering and the call has no timeout, the request never finishes. Neither does the next one. Step through what happens to a shop when its payment provider hangs.',
+      text: 'Why would a stuck payment break Kabir’s product page? Because a server can only work on so many requests at once. Each request gets a **worker thread**: one independent line of work inside the server program. The thread takes the request, runs the code, waits for any calls it makes, and sends the response. Threads cost memory, so most servers create a fixed number of them up front. That fixed set is a **thread pool**.\n\nPicture a customer-care desk with 4 agents. Each handles one call at a time, and caller number five hears hold music until an agent is free. Now say every agent puts their caller on hold to phone a supplier, and the supplier never picks up. All four agents sit waiting, and every new caller gets hold music, even one with a two-second question.\n\nA **connection pool** works the same way: a fixed set of open database connections that requests borrow and give back. A request holds its thread, its connections and its memory until it finishes. If a call has no timeout and the other side never answers, the request never finishes. Neither does the next one. Here’s what that does to Neha’s shop.',
     },
     {
       kind: 'diagram',
@@ -194,7 +195,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A checkout request arrives',
-            caption: 'A user clicks "Pay". The Shop API gives the request one of its 4 worker threads and calls the payment provider.',
+            caption: 'Neha taps **Pay**. The Shop API gives her request one of its 4 worker threads and calls the payment provider.',
             focus: ['users', 'api', 'payments'],
             activeEdges: ['u-a', 'a-p'],
             nodeState: { api: { tone: 'busy', badge: '1/4 threads busy' } },
@@ -208,7 +209,7 @@ export default defineLesson({
           },
           {
             title: 'More checkouts pile up',
-            caption: 'Three more users click "Pay". Each request takes a thread and waits on the same hung call. All 4 threads are now stuck.',
+            caption: 'Three more shoppers tap **Pay**. Each request takes a thread and waits on the same silent provider. All 4 threads are now stuck.',
             focus: ['users', 'api', 'payments'],
             activeEdges: ['u-a', 'a-p'],
             nodeState: { payments: { tone: 'error', badge: 'hung' }, api: { tone: 'error', badge: '4/4 threads busy', note: 'all waiting on Payments' } },
@@ -220,7 +221,7 @@ export default defineLesson({
           },
           {
             title: 'Browsing breaks too',
-            caption: 'A user just wants to view a product, which only needs the healthy Catalog DB. There is no free thread, so the request waits in a queue and then fails. A payment problem has taken down the whole shop.',
+            caption: 'Kabir only wants to see a product, which needs just the healthy Catalog DB. There’s no free thread, so his request waits in a queue and then fails. A payment problem has taken down the whole shop.',
             focus: ['users', 'api', 'catalog'],
             activeEdges: ['u-a'],
             nodeState: {
@@ -233,7 +234,7 @@ export default defineLesson({
           },
           {
             title: 'Now with a 2-second timeout',
-            caption: 'Rewind and add a timeout to the payment call. After 2 seconds the API stops waiting, frees the thread, and tells the user payment is unavailable right now.',
+            caption: 'Rewind and give the payment call a 2-second timeout. After 2 seconds the API stops waiting, frees the thread, and tells Neha that payment is unavailable right now.',
             focus: ['users', 'api', 'payments'],
             activeEdges: ['u-a', 'a-p'],
             nodeState: { payments: { tone: 'error', badge: 'hung' }, api: { tone: 'warn', badge: 'timed out' } },
@@ -242,7 +243,7 @@ export default defineLesson({
           },
           {
             title: 'Threads stay available',
-            caption: 'Each stuck checkout now holds a thread for at most 2 seconds, so browsing keeps working. Checkout is degraded, but the failure no longer spreads.',
+            caption: 'Each stuck checkout now holds a thread for at most 2 seconds, so Kabir’s product page loads. Checkout is degraded, but the failure no longer spreads.',
             focus: ['users', 'api', 'catalog'],
             activeEdges: ['u-a', 'a-c'],
             nodeState: { api: { tone: 'ok', badge: '1/4 threads busy' }, catalog: { tone: 'ok', badge: 'serving' } },
@@ -255,15 +256,19 @@ export default defineLesson({
       },
     },
     {
+      kind: 'text',
+      text: 'The timeout didn’t fix the payment provider. It stopped one broken part from holding everything else hostage. **A timeout is how you decide, in advance, how much of your server someone else’s bad day can take.**',
+    },
+    {
       kind: 'callout',
       tone: 'warning',
       title: 'Defaults are often "wait forever"',
-      text: 'Many HTTP clients and database drivers ship with no timeout, or a very long one, unless you set it. Check every client library you use. A timeout also needs to cover the whole call: connecting, sending, and reading the response. Many libraries split it in two. A **connect timeout** is how long to wait for the connection to open. A **read timeout** is how long to wait for data. Set both.',
+      text: 'Many HTTP clients and database drivers ship with no timeout, or a very long one, unless you set it. So check every client library you use. The timeout also needs to cover the whole call: connecting, sending, and reading the response. Many libraries split it in two. A **connect timeout** is how long to wait for the connection to open. A **read timeout** is how long to wait for data. Set both.',
     },
     { kind: 'heading', text: 'Choosing a timeout' },
     {
       kind: 'text',
-      text: 'Too long, and a sick dependency ties up your resources. Too short, and you abandon requests that would have succeeded, then retry them and add load. The best guide is the dependency’s **observed latency percentiles**. The p99 latency is the time that 99% of calls finish within. If the p99 is 180 ms and the p99.9 is 400 ms, a timeout around 500 ms lets almost every healthy call finish. It still cuts off the stuck ones.\n\nPer-call timeouts are not enough on their own. Say the API gateway gives a request 2 seconds, and three services in a row each use a 2-second timeout. The work at the bottom might still be running long after the user gave up. The fix is to **propagate a deadline** downstream. Each service passes along how much time is left, and nobody starts work that cannot finish in time.',
+      text: 'So how long should you wait? Too long, and a sick dependency ties up your threads. Too short, and you give up on calls that would have worked, then retry them and add load. The best guide is how fast the dependency really answers: its **latency percentiles**. The p99 latency is the time that 99% of calls finish within. If the p99 is 180 ms and the p99.9 is 400 ms, a timeout around 500 ms lets almost every healthy call finish. It still cuts off the stuck ones.\n\nA timeout on each call isn’t enough on its own, though. Say the app gives a request 2 seconds in total, and three services in a row each use their own 2-second timeout. The work at the bottom might still be running long after the user gave up. The fix is to **propagate a deadline** downstream. Each service passes along how much time is left, and nobody starts work that can’t finish in time.',
     },
     {
       kind: 'diagram',
@@ -302,7 +307,7 @@ export default defineLesson({
           },
           {
             title: 'Orders passes a smaller deadline on',
-            caption: 'Orders spends 200 ms validating the cart, then sets the database query timeout from what is left: 1,650 ms, minus a little to leave time to respond.',
+            caption: 'Orders spends 200 ms checking the cart. Then it sets the database query timeout from what’s left: 1,650 ms, minus a little to leave time to respond.',
             focus: ['orders', 'db'],
             activeEdges: ['o-d'],
             nodeState: { orders: { tone: 'busy', badge: 'used 200 ms' } },
@@ -311,7 +316,7 @@ export default defineLesson({
           },
           {
             title: 'The database is slow today',
-            caption: 'The query is still running when Orders’ deadline expires. Orders cancels it and returns `DEADLINE_EXCEEDED`, gRPC’s status code for “ran out of time”. It does not wait for a result nobody will use.',
+            caption: 'The query is still running when Orders’ deadline runs out. Orders cancels it and returns `DEADLINE_EXCEEDED`, gRPC’s status code for “ran out of time”. It doesn’t wait for a result nobody will use.',
             focus: ['orders', 'db'],
             activeEdges: ['o-d'],
             nodeState: { db: { tone: 'warn', badge: 'slow' }, orders: { tone: 'warn', badge: 'deadline hit' } },
@@ -329,19 +334,23 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**A timeout protects you. A deadline protects everyone below you.**',
+    },
     { kind: 'heading', text: 'What to retry, and what not to' },
     {
       kind: 'text',
-      text: 'A retry only helps if the failure is **transient**: likely to go away on its own. Retrying a request that is wrong just wastes work. Retrying a request that is not safe to repeat can do real damage.',
+      text: 'Back to Rohan. If he missed your call because his phone was switched off for a minute, calling again later helps. If you dialled the wrong number, calling again won’t help, however long you wait. Requests work the same way. A retry only helps if the failure is **transient**: likely to go away on its own. Retrying a request that’s wrong just wastes work. Retrying a request that isn’t safe to repeat can do real damage.',
     },
     {
       kind: 'table',
       columns: ['Failure', 'Retry?', 'Why'],
       rows: [
-        ['Connection refused or reset, timeout', 'Yes, if safe to repeat', '“Refused” means no program was listening on that port, for example because the server process is restarting. “Reset” means the other side cut the connection off abruptly. Often a restarting instance or a network blip. But a timeout does not tell you whether the server did the work.'],
+        ['Connection refused or reset, timeout', 'Yes, if safe to repeat', '“Refused” means no program was listening on that port, for example because the server process is restarting. “Reset” means the other side cut the connection off abruptly. Often a restarting instance or a network blip. But a timeout doesn’t tell you whether the server did the work.'],
         ['`503 Service Unavailable`', 'Yes, with backoff', 'The server is temporarily overloaded or down. Honor `Retry-After` if present: a response header in which the server says how long to wait before trying again.'],
         ['`429 Too Many Requests`', 'Yes, after waiting', 'You are being **rate limited**: the server caps how many requests each client may send in a period, and you went over (see [Rate limiting](lesson:rate-limiting)). Wait at least as long as `Retry-After` says.'],
-        ['`502 Bad Gateway`, `504 Gateway Timeout`', 'Usually, with backoff', 'A proxy could not get a good answer from the server behind it.'],
+        ['`502 Bad Gateway`, `504 Gateway Timeout`', 'Usually, with backoff', 'A proxy couldn’t get a good answer from the server behind it.'],
         ['`500 Internal Server Error`', 'With care', 'May be a bug that fails every time. Many teams retry at most once, and only for operations that are safe to repeat.'],
         ['`400`, `401`, `403`, `404`, `422`', 'No', 'The request itself is wrong or not allowed. Sending it again gives the same answer.'],
       ],
@@ -350,12 +359,12 @@ export default defineLesson({
       kind: 'callout',
       tone: 'warning',
       title: 'Only retry what is safe to repeat',
-      text: 'If a `POST /charges` times out, the charge may have gone through and only the response was lost. Retrying blindly can charge the customer twice. Retry automatically only in two cases. The first is **idempotent** operations: repeating them has the same effect as doing them once. By HTTP’s definition, `GET`, `PUT` and `DELETE` are idempotent. The second is operations protected by an **idempotency key**, which the server uses to recognize and ignore duplicates. See [Delivery guarantees and idempotency](lesson:delivery-guarantees-and-idempotency).',
+      text: 'Say Neha’s `POST /charges` times out. The ₹2,499 charge may have gone through, with only the response lost on the way back. Retry blindly and she could be charged twice. So retry automatically in only two cases. The first is **idempotent** operations: doing them twice has the same effect as doing them once. By HTTP’s definition, `GET`, `PUT` and `DELETE` are idempotent. The second is operations protected by an **idempotency key**, which the server uses to recognize a duplicate and ignore it. See [Delivery guarantees and idempotency](lesson:delivery-guarantees-and-idempotency).',
     },
     { kind: 'heading', text: 'Retry storms: when every layer retries' },
     {
       kind: 'text',
-      text: 'Retries feel safe when you add them to one service. The trouble starts when every layer adds them independently. The attempts **multiply**, and they all land on the component that is already struggling.',
+      text: 'One retry in one service feels harmless. The trouble starts when every layer adds its own, without knowing about the others. The attempts **multiply**, and they all land on the part that’s already struggling.',
     },
     {
       kind: 'diagram',
@@ -372,7 +381,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The database is overloaded',
-            caption: 'The database is close to its limit and some queries are timing out. Each layer is configured to make up to 3 attempts in total.',
+            caption: 'The database is close to its limit and some queries are timing out. Each layer is set up to make up to 3 attempts in total.',
             focus: ['db'],
             nodeState: { db: { tone: 'warn', badge: 'CPU 95%' } },
           },
@@ -386,7 +395,7 @@ export default defineLesson({
           },
           {
             title: 'The API tries 3 times',
-            caption: 'Each call to Orders fails, so the API makes 3 attempts. That is 3 requests to Orders for one user request.',
+            caption: 'Each call to Orders fails, so the API makes 3 attempts. That’s 3 requests to Orders for one user request.',
             focus: ['api', 'orders'],
             activeEdges: ['a-o'],
             nodeState: { api: { badge: '3 attempts' }, db: { tone: 'warn', badge: 'CPU 95%' } },
@@ -412,7 +421,7 @@ export default defineLesson({
           },
           {
             title: 'The client retries the whole thing',
-            caption: 'The client also gets an error and retries twice more. The database can receive up to 3 × 3 × 3 = **27** queries for what the user saw as one click.',
+            caption: 'The client gets an error too, and retries twice more. The database can receive up to 3 × 3 × 3 = **27** queries for what the user saw as one tap.',
             focus: ['client', 'api', 'orders', 'db'],
             activeEdges: ['c-a', 'a-o', 'o-d'],
             nodeState: { client: { badge: '3 attempts' }, db: { tone: 'error', badge: 'up to 27x load' } },
@@ -436,12 +445,12 @@ export default defineLesson({
       kind: 'callout',
       tone: 'real-world',
       title: 'How Amazon sets timeouts and where it retries',
-      text: 'The Amazon Builders’ Library article [Timeouts, retries, and backoff with jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter) describes the same two rules from this lesson. For timeouts, Amazon picks "an acceptable rate of false timeouts (such as 0.1%)". It then uses the matching latency percentile of the dependency, which for 0.1% is p99.9. For retries, it works through a five-layer call stack where each layer retries 3 times. That multiplies database load by 243 (3⁵). The article states that its best practice for low-cost operations is "to retry at a single point in the stack."',
+      text: 'The Amazon Builders’ Library article [Timeouts, retries, and backoff with jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter) describes the same two rules. For timeouts, Amazon picks "an acceptable rate of false timeouts (such as 0.1%)". It then uses the matching latency percentile of the dependency, which for 0.1% is p99.9. For retries, it works through a five-layer call stack where each layer retries 3 times. That multiplies database load by 243 (3⁵). The article states that its best practice for low-cost operations is "to retry at a single point in the stack."',
     },
     { kind: 'heading', text: 'Exponential backoff with jitter' },
     {
       kind: 'text',
-      text: 'If a server is overloaded, retrying immediately makes it worse. **Exponential backoff** waits longer after each failed attempt, giving the server room to recover. Here is a common formula. The cap stops the waits from growing forever:\n\n`wait = min(cap, base × 2^(attempt − 1))`\n\nBackoff alone has a problem. Say a thousand clients all failed at the same moment. They all wait 100 ms, then all retry at the same moment, then all wait 200 ms, and so on. They hit the server in synchronized waves. **Jitter** fixes this by making the wait random. With "full jitter", each client sleeps a random time between zero and the backoff value:\n\n`wait = random(0, min(cap, base × 2^(attempt − 1)))`',
+      text: 'If a server is overloaded, retrying straight away makes it worse. That’s redialling Rohan every five seconds. **Exponential backoff** waits longer after each failed attempt, giving the server room to recover. Here’s a common formula. It doubles the wait each time, and the cap stops it from growing forever:\n\n`wait = min(cap, base × 2^(attempt − 1))`\n\nBackoff alone still has a problem. Say a thousand clients all failed at the same moment. They all wait 100 ms, then all retry at the same moment. Then they all wait 200 ms and do it again. They hit the server in synchronized waves, like the twenty classmates calling in the same second. **Jitter** fixes this by making the wait random. With "full jitter", each client sleeps a random time between zero and the backoff value:\n\n`wait = random(0, min(cap, base × 2^(attempt − 1)))`',
     },
     {
       kind: 'table',
@@ -457,6 +466,10 @@ export default defineLesson({
         ['7', '6.4 s', '0–6.4 s'],
         ['8 and later', '10 s (capped)', '0–10 s'],
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Here’s all of it in one small retry loop: a limit on attempts, full jitter, an overall deadline, and support for `Retry-After`.',
     },
     {
       kind: 'code',
@@ -480,7 +493,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Here is that loop in action against an API that is briefly overloaded and then rate limits the client. Note the `Retry-After` header. Its value is a number of **seconds**, though it may also be an HTTP date. The client waits at least that long.',
+      text: 'Read it top to bottom. Only `429` and `503` count as worth retrying, and the fourth attempt is the last. The wait is the full-jitter formula from above. If the server sent `Retry-After`, the client waits at least that long. And if waiting would carry it past the deadline, it gives up instead of sleeping.\n\nNow let’s watch that loop against an API that’s briefly overloaded, then rate limits the client. Keep an eye on the `Retry-After` header. Its value is a number of **seconds**, though it can also be an HTTP date. This sketch only reads the seconds form.',
     },
     {
       kind: 'diagram',
@@ -493,7 +506,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Attempt 1',
-            caption: 'The client asks for stock levels. This is a `GET`, so it is safe to repeat.',
+            caption: 'The client asks for stock levels. This is a `GET`, so it’s safe to repeat.',
             focus: ['client', 'api'],
             activeEdges: ['c-a'],
             nodeState: { client: { badge: 'attempt 1/4' } },
@@ -501,7 +514,7 @@ export default defineLesson({
           },
           {
             title: '503: the server is overloaded',
-            caption: 'The API is briefly overloaded and answers `503`. It is transient, so the client will retry.',
+            caption: 'The API is briefly overloaded and answers `503`. That’s transient, so the client will retry.',
             focus: ['client', 'api'],
             activeEdges: ['c-a'],
             nodeState: { api: { tone: 'warn', badge: 'overloaded' } },
@@ -536,7 +549,7 @@ export default defineLesson({
           },
           {
             title: 'Attempt 3 succeeds',
-            caption: 'After waiting, the third attempt gets `200 OK`. Total extra delay was about 2 seconds, and the client never hammered the struggling server.',
+            caption: 'After waiting, the third attempt gets `200 OK`. The total extra delay was about 2 seconds, and the client never hammered the struggling server.',
             focus: ['client', 'api'],
             activeEdges: ['c-a'],
             nodeState: { client: { tone: 'ok', badge: 'attempt 3/4' }, api: { tone: 'ok', badge: 'recovered' } },
@@ -549,10 +562,14 @@ export default defineLesson({
         ],
       },
     },
+    {
+      kind: 'text',
+      text: '**Backoff gives the server time to breathe. Jitter makes sure everyone doesn’t take that breath at the same moment.**',
+    },
     { kind: 'heading', text: 'Retry budgets' },
     {
       kind: 'text',
-      text: 'Limiting attempts per request, say to at most 3, is not enough during a big outage. If every request fails, a 3-attempt policy still triples the load. A **retry budget** caps retries as a share of normal traffic. For example, a client may add retries worth at most 10% of its successful requests over the last minute. When the dependency is healthy, the occasional failure gets retried. When it is badly broken, the budget runs out quickly and the client stops adding load.\n\nA concrete case: a client sends 1,000 requests a minute and 990 succeed. A 10% budget allows at most 99 retries in that minute. If the dependency goes fully down and all 1,000 fail, the budget is quickly spent. The client then sends close to its normal 1,000 requests instead of 3,000.',
+      text: 'A limit per request, say at most 3 attempts, isn’t enough during a big outage. If every request fails, a 3-attempt rule still triples the load. A **retry budget** caps retries as a share of normal traffic. For example, a client may add retries worth at most 10% of its successful requests over the last minute. When the dependency is healthy, the odd failure gets retried. When it’s badly broken, the budget runs out quickly and the client stops adding load.\n\nHere’s a concrete case. A client sends 1,000 requests a minute and 990 succeed. A 10% budget allows at most 99 retries in that minute. If the dependency goes fully down and all 1,000 fail, the budget is quickly spent. The client then sends close to its normal 1,000 requests instead of 3,000.',
     },
     {
       kind: 'callout',
@@ -564,22 +581,22 @@ export default defineLesson({
       kind: 'list',
       items: [
         '**Cap attempts** per request (often 2–4 in total).',
-        '**Cap retries overall** with a budget, so an outage cannot multiply traffic.',
-        '**Stop at the deadline**: never retry if there is not enough time left for the attempt to finish.',
+        '**Cap retries overall** with a budget, so an outage can’t multiply traffic.',
+        '**Stop at the deadline**: never retry if there isn’t enough time left for the attempt to finish.',
         '**Retry in one layer**, not every layer.',
         '**Make the operation safe to repeat** first, with idempotency or idempotency keys.',
       ],
     },
     {
       kind: 'think',
-      question: 'A dependency usually answers in 50 ms, but it is down. Your service retries up to 3 attempts with no backoff, and each attempt waits for a 2-second timeout. What happens to your service’s own latency and capacity?',
-      answer: 'Each request now takes up to 3 × 2 = 6 seconds before failing. It holds a thread or connection the whole time. Your service’s capacity for other work collapses, the same way as in the first diagram, just more slowly. Several things help: shorter timeouts based on real percentiles, fewer attempts with backoff, a deadline, and the circuit breaker from the next lesson. The circuit breaker’s idea is simple: once the dependency is clearly down, stop calling it for a while.',
+      question: 'A dependency usually answers in 50 ms, but right now it’s down. Your service retries up to 3 attempts with no backoff, and each attempt waits for a 2-second timeout. What happens to your service’s own latency and capacity?',
+      answer: 'Each request now takes up to 3 × 2 = 6 seconds before it fails, and it holds a thread or connection the whole time. Your service’s capacity for other work collapses, just like Neha’s shop in the first diagram, only more slowly. Several things help: shorter timeouts based on real percentiles, fewer attempts with backoff, a deadline, and the circuit breaker from the next lesson. The circuit breaker’s idea is simple: once the dependency is clearly down, stop calling it for a while.',
     },
     {
       kind: 'callout',
       tone: 'note',
       title: 'Where this leads',
-      text: 'Timeouts and retries handle individual calls. When a dependency is down for minutes, you want to stop calling it altogether and protect the rest of the system. That is the job of [Circuit breakers and bulkheads](lesson:circuit-breakers-and-bulkheads), next.',
+      text: 'Timeouts and retries handle one call at a time. When a dependency is down for minutes, you want to stop calling it altogether and protect the rest of the system. That’s the job of [Circuit breakers and bulkheads](lesson:circuit-breakers-and-bulkheads), next.',
     },
   ],
   takeaways: [

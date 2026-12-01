@@ -10,7 +10,7 @@ export const asyncCommunication: Module = {
       title: "Message Queues",
       summary: "Hand off slow work to be done later, absorb spikes, and keep services independent.",
       level: 'intermediate',
-      minutes: 22,
+      minutes: 17,
       load: () => import('./message-queues'),
     },
     {
@@ -18,7 +18,7 @@ export const asyncCommunication: Module = {
       title: "Pub/Sub and Event Streaming",
       summary: "One event, many listeners: topics, partitions, consumer groups and replayable logs.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 12,
       load: () => import('./pub-sub-and-event-streaming'),
     },
     {
@@ -26,7 +26,7 @@ export const asyncCommunication: Module = {
       title: 'Batch and Stream Processing',
       summary: 'Turning raw events into answers: ETL, batch jobs, stream processing and analytics warehouses.',
       level: 'intermediate',
-      minutes: 20,
+      minutes: 17,
       load: () => import('./batch-and-stream-processing'),
     },
     {
@@ -34,7 +34,7 @@ export const asyncCommunication: Module = {
       title: "Delivery Guarantees and Idempotency",
       summary: "At-most-once, at-least-once, \"exactly-once\", and making retries safe.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 13,
       load: () => import('./delivery-guarantees-and-idempotency'),
     },
     {
@@ -42,7 +42,7 @@ export const asyncCommunication: Module = {
       title: "Real-Time: Polling, WebSockets and SSE",
       summary: "Pushing updates to users the moment they happen.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 15,
       load: () => import('./real-time-communication'),
     },
     {
@@ -58,7 +58,7 @@ export const asyncCommunication: Module = {
       title: "Service Discovery and Communication",
       summary: "How services find each other, and choosing between sync calls and async events.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 14,
       load: () => import('./service-discovery-and-communication'),
     },
   ],
