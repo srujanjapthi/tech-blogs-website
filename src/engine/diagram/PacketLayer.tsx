@@ -5,8 +5,11 @@ import { packetHops } from './timeline';
 import type { DiagramEdge, DiagramNode, Packet } from './types';
 import styles from './Diagram.module.css';
 
-/** Time for a packet to cross one edge at 1x speed: slow enough to follow with your eyes and read its label. */
-export const HOP_MS = 560;
+/**
+ * Time for a packet to cross one edge: slow enough to follow it with your eyes
+ * and read its label while it moves. The same at every playback speed.
+ */
+export const HOP_MS = 1300;
 /** A packet stays at its destination this long (in hops), fading out, so its label can be read. */
 const LINGER_HOPS = 0.7;
 /** Pause after the last packet lands before the step counts as finished. */
@@ -36,7 +39,6 @@ interface PacketLayerProps {
   visibleNodes: ReadonlySet<string>;
   edges: readonly DiagramEdge[];
   playing: boolean;
-  speed: number;
   loop: boolean;
   reducedMotion: boolean;
   onDone: () => void;
@@ -59,7 +61,6 @@ export function PacketLayer({
   visibleNodes,
   edges,
   playing,
-  speed,
   loop,
   reducedMotion,
   onDone,
@@ -102,7 +103,8 @@ export function PacketLayer({
     const tick = (now: number) => {
       const dt = last === null ? 0 : now - last;
       last = now;
-      let next = elapsedRef.current + dt * speed;
+      // Always the natural pace: the speed setting only changes how long autoplay waits between steps.
+      let next = elapsedRef.current + dt;
       const marks = milestonesRef.current;
       let reached = reachedRef.current;
       while (reached < marks.length && (marks[reached] ?? Infinity) <= next) reached++;
@@ -129,7 +131,7 @@ export function PacketLayer({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed, loop, reducedMotion, packets.length, totalMs]);
+  }, [playing, loop, reducedMotion, packets.length, totalMs]);
 
   return (
     <g className={styles.packets} aria-hidden="true">

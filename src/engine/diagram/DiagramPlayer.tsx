@@ -30,7 +30,8 @@ import styles from './Diagram.module.css';
  * Autoplay pacing at 1x: after a step's animation finishes, pause long enough
  * to read the caption, then move on. The pause grows a little with caption
  * length but is capped, so each speed setting feels consistent. The speed
- * selector divides the whole pause (0.5x doubles it, 3x makes it a third).
+ * selector changes only this pause (0.5x doubles it, 3x makes it a third):
+ * the animation inside a step always plays at its natural pace.
  */
 const BASE_PAUSE_MS = 1300;
 /** Roughly a calm reading pace for the step title and caption. */
@@ -536,7 +537,6 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
             scene={scene}
             runKey={runKey}
             playing={inView}
-            speed={speed}
             reducedMotion={reducedMotion}
             onAnimationDone={() => setAnimationDone(true)}
             label={label}
@@ -634,7 +634,7 @@ export function DiagramPlayer({ spec, autoplay: autoplayInitially = false, loop 
           {autoplay ? <PauseIcon /> : <PlayIcon />}
           {autoplay ? 'Pause' : 'Play'}
         </button>
-        <div className={styles.speedGroup} role="radiogroup" aria-label="Playback speed" title="How fast steps play and move on">
+        <div className={styles.speedGroup} role="radiogroup" aria-label="Playback speed" title="How soon autoplay moves on to the next step">
           {SPEEDS.map((value) => (
             <button
               key={value}

@@ -24,7 +24,6 @@ interface DiagramCanvasProps {
   /** Changing this restarts the packet animation. */
   runKey: number;
   playing: boolean;
-  speed: number;
   reducedMotion: boolean;
   onAnimationDone: () => void;
   label: string;
@@ -44,7 +43,6 @@ export function DiagramCanvas({
   scene,
   runKey,
   playing,
-  speed,
   reducedMotion,
   onAnimationDone,
   label,
@@ -227,7 +225,6 @@ export function DiagramCanvas({
         visibleNodes={visibleNodes}
         edges={edges}
         playing={playing}
-        speed={speed}
         loop={step.loop ?? false}
         reducedMotion={reducedMotion}
         onDone={onAnimationDone}
