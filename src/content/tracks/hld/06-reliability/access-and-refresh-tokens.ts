@@ -437,7 +437,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A request with an opaque token',
-            caption: 'The token is just a random string. Looking at it, the API can’t tell who sent it or whether it’s still valid.',
+            caption: 'The token is just a random string. Looking at it, the API can’t tell who sent it or whether it’s still valid. Let’s watch the API check it, then check the same token again after Asha logs out.',
             focus: ['app', 'api'],
             activeEdges: ['a-api'],
             packets: [{ path: ['app', 'api'], label: 'GET /orders' }],
@@ -469,8 +469,17 @@ export default defineLesson({
             packets: [{ path: ['api', 'app'], label: '200 OK', tone: 'response' }],
           },
           {
-            title: 'After logout, the same token is inactive',
-            caption: 'Asha logs out, and the authorization server revokes her token. The next time the API asks, the answer is simply "not active", with no details.',
+            title: 'Later, the same token comes back',
+            caption: 'Asha logs out, and the authorization server revokes her token. Later, a request arrives carrying a copy of that same token, sent by someone who copied it before she logged out.',
+            focus: ['app', 'api', 'auth'],
+            activeEdges: ['a-api'],
+            nodeState: { auth: { tone: 'warn', badge: 'revoked' } },
+            packets: [{ path: ['app', 'api'], label: 'GET /orders' }],
+            inspect: [{ label: 'HTTP request', content: 'GET /orders HTTP/1.1\nHost: api.example.com\nAuthorization: Bearer 2YotnFZFEjr1zCsicMWpAA' }],
+          },
+          {
+            title: 'This time the token is inactive',
+            caption: 'The API asks about the token exactly as before. This time the answer is simply "not active", with no details.',
             focus: ['api', 'auth'],
             activeEdges: ['api-auth'],
             nodeState: { auth: { tone: 'warn', badge: 'revoked' } },
@@ -614,12 +623,24 @@ export default defineLesson({
           },
           {
             title: 'A new access token and a new refresh token',
-            caption: 'The app replaces both tokens and retries the API call, which now succeeds. Token 1 is now useless to everyone.',
+            caption: 'The app replaces both tokens. Token 1 is now useless to everyone.',
             focus: ['app', 'auth'],
             activeEdges: ['app-auth'],
             nodeState: { app: { tone: 'ok', badge: 'new tokens' } },
             packets: [{ path: ['auth', 'app'], label: 'new tokens', tone: 'response' }],
             inspect: [{ label: 'Token response body', content: `{ "access_token": "eyJhbGciOiJSUzI1NiIs…(new)",\n  "token_type": "Bearer",\n  "expires_in": 900,\n  "refresh_token":\n    "${RT2}" }` }],
+          },
+          {
+            title: 'The retried call succeeds',
+            caption: 'The app sends the `GET /orders` that failed again, now with the new access token, and gets Asha’s orders. She never noticed a thing.',
+            focus: ['app', 'api'],
+            activeEdges: ['app-api'],
+            nodeState: { api: { tone: 'ok', badge: '200 OK' } },
+            packets: [
+              { path: ['app', 'api'], label: 'GET /orders' },
+              { path: ['api', 'app'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'HTTP request', content: 'GET /orders HTTP/1.1\nHost: api.example.com\nAuthorization: Bearer eyJhbGciOiJSUzI1NiIs…(new)' }],
           },
           {
             title: 'An attacker replays the old refresh token',
@@ -1129,7 +1150,7 @@ async function refresh(db: Db, presented: string, clientId: string) {
           },
           {
             title: 'The BFF gets tokens from the authorization server',
-            caption: 'The BFF runs the authorization code flow with PKCE, which the OAuth section at the end shows in full. As a server, it can keep a client secret. It receives an access token and a refresh token.',
+            caption: 'The BFF runs the authorization code flow with PKCE. Asha signs in at the authorization server and comes back with a one-time code. The OAuth section at the end shows those hops in full. The BFF trades the code for an access token and a refresh token, using its client secret.',
             focus: ['bff', 'auth'],
             activeEdges: ['bff-auth'],
             packets: [
@@ -1313,6 +1334,14 @@ async function refresh(db: Db, presented: string, clientId: string) {
             activeEdges: ['c-p'],
             nodeState: { photos: { tone: 'ok', badge: 'scope OK' } },
             packets: [{ path: ['photos', 'client'], label: '200 OK', tone: 'response' }],
+          },
+          {
+            title: 'Your photos appear on PrintShop',
+            caption: 'PrintShop answers your browser with the imported photos, ready to print. It got exactly the access you approved, and it never saw your password.',
+            focus: ['user', 'client'],
+            activeEdges: ['u-c'],
+            nodeState: { user: { tone: 'ok', badge: 'photos imported' } },
+            packets: [{ path: ['client', 'user'], label: '200 photos page', tone: 'response' }],
           },
         ],
       },

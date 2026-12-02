@@ -252,6 +252,9 @@ const rohan: DiagramNode = {
   info: 'Rohan’s app, open on the same workspace. It remembers the number of the last change it applied, like a bookmark in the shared register.',
 };
 const sSync: DiagramNode = { ...sync, x: 340, y: 170 };
+// Conflict diagram: Rohan (who pushes) on top, Asha (who is nudged) below.
+const cfRohan: DiagramNode = { ...rohan, y: 90, sublabel: 'was offline', info: 'Rohan edited "List orders" on a train with no network. His change waited in his outbox.' };
+const cfAsha: DiagramNode = { ...asha, y: 250, sublabel: 'online', info: 'Asha’s app. Her URL change was committed earlier as seq 1088, version 42.' };
 const sDb: DiagramNode = { ...wsdb, x: 590, y: 90 };
 const sPush: DiagramNode = { ...push, x: 590, y: 250 };
 
@@ -928,6 +931,99 @@ CREATE INDEX ON monitors (next_run_at);`,
       text: 'Suppose Rohan had been offline instead, and had also edited `rq_51` from version 41. When his change arrives, `UPDATE … WHERE version = 41` matches no rows: Asha already made it 42. Two pencil entries, one line in the register.\n\nThe sync service reads the log since version 41 to see which fields changed. If Rohan touched a different field, say a header, his change is **rebased** onto version 42 (reapplied as if he had started from it) and accepted. If both edited the same field, it’s a real conflict, and the strategy depends on the data.',
     },
     {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two edits from version 41',
+        width: 800,
+        height: 330,
+        nodes: [cfRohan, cfAsha, sSync, sDb, sPush],
+        edges: [
+          { id: 'c-r-s', from: 'rohan', to: 'sync' },
+          { id: 'c-s-db', from: 'sync', to: 'wsdb' },
+          { id: 'c-s-p', from: 'sync', to: 'push' },
+          { id: 'c-p-a', from: 'push', to: 'asha' },
+          { id: 'c-a-s', from: 'asha', to: 'sync' },
+        ],
+        steps: [
+          {
+            title: 'Rohan edits offline',
+            caption: 'On the train, Rohan adds an `Accept` header to "List orders". His copy is at version 41, the same version Asha started from before she changed the URL.',
+            focus: ['rohan'],
+            nodeState: { rohan: { badge: '1 in outbox' } },
+            inspect: [{ label: 'Outbox entry', content: '{ "client_change_id": "cc_19b4",\n  "item_id": "rq_51",\n  "base_version": 41,\n  "op": { "set": { "headers.Accept": "application/json" } } }' }],
+          },
+          {
+            title: 'He pushes his outbox',
+            caption: 'Back in network range, Rohan’s app sends its outbox to the sync service, exactly as Asha’s did.',
+            focus: ['rohan', 'sync'],
+            activeEdges: ['c-r-s'],
+            packets: [{ path: ['rohan', 'sync'], label: 'POST /changes' }],
+          },
+          {
+            title: 'The version check fails',
+            caption: 'The sync service tries the usual update, but only if the item is still at version 41. Asha’s change already made it 42, so no row matches.',
+            focus: ['sync', 'wsdb'],
+            activeEdges: ['c-s-db'],
+            packets: [
+              { path: ['sync', 'wsdb'], label: 'UPDATE … v41' },
+              { path: ['wsdb', 'sync'], label: '0 rows', tone: 'data', delay: 1 },
+            ],
+            nodeState: { wsdb: { tone: 'warn', badge: 'rq_51 is v42' } },
+            inspect: [{ label: 'SQL', content: "UPDATE items\nSET spec = jsonb_set(spec, '{headers,Accept}',\n                 '\"application/json\"'),\n    version = 42\nWHERE id = 'rq_51' AND version = 41;    -- 0 rows" }],
+          },
+          {
+            title: 'What changed since 41?',
+            caption: 'The sync service reads the change log for this item after version 41. One change: Asha’s new URL.',
+            focus: ['sync', 'wsdb'],
+            activeEdges: ['c-s-db'],
+            packets: [
+              { path: ['sync', 'wsdb'], label: 'changes since v41' },
+              { path: ['wsdb', 'sync'], label: 'url changed', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL', content: "SELECT seq, author_id, op FROM changes\nWHERE workspace_id = 'w_9' AND item_id = 'rq_51'\n  AND item_version > 41;\n\n1088 | u_asha | {\"set\":{\"url\":\"{{baseUrl}}/v2/orders\"}}" }],
+          },
+          {
+            title: 'Different fields: rebase and commit',
+            caption: 'Asha changed the URL and Rohan changed a header, so the edits don’t overlap. The sync service reapplies Rohan’s change on top of version 42 and commits it as version 43, seq 1089.',
+            focus: ['sync', 'wsdb'],
+            activeEdges: ['c-s-db'],
+            packets: [{ path: ['sync', 'wsdb'], label: 'transaction', tone: 'data' }],
+            nodeState: { sync: { tone: 'busy', badge: 'rebased' }, wsdb: { tone: 'ok', badge: 'v43, seq 1089' } },
+            inspect: [{ label: 'Rebase', content: 'Asha (seq 1088):  url\nRohan (base 41):  headers.Accept\noverlap:          none → rebase onto version 42\n\nUPDATE items ... version = 43\nWHERE id = \'rq_51\' AND version = 42;     -- 1 row\nINSERT INTO changes ... (\'w_9\', 1089, ...);' }],
+          },
+          {
+            title: 'Rohan’s change is accepted',
+            caption: 'Rohan’s app gets seq 1089 and version 43, and clears its outbox. His pencil entry is now ink, even though he started from an older version.',
+            focus: ['sync', 'rohan'],
+            activeEdges: ['c-r-s'],
+            packets: [{ path: ['sync', 'rohan'], label: 'accepted 1089', tone: 'response' }],
+            nodeState: { rohan: { tone: 'ok', badge: 'synced' } },
+            inspect: [{ label: 'HTTP response', content: '200 OK\n{ "accepted": [ { "client_change_id": "cc_19b4",\n    "seq": 1089, "version": 43 } ] }' }],
+          },
+          {
+            title: 'Asha gets a nudge',
+            caption: 'After the commit, the push service tells Asha’s app that workspace `w_9` has changes up to 1089.',
+            focus: ['sync', 'push', 'asha'],
+            activeEdges: ['c-s-p', 'c-p-a'],
+            packets: [{ path: ['sync', 'push', 'asha'], label: 'changed: 1089', tone: 'event' }],
+          },
+          {
+            title: 'Both apps catch up',
+            caption: 'Each app pulls what it’s missing. Rohan gets Asha’s URL, and Asha gets Rohan’s header, so both show version 43 with both edits. Had both changed the URL, the later write would win, and the overwritten value would stay in history.',
+            focus: ['rohan', 'asha', 'sync'],
+            activeEdges: ['c-r-s', 'c-a-s'],
+            packets: [
+              { path: ['rohan', 'sync'], label: 'since=1085' },
+              { path: ['asha', 'sync'], label: 'since=1088' },
+              { path: ['sync', 'rohan'], label: '4 changes', tone: 'response', delay: 1 },
+              { path: ['sync', 'asha'], label: '1 change', tone: 'response', delay: 1 },
+            ],
+            nodeState: { rohan: { tone: 'ok', badge: 'at seq 1089' }, asha: { tone: 'ok', badge: 'at seq 1089' } },
+          },
+        ],
+      },
+    },
+    {
       kind: 'table',
       columns: ['Data', 'Conflict strategy'],
       rows: [
@@ -1119,11 +1215,45 @@ CREATE INDEX ON monitors (next_run_at);`,
             inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 404 Not Found\nContent-Type: application/json\n\n{ "error": "order_not_found", "id": 42 }' }],
           },
           {
-            title: 'Edits invalidate the cache',
-            caption: 'When someone edits an example, its change log entry evicts that mock’s compiled routes. The next request rebuilds them from the database. See [Cache Invalidation and Eviction](lesson:cache-invalidation-and-eviction).',
+            title: 'An edit evicts the routes',
+            caption: 'Later, a teammate edits the not-found example. The change log entry for that edit evicts this mock’s compiled routes, so a stale example can’t be served. See [Cache Invalidation and Eviction](lesson:cache-invalidation-and-eviction).',
             focus: ['wsdb', 'routeCache'],
             activeEdges: ['k-db-c'],
             packets: [{ path: ['wsdb', 'routeCache'], label: 'evict m-7f3a', tone: 'event' }],
+            nodeState: { routeCache: { badge: 'm-7f3a evicted' } },
+          },
+          {
+            title: 'The next request misses',
+            caption: 'Neha’s app sends `GET /orders/42` again. This time the route cache has nothing for `m-7f3a`.',
+            focus: ['mock', 'routeCache'],
+            activeEdges: ['k-m-c'],
+            packets: [
+              { path: ['mock', 'routeCache'], label: 'routes m-7f3a' },
+              { path: ['routeCache', 'mock'], label: 'miss', tone: 'data', delay: 1 },
+            ],
+            nodeState: { routeCache: { tone: 'warn', badge: 'miss' } },
+          },
+          {
+            title: 'Rebuild from the database',
+            caption: 'The mock loads the collection’s requests and saved examples from the database, the edit included, and compiles them into a lookup table again.',
+            focus: ['mock', 'wsdb'],
+            activeEdges: ['k-m-db'],
+            packets: [
+              { path: ['mock', 'wsdb'], label: 'load m-7f3a' },
+              { path: ['wsdb', 'mock'], label: 'examples', tone: 'data', delay: 1 },
+            ],
+            nodeState: { mock: { tone: 'busy', badge: 'compiling' } },
+          },
+          {
+            title: 'Cache it, then answer',
+            caption: 'The mock stores the new table in the cache and answers with the edited example. Only this one request paid for the rebuild. The ones after it are memory lookups again.',
+            focus: ['mock', 'routeCache', 'caller'],
+            activeEdges: ['k-m-c', 'k-c-m'],
+            packets: [
+              { path: ['mock', 'routeCache'], label: 'SET routes', tone: 'data' },
+              { path: ['mock', 'caller'], label: '404 (edited)', tone: 'response' },
+            ],
+            nodeState: { routeCache: { tone: 'ok', badge: 'rebuilt' } },
           },
         ],
       },

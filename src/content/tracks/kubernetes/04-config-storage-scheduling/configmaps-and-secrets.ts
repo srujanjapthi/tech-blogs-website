@@ -327,11 +327,14 @@ spec:
           },
           {
             title: 'The API server stores it',
-            caption: 'The ConfigMap is written to etcd like any other object. Nothing runs yet. A ConfigMap is just data until a Pod refers to it.',
-            focus: ['api', 'etcd'],
-            activeEdges: ['a-e'],
+            caption: 'The ConfigMap is written to etcd like any other object, and kubectl gets its answer. Nothing runs yet. A ConfigMap is just data until a Pod refers to it.',
+            focus: ['dev', 'api', 'etcd'],
+            activeEdges: ['a-e', 'd-a'],
             nodeState: { etcd: { tone: 'ok', badge: 'stored' } },
-            packets: [{ path: ['api', 'etcd'], label: 'write', tone: 'data' }],
+            packets: [
+              { path: ['api', 'etcd'], label: 'write', tone: 'data' },
+              { path: ['api', 'dev'], label: 'created', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The kubelet fetches what the Pod needs',
@@ -361,10 +364,14 @@ spec:
           {
             title: 'Dev edits the ConfigMap',
             caption: 'Two weeks later, Priya wants more logs and the export feature. Dev changes two values in the same ConfigMap and applies it again.',
-            focus: ['dev', 'api'],
-            activeEdges: ['d-a'],
+            focus: ['dev', 'api', 'etcd'],
+            activeEdges: ['d-a', 'a-e'],
             nodeState: { pod: { tone: 'ok', badge: 'running' } },
-            packets: [{ path: ['dev', 'api'], label: 'apply (edited)' }],
+            packets: [
+              { path: ['dev', 'api'], label: 'apply (edited)' },
+              { path: ['api', 'etcd'], label: 'update', tone: 'data', delay: 1 },
+              { path: ['api', 'dev'], label: 'configured', tone: 'response', delay: 2 },
+            ],
             inspect: [
               { label: 'The edited data', language: 'yaml', content: 'data:\n  LOG_LEVEL: "debug"          # was "info"\n  PGHOST: "postgres"\n  features.json: |\n    { "sharing": true, "export": true }' },
               { label: 'kubectl output', content: '$ kubectl apply -f notes-api-config.yaml\nconfigmap/notes-api-config configured' },
@@ -399,11 +406,27 @@ spec:
           },
           {
             title: 'A restart picks up the new values',
-            caption: 'Dev asks for a rolling restart. The Deployment replaces its Pods one by one (see [Rolling Updates and Rollbacks](lesson:rolling-updates-and-rollbacks)), and each new container starts with `LOG_LEVEL=debug`.',
+            caption: 'Dev asks for a rolling restart. It stamps a new annotation on the Pod template, so the Deployment replaces its Pods one by one (see [Rolling Updates and Rollbacks](lesson:rolling-updates-and-rollbacks)).',
             focus: ['dev', 'api'],
             activeEdges: ['d-a'],
-            packets: [{ path: ['dev', 'api'], label: 'rollout restart' }],
+            nodeState: { pod: { tone: 'warn', badge: 'env still old' } },
+            packets: [
+              { path: ['dev', 'api'], label: 'rollout restart' },
+              { path: ['api', 'dev'], label: 'restarted', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Restarting the Deployment', content: '$ kubectl rollout restart deployment/notes-api -n notes\ndeployment.apps/notes-api restarted' }],
+          },
+          {
+            title: 'New Pods start with the new values',
+            caption: 'For each replacement Pod, the kubelet fetches the current ConfigMap and starts the container with `LOG_LEVEL=debug`. Edit the data, then roll the Pods: that’s how a change reaches environment variables.',
+            focus: ['api', 'kubelet', 'pod'],
+            activeEdges: ['a-k', 'k-p'],
+            nodeState: { pod: { tone: 'ok', badge: 'LOG_LEVEL=debug' } },
+            packets: [
+              { path: ['api', 'kubelet'], label: 'new Pod', tone: 'data' },
+              { path: ['kubelet', 'pod'], label: 'start + env vars', delay: 1 },
+            ],
+            inspect: [{ label: 'Environment in a new Pod', content: '$ kubectl exec -n notes notes-api-6f8d9c7b5-m4vtz -- \\\n    printenv LOG_LEVEL\ndebug' }],
           },
         ],
       },
@@ -477,11 +500,14 @@ spec:
           },
           {
             title: 'It’s stored just as it is',
-            caption: 'With no encryption set up, the API server writes the Secret to etcd as plain bytes. The format is binary, but the password itself sits there unchanged.',
-            focus: ['api', 'etcd'],
-            activeEdges: ['a-e'],
+            caption: 'With no encryption set up, the API server writes the Secret to etcd as plain bytes, then answers Dev. The format is binary, but the password itself sits there unchanged.',
+            focus: ['dev', 'api', 'etcd'],
+            activeEdges: ['a-e', 'd-a'],
             nodeState: { etcd: { tone: 'warn', badge: 'plain text' } },
-            packets: [{ path: ['api', 'etcd'], label: 'write', tone: 'data' }],
+            packets: [
+              { path: ['api', 'etcd'], label: 'write', tone: 'data' },
+              { path: ['api', 'dev'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Stored in etcd (simplified)', language: 'text', content: 'key:   /registry/secrets/notes/notes-db\nvalue: k8s..v1..Secret..notes-db..notes..\n       PGPASSWORD..n0tes-db-Pa55..Opaque\n\n(dots stand for binary bytes)' }],
           },
           {

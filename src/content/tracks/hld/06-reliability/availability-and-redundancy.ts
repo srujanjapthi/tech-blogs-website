@@ -96,7 +96,7 @@ const foLb: DiagramNode = {
 const foPrimary: DiagramNode = {
   id: 'primary',
   label: 'Primary',
-  sublabel: 'active',
+  sublabel: '10.0.1.12',
   kind: 'server',
   x: 600,
   y: 90,
@@ -107,7 +107,7 @@ const foPrimary: DiagramNode = {
 const foStandby: DiagramNode = {
   id: 'standby',
   label: 'Standby',
-  sublabel: 'passive',
+  sublabel: '10.0.1.13',
   kind: 'server',
   x: 600,
   y: 250,
@@ -200,10 +200,13 @@ export default defineLesson({
         steps: [
           {
             title: 'A simple chain',
-            caption: 'Priya’s booking goes through one load balancer, one app server and one database. Each box shows how available it is on its own.',
+            caption: 'Priya’s booking goes through one load balancer, one app server and one database, and the answer comes back the same way. Each box shows how available it is on its own. Let’s work out the whole chain, then add copies one tier at a time.',
             focus: ['users', 'lb', 'app1', 'db'],
             activeEdges: ['u-lb', 'lb-a1', 'a1-db'],
-            packets: [{ path: ['users', 'lb', 'app1', 'db'], label: 'POST /bookings' }],
+            packets: [
+              { path: ['users', 'lb', 'app1', 'db'], label: 'POST /bookings' },
+              { path: ['db', 'app1', 'lb', 'users'], label: '201 Created', tone: 'response', delay: 3 },
+            ],
           },
           {
             title: 'Series: multiply',
@@ -218,18 +221,29 @@ export default defineLesson({
           },
           {
             title: 'Add a second app server',
-            caption: 'We add an identical app server behind the load balancer. If one crashes, health checks take it out of rotation and the other keeps serving.',
+            caption: 'We add an identical app server behind the load balancer. Both talk to the same database, and the load balancer spreads requests across them.',
             show: ['app2', 'lb-a2', 'a2-db'],
-            focus: ['lb', 'app1', 'app2'],
-            activeEdges: ['lb-a1', 'lb-a2'],
+            focus: ['lb', 'app1', 'app2', 'db'],
+            activeEdges: ['lb-a1', 'lb-a2', 'a1-db', 'a2-db'],
             packets: [
-              { path: ['lb', 'app1'], label: 'req A' },
-              { path: ['lb', 'app2'], label: 'req B' },
+              { path: ['lb', 'app1', 'db'], label: 'req A' },
+              { path: ['lb', 'app2', 'db'], label: 'req B' },
+            ],
+          },
+          {
+            title: 'One app server crashes',
+            caption: 'App server 1 crashes. Health checks take it out of rotation, so Priya’s booking goes through app server 2 and comes back as usual. She never notices.',
+            focus: ['users', 'lb', 'app2', 'db', 'app1'],
+            activeEdges: ['u-lb', 'lb-a2', 'a2-db'],
+            nodeState: { app1: { tone: 'error', badge: 'down' }, app2: { tone: 'ok', badge: 'serving' } },
+            packets: [
+              { path: ['users', 'lb', 'app2', 'db'], label: 'POST /bookings' },
+              { path: ['db', 'app2', 'lb', 'users'], label: '201 Created', tone: 'response', delay: 3 },
             ],
           },
           {
             title: 'Parallel: the app tier gains nines',
-            caption: 'The app tier now fails only if both servers are down at once: 1 − 0.001² = 99.9999%. The whole system rises to about **99.89%**. The database is now the weakest link.',
+            caption: 'App server 1 is restarted. The app tier now fails only if both servers are down at once: 1 − 0.001² = 99.9999%. The whole system rises to about **99.89%**. The database is now the weakest link.',
             focus: ['lb', 'app1', 'app2', 'db'],
             nodeState: {
               app1: { tone: 'ok', badge: 'pair 99.9999%' },
@@ -327,19 +341,22 @@ export default defineLesson({
             nodeState: { primary: { tone: 'ok', badge: 'active' }, standby: { badge: 'passive' } },
             packets: [
               { path: ['users', 'lb', 'primary'], label: 'requests' },
-              { path: ['primary', 'standby'], label: 'state sync', tone: 'data', delay: 1 },
+              { path: ['primary', 'standby'], label: 'state sync', tone: 'data', delay: 2 },
+              { path: ['primary', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2 },
             ],
             loop: true,
           },
           {
             title: 'Health checks pass',
-            caption: 'Every 5 seconds the load balancer calls a small health endpoint on each server. A quick `200 OK` means "I can serve traffic".',
-            focus: ['lb', 'primary'],
-            activeEdges: ['lb-p'],
-            nodeState: { primary: { tone: 'ok', badge: 'healthy' } },
+            caption: 'Every 5 seconds the load balancer calls a small health endpoint on each server, the standby included. A quick `200 OK` means "I can serve traffic".',
+            focus: ['lb', 'primary', 'standby'],
+            activeEdges: ['lb-p', 'lb-s'],
+            nodeState: { primary: { tone: 'ok', badge: 'healthy' }, standby: { tone: 'ok', badge: 'healthy' } },
             packets: [
               { path: ['lb', 'primary'], label: 'GET /healthz' },
               { path: ['primary', 'lb'], label: '200 OK', tone: 'response', delay: 1 },
+              { path: ['lb', 'standby'], label: 'GET /healthz' },
+              { path: ['standby', 'lb'], label: '200 OK', tone: 'response', delay: 1 },
             ],
             inspect: [
               { label: 'Health check', content: 'GET /healthz HTTP/1.1\nHost: 10.0.1.12\n\nHTTP/1.1 200 OK\nContent-Type: application/json\n\n{ "status": "ok" }' },
@@ -348,11 +365,14 @@ export default defineLesson({
           },
           {
             title: 'The primary crashes',
-            caption: 'At 10:00:00 the primary’s process dies. Requests already in flight fail, and new requests sent to it time out. The load balancer doesn’t know yet.',
+            caption: 'At 10:00:00 a hardware fault freezes the primary and it stops answering. Requests in flight are lost. New requests sent to it time out, and the load balancer returns `504 Gateway Timeout`. It doesn’t know yet that the primary is gone.',
             focus: ['users', 'lb', 'primary'],
             activeEdges: ['u-lb', 'lb-p'],
             nodeState: { primary: { tone: 'error', badge: 'down' }, users: { tone: 'error', note: 'requests failing' } },
-            packets: [{ path: ['users', 'lb', 'primary'], label: 'request', tone: 'error' }],
+            packets: [
+              { path: ['users', 'lb', 'primary'], label: 'request' },
+              { path: ['lb', 'users'], label: '504 timeout', tone: 'error', delay: 3 },
+            ],
           },
           {
             title: 'First failed check',
@@ -381,17 +401,31 @@ export default defineLesson({
           },
           {
             title: 'Users are served again',
-            caption: 'Users saw about 17 seconds of errors, not hours. To shorten that, check more often or fail over after fewer failed checks. The cost is more false alarms from brief hiccups.',
-            focus: ['users', 'standby'],
+            caption: 'Answers flow back from the standby. Users saw about 17 seconds of errors, not hours. To shorten that, check more often or fail over after fewer failed checks. The cost is more false alarms from brief hiccups.',
+            focus: ['users', 'lb', 'standby'],
+            activeEdges: ['u-lb', 'lb-s'],
             nodeState: { users: { tone: 'ok', note: 'outage ≈ 17 s' }, standby: { tone: 'ok', badge: 'active' } },
+            packets: [{ path: ['standby', 'lb', 'users'], label: '200 OK', tone: 'response' }],
           },
           {
-            title: 'The old primary returns as standby',
-            caption: 'Once repaired, the old primary must pass 2 checks in a row and catch up on the state it missed. It rejoins as the new **standby**. It must never come back as a second primary on its own.',
+            title: 'The old primary is repaired and catches up',
+            caption: 'An engineer replaces the faulty part and the old primary starts again. First it copies the state it missed from the server that’s active now. It must never come back as a second primary on its own.',
+            focus: ['primary', 'standby'],
+            activeEdges: ['p-s'],
+            nodeState: { primary: { tone: 'busy', badge: 'catching up' }, standby: { tone: 'ok', badge: 'active' } },
+            packets: [{ path: ['standby', 'primary'], label: 'state sync', tone: 'data' }],
+          },
+          {
+            title: 'It rejoins as the new standby',
+            caption: 'It passes 2 health checks in a row, so the load balancer marks it healthy again. It rejoins as the new **standby**, and the pair is ready for the next failure.',
             focus: ['primary', 'standby', 'lb'],
             activeEdges: ['lb-p'],
-            nodeState: { primary: { tone: 'busy', badge: 'passive', note: 'catching up' }, standby: { tone: 'ok', badge: 'active' } },
-            packets: [{ path: ['standby', 'primary'], label: 'state sync', tone: 'data' }],
+            nodeState: { primary: { tone: 'ok', badge: 'passive' }, standby: { tone: 'ok', badge: 'active' } },
+            packets: [
+              { path: ['lb', 'primary'], label: 'GET /healthz' },
+              { path: ['primary', 'lb'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Load balancer log', content: '10:42:05 check 10.0.1.12: 200 OK, passes 1/2\n10:42:10 check 10.0.1.12: 200 OK, passes 2/2\n10:42:10 10.0.1.12 marked HEALTHY (standby)' }],
           },
         ],
       },

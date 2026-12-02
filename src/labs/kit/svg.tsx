@@ -82,11 +82,11 @@ export function SimLine({ x1, y1, x2, y2, active = false, dashed = false }: { x1
   );
 }
 
-/** Root SVG with the blueprint dot-grid background. */
-export function SimCanvas({ width, height, label, children }: { width: number; height: number; label: string; children: ReactNode }) {
+/** Root SVG with the blueprint dot-grid background. `className` can replace the default sizing (e.g. a narrow layout). */
+export function SimCanvas({ width, height, label, className, children }: { width: number; height: number; label: string; className?: string; children: ReactNode }) {
   const gridId = useId().replace(/:/g, '') + '-grid';
   return (
-    <svg className={styles.simCanvas} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+    <svg className={className ? `${styles.simCanvas} ${className}` : styles.simCanvas} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
       <defs>
         <pattern id={gridId} width="20" height="20" patternUnits="userSpaceOnUse">
           <circle cx="1" cy="1" r="1" className={styles.gridDot} />

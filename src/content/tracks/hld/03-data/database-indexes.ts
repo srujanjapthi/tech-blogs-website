@@ -101,7 +101,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Without an index, then with one' },
     {
       kind: 'text',
-      text: 'Let’s run Kabir’s login twice: first on a table with no index on `email`, then after adding one. Watch how many rows the database has to look at.',
+      text: 'Let’s run Kabir’s login twice: first on a table with no index on `email`, then after adding one. Watch how many rows the database has to look at, and what the index costs afterwards.',
     },
     {
       kind: 'diagram',
@@ -166,8 +166,16 @@ export default defineLesson({
             inspect: [{ label: 'SQL', content: 'CREATE INDEX idx_users_email ON users (email);' }],
           },
           {
+            title: 'Kabir logs in again',
+            caption: 'Next lunchtime, Kabir logs in again. The app sends exactly the same query as before. Nothing in the app’s code changed.',
+            focus: ['app', 'engine'],
+            activeEdges: ['a-e'],
+            packets: [{ path: ['app', 'engine'], label: 'WHERE email = …' }],
+            inspect: [{ label: 'SQL query', content: "SELECT * FROM users\nWHERE email = 'kabir@example.com';" }],
+          },
+          {
             title: 'Same query: walk the index',
-            caption: 'Now the database searches the sorted index instead of the table. Because the entries are sorted, it reaches the right one by reading only a few index pages. You’ll see how in the next section.',
+            caption: 'This time the database sees the new index and searches it instead of the table. Because the entries are sorted, it reaches the right one by reading only a few index pages. You’ll see how in the next section.',
             focus: ['engine', 'index'],
             activeEdges: ['e-i'],
             nodeState: { index: { tone: 'busy', badge: '3 pages read' } },
@@ -197,6 +205,26 @@ export default defineLesson({
             packets: [{ path: ['engine', 'app'], label: '1 row', tone: 'response' }],
             nodeState: { app: { tone: 'ok', note: 'login is fast again' } },
           },
+          {
+            title: 'Fatima signs up',
+            caption: 'Reads are fast now. But the index has a price, and the next sign-up pays it. Fatima creates an account, and the app inserts her row.',
+            focus: ['app', 'engine'],
+            activeEdges: ['a-e'],
+            packets: [{ path: ['app', 'engine'], label: 'INSERT …' }],
+            inspect: [{ label: 'SQL', content: "INSERT INTO users (name, email)\nVALUES ('Fatima', 'fatima@example.com');" }],
+          },
+          {
+            title: 'One row, two writes',
+            caption: 'The database adds her row to the table, and it must also add `fatima@example.com` to the index, in its sorted place. Only then does it confirm. Reads got far cheaper, and every write got a little dearer. That’s the deal every index makes.',
+            focus: ['app', 'engine', 'table', 'index'],
+            activeEdges: ['e-t', 'e-i', 'a-e'],
+            nodeState: { table: { tone: 'ok', badge: '+1 row' }, index: { tone: 'busy', badge: '+1 entry' } },
+            packets: [
+              { path: ['engine', 'table'], label: 'new row', tone: 'data' },
+              { path: ['engine', 'index'], label: 'fatima@…', tone: 'data' },
+              { path: ['engine', 'app'], label: 'INSERT 0 1', tone: 'response', delay: 1 },
+            ],
+          },
         ],
       },
     },
@@ -218,7 +246,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The tree stays **balanced**: every leaf is the same distance from the root, so every lookup costs the same few steps. Here’s the lookup for `kabir@example.com`, one page at a time.',
+      text: 'The tree stays **balanced**: every leaf is the same distance from the root, so every lookup costs the same few steps. Here’s the lookup for `kabir@example.com`, one page at a time, and then a range query.',
     },
     {
       kind: 'diagram',
@@ -241,10 +269,15 @@ export default defineLesson({
         steps: [
           {
             title: 'Start at the root',
-            caption: 'Every lookup starts at the root page. Its keys `g` and `p` split all emails into three ranges. "kabir" sorts after "g" and before "p", so the database follows the middle pointer.',
-            focus: ['root'],
-            activeEdges: ['r-i2'],
-            nodeState: { root: { tone: 'busy', badge: 'page read 1' } },
+            caption: 'Here’s the email index as a tree: a root page on top, internal pages below it, leaf pages at the bottom. Every lookup starts at the root. Its keys `g` and `p` split all emails into three ranges, one per child page. "kabir" sorts after "g" and before "p", so it belongs in the middle range.',
+            focus: ['root', 'i1', 'i2', 'i3'],
+            activeEdges: ['r-i1', 'r-i2', 'r-i3'],
+            nodeState: {
+              root: { tone: 'busy', badge: 'page read 1' },
+              i1: { badge: 'before g' },
+              i2: { tone: 'ok', badge: 'g up to p' },
+              i3: { badge: 'p onwards' },
+            },
             inspect: [
               {
                 label: 'Root page',
@@ -254,9 +287,9 @@ export default defineLesson({
           },
           {
             title: 'One level down',
-            caption: 'The internal page narrows the range further. Its keys are `j` and `m`. "kabir" falls between them, so the database follows the middle pointer again, to a leaf.',
-            focus: ['root', 'i2'],
-            activeEdges: ['r-i2', 'i2-l2'],
+            caption: 'The database follows the middle pointer and reads internal page 9. Its keys `j` and `m` split this range again, into three leaves. "kabir" falls between them, so the middle leaf is next.',
+            focus: ['root', 'i2', 'l1', 'l2', 'l3'],
+            activeEdges: ['r-i2', 'i2-l1', 'i2-l2', 'i2-l3'],
             nodeState: { i2: { tone: 'busy', badge: 'page read 2' } },
             packets: [{ path: ['root', 'i2'], label: 'kabir', tone: 'data' }],
             inspect: [
@@ -290,20 +323,34 @@ export default defineLesson({
             inspect: [{ label: 'Row', content: 'id     | name  | email\n-------+-------+------------------\n913307 | Kabir | kabir@example.com' }],
           },
           {
+            title: 'A range query descends once',
+            caption: 'Now a range: every email from "h" up to, but not including, "n". The database descends exactly as before, looking for the first key at or after "h". It lands in the leftmost leaf under page 9.',
+            focus: ['root', 'i2', 'l1'],
+            activeEdges: ['r-i2', 'i2-l1'],
+            nodeState: { l1: { tone: 'ok', badge: 'start here' } },
+            packets: [{ path: ['root', 'i2', 'l1'], label: 'first key ≥ h', tone: 'data' }],
+            inspect: [{ label: 'SQL', content: "SELECT * FROM users\nWHERE email >= 'h' AND email < 'n'\nORDER BY email;" }],
+          },
+          {
+            title: 'Then it walks along the leaves',
+            caption: 'From there it reads entries in order and follows each leaf’s link to the next one, with no trip back up the tree. It stops at the first email that sorts at or after "n". Each matching entry still points to its row, fetched as before.',
+            focus: ['l1', 'l2', 'l3'],
+            activeEdges: ['l1-l2', 'l2-l3'],
+            nodeState: { l1: { tone: 'ok', badge: 'read' }, l2: { tone: 'ok', badge: 'read' }, l3: { tone: 'ok', badge: 'stop at n' } },
+            packets: [{ path: ['l1', 'l2', 'l3'], label: 'next leaf', tone: 'data' }],
+            inspect: [
+              {
+                label: 'Leaves read, in order',
+                content: 'page 30: hari@…  imran@…  ...  -> next\npage 31: joseph@…  kabir@…  ...  -> next\npage 32: meera@…  mohan@…  neha@…  <- stop: past "n"',
+              },
+            ],
+          },
+          {
             title: 'Why this stays fast as data grows',
-            caption: 'The lookup read one page per level, plus the row. Each page points to hundreds of child pages, so each extra level multiplies capacity by hundreds. Growing the table 500 times adds only about one level. This slow growth is called **logarithmic**, written O(log n). Three or four levels can index hundreds of millions of rows.',
+            caption: 'A lookup reads one page per level, plus the row. A range adds one leaf per few hundred matches. Each page points to hundreds of children, so growing the table 500 times adds only about one level. This slow growth is called **logarithmic**, written O(log n). Three or four levels can index hundreds of millions of rows.',
             focus: ['root', 'i2', 'l2', 'row'],
             activeEdges: ['r-i2', 'i2-l2', 'l2-row'],
             nodeState: { root: { badge: 'level 1' }, i2: { badge: 'level 2' }, l2: { badge: 'level 3' } },
-          },
-          {
-            title: 'Range queries walk the leaves',
-            caption: 'Now a range: every email that starts with k, l or m. The database descends once to the first match. Then it walks sideways along the linked leaves, reading entries in order until it passes the end of the range.',
-            focus: ['l2', 'l3'],
-            activeEdges: ['l2-l3'],
-            nodeState: { l2: { tone: 'ok', badge: 'start here' }, l3: { tone: 'ok', badge: 'continue' } },
-            packets: [{ path: ['l2', 'l3'], label: 'next leaf', tone: 'data' }],
-            inspect: [{ label: 'SQL', content: "SELECT * FROM users\nWHERE email >= 'k' AND email < 'n'\nORDER BY email;" }],
           },
         ],
       },

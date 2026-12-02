@@ -102,6 +102,49 @@ const vDisk: DiagramNode = {
   info: 'The image file. Reading it is the slow part that the proxy puts off.',
 };
 
+/* ---------- Before the proxy: every file loads up front ---------- */
+
+const eCode: DiagramNode = {
+  ...vCode,
+  sublabel: 'the main method',
+  x: 110,
+  y: 70,
+  info: 'The code that builds the album from three `RealImage` objects, then shows the first photo.',
+};
+
+const eAlbum: DiagramNode = {
+  id: 'album',
+  label: 'album: Album',
+  kind: 'object',
+  x: 110,
+  y: 250,
+  w: 150,
+  hidden: true,
+  info: 'The same `Album` class. It is handed three images that have already loaded their files.',
+};
+
+const eImage = (id: string, file: string, y: number): DiagramNode => ({
+  id,
+  label: `${id}: RealImage`,
+  kind: 'object',
+  x: 400,
+  y,
+  w: 190,
+  hidden: true,
+  info: `A real image for ${file}. Its constructor read the whole file the moment it was created.`,
+});
+
+const eDisk: DiagramNode = {
+  id: 'disk',
+  label: 'Disk',
+  sublabel: 'three photo files',
+  kind: 'file',
+  x: 680,
+  y: 190,
+  w: 170,
+  info: 'Where the photos live. Every read from here is the slow part.',
+};
+
 /* ---------- Diagram 3: protection and caching proxies, stacked ---------- */
 
 const sCode: DiagramNode = {
@@ -318,6 +361,105 @@ album.show(0);
 // Showing beach.jpg`,
         },
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Building the album loads every file',
+        width: 800,
+        height: 370,
+        nodes: [
+          eCode,
+          eAlbum,
+          eImage('beach', 'beach.jpg', 70),
+          eImage('fort', 'fort.jpg', 190),
+          eImage('sunset', 'sunset.jpg', 310),
+          eDisk,
+        ],
+        edges: [
+          { id: 'c-a', from: 'code', to: 'album', hidden: true },
+          { id: 'a-beach', from: 'album', to: 'beach', hidden: true },
+          { id: 'a-fort', from: 'album', to: 'fort', hidden: true },
+          { id: 'a-sunset', from: 'album', to: 'sunset', hidden: true },
+          { id: 'beach-disk', from: 'beach', to: 'disk', hidden: true },
+          { id: 'fort-disk', from: 'fort', to: 'disk', hidden: true },
+          { id: 'sunset-disk', from: 'sunset', to: 'disk', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'The first image loads at once',
+            caption: 'Your code starts building the list with `new RealImage("beach.jpg")`. The constructor reads the whole file before it returns.',
+            show: ['beach', 'beach-disk'],
+            focus: ['code', 'beach', 'disk'],
+            activeEdges: ['beach-disk'],
+            nodeState: { beach: { tone: 'busy', badge: 'loading' } },
+            packets: [
+              { path: ['beach', 'disk'], label: 'read beach.jpg' },
+              { path: ['disk', 'beach'], label: 'image bytes', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'Loading beach.jpg from disk', language: 'text' }],
+          },
+          {
+            title: 'So does the second',
+            caption: '`new RealImage("fort.jpg")` reads its file too. Nobody has asked to see this photo.',
+            show: ['fort', 'fort-disk'],
+            focus: ['code', 'fort', 'disk'],
+            activeEdges: ['fort-disk'],
+            nodeState: { fort: { tone: 'busy', badge: 'loading' } },
+            packets: [
+              { path: ['fort', 'disk'], label: 'read fort.jpg' },
+              { path: ['disk', 'fort'], label: 'image bytes', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'Loading fort.jpg from disk', language: 'text' }],
+          },
+          {
+            title: 'And the third',
+            caption: '`new RealImage("sunset.jpg")` reads the last file. Three slow reads, and nothing is on screen yet.',
+            show: ['sunset', 'sunset-disk'],
+            focus: ['code', 'sunset', 'disk'],
+            activeEdges: ['sunset-disk'],
+            nodeState: { sunset: { tone: 'busy', badge: 'loading' } },
+            packets: [
+              { path: ['sunset', 'disk'], label: 'read sunset.jpg' },
+              { path: ['disk', 'sunset'], label: 'image bytes', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'Loading sunset.jpg from disk', language: 'text' }],
+          },
+          {
+            title: 'The album gets three loaded images',
+            caption: 'Only now is the `Album` created, holding the three images. Every file has already been read.',
+            show: ['album', 'c-a', 'a-beach', 'a-fort', 'a-sunset'],
+            focus: ['code', 'album', 'beach', 'fort', 'sunset'],
+            activeEdges: ['c-a', 'a-beach', 'a-fort', 'a-sunset'],
+          },
+          {
+            title: 'The first photo scrolls into view',
+            caption: 'The beach photo appears on screen, so your code calls `album.show(0)`.',
+            focus: ['code', 'album'],
+            activeEdges: ['c-a'],
+            packets: [{ path: ['code', 'album'], label: 'show(0)' }],
+          },
+          {
+            title: 'The album displays it',
+            caption: 'The album calls `display()` on image 0. The photo was loaded long ago, so it shows at once.',
+            focus: ['album', 'beach'],
+            activeEdges: ['a-beach'],
+            nodeState: { beach: { tone: 'ok', badge: 'shown' } },
+            packets: [{ path: ['album', 'beach'], label: 'display()' }],
+            inspect: [{ label: 'Console', content: 'Showing beach.jpg', language: 'text' }],
+          },
+          {
+            title: 'Two loads for nothing',
+            caption: 'Fort and sunset were read from disk and never shown. With 200 photos, 194 loads are wasted, and all of them happen before the first photo appears.',
+            focus: ['beach', 'fort', 'sunset'],
+            nodeState: {
+              beach: { tone: 'ok', badge: 'shown' },
+              fort: { tone: 'warn', badge: 'loaded, unused' },
+              sunset: { tone: 'warn', badge: 'loaded, unused' },
+            },
+          },
+        ],
+      },
     },
     {
       kind: 'text',
@@ -608,11 +750,14 @@ album.show(0);
           },
           {
             title: 'The second display is direct',
-            caption: 'Kabir scrolls away and back, so your code shows photo 0 again. This time `realImage` is set, and the proxy forwards straight away. The file is not read again.',
-            focus: ['album', 'proxy', 'real'],
-            activeEdges: ['a-p', 'p-r'],
+            caption: 'Kabir scrolls away and back, so your code calls `show(0)` again. This time `realImage` is set, and the proxy forwards `display()` straight away. The file is not read again.',
+            focus: ['code', 'album', 'proxy', 'real'],
+            activeEdges: ['c-a', 'a-p', 'p-r'],
             nodeState: { real: { tone: 'ok', badge: 'reused' } },
-            packets: [{ path: ['album', 'proxy', 'real'], label: 'display()' }],
+            packets: [
+              { path: ['code', 'album'], label: 'show(0)' },
+              { path: ['album', 'proxy', 'real'], label: 'display()', delay: 1 },
+            ],
             inspect: [{ label: 'Console', content: 'Showing beach.jpg', language: 'text' }],
           },
         ],
@@ -1020,6 +1165,75 @@ try {
             nodeState: { guard: { tone: 'error', badge: 'denied' } },
             packets: [{ path: ['guard', 'code'], label: 'AccessDenied', tone: 'error' }],
             inspect: [{ label: 'Console', content: 'Denied: VIEWER cannot delete fort.jpg', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'Kabir owns the album, so his app builds the same stack with a guard created with `Role.ADMIN`. His delete takes the other branch of the guard’s `if`, and shows why the cache must forget.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'An admin’s delete goes through, and the cache forgets',
+        width: 800,
+        height: 370,
+        nodes: [
+          { ...sCode, sublabel: 'Kabir’s app', info: 'The app on Kabir’s phone. He owns the album, so his guard was created with the role `ADMIN`.' },
+          { ...sGuard, info: 'Kabir’s guard: the same class as Neha’s, created with the role `ADMIN`, so deletes pass.' },
+          sCache,
+          sCloud,
+        ],
+        edges: [
+          { id: 'c-g', from: 'code', to: 'guard' },
+          { id: 'g-c', from: 'guard', to: 'cache' },
+          { id: 'c-cl', from: 'cache', to: 'cloud' },
+        ],
+        steps: [
+          {
+            title: 'Kabir’s own guard',
+            caption: 'Kabir’s app holds the same three kinds of object. His guard has the role `ADMIN`, and his cache already holds the fort photo.',
+            focus: ['guard', 'cache', 'cloud'],
+            inspect: [{ label: 'State', content: 'guard.role  = ADMIN\ncache.cache = { "fort.jpg" = "bytes of fort.jpg" }', language: 'text' }],
+          },
+          {
+            title: 'Kabir deletes the fort photo',
+            caption: 'Kabir taps Delete, and his app calls `delete("fort.jpg")`. The guard sees it first, as always.',
+            focus: ['code', 'guard'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['code', 'guard'], label: 'delete(fort.jpg)' }],
+          },
+          {
+            title: 'The guard lets an admin through',
+            caption: 'The role is `ADMIN`, so the `if` does not throw. The guard forwards the delete to the caching proxy.',
+            focus: ['guard', 'cache'],
+            activeEdges: ['g-c'],
+            nodeState: { guard: { tone: 'ok', badge: 'ADMIN: allowed' } },
+            packets: [{ path: ['guard', 'cache'], label: 'delete(fort.jpg)' }],
+          },
+          {
+            title: 'The real delete runs first',
+            caption: 'The caching proxy passes the delete on to the real library, which removes the photo.',
+            focus: ['cache', 'cloud'],
+            activeEdges: ['c-cl'],
+            nodeState: { cloud: { tone: 'ok', badge: 'deleted' } },
+            packets: [{ path: ['cache', 'cloud'], label: 'delete(fort.jpg)' }],
+            inspect: [{ label: 'Console', content: 'Cloud: deleted fort.jpg', language: 'text' }],
+          },
+          {
+            title: 'Then the cache forgets',
+            caption: 'Next, the caching proxy removes `fort.jpg` from its map. Without this line, it would keep handing out a photo that no longer exists. This is cache invalidation.',
+            focus: ['cache'],
+            nodeState: { cache: { tone: 'busy', badge: 'invalidated' } },
+            inspect: [{ label: 'cache.cache', content: '{ }', language: 'text' }],
+          },
+          {
+            title: 'The delete returns',
+            caption: 'The call returns out through both proxies. The guard allowed it, the real library did it, and the cache can no longer serve the deleted photo.',
+            focus: ['code', 'guard', 'cache'],
+            activeEdges: ['g-c', 'c-g'],
+            packets: [{ path: ['cache', 'guard', 'code'], label: 'done', tone: 'response' }],
           },
         ],
       },

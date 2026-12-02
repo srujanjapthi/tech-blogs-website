@@ -145,6 +145,8 @@ export interface Narration {
   tone: Tone;
   priority: number;
   holdUntil: number;
+  /** Pods the message is about. A later message about one of them moves the story on, whatever its priority. */
+  subjects?: readonly string[];
 }
 
 /** A node's state as the scheduler sees it, for filtering and scoring. */
@@ -598,7 +600,7 @@ export class SelfHealingModel {
       if (p.cause === 'deleted') this.missions.add('replace');
       if (p.cause !== 'initial') {
         const what = p.cause === 'scale' ? 'Pod' : 'The replacement Pod';
-        this.say(`${what} ${p.suffix} is Running on ${p.node}. Ready: ${this.readyCount} of ${this.desired}.`, 'ok', 1);
+        this.say(`${what} ${p.suffix} is Running on ${p.node}. Ready: ${this.readyCount} of ${this.desired}.`, 'ok', 1, [p.name]);
       }
     }
     if (gone.length) {
@@ -623,7 +625,7 @@ export class SelfHealingModel {
         cause === 'scale'
           ? `ReplicaSet controller: ${this.desired} wanted, ${active.length} exist. It creates ${plural(diff, 'Pod')} (${names}). New Pods start as Pending, with no node yet.`
           : `ReplicaSet controller: ${this.desired} wanted, ${active.length} exist. It creates ${plural(diff, 'replacement')} (${names}), Pending until the scheduler finds a node.`;
-      this.say(text, 'neutral', 2);
+      this.say(text, 'neutral', 2, created.map((p) => p.name));
     } else if (diff < 0) {
       const victims = this.rankForDeletion(active).slice(0, -diff);
       for (const p of victims) {
@@ -712,9 +714,10 @@ export class SelfHealingModel {
     this.say(
       feasible.length === 1
         ? `Scheduler: only ${chosen.name} has room for Pod ${pod.suffix}, so the Pod is bound there. Its kubelet now starts the container.`
-        : `Scheduler: ${filterText} for Pod ${pod.suffix}. Scores (more free requested CPU and memory is better): ${scoreText}. It binds the Pod to ${chosen.name}${tie}.`,
+        : `Scheduler: ${filterText} for Pod ${pod.suffix}. Scores (more free requested CPU and memory is better): ${scoreText}. It binds the Pod to ${chosen.name}${tie}. Its kubelet now starts the container.`,
       'neutral',
       1,
+      [pod.name],
     );
   }
 
@@ -782,9 +785,12 @@ export class SelfHealingModel {
     if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
   }
 
-  private say(text: string, tone: Tone, priority: number): void {
-    if (priority >= this.narration.priority || this.now >= this.narration.holdUntil) {
-      this.narration = { text, tone, priority, holdUntil: this.now + NARRATION_HOLD_MS };
+  private say(text: string, tone: Tone, priority: number, subjects: readonly string[] = []): void {
+    // A newer step for a Pod the current message is about (Pending, then bound, then Running) always
+    // replaces it, so the narration never describes a phase the Pod has already left.
+    const followsOn = subjects.some((s) => this.narration.subjects?.includes(s));
+    if (followsOn || priority >= this.narration.priority || this.now >= this.narration.holdUntil) {
+      this.narration = { text, tone, priority, holdUntil: this.now + NARRATION_HOLD_MS, subjects };
     }
   }
 }

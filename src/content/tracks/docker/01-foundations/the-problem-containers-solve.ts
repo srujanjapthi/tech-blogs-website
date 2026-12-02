@@ -233,12 +233,29 @@ export default defineLesson({
             ],
           },
           {
-            title: 'The first request crashes it',
-            caption: 'notes-api starts on Node.js 20. The first `GET /notes` request runs code that calls `Object.groupBy`, a function added in Node.js 21. Node.js 20 doesn’t have it, so the process crashes.',
+            title: 'notes-api starts without a complaint',
+            caption: 'Maya runs `npm start`, and notes-api starts on the server’s Node.js 20. No error yet. The code that needs Node.js 21 runs only when a request asks for the notes list.',
             show: ['n-r'],
             focus: ['notes', 'runtime'],
             activeEdges: ['n-r'],
+            nodeState: { notes: { tone: 'ok', badge: 'listening' }, runtime: { badge: 'Node.js 20' } },
+            inspect: [
+              {
+                label: 'On the server',
+                content: '$ npm start\n\n> notes-api@1.4.2 start\n> node server.js\n\nnotes-api listening on port 3000',
+              },
+            ],
+          },
+          {
+            title: 'The first request crashes it',
+            caption: 'Maya opens the app to check. Her `GET /notes` request runs code that calls `Object.groupBy`, a function added in Node.js 21. Node.js 20 doesn’t have it, so the process crashes, and her request gets no reply: the connection just closes.',
+            focus: ['laptop', 'notes', 'runtime'],
+            activeEdges: ['l-n', 'n-r'],
             nodeState: { notes: { tone: 'error', badge: 'crashed' }, runtime: { badge: 'Node.js 20' } },
+            packets: [
+              { path: ['laptop', 'notes'], label: 'GET /notes' },
+              { path: ['notes', 'laptop'], label: 'connection closed', tone: 'error', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'notes-api log',
@@ -387,6 +404,23 @@ export default defineLesson({
               {
                 label: 'On the server',
                 content: '$ docker run -d --name notes -p 3000:3000 notes-api:1.4.2\n8d3f6a0c2e91b47f5d0a6c3e9b2f7a1d4c8e0b6f3a9d2c7e5b1f0a4d8c6e2b9f',
+              },
+            ],
+          },
+          {
+            title: 'The request that crashed now works',
+            caption: 'Maya repeats Friday’s check on the server: `GET /notes` on port 3000. Docker passes the request into the container, and this time notes-api answers, because `Object.groupBy` exists in the Node.js 22 inside its image.',
+            focus: ['engine', 'cnotes'],
+            activeEdges: ['e-cn'],
+            nodeState: { cnotes: { tone: 'ok', badge: '200 OK' } },
+            packets: [
+              { path: ['engine', 'cnotes'], label: 'GET /notes' },
+              { path: ['cnotes', 'engine'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'On the server (output wrapped)',
+                content: '$ curl -s localhost:3000/notes\n{"work":[{"id":1,"title":"Fix login bug","tag":"work"}],\n "home":[{"id":2,"title":"Buy milk","tag":"home"}]}',
               },
             ],
           },

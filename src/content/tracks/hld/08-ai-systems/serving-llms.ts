@@ -115,7 +115,7 @@ export default defineLesson({
             caption: 'The tokenizer splits the text into 6 tokens and looks up each one’s ID. Notice that most tokens include the space before the word. The IDs here are made up; every tokenizer has its own vocabulary.',
             focus: ['prompt', 'tok'],
             activeEdges: ['p-t'],
-            packets: [{ path: ['prompt', 'tok'], label: '32 characters' }],
+            packets: [{ path: ['prompt', 'tok'], label: '32 characters', tone: 'data' }],
             inspect: [
               { label: 'Tokens (illustrative)', content: '"Explain" " caching" " in" " one" " sentence" "."' },
               { label: 'Token IDs (illustrative)', content: '[ 849, 23718, 304, 832, 11914, 13 ]' },
@@ -128,7 +128,7 @@ export default defineLesson({
             activeEdges: ['t-m', 'm-kv'],
             nodeState: { model: { tone: 'busy', badge: 'prefill' }, kv: { badge: '6 tokens' } },
             packets: [
-              { path: ['tok', 'model'], label: '6 token IDs' },
+              { path: ['tok', 'model'], label: '6 token IDs', tone: 'data' },
               { path: ['model', 'kv'], label: 'K, V × 6', tone: 'data', delay: 1 },
             ],
           },
@@ -167,7 +167,7 @@ export default defineLesson({
           },
           {
             title: 'Stop and free the memory',
-            caption: 'After about 20 tokens the model emits the end-of-sequence token. Generation stops, and the request’s KV cache is freed so another request can use that GPU memory. The slip comes off the rail.',
+            caption: 'After about 20 tokens the model emits the end-of-sequence token. Generation stops, and the request’s KV cache is freed for another request. The slip comes off the rail. One parallel pass for the prompt, then about 20 one-token steps: that’s the pause and the trickle.',
             focus: ['model', 'kv', 'out'],
             nodeState: { kv: { tone: 'ok', badge: 'freed' }, out: { tone: 'ok', badge: 'done' } },
             inspect: [{ label: 'Final output', content: 'Caching stores copies of frequently used data\nin fast storage so later requests are served\nwithout redoing slow work.' }],
@@ -237,7 +237,7 @@ export default defineLesson({
             x: 100,
             y: 180,
             w: 150,
-            info: 'Requests that have arrived but have no room on the GPU yet, usually because there isn’t enough free KV cache memory.',
+            info: 'Requests that have arrived but have no room on the GPU yet, usually because there isn’t enough free KV cache memory. A waiting request takes whichever slot frees up first.',
           },
           { id: 's1', label: 'Slot 1', sublabel: 'in the batch', kind: 'llm', x: 400, y: 70, w: 150, info: 'One request’s place in the running batch. Each step, every slot produces one token.' },
           { id: 's2', label: 'Slot 2', sublabel: 'in the batch', kind: 'llm', x: 400, y: 180, w: 150, info: 'Another request in the same batch, sharing the same pass over the weights.' },
@@ -246,8 +246,6 @@ export default defineLesson({
         ],
         edges: [
           { id: 'q-1', from: 'queue', to: 's1' },
-          { id: 'q-2', from: 'queue', to: 's2' },
-          { id: 'q-3', from: 'queue', to: 's3' },
           { id: '1-u', from: 's1', to: 'users' },
           { id: '2-u', from: 's2', to: 'users' },
           { id: '3-u', from: 's3', to: 'users' },
@@ -283,16 +281,20 @@ export default defineLesson({
           },
           {
             title: 'A finishes; its slot is free',
-            caption: 'A emits its end-of-sequence token and leaves, freeing its KV cache. With **static** batching, slot 1 would now sit idle until B finishes, 39 steps from now, and D would keep waiting.',
-            focus: ['s1', 'users'],
-            activeEdges: ['1-u'],
+            caption: 'In the next step, A’s token is its end-of-sequence token, while B and C each get an ordinary one. A leaves and frees its KV cache. With **static** batching, slot 1 would now sit idle until B finishes, 38 steps from now, and D would keep waiting.',
+            focus: ['s1', 's2', 's3', 'users'],
+            activeEdges: ['1-u', '2-u', '3-u'],
             nodeState: {
               s1: { tone: 'ok', badge: 'A done', note: 'free' },
-              s2: { badge: 'B · 39 to go' },
-              s3: { badge: 'C · 24 to go' },
+              s2: { tone: 'busy', badge: 'B · 38 to go' },
+              s3: { tone: 'busy', badge: 'C · 23 to go' },
               queue: { badge: 'D waiting' },
             },
-            packets: [{ path: ['s1', 'users'], label: 'A: end', tone: 'response' }],
+            packets: [
+              { path: ['s1', 'users'], label: 'A: end', tone: 'response' },
+              { path: ['s2', 'users'], label: 'B token', tone: 'response' },
+              { path: ['s3', 'users'], label: 'C token', tone: 'response' },
+            ],
           },
           {
             title: 'D joins at the very next step',
@@ -301,10 +303,10 @@ export default defineLesson({
             activeEdges: ['q-1'],
             nodeState: {
               s1: { tone: 'busy', badge: 'D · prefill' },
-              s2: { badge: 'B · 39 to go' },
-              s3: { badge: 'C · 24 to go' },
+              s2: { badge: 'B · 38 to go' },
+              s3: { badge: 'C · 23 to go' },
             },
-            packets: [{ path: ['queue', 's1'], label: 'D prompt' }],
+            packets: [{ path: ['queue', 's1'], label: 'D prompt', tone: 'data' }],
           },
           {
             title: 'The batch stays full',
@@ -313,8 +315,8 @@ export default defineLesson({
             activeEdges: ['1-u', '2-u', '3-u'],
             nodeState: {
               s1: { tone: 'busy', badge: 'D · decoding' },
-              s2: { tone: 'busy', badge: 'B · 38 to go' },
-              s3: { tone: 'busy', badge: 'C · 23 to go' },
+              s2: { tone: 'busy', badge: 'B · 37 to go' },
+              s3: { tone: 'busy', badge: 'C · 22 to go' },
             },
             packets: [
               { path: ['s1', 'users'], label: 'D token', tone: 'response' },
@@ -460,6 +462,18 @@ export default defineLesson({
             focus: ['gw'],
             nodeState: { gw: { tone: 'ok', badge: 'allowed' }, client: { note: 'waiting…' } },
             inspect: [{ label: 'Gateway checks', content: 'api key      valid, org 381\nrequests     212 / 500 per min\ntokens       61,300 / 200,000 per min\ninput        1,200 tokens (counted)' }],
+          },
+          {
+            title: 'Workers report how full they are',
+            caption: 'Each worker regularly reports to the scheduler how much of its KV cache memory is in use and how many requests are waiting. Right now worker 2 is nearly full, and worker 1 has room.',
+            focus: ['sched', 'w1', 'w2'],
+            activeEdges: ['s-w1', 's-w2'],
+            nodeState: { w1: { tone: 'ok', badge: 'KV 61%' }, w2: { tone: 'warn', badge: 'KV 96%' }, client: { note: 'waiting…' } },
+            packets: [
+              { path: ['w1', 'sched'], label: 'KV 61%', tone: 'data' },
+              { path: ['w2', 'sched'], label: 'KV 96%', tone: 'data' },
+            ],
+            inspect: [{ label: 'Worker load (illustrative)', content: 'worker  KV cache in use  requests waiting\nw1      61%              0\nw2      96%              3' }],
           },
           {
             title: 'The scheduler picks a worker',

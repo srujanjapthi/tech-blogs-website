@@ -10,7 +10,7 @@ export const projectsGamesMachines: Module = {
       title: "Project: Tic-Tac-Toe",
       summary: "Players, a board and win checks: a small first project that shows the full method.",
       level: 'beginner',
-      minutes: 20,
+      minutes: 22,
       load: () => import('./project-tic-tac-toe'),
     },
     {
@@ -18,7 +18,7 @@ export const projectsGamesMachines: Module = {
       title: "Project: Snake and Ladder",
       summary: "A board with jumps, dice and turns, designed so the rules are easy to change.",
       level: 'beginner',
-      minutes: 21,
+      minutes: 23,
       load: () => import('./project-snake-and-ladder'),
     },
     {
@@ -26,7 +26,7 @@ export const projectsGamesMachines: Module = {
       title: "Project: Parking Lot",
       summary: "Floors, spots, vehicles, tickets and payments, with strategies for spot choice and pricing.",
       level: 'intermediate',
-      minutes: 22,
+      minutes: 26,
       load: () => import('./project-parking-lot'),
     },
     {
@@ -34,7 +34,7 @@ export const projectsGamesMachines: Module = {
       title: "Project: Vending Machine",
       summary: "Coins, products and change, built around the State pattern.",
       level: 'intermediate',
-      minutes: 24,
+      minutes: 27,
       load: () => import('./project-vending-machine'),
     },
     {
@@ -42,7 +42,7 @@ export const projectsGamesMachines: Module = {
       title: "Project: ATM",
       summary: "Cards, PINs, accounts and cash: states for each step and a chain of note dispensers.",
       level: 'intermediate',
-      minutes: 23,
+      minutes: 27,
       load: () => import('./project-atm'),
     },
     {
@@ -50,7 +50,7 @@ export const projectsGamesMachines: Module = {
       title: "Project: Elevator System",
       summary: "Several elevators, requests from every floor, and a scheduler that decides who goes where.",
       level: 'advanced',
-      minutes: 24,
+      minutes: 25,
       load: () => import('./project-elevator-system'),
     },
     {
@@ -58,7 +58,7 @@ export const projectsGamesMachines: Module = {
       title: "Project: Chess Game",
       summary: "Board, pieces, moves and rules: polymorphism and game state in one design.",
       level: 'advanced',
-      minutes: 24,
+      minutes: 26,
       load: () => import('./project-chess-game'),
     },
   ],

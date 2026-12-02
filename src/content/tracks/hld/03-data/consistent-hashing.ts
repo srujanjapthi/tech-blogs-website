@@ -186,6 +186,7 @@ export default defineLesson({
             title: 'Servers are placed by hashing their names',
             caption: 'Each server’s name is hashed to a position: A lands at 20, B at 50, C at 80. The arrows show the clockwise direction. After 99 the ring wraps back to 0.',
             focus: ['zero', 'A', 'B', 'C'],
+            activeEdges: ringEdges.map((e) => e.id),
             inspect: [{ label: 'Server positions (illustrative)', content: 'hash("server-A") → 20\nhash("server-B") → 50\nhash("server-C") → 80' }],
           },
           {
@@ -232,6 +233,21 @@ export default defineLesson({
             packets: [{ path: ['k3', 'zero', 'A'], label: 'wraps past 0', tone: 'data' }],
             inspect: [{ label: 'Key position', content: 'hash("order:9") → 92\n92 → 99 → 0 → 20: first server is A' }],
           },
+          {
+            title: 'Every key, one rule',
+            caption: 'Three keys, one rule: walk clockwise to the first server. `user:42` lives on B, `cart:7` at 60 on C, and `order:9` on A. No table lists where each key lives. Anyone with the server positions works it out from the hash.',
+            focus: ['A', 'B', 'C', 'k1', 'k2', 'k3', 'zero'],
+            activeEdges: ['k1-B', 'k2-C', 'k3-z', 'z-A'],
+            nodeState: {
+              k1: { badge: 'on B' },
+              k2: { badge: 'on C' },
+              k3: { badge: 'on A' },
+              A: { tone: 'ok', badge: 'owns 81–99, 0–20' },
+              B: { tone: 'ok', badge: 'owns 21–50' },
+              C: { tone: 'ok', badge: 'owns 51–80' },
+            },
+            inspect: [{ label: 'Keys and owners', content: 'user:42  → 35 → B\ncart:7   → 60 → C\norder:9  → 92 → A (wraps past 0)' }],
+          },
         ],
       },
     },
@@ -275,8 +291,9 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
         steps: [
           {
             title: 'Before: cart:7 belongs to C',
-            caption: '`cart:7` sits at 60. Walking clockwise, the first server it meets is C at 80, so C owns it.',
-            activeEdges: ['k2-C'],
+            caption: 'The same ring as before: A at 20, B at 50, C at 80, and three keys. `cart:7` sits at 60, and the first server it meets walking clockwise is C, so C owns it. Now let’s add a server, then take one away.',
+            focus: ['zero', 'A', 'k1', 'B', 'k2', 'C', 'k3'],
+            activeEdges: ringEdges.map((e) => e.id),
             nodeState: { C: { tone: 'ok', badge: 'owns 51–80' } },
             packets: [{ path: ['k2', 'C'], label: 'clockwise', tone: 'data' }],
           },
@@ -307,7 +324,8 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
           {
             title: 'Everyone else is untouched',
             caption: '`user:42` is still on B and `order:9` is still on A. A new server takes keys only from the server that follows it on the ring. On average that’s about 1/(N+1) of all keys: just the new server’s fair share.',
-            focus: ['A', 'B', 'k1', 'k3'],
+            focus: ['A', 'B', 'k1', 'k3', 'zero'],
+            activeEdges: ['k1-B', 'k3-z', 'z-A'],
             nodeState: { A: { tone: 'ok', badge: 'unchanged' }, B: { tone: 'ok', badge: 'unchanged' } },
             inspect: [{ label: 'Ownership before → after', content: '81–99, 0–20 : A → A\n21–50       : B → B\n51–65       : C → D   (the only change)\n66–80       : C → C' }],
           },
@@ -328,9 +346,19 @@ function ownerOf(key: string, positions: number[], servers: string[]): string {
             packets: [{ path: ['k1', 'k2', 'D'], label: 'clockwise', tone: 'data' }],
           },
           {
+            title: 'The app’s next read goes to D',
+            caption: 'The app hashes `user:42` to 35 as always, and the first server clockwise is now D. Say B crashed instead of retiring: D has never stored this key, so the read misses.',
+            focus: ['app', 'D'],
+            nodeState: { B: { tone: 'error', badge: 'removed' }, D: { tone: 'warn', badge: 'no user:42 yet' } },
+            packets: [
+              { path: ['app', 'D'], label: 'GET user:42' },
+              { path: ['D', 'app'], label: 'miss', tone: 'error', delay: 1 },
+            ],
+          },
+          {
             title: 'Where does B’s data come from?',
-            caption: 'If B is retired on purpose, it copies its keys to D first. If B crashes, D can serve them only if it already has copies. That’s why storage systems usually also keep each key on the next few servers clockwise. A cache can simply refill misses from the database.',
-            focus: ['B', 'D'],
+            caption: 'If B is retired on purpose, it copies its keys to D before it leaves, and nothing misses. After a crash, a cache simply refills the misses from the database. A storage system keeps each key on the next few servers clockwise too, so D already holds a copy. Either way, only B’s keys were affected.',
+            focus: ['B', 'D', 'app'],
             nodeState: { B: { tone: 'error', badge: 'removed' }, D: { tone: 'warn', badge: 'needs B’s keys' } },
           },
         ],

@@ -4,12 +4,13 @@ import { lessonToMarkdown } from './lessonMarkdown';
 import styles from './LessonPage.module.css';
 
 /** Copies the whole lesson as clean Markdown (diagrams become numbered step lists). */
-export function CopyLessonButton({ lesson, content }: { lesson: LessonMeta; content: LessonContent }) {
+export function CopyLessonButton({ lesson, content }: { lesson: LessonMeta; content: LessonContent | null }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const copy = async () => {
+    if (!content) return;
     const url = `${window.location.origin}${window.location.pathname}`;
     try {
       await navigator.clipboard.writeText(lessonToMarkdown(lesson, content, url));
@@ -27,6 +28,7 @@ export function CopyLessonButton({ lesson, content }: { lesson: LessonMeta; cont
       className={styles.copyLesson}
       data-copied={copied}
       onClick={copy}
+      disabled={!content}
       title="Copy the whole lesson as text"
       aria-label={copied ? 'Lesson copied' : 'Copy the whole lesson as text'}
     >

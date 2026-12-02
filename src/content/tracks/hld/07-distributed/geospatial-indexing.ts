@@ -310,6 +310,14 @@ export default defineLesson({
             nodeState: { app: { tone: 'ok', badge: '7 within 2 km' } },
             packets: [{ path: ['db', 'app'], label: '9 rows', tone: 'data' }],
           },
+          {
+            title: 'The right answer, at a high price',
+            caption: 'Seven cars appear around Priya’s blue dot. The answer is correct, but finding it meant reading 40,000 rows, and every rider’s request pays that again.',
+            focus: ['rider', 'app'],
+            activeEdges: ['r-app'],
+            nodeState: { rider: { tone: 'ok', badge: '7 drivers' }, db: { tone: 'warn', badge: '40,000 read' } },
+            packets: [{ path: ['app', 'rider'], label: '7 drivers', tone: 'response' }],
+          },
         ],
       },
     },
@@ -585,6 +593,12 @@ export default defineLesson({
             title: 'Small cells where the points are',
             caption: 'NE’s points spread into its quarters. The tree is now deep where points are dense and shallow where they’re sparse. No cell holds more than four points.',
             focus: ['root', ...level1, ...level2],
+            activeEdges: ['ne-nenw', 'ne-nene', 'ne-nese'],
+            packets: [
+              { path: ['ne', 'ne-nw'], label: 'P1 P6', tone: 'data' },
+              { path: ['ne', 'ne-ne'], label: 'P4 P5', tone: 'data' },
+              { path: ['ne', 'ne-se'], label: 'P2', tone: 'data' },
+            ],
             nodeState: {
               'ne-nw': { badge: 'P1 P6' },
               'ne-ne': { badge: 'P4 P5' },
@@ -599,7 +613,7 @@ export default defineLesson({
             caption: 'A rider at (72, 78) wants points within 10 units. Starting at the root, the search goes into NE, then into NE › NW, the cell that contains the rider. Each step looks at one cell’s bounds.',
             focus: ['root', 'ne', 'ne-nw'],
             activeEdges: ['root-ne', 'ne-nenw'],
-            packets: [{ path: ['root', 'ne', 'ne-nw'], label: 'find (72, 78)' }],
+            packets: [{ path: ['root', 'ne', 'ne-nw'], label: 'find (72, 78)', tone: 'data' }],
             inspect: [{ label: 'Query', content: 'rider (72, 78), radius 10\ncircle spans x 62–82, y 68–88' }],
           },
           {
@@ -698,7 +712,7 @@ export default defineLesson({
           },
           {
             title: 'Remove drivers who went quiet',
-            caption: 'A driver whose phone loses signal stops sending updates but stays in the set. Members of a sorted set can’t expire on their own. A cleanup job finds drivers not heard from in 30 seconds and removes them.',
+            caption: 'A driver whose phone loses signal stops sending updates but stays in the set. Members of a sorted set can’t expire on their own. A cleanup job finds drivers not heard from in 30 seconds and removes them, so Priya’s next search shows no ghost cars.',
             focus: ['svc', 'redis'],
             activeEdges: ['svc-redis'],
             nodeState: { redis: { tone: 'warn', badge: 'd9 is stale' } },

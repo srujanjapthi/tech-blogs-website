@@ -3,6 +3,7 @@ import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { NodeIcon } from './icons';
 import {
   CLASS_BOX,
+  cameraOffset,
   contentBounds,
   estimateTextWidth,
   nodeRect,
@@ -10,9 +11,9 @@ import {
   segmentMidpoint,
   segmentToPath,
 } from './geometry';
-import { PacketLayer } from './PacketLayer';
-import type { SceneState } from './timeline';
-import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, NodeState } from './types';
+import { HOP_MS, PacketLayer } from './PacketLayer';
+import { deferredStates, type SceneState } from './timeline';
+import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, DiagramStep, NodeState } from './types';
 import styles from './Diagram.module.css';
 import { useTextWidth } from './useTextWidth';
 
@@ -31,7 +32,12 @@ interface DiagramCanvasProps {
   onNodeSelect: (id: string) => void;
   /** Components that appeared or changed state since the previous step; they pulse once. */
   changedIds?: ReadonlySet<string>;
+  /** The step before this one: components keep its look until the packet that changes them lands. */
+  previousStep?: DiagramStep;
 }
+
+/** Which way packets cross an active edge this step. */
+type EdgeDirection = 'forward' | 'back' | 'both';
 
 export function DiagramCanvas({
   spec,
@@ -45,6 +51,7 @@ export function DiagramCanvas({
   selectedNodeId,
   onNodeSelect,
   changedIds,
+  previousStep,
 }: DiagramCanvasProps) {
   // Hovering a component highlights it and its direct connections, and fades the rest.
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -57,34 +64,44 @@ export function DiagramCanvas({
   // Diagrams that build up step by step reserve room for the finished picture.
   // Pan (never zoom) so whatever is visible now sits in the middle instead of
   // off to one side; once most of the picture is showing, stay put.
-  const camera = useMemo(() => {
-    const shown = {
-      ...spec,
-      nodes: spec.nodes.filter((n) => visible.has(n.id)),
-      groups: (spec.groups ?? []).filter((g) => visible.has(g.id)),
-      edges: edges.filter((e) => visible.has(e.id) && visible.has(e.from) && visible.has(e.to)),
-    };
-    if (shown.nodes.length === 0) return { x: 0, y: 0 };
-    const part = contentBounds(shown);
-    const offset = (whole: number, wholeSize: number, piece: number, pieceSize: number) =>
-      pieceSize > wholeSize * 0.8 ? 0 : Math.round(whole + wholeSize / 2 - (piece + pieceSize / 2));
-    return { x: offset(bounds.x, bounds.w, part.x, part.w), y: offset(bounds.y, bounds.h, part.y, part.h) };
-  }, [spec, edges, visible, bounds]);
+  const camera = useMemo(() => cameraOffset(spec, visible, bounds), [spec, visible, bounds]);
   const focus = step.focus && step.focus.length > 0 ? new Set(step.focus) : null;
   // Edges a packet travels this step stay highlighted after it lands, so the
-  // learner can still see what just happened once the animation is over.
+  // learner can still see what just happened once the animation is over. The
+  // arrowhead points the way this step's packets travel (a reply flips it).
   const activeEdges = useMemo(() => {
-    const active = new Set(step.activeEdges ?? []);
+    const active = new Map<string, EdgeDirection>();
+    for (const id of step.activeEdges ?? []) active.set(id, 'forward');
+    const fromPackets = new Map<string, EdgeDirection>();
     for (const packet of step.packets ?? []) {
       for (let i = 1; i < packet.path.length; i++) {
         const a = packet.path[i - 1];
         const b = packet.path[i];
         const edge = edges.find((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
-        if (edge) active.add(edge.id);
+        if (!edge) continue;
+        const way: EdgeDirection = edge.from === a ? 'forward' : 'back';
+        const before = fromPackets.get(edge.id);
+        fromPackets.set(edge.id, before && before !== way ? 'both' : way);
       }
     }
+    for (const [id, way] of fromPackets) active.set(id, way);
     return active;
   }, [step, edges]);
+
+  // A component whose new state is caused by a packet keeps its previous look until that packet lands.
+  const deferred = useMemo(() => {
+    const byNode = new Map<string, number>();
+    for (const [id, hops] of deferredStates(step)) byNode.set(id, hops * HOP_MS);
+    return byNode;
+  }, [step]);
+  const milestones = useMemo(() => [...new Set(deferred.values())].sort((a, b) => a - b), [deferred]);
+  const [reached, setReached] = useState({ key: runKey, ms: -1 });
+  const reachedMs = reducedMotion ? Infinity : reached.key === runKey ? reached.ms : -1;
+  const landed = (id: string) => {
+    const at = deferred.get(id);
+    return at === undefined || reachedMs >= at;
+  };
+  const visibleNodes = useMemo(() => new Set(spec.nodes.filter((n) => visible.has(n.id)).map((n) => n.id)), [spec.nodes, visible]);
 
   const related = useMemo(() => {
     if (!hoveredId) return null;
@@ -155,7 +172,7 @@ export function DiagramCanvas({
         ))}
       </defs>
 
-      <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} fill={`url(#${uid}-grid)`} />
+      <rect className={styles.gridRect} x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} fill={`url(#${uid}-grid)`} />
 
       <g className={styles.camera} data-instant={reducedMotion || undefined} style={{ transform: `translate(${camera.x}px, ${camera.y}px)` }}>
 
@@ -176,6 +193,7 @@ export function DiagramCanvas({
             to={to}
             visible={shown}
             active={activeEdges.has(e.id)}
+            direction={activeEdges.get(e.id)}
             faded={related !== null && !related.edgeIds.has(e.id)}
             markerId={`${uid}-arrow`}
             uid={uid}
@@ -190,11 +208,11 @@ export function DiagramCanvas({
           visible={visible.has(n.id)}
           dimmed={visible.has(n.id) && focus !== null && !focus.has(n.id)}
           focused={focus?.has(n.id) ?? false}
-          state={step.nodeState?.[n.id]}
+          state={landed(n.id) ? step.nodeState?.[n.id] : previousStep?.nodeState?.[n.id]}
           selected={selectedNodeId === n.id}
           onSelect={n.info ? onNodeSelect : undefined}
           faded={related !== null && !related.nodes.has(n.id)}
-          pulse={!reducedMotion && (changedIds?.has(n.id) ?? false)}
+          pulse={!reducedMotion && (changedIds?.has(n.id) ?? false) && landed(n.id)}
           pulseKey={runKey}
           onHover={reducedMotion ? undefined : setHoveredId}
         />
@@ -206,12 +224,15 @@ export function DiagramCanvas({
         // Labels stay inside the visible frame, which moves with the camera.
         bounds={{ ...bounds, x: bounds.x - camera.x, y: bounds.y - camera.y }}
         nodesById={nodesById}
+        visibleNodes={visibleNodes}
         edges={edges}
         playing={playing}
         speed={speed}
         loop={step.loop ?? false}
         reducedMotion={reducedMotion}
         onDone={onAnimationDone}
+        milestones={milestones}
+        onMilestone={(ms) => setReached((prev) => ({ key: runKey, ms: Math.max(prev.key === runKey ? prev.ms : -1, ms) }))}
       />
       </g>
     </svg>
@@ -240,6 +261,7 @@ interface EdgeLineProps {
   to: DiagramNode;
   visible: boolean;
   active: boolean;
+  direction: EdgeDirection | undefined;
   faded: boolean;
   markerId: string;
   uid: string;
@@ -264,9 +286,13 @@ function umlStyle(relation: NonNullable<DiagramEdge['relation']>, uid: string, a
   }
 }
 
-function EdgeLine({ edge, from, to, visible, active, faded, markerId, uid }: EdgeLineProps) {
+function EdgeLine({ edge, from, to, visible, active, direction, faded, markerId, uid }: EdgeLineProps) {
   const seg = segmentBetween(from, to, edge.curve);
   const marker = `url(#${markerId}${active ? '-active' : ''})`;
+  // Plain arrows point where this step's packets go: at "from" when a reply travels back, at both ends when both ways.
+  const way = active && !edge.both ? (direction ?? 'forward') : null;
+  const markerEnd = way === 'back' ? undefined : marker;
+  const markerStart = edge.both || way === 'back' || way === 'both' ? marker : undefined;
   const uml = edge.relation ? umlStyle(edge.relation, uid, active) : null;
   const dashed = uml ? uml.dashed : edge.dashed;
   const mid = segmentMidpoint(seg);
@@ -296,8 +322,8 @@ function EdgeLine({ edge, from, to, visible, active, faded, markerId, uid }: Edg
         className={dashed ? undefined : styles.drawable}
         pathLength={dashed ? undefined : 1}
         strokeDasharray={dashed ? '5 5' : undefined}
-        markerEnd={uml ? uml.end : marker}
-        markerStart={uml ? uml.start : edge.both ? marker : undefined}
+        markerEnd={uml ? uml.end : markerEnd}
+        markerStart={uml ? uml.start : markerStart}
       />
       {endLabel(edge.fromLabel, 'start')}
       {endLabel(edge.toLabel, 'end')}
@@ -340,6 +366,7 @@ function NodeBox({ node, visible, dimmed, focused, state, selected, onSelect, fa
   return (
     <g
       className={styles.node}
+      data-node-id={node.id}
       data-visible={visible}
       data-dimmed={dimmed}
       data-focused={focused}

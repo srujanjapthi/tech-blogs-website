@@ -50,7 +50,7 @@ export const foundations: Module = {
       title: "APIs: REST, GraphQL and gRPC",
       summary: "Three ways for programs to talk to each other, and when each one fits.",
       level: 'beginner',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./apis-rest-graphql-grpc'),
     },
     {

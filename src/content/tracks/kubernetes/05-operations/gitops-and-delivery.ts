@@ -191,7 +191,10 @@ export default defineLesson({
             title: 'Neha pushes a commit',
             caption: 'Neha merges a change to `main` in the app repo. The Git server notifies the CI system, which starts a pipeline run for this commit.',
             focus: ['dev', 'repo'],
-            packets: [{ path: ['dev', 'repo'], label: 'git push' }],
+            packets: [
+              { path: ['dev', 'repo'], label: 'git push' },
+              { path: ['repo', 'dev'], label: 'main updated', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Terminal', content: lines('$ git push origin main', 'To git.example.com:acme/notes-api.git', '   3f9a1c2..8d41e7b  main -> main') }],
           },
           {
@@ -224,7 +227,10 @@ export default defineLesson({
             title: 'CI runs kubectl against the cluster',
             caption: 'The pipeline sets the new image on the Deployment, using the kubeconfig stored in its secrets. This is the defining trait of push: a system **outside** the cluster holds credentials that can change it. The contractor has the master key.',
             focus: ['ci', 'api'],
-            packets: [{ path: ['ci', 'api'], label: 'set image 1.5.0' }],
+            packets: [
+              { path: ['ci', 'api'], label: 'set image 1.5.0' },
+              { path: ['api', 'ci'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
             nodeState: { ci: { badge: 'cluster creds', tone: 'warn' } },
             inspect: [
               {
@@ -248,9 +254,21 @@ export default defineLesson({
             nodeState: { deploy: { tone: 'busy', badge: 'rolling out' } },
           },
           {
-            title: 'The pipeline finishes, and nobody watches',
-            caption: 'The job ends once the rollout succeeds. If someone later edits the Deployment by hand, nothing notices: the cluster and Git disagree until the next pipeline run overwrites the change. The cluster matches Git only at the moment of a deploy.',
-            focus: ['deploy'],
+            title: 'The pipeline waits, then finishes',
+            caption: 'The last step runs `kubectl rollout status` and ends when the rollout succeeds. After that, nothing outside the cluster is watching it.',
+            focus: ['ci', 'api', 'deploy'],
+            nodeState: { ci: { tone: 'ok', badge: 'done' }, deploy: { tone: 'ok', badge: '1.5.0' } },
+            packets: [
+              { path: ['ci', 'api'], label: 'rollout status' },
+              { path: ['api', 'ci'], label: 'rolled out', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Last pipeline step', content: lines('$ kubectl -n notes rollout status deployment/notes-api', 'deployment "notes-api" successfully rolled out') }],
+          },
+          {
+            title: 'A hand edit goes unnoticed',
+            caption: 'Days later, someone scales the Deployment by hand. Nothing notices: the cluster and Git disagree until the next pipeline run overwrites the change. With push, the cluster matches Git only at the moment of a deploy.',
+            focus: ['api', 'deploy'],
+            packets: [{ path: ['api', 'deploy'], label: 'replicas: 6', tone: 'data' }],
             nodeState: {
               ci: { tone: 'ok', badge: 'done' },
               deploy: { tone: 'warn', badge: 'edited by hand', note: 'Git still says 3 replicas' },
@@ -460,7 +478,7 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
             focus: ['config', 'argo'],
             packets: [
               { path: ['argo', 'config'], label: 'fetch main' },
-              { path: ['config', 'argo'], label: 'c72d0e4', tone: 'data', delay: 1 },
+              { path: ['config', 'argo'], label: 'c72d0e4', tone: 'response', delay: 1 },
             ],
           },
           {
@@ -477,7 +495,10 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
             title: 'Argo CD syncs',
             caption: 'Automated sync is on, so Argo CD applies the rendered manifests through the API server. It uses its own ServiceAccount, whose RBAC rules limit what it may change.',
             focus: ['argo', 'api'],
-            packets: [{ path: ['argo', 'api'], label: 'apply Deployment' }],
+            packets: [
+              { path: ['argo', 'api'], label: 'apply Deployment' },
+              { path: ['api', 'argo'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
             nodeState: { argo: { tone: 'busy', badge: 'syncing' } },
           },
           {
@@ -492,8 +513,9 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
           },
           {
             title: 'Synced and Healthy',
-            caption: 'All Pods run `1.5.0` and pass their readiness probes. Argo CD reports **Synced** (live matches Git) and **Healthy** (the rollout finished). The cluster and Git agree, and Argo CD keeps checking that they still do.',
-            focus: ['argo', 'deploy'],
+            caption: 'All Pods run `1.5.0` and pass their readiness probes. Argo CD’s watch sees the finished rollout, so it reports **Synced** (live matches Git) and **Healthy**. The cluster and Git agree, and Argo CD keeps checking that they still do.',
+            focus: ['api', 'argo', 'deploy'],
+            packets: [{ path: ['api', 'argo'], label: 'rollout done', tone: 'event' }],
             nodeState: { argo: { tone: 'ok', badge: 'Synced' }, deploy: { tone: 'ok', badge: '3/3 on 1.5.0' } },
             inspect: [{ label: 'kubectl get applications', content: lines('$ kubectl get applications -n argocd', 'NAME        SYNC STATUS   HEALTH STATUS', 'notes-api   Synced        Healthy') }],
           },
@@ -527,8 +549,9 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
         steps: [
           {
             title: 'Git and the cluster agree',
-            caption: 'The production overlay says `replicas: 3`, and the live Deployment has 3 replicas. Argo CD reports **Synced**.',
+            caption: 'The production overlay says `replicas: 3`. Argo CD keeps the manifests it rendered from Git, and the live Deployment has 3 replicas, so it reports **Synced**.',
             focus: ['config', 'argo', 'deploy'],
+            packets: [{ path: ['config', 'argo'], label: 'desired: 3', tone: 'data' }],
             nodeState: { argo: { tone: 'ok', badge: 'Synced' }, deploy: { badge: '3 replicas' } },
             inspect: [{ label: 'kubectl get applications', content: lines('$ kubectl get applications -n argocd', 'NAME        SYNC STATUS   HEALTH STATUS', 'notes-api   Synced        Healthy') }],
           },
@@ -536,7 +559,10 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
             title: 'Kabir scales the Deployment by hand',
             caption: 'Kabir sees high load and runs `kubectl scale` directly against the cluster. The API server accepts it: he has the RBAC permission to do so.',
             focus: ['eng', 'api'],
-            packets: [{ path: ['eng', 'api'], label: 'replicas: 6' }],
+            packets: [
+              { path: ['eng', 'api'], label: 'replicas: 6' },
+              { path: ['api', 'eng'], label: 'scaled', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Terminal', content: lines('$ kubectl -n notes scale deployment/notes-api --replicas=6', 'deployment.apps/notes-api scaled') }],
           },
           {
@@ -558,7 +584,10 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
             title: 'Self-heal re-applies Git',
             caption: 'Because `selfHeal: true` is set, Argo CD syncs again after a short self-heal timeout (5 seconds by default). It applies the Deployment from Git, which says 3 replicas.',
             focus: ['config', 'argo', 'api'],
-            packets: [{ path: ['argo', 'api'], label: 'apply replicas: 3' }],
+            packets: [
+              { path: ['argo', 'api'], label: 'apply replicas: 3' },
+              { path: ['api', 'argo'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
             nodeState: { argo: { tone: 'busy', badge: 'syncing' } },
           },
           {
@@ -570,8 +599,9 @@ gh pr create --base main --head bump-notes-api-1.5.0 \\
           },
           {
             title: 'Back to Synced',
-            caption: 'Live matches Git again. The lesson for Kabir: in a GitOps cluster, the way to change production is a commit. If 6 replicas are really needed, change the overlay, or better, let an autoscaler decide.',
-            focus: ['config', 'argo', 'deploy'],
+            caption: 'Argo CD’s watch confirms 3 replicas: live matches Git again. The lesson for Kabir: in a GitOps cluster, the way to change production is a commit. If 6 replicas are really needed, change the overlay, or better, let an autoscaler decide.',
+            focus: ['config', 'argo', 'api', 'deploy'],
+            packets: [{ path: ['api', 'argo'], label: 'watch event', tone: 'event' }],
             nodeState: { argo: { tone: 'ok', badge: 'Synced' }, deploy: { tone: 'ok', badge: '3 replicas' } },
           },
         ],

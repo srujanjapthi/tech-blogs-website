@@ -26,7 +26,7 @@ export const distributed: Module = {
       title: "Distributed Transactions and Sagas",
       summary: "Changing data in several services at once: two-phase commit, sagas and the outbox.",
       level: 'advanced',
-      minutes: 15,
+      minutes: 16,
       load: () => import('./distributed-transactions-and-sagas'),
     },
     {
@@ -34,7 +34,7 @@ export const distributed: Module = {
       title: "Event Sourcing and CQRS",
       summary: "Store what happened, not just the current state, and separate reads from writes.",
       level: 'advanced',
-      minutes: 11,
+      minutes: 13,
       load: () => import('./event-sourcing-and-cqrs'),
     },
     {
@@ -42,7 +42,7 @@ export const distributed: Module = {
       title: "Time, Clocks and Ordering",
       summary: "Why machines disagree about time, and how logical clocks order events anyway.",
       level: 'advanced',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./time-clocks-and-ordering'),
     },
     {

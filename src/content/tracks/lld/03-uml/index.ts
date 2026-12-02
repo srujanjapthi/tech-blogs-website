@@ -10,7 +10,7 @@ export const uml: Module = {
       title: "Relationships Between Classes",
       summary: "Association, aggregation, composition, dependency, inheritance and realization, with multiplicity, in code and in UML.",
       level: 'intermediate',
-      minutes: 17,
+      minutes: 18,
       load: () => import('./class-relationships'),
     },
     {
@@ -18,7 +18,7 @@ export const uml: Module = {
       title: "Use Case Diagrams",
       summary: "Who uses the system and what they can do with it: actors, use cases, and the include and extend links.",
       level: 'beginner',
-      minutes: 12,
+      minutes: 13,
       load: () => import('./use-case-diagrams'),
     },
     {
@@ -34,7 +34,7 @@ export const uml: Module = {
       title: "State Diagrams",
       summary: "The states one object moves through, the events that move it, and the rules that guard each move.",
       level: 'intermediate',
-      minutes: 10,
+      minutes: 11,
       load: () => import('./state-diagrams'),
     },
     {

@@ -24,7 +24,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--signal);
+  color: var(--signal-text);
   margin-bottom: 2px;
 }
 
@@ -41,7 +41,7 @@
 
 .resetButton {
   flex-shrink: 0;
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -54,9 +54,66 @@
   background: var(--surface-2);
 }
 
+/* Longer how-to notes, folded away under the goal so they don't stretch the lab. */
+.help {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.help summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.help summary::-webkit-details-marker {
+  display: none;
+}
+
+.help summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dur) var(--ease);
+}
+
+.help[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.helpBody {
+  display: grid;
+  gap: 6px;
+  max-width: 62ch;
+  padding: 2px 0 4px 14px;
+  line-height: 1.5;
+}
+
+.helpBody p {
+  margin: 0;
+}
+
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 240px;
+  grid-template-areas: 'stage controls';
+}
+
+/* The narration sits right under the drawing it describes, above the controls. */
+.body[data-narrated] {
+  grid-template-rows: 1fr auto;
+  grid-template-areas:
+    'stage controls'
+    'narration controls';
 }
 
 /*
@@ -65,10 +122,14 @@
  * sit underneath in a grid, so the drawing stays large and readable.
  */
 @container lab (max-width: 880px) {
-  .body {
+  .body,
+  .body[data-narrated] {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'stage' 'narration' 'controls';
   }
-  .stageWrap {
+  .stageWrap,
+  .narrationSlot {
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
@@ -80,7 +141,10 @@
 }
 
 .stageWrap {
+  grid-area: stage;
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   border-right: 1px solid var(--border);
   background: var(--bg);
@@ -89,11 +153,31 @@
 /* The drawing sits in the middle of the stage, so a tall controls column never leaves a gap under it. */
 .stage {
   display: flex;
+  flex: 1;
   flex-direction: column;
   justify-content: center;
-  height: 100%;
   min-width: 0;
   overflow-x: auto;
+  outline: none;
+}
+
+:global(:root[data-keyboard-nav]) .stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Narration slot: directly under the stage; its inner box only ever grows (see LabFrame). */
+.narrationSlot {
+  grid-area: narration;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Block, not grid: children keep their own height (a stretched child would never let the box reset). */
+.stableHeight {
+  display: block;
 }
 
 /* Soft fades on the side that has more drawing to scroll to. */
@@ -125,35 +209,47 @@
   opacity: 1;
 }
 
-.scrollHint {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
+/* Under the stage, never over the drawing: says the drawing scrolls, with buttons to jump to either end. */
+.scrollCaption {
+  position: relative;
   z-index: 2;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-top: 1px solid var(--border);
   background: var(--bg);
-  box-shadow: var(--shadow-sm);
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--text);
-  cursor: pointer;
-  animation: hint-in 240ms var(--ease) 400ms backwards;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
 }
 
-@keyframes hint-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.scrollNudge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.scrollNudge:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.scrollNudge:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .controls {
+  grid-area: controls;
   display: grid;
   align-content: start;
   gap: 18px;
@@ -168,10 +264,14 @@
 }
 
 @media (max-width: 760px) {
-  .body {
-    grid-template-columns: 1fr;
+  .body,
+  .body[data-narrated] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'stage' 'narration' 'controls';
   }
-  .stageWrap {
+  .stageWrap,
+  .narrationSlot {
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
@@ -222,9 +322,10 @@
 .segment {
   flex: 1;
   min-width: max-content;
+  min-height: 28px;
   padding: 5px 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   font-size: 0.78rem;
   font-weight: 500;
@@ -309,7 +410,7 @@
 }
 
 .button {
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -335,9 +436,22 @@
   color: var(--accent-contrast);
 }
 
+/* As specific as the generic hover above, and later, so the label never loses its contrast. */
+.button[data-variant='primary']:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
 .button[data-variant='danger'] {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+
+.button[data-variant='danger']:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* ---------- Readout ---------- */
@@ -346,6 +460,17 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 10px;
+}
+
+/* Six tiles read best as two even rows of three (or three rows of two on phones). */
+.statRow[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container lab (max-width: 480px) {
+  .statRow[data-columns='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .stat {
@@ -448,8 +573,9 @@
 }
 
 .narration {
-  /* Room for two lines, so changing messages don't push the content below up and down. */
-  min-height: calc(2 * 1.6em + 20px);
+  /* Room for two lines (four on phones), so changing messages don't push the content below up and down. */
+  min-height: calc(var(--narration-lines, 2) * 1.6em + 20px);
+  margin: 0;
   line-height: 1.6;
   padding: 10px 12px;
   border-left: 3px solid var(--border-strong);
@@ -512,7 +638,7 @@
   height: 16px;
   margin-top: 3px;
   border: 1.5px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--accent-contrast);
   transition: background var(--dur) var(--ease);
 }
@@ -714,4 +840,39 @@
 .svgSlot[data-tone='empty'] {
   fill: none;
   stroke-dasharray: 4 3;
+}
+
+/* Phones: the narration wraps to about twice as many lines, so reserve twice as many from the start. */
+@container lab (max-width: 520px) {
+  .narration {
+    min-height: calc(var(--narration-lines, 2) * 2 * 1.6em + 20px);
+  }
+}
+
+/* ---------- Touch screens: every control is at least 44px tall ---------- */
+
+@media (pointer: coarse) {
+  .button,
+  .resetButton {
+    height: auto;
+    min-height: 44px;
+    padding: 0 14px;
+  }
+  .segment {
+    min-height: 44px;
+  }
+  /* The whole 44px row is the slider's hit area; the thumb stays the usual size. */
+  .slider {
+    height: 44px;
+  }
+  .scrollNudge {
+    width: 44px;
+    height: 44px;
+  }
+  .scrollCaption {
+    min-height: 44px;
+  }
+  .help summary {
+    min-height: 44px;
+  }
 }

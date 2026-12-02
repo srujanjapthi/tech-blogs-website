@@ -1,5 +1,5 @@
 import { defineLesson } from '@/content/types';
-import type { DiagramNode } from '@/engine/diagram/types';
+import type { DiagramEdge, DiagramNode } from '@/engine/diagram/types';
 
 const IMAGE = 'registry.example.com/acme/notes-api:1.4.2';
 const CID = '17dc31b9a55d77eef50af98d08857e61ddf6be4a7fd679265cb082770abf6352';
@@ -125,8 +125,8 @@ const rDockerd: DiagramNode = {
   label: 'dockerd',
   sublabel: 'restart policy',
   kind: 'server',
-  x: 170,
-  y: 140,
+  x: 130,
+  y: 150,
   w: 160,
   info: 'dockerd applies the container’s restart policy. It decides whether to start the container again after its process exits, and how long to wait first.',
 };
@@ -136,11 +136,28 @@ const rProc: DiagramNode = {
   label: 'node server.js',
   sublabel: 'notes-api',
   kind: 'container',
-  x: 560,
-  y: 140,
+  x: 420,
+  y: 150,
   w: 180,
   info: 'The notes API. It connects to PostgreSQL when it starts, and exits with code 1 if it can’t reach the database.',
 };
+
+const rDb: DiagramNode = {
+  id: 'db',
+  label: 'PostgreSQL',
+  sublabel: '10.0.1.20:5432',
+  kind: 'database',
+  x: 680,
+  y: 150,
+  w: 150,
+  info: 'The database server the API depends on, on another machine at `10.0.1.20`. When it stops, the API loses its connection and exits.',
+};
+
+const restartEdges: DiagramEdge[] = [
+  { id: 'd-p', from: 'dockerd', to: 'proc', label: 'start', curve: 30 },
+  { id: 'p-d', from: 'proc', to: 'dockerd', label: 'exit 1', curve: 30 },
+  { id: 'p-db', from: 'proc', to: 'db', label: 'connect' },
+];
 
 const handlerCode = `const http = require('node:http');
 
@@ -387,10 +404,13 @@ export default defineLesson({
           {
             title: 'Again, with an app that ignores SIGTERM',
             caption: 'Now take a version of the app with no SIGTERM listener, started again and stopped the same way. As PID 1, it gets only the signals it handles, so the announcement never reaches it. The Node.js Docker guide warns that Node.js "was not designed to run as PID 1". The app keeps serving.',
-            focus: ['dockerd', 'runtime', 'proc'],
-            activeEdges: ['d-r', 'r-p'],
+            focus: ['cli', 'dockerd', 'runtime', 'proc'],
+            activeEdges: ['c-d', 'd-r', 'r-p'],
             nodeState: { proc: { tone: 'warn', badge: 'still running' }, dockerd: { tone: 'busy', badge: 'timer 10 s' } },
-            packets: [{ path: ['dockerd', 'runtime', 'proc'], label: 'SIGTERM' }],
+            packets: [
+              { path: ['cli', 'dockerd'], label: 'POST stop' },
+              { path: ['dockerd', 'runtime', 'proc'], label: 'SIGTERM', delay: 1 },
+            ],
           },
           {
             title: 'Ten seconds later: SIGKILL',
@@ -402,11 +422,14 @@ export default defineLesson({
           },
           {
             title: 'Exit code 137, after a 10-second wait',
-            caption: 'The process died from signal 9, so Docker records exit code 128 + 9 = **137**. Every stop of this app takes 10 seconds, and any request in progress is cut off. That’s Maya’s deploy-day pause.',
-            focus: ['cli', 'dockerd', 'proc'],
-            activeEdges: ['c-d'],
+            caption: 'The shim reports the exit. The process died from signal 9, so Docker records exit code 128 + 9 = **137**, and only then does `docker stop` return. Every stop of this app takes 10 seconds, and any request in progress is cut off. That’s Maya’s deploy-day pause.',
+            focus: ['cli', 'dockerd', 'runtime', 'proc'],
+            activeEdges: ['r-p', 'd-r', 'c-d'],
             nodeState: { proc: { tone: 'error', badge: 'exit 137' }, dockerd: { tone: 'warn', badge: 'Exited (137)' } },
-            packets: [{ path: ['dockerd', 'cli'], label: '204 No Content', tone: 'response' }],
+            packets: [
+              { path: ['proc', 'runtime', 'dockerd'], label: 'exit 137', tone: 'event' },
+              { path: ['dockerd', 'cli'], label: '204 No Content', tone: 'response', delay: 2 },
+            ],
             inspect: [
               { label: 'Terminal', content: '$ time docker stop notes-api\nnotes-api\n\nreal    0m10.412s' },
               { label: 'docker ps -a', content: `${PS}\nNAMES       STATUS\nnotes-api   Exited (137) 2 seconds ago` },
@@ -501,73 +524,92 @@ export default defineLesson({
       diagram: {
         title: 'on-failure:3 with an app that keeps failing',
         width: 800,
-        height: 270,
-        nodes: [rDockerd, rProc],
-        edges: [
-          { id: 'd-p', from: 'dockerd', to: 'proc', label: 'start', curve: 30 },
-          { id: 'p-d', from: 'proc', to: 'dockerd', label: 'exit 1', curve: 30 },
-        ],
+        height: 300,
+        nodes: [rDockerd, rProc, rDb],
+        edges: restartEdges,
         steps: [
           {
             title: 'Running with a restart policy',
-            caption: 'The API was started with `--restart on-failure:3`: restart after a non-zero exit, at most three times. It’s been up for hours.',
-            focus: ['dockerd', 'proc'],
-            nodeState: { proc: { tone: 'ok', badge: 'up 3 hours' } },
+            caption: 'The API was started with `--restart on-failure:3`: restart after a non-zero exit, at most three times. It’s been up for hours, connected to the database server at `10.0.1.20`.',
+            focus: ['dockerd', 'proc', 'db'],
+            activeEdges: ['p-db'],
+            nodeState: { proc: { tone: 'ok', badge: 'up 3 hours' }, db: { tone: 'ok', badge: 'up' } },
             inspect: [
               { label: 'How it was started', content: `$ docker run -d --name notes-api \\\n    --restart on-failure:3 -p 8080:3000 \\\n    ${IMAGE}` },
               { label: 'docker ps -a', content: `${PS}\nNAMES       STATUS\nnotes-api   Up 3 hours` },
             ],
           },
           {
-            title: 'The database goes down; the app exits',
-            caption: 'The database server stops. The API notices the lost connection, logs the error and exits with code 1. The policy says to restart on a non-zero exit, so dockerd plans a restart after a short wait.',
+            title: 'The database goes down',
+            caption: 'At 2:10 am the database server stops. The API’s open connection to it breaks.',
+            focus: ['proc', 'db'],
+            activeEdges: ['p-db'],
+            nodeState: { db: { tone: 'error', badge: 'down' }, proc: { tone: 'warn', badge: 'lost the db' } },
+            packets: [{ path: ['db', 'proc'], label: 'connection lost', tone: 'error' }],
+            inspect: [{ label: 'docker logs (trimmed)', content: 'Error: Connection terminated unexpectedly', language: 'text' }],
+          },
+          {
+            title: 'The app exits; dockerd plans a restart',
+            caption: 'The API doesn’t handle the error, so Node.js exits with code 1. The policy says to restart after a non-zero exit, so dockerd plans a restart after a short wait: 100 ms.',
             focus: ['proc', 'dockerd'],
             activeEdges: ['p-d'],
-            nodeState: { proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'busy', badge: 'wait 100 ms' } },
+            nodeState: { proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'busy', badge: 'wait 100 ms' }, db: { tone: 'error', badge: 'down' } },
             packets: [{ path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error' }],
-            inspect: [{ label: 'docker logs (trimmed)', content: 'Error: Connection terminated unexpectedly', language: 'text' }],
           },
           {
             title: 'Restart 1 after 100 ms',
             caption: 'dockerd starts the same container again. While it waits between attempts, `docker ps` shows the container as restarting, with the last exit code in brackets.',
             focus: ['dockerd', 'proc'],
             activeEdges: ['d-p'],
-            nodeState: { proc: { tone: 'warn', badge: 'restart 1' } },
+            nodeState: { proc: { tone: 'warn', badge: 'restart 1' }, db: { tone: 'error', badge: 'down' } },
             packets: [{ path: ['dockerd', 'proc'], label: 'start' }],
             inspect: [{ label: 'docker ps -a', content: `${PS}\nNAMES       STATUS\nnotes-api   Restarting (1) 1 second ago` }],
           },
           {
-            title: 'Failing again: the wait doubles',
-            caption: 'The database is still down, so the restarted app fails again within a second. The waits grow: 100 ms, then 200 ms, then 400 ms. A real outage gets some time to clear instead of a storm of restarts.',
-            focus: ['proc', 'dockerd'],
-            activeEdges: ['p-d', 'd-p'],
-            nodeState: { proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'busy', badge: 'wait 200 ms' } },
+            title: 'The database is still down',
+            caption: 'The restarted app tries the database, gets `ECONNREFUSED` and exits with code 1 within a second. dockerd doubles the wait: 200 ms this time.',
+            focus: ['dockerd', 'proc', 'db'],
+            activeEdges: ['p-db', 'p-d'],
+            nodeState: { proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'busy', badge: 'wait 200 ms' }, db: { tone: 'error', badge: 'down' } },
             packets: [
-              { path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error' },
-              { path: ['dockerd', 'proc'], label: 'start', delay: 1 },
+              { path: ['proc', 'db'], label: 'connect' },
+              { path: ['db', 'proc'], label: 'refused', tone: 'error', delay: 1 },
+              { path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error', delay: 2 },
             ],
-            inspect: [
-              { label: 'docker logs (trimmed)', content: 'Error: connect ECONNREFUSED 10.0.1.20:5432', language: 'text' },
-              { label: 'Restart schedule', content: 'restart 1   after 100 ms\nrestart 2   after 200 ms\nrestart 3   after 400 ms', language: 'text' },
+            inspect: [{ label: 'docker logs (trimmed)', content: 'Error: connect ECONNREFUSED 10.0.1.20:5432', language: 'text' }],
+          },
+          {
+            title: 'Restart 2 fails the same way',
+            caption: 'After 200 ms dockerd starts it again. The database is still down, so the app exits again, and the next wait doubles to 400 ms. A real outage gets some time to clear instead of a storm of restarts.',
+            focus: ['dockerd', 'proc'],
+            activeEdges: ['d-p', 'p-d'],
+            nodeState: { proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'busy', badge: 'wait 400 ms' }, db: { tone: 'error', badge: 'down' } },
+            packets: [
+              { path: ['dockerd', 'proc'], label: 'start' },
+              { path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Restart schedule', content: 'restart 1   after 100 ms\nrestart 2   after 200 ms\nrestart 3   after 400 ms', language: 'text' }],
+          },
+          {
+            title: 'Restart 3 fails too',
+            caption: 'The third and last allowed restart comes 400 ms later, and it fails like the others.',
+            focus: ['dockerd', 'proc'],
+            activeEdges: ['d-p', 'p-d'],
+            nodeState: { proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'warn', badge: 'limit reached' }, db: { tone: 'error', badge: 'down' } },
+            packets: [
+              { path: ['dockerd', 'proc'], label: 'start' },
+              { path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error', delay: 1 },
             ],
           },
           {
             title: 'Three restarts used: Docker gives up',
-            caption: 'After the third restart fails too, the limit is reached. The container stays exited with code 1, and its restart count shows what happened. Once the database is back, `docker start notes-api` brings it up again.',
+            caption: 'The container stays exited with code 1, and its restart count shows why. Three tries in a few seconds can’t outlast a one-minute outage. Once the database is back, someone has to run `docker start notes-api`.',
             focus: ['proc', 'dockerd'],
-            activeEdges: ['p-d'],
-            nodeState: { proc: { tone: 'error', badge: 'Exited (1)' }, dockerd: { badge: 'gave up' } },
-            packets: [{ path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error' }],
+            nodeState: { proc: { tone: 'error', badge: 'Exited (1)' }, dockerd: { badge: 'gave up' }, db: { tone: 'error', badge: 'down' } },
             inspect: [
               { label: 'docker ps -a', content: `${PS}\nNAMES       STATUS\nnotes-api   Exited (1) 6 seconds ago` },
               { label: 'docker inspect', content: "$ docker inspect -f '{{.RestartCount}}' notes-api\n3" },
             ],
-          },
-          {
-            title: 'Ten good seconds reset the wait',
-            caption: 'If a restarted container stays up for at least 10 seconds, Docker counts the restart as a success and resets the wait to 100 ms. So an app that crashes once a day restarts quickly every time.',
-            focus: ['dockerd', 'proc'],
-            nodeState: { proc: { tone: 'ok', badge: 'up 10 s +' }, dockerd: { tone: 'ok', badge: 'wait = 100 ms' } },
           },
         ],
       },
@@ -580,7 +622,70 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'So which policy would have saved Maya’s night? `on-failure:3` spends its three restarts within a few seconds, long before a one-minute database outage ends. `unless-stopped` keeps trying, with waits that grow to at most a minute, so the API comes back within about a minute of the database.\n\n**`on-failure:3` gives up after three tries. `unless-stopped` keeps trying until you stop it.**',
+      text: 'So which policy would have saved Maya’s night? `on-failure:3` spends its three restarts within a few seconds, long before a one-minute database outage ends. `unless-stopped` keeps trying, with waits that grow to at most a minute, so the API comes back within about a minute of the database. Here’s the same night again with `unless-stopped`.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'unless-stopped through the same outage',
+        width: 800,
+        height: 300,
+        nodes: [rDockerd, rProc, rDb],
+        edges: restartEdges,
+        steps: [
+          {
+            title: 'Same night, a different policy',
+            caption: 'This time the API runs with `--restart unless-stopped`. At 2:10 am the database stops, and the API exits with code 1, exactly as before. dockerd plans a restart after 100 ms.',
+            focus: ['dockerd', 'proc', 'db'],
+            activeEdges: ['p-d'],
+            nodeState: { db: { tone: 'error', badge: 'down' }, proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'busy', badge: 'wait 100 ms' } },
+            packets: [{ path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error' }],
+            inspect: [{ label: 'How it was started', content: `$ docker run -d --name notes-api \\\n    --restart unless-stopped -p 8080:3000 \\\n    ${IMAGE}` }],
+          },
+          {
+            title: 'No limit, just longer waits',
+            caption: 'Each restart fails while the database is down, and each failure doubles the wait, up to a maximum of one minute. There’s no retry limit, so a long outage costs one start attempt a minute, not a storm.',
+            focus: ['dockerd', 'proc'],
+            activeEdges: ['d-p', 'p-d'],
+            nodeState: { db: { tone: 'error', badge: 'down' }, proc: { tone: 'error', badge: 'exit 1' }, dockerd: { tone: 'busy', badge: 'wait up to 1 min' } },
+            packets: [
+              { path: ['dockerd', 'proc'], label: 'start' },
+              { path: ['proc', 'dockerd'], label: 'exit 1', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Restart schedule', content: 'restart 1     after 100 ms\nrestart 2     after 200 ms\nrestart 3     after 400 ms\n…\nrestart 9     after 25.6 s\nrestart 10    after 51.2 s\nrestart 11+   after 1 min (the maximum)', language: 'text' }],
+          },
+          {
+            title: 'The database comes back',
+            caption: 'A minute later Postgres is running again. The API is still waiting for its next restart, which is at most a minute away.',
+            focus: ['proc', 'db'],
+            nodeState: { db: { tone: 'ok', badge: 'up again' }, proc: { tone: 'warn', badge: 'restarting' }, dockerd: { tone: 'busy', badge: 'waiting' } },
+          },
+          {
+            title: 'The next restart connects',
+            caption: 'When the wait ends, dockerd starts the container again. This time the database accepts the connection, so the API stays up and serves requests.',
+            focus: ['dockerd', 'proc', 'db'],
+            activeEdges: ['d-p', 'p-db'],
+            nodeState: { db: { tone: 'ok', badge: 'up again' }, proc: { tone: 'ok', badge: 'running' } },
+            packets: [
+              { path: ['dockerd', 'proc'], label: 'start' },
+              { path: ['proc', 'db'], label: 'connect', delay: 1 },
+              { path: ['db', 'proc'], label: 'accepted', tone: 'response', delay: 2 },
+            ],
+            inspect: [{ label: 'docker ps -a', content: `${PS}\nNAMES       STATUS\nnotes-api   Up 3 seconds` }],
+          },
+          {
+            title: 'Ten good seconds reset the wait',
+            caption: 'The container stays up for at least 10 seconds, so Docker counts the restart as a success and resets the wait to 100 ms. The API came back on its own, within about a minute of the database, and nobody had to wake up.',
+            focus: ['dockerd', 'proc', 'db'],
+            activeEdges: ['p-db'],
+            nodeState: { db: { tone: 'ok', badge: 'up' }, proc: { tone: 'ok', badge: 'up 10 s +' }, dockerd: { tone: 'ok', badge: 'wait = 100 ms' } },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: '**`on-failure:3` gives up after three tries. `unless-stopped` keeps trying until you stop it.**',
     },
     {
       kind: 'think',

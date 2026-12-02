@@ -1,6 +1,62 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: the first version knows every sender ---------- */
+
+const bNotifier: DiagramNode = {
+  id: 'notifier',
+  label: 'OrderNotifier',
+  kind: 'class',
+  x: 400,
+  y: 70,
+  members: ['---', '+ notifyStatus(channel: Channel, to: String, status: String): void'],
+  info: '**OrderNotifier**, first version. It sends order updates, and inside `notifyStatus` a switch also picks and builds the sender.',
+};
+
+const bEmail: DiagramNode = {
+  id: 'email',
+  label: 'EmailSender',
+  kind: 'class',
+  x: 100,
+  y: 300,
+  hidden: true,
+  members: ['- fromAddress: String'],
+  info: '**EmailSender** needs the address emails come from. In this version, the notifier writes that address.',
+};
+
+const bSms: DiagramNode = {
+  id: 'sms',
+  label: 'SmsSender',
+  kind: 'class',
+  x: 300,
+  y: 300,
+  hidden: true,
+  members: ['- senderId: String'],
+  info: '**SmsSender** needs a sender ID such as `FOODAPP`. In this version, the notifier writes it.',
+};
+
+const bWhatsApp: DiagramNode = {
+  id: 'whatsapp',
+  label: 'WhatsAppSender',
+  kind: 'class',
+  x: 500,
+  y: 300,
+  hidden: true,
+  members: [],
+  info: '**WhatsAppSender** needs no setup in this sketch, but the notifier still has to name its class.',
+};
+
+const bPush: DiagramNode = {
+  id: 'push',
+  label: 'PushSender',
+  kind: 'class',
+  x: 700,
+  y: 300,
+  hidden: true,
+  members: [],
+  info: 'A push notification sender the app team ships this month. Adding it means editing `OrderNotifier`.',
+};
+
 /* ---------- Diagram 1: the structure, built up ---------- */
 
 const CREATE = '# createSender(): NotificationSender';
@@ -332,6 +388,64 @@ export default defineLesson({
       ],
     },
     {
+      kind: 'diagram',
+      diagram: {
+        title: 'The first OrderNotifier knows every sender',
+        width: 800,
+        height: 380,
+        nodes: [bNotifier, bEmail, bSms, bWhatsApp, bPush],
+        edges: [
+          { id: 'n-email', from: 'notifier', to: 'email', relation: 'dependency', label: '«create»', hidden: true },
+          { id: 'n-sms', from: 'notifier', to: 'sms', relation: 'dependency', label: '«create»', hidden: true },
+          { id: 'n-whatsapp', from: 'notifier', to: 'whatsapp', relation: 'dependency', label: '«create»', hidden: true },
+          { id: 'n-push', from: 'notifier', to: 'push', relation: 'dependency', label: '«create»', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'A class about order updates',
+            caption: 'The first `OrderNotifier` has one public method. Its job is order updates. Watch how much else it has to know.',
+            focus: ['notifier'],
+          },
+          {
+            title: 'It builds email senders',
+            caption: 'For `EMAIL`, its switch runs `new EmailSender("orders@foodapp.example")`. The dashed arrow labelled «create» is UML’s way of saying “creates instances of”. The from address is written inside the notifier.',
+            show: ['email', 'n-email'],
+            focus: ['notifier', 'email'],
+            activeEdges: ['n-email'],
+          },
+          {
+            title: 'And SMS senders',
+            caption: 'For `SMS` it runs `new SmsSender("FOODAPP")`, so the sender ID lives in the notifier too.',
+            show: ['sms', 'n-sms'],
+            focus: ['notifier', 'sms'],
+            activeEdges: ['n-sms'],
+          },
+          {
+            title: 'And WhatsApp senders',
+            caption: 'For `WHATSAPP` it runs `new WhatsAppSender()`. Three concrete classes, three arrows, all starting at the class that sends order updates.',
+            show: ['whatsapp', 'n-whatsapp'],
+            focus: ['notifier', 'whatsapp'],
+            activeEdges: ['n-whatsapp'],
+          },
+          {
+            title: 'Push notifications arrive',
+            caption: 'The app team ships push notifications. Supporting them means opening `OrderNotifier`, a class about order updates, to add a fourth case to its switch.',
+            show: ['push', 'n-push'],
+            focus: ['notifier', 'push'],
+            activeEdges: ['n-push'],
+            nodeState: { notifier: { tone: 'warn', badge: 'edited again' }, push: { badge: 'new' } },
+          },
+          {
+            title: 'Two jobs in one place',
+            caption: 'Every arrow starts at `OrderNotifier`, and a change to any sender can break it. When the login screen copies the switch for OTPs, it draws all these arrows again.',
+            focus: ['notifier', 'email', 'sms', 'whatsapp', 'push'],
+            activeEdges: ['n-email', 'n-sms', 'n-whatsapp', 'n-push'],
+            inspect: [{ label: 'What OrderNotifier must know', content: 'EmailSender      and its from address\nSmsSender        and its sender ID\nWhatsAppSender\nPushSender       (new this month)', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
       kind: 'text',
       text: 'Three problems, one root: the class that *uses* a sender also *builds* it. **Using an object and choosing its class are two different jobs.**',
     },
@@ -436,7 +550,7 @@ export default defineLesson({
           },
           {
             title: 'It decides which product',
-            caption: 'Its `createSender()` returns `new EmailSender(…)`. The dashed arrow labelled «create» is UML’s way of saying “creates instances of”.',
+            caption: 'Its `createSender()` returns `new EmailSender(…)`. The «create» arrow now starts here, in a small subclass, instead of in `OrderNotifier`.',
             show: ['emailN-email'],
             focus: ['emailN', 'email'],
             activeEdges: ['emailN-email'],
@@ -526,7 +640,9 @@ export default defineLesson({
             title: 'The SMS goes out',
             caption: '`SmsSender` prints its line, and the calls return to your code. Asha’s phone buzzes. The sending logic in `OrderNotifier` ran without ever naming `SmsSender`.',
             focus: ['code', 'notifier', 'sender'],
+            activeEdges: ['n-s', 'c-n'],
             nodeState: { sender: { tone: 'ok', badge: 'sent' } },
+            packets: [{ path: ['sender', 'notifier', 'code'], label: 'returns', tone: 'response' }],
             inspect: [{ label: 'Console', content: 'SMS from FOODAPP to 98765 43210:\n  Your order is out for delivery', language: 'text' }],
           },
         ],

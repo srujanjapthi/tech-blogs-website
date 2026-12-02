@@ -18,7 +18,7 @@ export const foundations: Module = {
       title: "Containers vs Virtual Machines",
       summary: "Two ways to isolate apps: a whole computer per app, or a fenced-off process sharing one kernel.",
       level: 'beginner',
-      minutes: 11,
+      minutes: 12,
       load: () => import('./containers-vs-virtual-machines'),
     },
     {
@@ -34,7 +34,7 @@ export const foundations: Module = {
       title: "Your First Container",
       summary: "Run, list, inspect, stop and remove a container, and what Docker does at each command.",
       level: 'beginner',
-      minutes: 9,
+      minutes: 10,
       load: () => import('./your-first-container'),
     },
   ],

@@ -219,7 +219,7 @@ try {
         steps: [
           {
             title: 'One rule, two copies',
-            caption: 'The minimum order is written in two classes. On the day they were written, both said ₹100, stored as 10000 paise.',
+            caption: 'Priya’s Friday night, then the fix. The minimum order is written in two classes. On the day they were written, both said ₹100, stored as 10000 paise.',
             focus: ['cart', 'checkout'],
             inspect: [
               { label: 'CartScreen', content: 'totalPaise >= 10000', language: 'java' },
@@ -265,8 +265,40 @@ try {
           },
           {
             title: 'One home for the rule',
-            caption: 'The fix: the rule moves to one place, `OrderRules`. The cart and checkout both ask it. Next time the minimum changes, one line changes, and the two can never disagree.',
+            caption: 'The fix: the rule moves to one place, `OrderRules`. The cart and checkout both ask it, and neither holds the number any more.',
             show: ['rules', 'cart-rules', 'checkout-rules'],
+            focus: ['rules', 'cart', 'checkout'],
+            activeEdges: ['cart-rules', 'checkout-rules'],
+            nodeState: { rules: { tone: 'ok', badge: 'single source' } },
+            inspect: [{ label: 'OrderRules', content: 'MIN_ORDER_PAISE = 15000\nmeetsMinimum(total): total >= MIN_ORDER_PAISE', language: 'text' }],
+          },
+          {
+            title: 'Priya opens her cart again',
+            caption: 'Same ₹120 cart, after the fix. The screen calls `cart.canCheckOut(12000)`.',
+            focus: ['code', 'cart'],
+            activeEdges: ['code-cart'],
+            packets: [{ path: ['code', 'cart'], label: 'canCheckOut(12000)' }],
+          },
+          {
+            title: 'The cart asks the rule',
+            caption: 'The cart has no number of its own now. It calls `OrderRules.meetsMinimum(12000)`.',
+            focus: ['cart', 'rules'],
+            activeEdges: ['cart-rules'],
+            packets: [{ path: ['cart', 'rules'], label: 'meetsMinimum(…)' }],
+            inspect: [{ label: 'OrderRules', content: '12000 >= 15000   -> false', language: 'text' }],
+          },
+          {
+            title: 'A grey button',
+            caption: 'The rule says no, and the cart passes that answer on. The checkout button stays grey, so Priya knows to add something before she taps.',
+            focus: ['code', 'cart', 'rules'],
+            activeEdges: ['cart-rules', 'code-cart'],
+            nodeState: { cart: { tone: 'ok', badge: 'button grey' } },
+            packets: [{ path: ['rules', 'cart', 'code'], label: 'false', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Checkout button enabled: false', language: 'text' }],
+          },
+          {
+            title: 'They can never disagree',
+            caption: 'Checkout asks the same rule, so the screen and checkout always give the same answer. Next time the minimum changes, one line in `OrderRules` changes, and both follow.',
             focus: ['rules', 'cart', 'checkout'],
             activeEdges: ['cart-rules', 'checkout-rules'],
             nodeState: { rules: { tone: 'ok', badge: 'single source' } },

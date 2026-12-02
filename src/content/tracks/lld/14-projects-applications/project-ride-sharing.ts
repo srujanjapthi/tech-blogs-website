@@ -57,11 +57,14 @@ const cTrip: DiagramNode = {
   hidden: true,
   members: [
     '- rider: Rider',
+    '- pickup: Location',
+    '- dropoff: Location',
     '- driver: Driver',
     '- status: TripStatus',
     '- surgePercent: int',
     '- farePaise: long',
     '---',
+    '+ distanceKm(): double',
     '+ assign(driver: Driver): void',
     '+ start(nowMs: long): void',
     '+ complete(nowMs, pricing): void',
@@ -87,6 +90,18 @@ const cDriver: DiagramNode = {
     '+ moveTo(location: Location): void',
   ],
   info: '**Driver**: a driver who is logged in, with a position that the phone updates and a flag that says whether they’re free.',
+};
+
+const cLocation: DiagramNode = {
+  id: 'location',
+  label: 'Location',
+  kind: 'class',
+  stereotype: 'record',
+  x: 690,
+  y: 100,
+  hidden: true,
+  members: ['- xKm: double', '- yKm: double', '---', '+ distanceTo(other): double'],
+  info: '**Location**: a point on the city map, in kilometers. It never changes and is compared by value, so it’s a record.',
 };
 
 /* ---------- Diagram 2: the plug-in points ---------- */
@@ -307,6 +322,49 @@ const rApp: DiagramNode = {
   info: 'The listener that puts messages on Meera’s phone.',
 };
 
+/* ---------- Diagram 5: endTrip with surge ---------- */
+
+const eCode: DiagramNode = { ...rCode, sublabel: 'driver app API', y: 220, info: 'The server code that receives Fatima’s tap on End and calls the ride service.' };
+const eService: DiagramNode = { ...rService, x: 320, y: 220, info: 'The ride service. It holds the plain fare chart and wraps it in surge only for trips booked with surge.' };
+const eTrip: DiagramNode = {
+  id: 'trip',
+  label: 'trip: Trip',
+  kind: 'object',
+  x: 320,
+  y: 380,
+  w: 150,
+  info: 'Joseph’s trip-2, from the stadium to his home: 5 km, booked at 150% surge, started 18 minutes ago.',
+};
+const eSurge: DiagramNode = {
+  id: 'surge',
+  label: 'surge: SurgePricing',
+  kind: 'object',
+  x: 600,
+  y: 270,
+  w: 210,
+  hidden: true,
+  info: 'A `SurgePricing` made for this one trip. It wraps the fare chart and scales whatever the chart says by 150%.',
+};
+const eChart: DiagramNode = {
+  id: 'chart',
+  label: 'chart: StandardPricing',
+  kind: 'object',
+  x: 600,
+  y: 390,
+  w: 230,
+  info: 'The fare chart: ₹50 base, ₹14 per km, ₹2 per minute, at least ₹80. Every trip uses it.',
+};
+const eFatima: DiagramNode = {
+  id: 'fatima',
+  label: 'fatima: Driver',
+  kind: 'object',
+  x: 600,
+  y: 150,
+  w: 170,
+  info: 'Fatima, Joseph’s driver. She is busy until the trip ends.',
+};
+const eApp: DiagramNode = { ...rApp, x: 600, y: 50, info: 'The listener that puts messages on Joseph’s phone.' };
+
 export default defineLesson({
   blocks: [
     {
@@ -445,7 +503,7 @@ public class CabApp {
         { term: 'Claiming a driver', meaning: 'Marking a driver busy in one atomic step, so two trips can never get the same driver.' },
       ],
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'list',
       items: [
@@ -467,7 +525,7 @@ public class CabApp {
       kind: 'text',
       text: 'Answers for this lesson: drivers within 3 km, nearest first. The fare is metered, with surge locked in at booking. Riders cancel only before pickup, and if no driver is free, the trip is cancelled at once.\n\nOne simplification: positions are points on a flat city map in kilometers, and distance is a straight line. Road distance would change how distance is computed, not the design.',
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'table',
       columns: ['Entity', 'Responsibility'],
@@ -485,7 +543,7 @@ public class CabApp {
       kind: 'text',
       text: '`RideService` never measures distance, computes a fare or prints a message. Each job lives with the class that has its data, the idea called information expert in [From requirements to classes](lesson:from-requirements-to-classes).',
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'text',
       text: 'Two diagrams: first the things a trip is made of, then the four places where behavior plugs in.',
@@ -496,8 +554,10 @@ public class CabApp {
         title: 'Riders, drivers and trips',
         width: 800,
         height: 520,
-        nodes: [cServiceApi, cService, cRider, cTrip, cDriver],
+        nodes: [cServiceApi, cService, cRider, cTrip, cDriver, cLocation],
         edges: [
+          { id: 't-l', from: 'trip', to: 'location', relation: 'association', hidden: true },
+          { id: 'd-l', from: 'driver', to: 'location', relation: 'association', hidden: true },
           { id: 's-t', from: 'service', to: 'trip', relation: 'composition', fromLabel: '1', toLabel: '*', hidden: true },
           { id: 't-r', from: 'trip', to: 'rider', relation: 'association', toLabel: '1', hidden: true },
           { id: 's-d', from: 'service', to: 'driver', relation: 'aggregation', fromLabel: '1', toLabel: '*', hidden: true },
@@ -546,8 +606,21 @@ public class CabApp {
           },
           {
             title: 'The trip guards its lifecycle',
-            caption: 'Each method on `Trip` is one move in its lifecycle. A move the lifecycle doesn’t allow, such as starting a cancelled trip, throws instead of corrupting the trip.',
+            caption: 'Each method on `Trip` is one move in its lifecycle. Its `status` is a `TripStatus`, the enum drawn as a state machine below. A move the lifecycle doesn’t allow, such as starting a cancelled trip, throws instead of corrupting the trip.',
             focus: ['trip'],
+          },
+          {
+            title: 'Places are values',
+            caption: 'A `Location` is a point on the map in kilometers, a small immutable record. A driver has one, and a trip has two: pickup and drop-off. `distanceTo` is the straight-line distance, which is how the trip works out its own kilometers.',
+            show: ['location', 't-l', 'd-l'],
+            focus: ['location', 'trip', 'driver'],
+            activeEdges: ['t-l', 'd-l'],
+          },
+          {
+            title: 'The whole domain',
+            caption: 'The service holds trips and drivers, and each object keeps its own rule: the driver its atomic claim, the trip its lifecycle and fare. Nothing here knows how matching, pricing or notifications work.',
+            focus: ['service', 'rider', 'trip', 'driver', 'location'],
+            activeEdges: ['s-t', 't-r', 's-d', 't-d', 't-l', 'd-l'],
           },
         ],
       },
@@ -618,7 +691,7 @@ public class CabApp {
         ],
       },
     },
-    { kind: 'heading', text: '4. Key flows' },
+    { kind: 'heading', text: 'Key flows' },
     {
       kind: 'text',
       text: 'First, the life of a trip. The status is an `enum`, and the enum itself knows which moves are allowed. This is the transition-table approach from [State diagrams](lesson:state-diagrams).',
@@ -806,7 +879,107 @@ public class CabApp {
         ],
       },
     },
-    { kind: 'heading', text: '5. Code' },
+    {
+      kind: 'text',
+      text: 'The other half of a ride is the end. Joseph booked at the stadium right after a match, so his trip locked in 150% surge. When Fatima taps End, watch the decorator wrap the fare chart for this one trip.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'endTrip("trip-2"): a fare with surge',
+        width: 800,
+        height: 440,
+        nodes: [eCode, eService, eTrip, eSurge, eChart, eFatima, eApp],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'service' },
+          { id: 's-t', from: 'service', to: 'trip' },
+          { id: 's-su', from: 'service', to: 'surge', hidden: true },
+          { id: 't-su', from: 'trip', to: 'surge', hidden: true },
+          { id: 'su-ch', from: 'surge', to: 'chart', hidden: true },
+          { id: 's-f', from: 'service', to: 'fatima' },
+          { id: 's-a', from: 'service', to: 'app' },
+        ],
+        steps: [
+          {
+            title: 'Fatima taps End',
+            caption: 'Fatima drops Joseph near his home, 5 km from the stadium, and taps End. The driver app calls `endTrip("trip-2")`.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'service'], label: 'endTrip(trip-2)' }],
+            inspect: [{ label: 'trip-2', content: 'status       = IN_PROGRESS\nsurgePercent = 150\ndistance     = 5.0 km\ndriver       = Fatima', language: 'text' }],
+          },
+          {
+            title: 'Wrap the chart for this trip',
+            caption: 'The trip was booked at 150%, so the service wraps its fare chart: `new SurgePricing(pricing, 150)`. A trip booked without surge would get the chart itself.',
+            show: ['surge', 's-su', 'su-ch'],
+            focus: ['service', 'surge', 'chart'],
+            activeEdges: ['s-su', 'su-ch'],
+            packets: [{ path: ['service', 'surge'], label: 'new SurgePricing', tone: 'data' }],
+          },
+          {
+            title: 'The trip completes itself',
+            caption: 'The service passes the time and the pricing to use. The trip checks that `IN_PROGRESS` may move to `COMPLETED`, and counts 18 minutes since the start.',
+            focus: ['service', 'trip'],
+            activeEdges: ['s-t'],
+            packets: [{ path: ['service', 'trip'], label: 'complete(...)' }],
+          },
+          {
+            title: 'The trip asks for its fare',
+            caption: 'The trip only knows it was handed a `PricingStrategy`. It asks for the fare for 5 km and 18 minutes.',
+            show: ['t-su'],
+            focus: ['trip', 'surge'],
+            activeEdges: ['t-su'],
+            packets: [{ path: ['trip', 'surge'], label: 'farePaise(5.0, 18)' }],
+          },
+          {
+            title: 'Surge asks the chart',
+            caption: '`SurgePricing` knows nothing about kilometers or minutes, so it asks the strategy inside it. The chart says ₹156.',
+            focus: ['surge', 'chart'],
+            activeEdges: ['su-ch'],
+            packets: [
+              { path: ['surge', 'chart'], label: 'farePaise(5.0, 18)' },
+              { path: ['chart', 'surge'], label: '15600', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'StandardPricing', content: '5,000 + 5.0 x 1,400 + 18 x 200 = 15,600 paise\nrounded to whole rupees: ₹156', language: 'text' }],
+          },
+          {
+            title: 'Scaled to ₹234',
+            caption: 'Surge multiplies by 150% and rounds to whole rupees again. The trip stores ₹234 and moves to `COMPLETED`.',
+            focus: ['trip', 'surge'],
+            activeEdges: ['t-su'],
+            nodeState: { trip: { tone: 'ok', badge: 'COMPLETED' } },
+            packets: [{ path: ['surge', 'trip'], label: '23400', tone: 'response' }],
+            inspect: [{ label: 'SurgePricing', content: 'round(15,600 x 150 / 10,000) x 100 = 23,400 paise\nfare = ₹234', language: 'text' }],
+          },
+          {
+            title: 'Fatima is at the drop-off',
+            caption: 'The service moves Fatima’s position to Joseph’s drop-off point, so the next matching starts from where she really is.',
+            focus: ['service', 'fatima'],
+            activeEdges: ['s-f'],
+            nodeState: { trip: { tone: 'ok', badge: 'COMPLETED' } },
+            packets: [{ path: ['service', 'fatima'], label: 'moveTo(dropoff)' }],
+          },
+          {
+            title: 'Fatima is free again',
+            caption: '`release` sets her back to available, so the next booking’s `tryAssign` can claim her.',
+            focus: ['service', 'fatima'],
+            activeEdges: ['s-f'],
+            nodeState: { trip: { tone: 'ok', badge: 'COMPLETED' }, fatima: { tone: 'ok', badge: 'free' } },
+            packets: [{ path: ['service', 'fatima'], label: 'release()' }],
+          },
+          {
+            title: 'Joseph sees the fare',
+            caption: 'The service tells every listener. The rider app shows the fare with the surge, and the earnings listener adds ₹234 to Fatima’s day. The chart never changed; surge was added around it for one trip.',
+            focus: ['service', 'app'],
+            activeEdges: ['s-a'],
+            nodeState: { trip: { tone: 'ok', badge: 'COMPLETED' }, fatima: { tone: 'ok', badge: 'free' } },
+            packets: [{ path: ['service', 'app'], label: 'onTripUpdated', tone: 'event' }],
+            inspect: [{ label: 'Console', content: '[Joseph\'s phone] You have arrived. Fare ₹234, at 150%\n  of the usual fare\n[earnings] Fatima +₹234 for trip-2', language: 'text' }],
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Code' },
     {
       kind: 'text',
       text: 'We build from the small pieces up. A `Location` is a point on the city map. Two locations with the same coordinates are the same place, so it’s a value object, and a Java record fits.',
@@ -1953,7 +2126,7 @@ public class RaceDemo {
       kind: 'text',
       text: '**What just happened.** Both threads ranked the same two drivers, Ravi first, and both called `tryAssign()` on him. The atomic compare-and-set let exactly one win, and the loser moved on to Imran. Who gets Ravi changes from run to run. What never changes: two riders, two different cabs.\n\nSwap `tryAssign` for a separate `isAvailable()` check and a write, and both threads can pass the check before either writes. Then both riders are told Ravi is coming, as in the opening scene.',
     },
-    { kind: 'heading', text: '6. Design decisions' },
+    { kind: 'heading', text: 'Design decisions' },
     {
       kind: 'text',
       text: 'Each pattern earned its place by fixing one of the five pains from the first version.',
@@ -1992,7 +2165,7 @@ public class RaceDemo {
       title: 'Surge and maps at scale',
       text: 'Uber wrote in 2018 that it built H3, a grid of hexagons covering the map, to optimize ride pricing and dispatch. It explained that it calculates surge pricing by measuring supply and demand in hexagons in each city it serves. In our design, that system would sit behind the surge function: `RideService` asks for a percentage at a pickup point and doesn’t care how it was worked out.',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'list',
       items: [
@@ -2008,7 +2181,7 @@ public class RaceDemo {
       question: 'Why is the surge percentage stored in the trip at booking time, instead of being looked up again when the trip ends?',
       answer: 'Because the rider agreed to it when they booked. If Joseph books at 150% and the crowd thins out during his ride, a lookup at drop-off would give a different fare from the one he was shown, and it could even go up after he agreed. Locked in, the fare depends only on facts fixed at booking plus the ride itself.',
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

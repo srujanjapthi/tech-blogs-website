@@ -144,13 +144,155 @@
   fill: var(--warn);
 }
 
+.removeRow {
+  min-height: calc(2 * 32px + 6px);
+}
+
+@media (pointer: coarse) {
+  .removeRow {
+    min-height: calc(2 * 44px + 6px);
+  }
+}
+
+/* ---------- Narrow screens: the ring alone, then the shares as a list ---------- */
+
+.ringOnly {
+  display: block;
+  min-width: 0;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.shares {
+  display: grid;
+  gap: 4px;
+  padding: 4px 16px 14px;
+}
+
+.sharesTitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sharesHint {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.sharesHint [data-hidden] {
+  visibility: hidden;
+}
+
+.shareRows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every possible server keeps a row, so adding or removing one never changes the height. */
+.shareRow {
+  min-height: 48px;
+}
+
+.shareRow[data-empty] {
+  visibility: hidden;
+}
+
+.shareButton {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.shareButton:hover:not([aria-disabled]) {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.shareButton[aria-disabled] {
+  cursor: default;
+}
+
+.shareHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.shareSwatch {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--server-color);
+}
+
+.shareName {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.shareOff {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.shareValue {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.shareTrack {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+
+.shareFill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--server-color);
+  transition: width 300ms var(--ease);
+}
+
+.shareEven {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 0;
+  border-left: 1px dashed var(--text-subtle);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .moved {
     animation: none;
   }
   .arc,
   .key,
-  .barFill {
+  .barFill,
+  .shareFill {
     transition: none;
   }
 }

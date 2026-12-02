@@ -18,10 +18,18 @@ const cCar: DiagramNode = {
   label: 'ElevatorCar',
   kind: 'class',
   x: 150,
-  y: 230,
-  members: ['- floor: int', '- heading: Direction', '---', '+ tick(now: int): List<Request>'],
+  y: 254,
+  members: [
+    '- floor: int',
+    '- heading: Direction',
+    '- doorSecondsLeft: int',
+    '---',
+    '+ addRequest(r, now): boolean',
+    '+ tick(now: int): List<Request>',
+    '+ setStrategy(s): void',
+  ],
   hidden: true,
-  info: '**ElevatorCar** is one car. It knows its floor, the way it last moved and its waiting requests. Each `tick` it moves one floor, keeps its doors open, or waits.',
+  info: '**ElevatorCar** is one car. It knows its floor, the way it last moved, its door timer and its waiting requests. Each `tick` it moves one floor, counts down its open doors, or waits.',
 };
 
 const cRequest: DiagramNode = {
@@ -30,7 +38,7 @@ const cRequest: DiagramNode = {
   kind: 'class',
   stereotype: 'interface',
   x: 150,
-  y: 393,
+  y: 441,
   members: ['+ boardsGoing(d: Direction): boolean'],
   hidden: true,
   info: '**Request** is one lit button. `boardsGoing` answers: would this person get on a car that leaves in direction `d`?',
@@ -41,7 +49,7 @@ const cCarCall: DiagramNode = {
   label: 'CarCall',
   kind: 'class',
   x: 80,
-  y: 494,
+  y: 542,
   members: [],
   hidden: true,
   info: '**CarCall**: a button pressed inside a car. The person is already on board, so any direction serves it.',
@@ -52,7 +60,7 @@ const cHallCall: DiagramNode = {
   label: 'HallCall',
   kind: 'class',
   x: 230,
-  y: 494,
+  y: 542,
   members: [],
   hidden: true,
   info: '**HallCall**: an up or down button pressed on a landing. The person boards only a car going their way.',
@@ -87,7 +95,7 @@ const cSched: DiagramNode = {
   kind: 'class',
   stereotype: 'interface',
   x: 540,
-  y: 230,
+  y: 254,
   members: ['+ getName(): String', '+ nextStop(car: CarView): OptionalInt', '+ boarding(car: CarView): List<Request>'],
   hidden: true,
   info: '**SchedulingStrategy** decides the order of one car’s stops: where to stop next, and who gets on when the doors open.',
@@ -98,7 +106,7 @@ const cFcfs: DiagramNode = {
   label: 'FcfsStrategy',
   kind: 'class',
   x: 410,
-  y: 360,
+  y: 390,
   members: [],
   hidden: true,
   info: '**FcfsStrategy**: first come, first served. Always heads for the oldest request.',
@@ -109,7 +117,7 @@ const cSstf: DiagramNode = {
   label: 'SstfStrategy',
   kind: 'class',
   x: 540,
-  y: 360,
+  y: 390,
   members: [],
   hidden: true,
   info: '**SstfStrategy**: shortest seek time first. Always heads for the nearest request.',
@@ -120,7 +128,7 @@ const cLook: DiagramNode = {
   label: 'LookStrategy',
   kind: 'class',
   x: 670,
-  y: 360,
+  y: 390,
   members: [],
   hidden: true,
   info: '**LookStrategy**: keeps going one way while requests remain ahead, then turns around.',
@@ -177,6 +185,29 @@ const dCarB: DiagramNode = {
   y: 330,
   w: 190,
   info: 'Car B waits at floor 9 with nothing to do.',
+};
+
+/* ---------- Diagram 4: a lit button pressed again ---------- */
+
+const kCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  sublabel: 'the demo',
+  kind: 'generic',
+  x: 90,
+  y: 200,
+  w: 140,
+  info: 'Here the demo stands in for Kabir, pressing the down button on floor 5 that his mother already pressed.',
+};
+
+const kCarB: DiagramNode = {
+  id: 'db',
+  label: 'carB: ElevatorCar',
+  kind: 'object',
+  x: 640,
+  y: 330,
+  w: 190,
+  info: 'Car B, still at floor 9. Meera’s down call from floor 5 is already in its pending list.',
 };
 
 /* ---------- Diagram 3: one tick of car A ---------- */
@@ -322,7 +353,7 @@ export default defineLesson({
       diagram: {
         title: 'Elevator system: classes and relationships',
         width: 800,
-        height: 520,
+        height: 560,
         nodes: [cSystem, cCar, cRequest, cCarCall, cHallCall, cDispatch, cNearest, cSched, cFcfs, cSstf, cLook],
         edges: [
           { id: 'sys-car', from: 'sys', to: 'car', relation: 'aggregation', fromLabel: '1', toLabel: '1..*', hidden: true },
@@ -344,7 +375,7 @@ export default defineLesson({
           },
           {
             title: 'The system has cars',
-            caption: 'The hollow diamond means aggregation: the system holds one or more cars, but the cars are created outside and handed in. Each car keeps its own floor, heading and list of waiting requests.',
+            caption: 'The hollow diamond means aggregation: the system holds one or more cars, but the cars are created outside and handed in. Each car keeps its own floor, heading, door timer and list of waiting requests, and changes them only in `addRequest` and `tick`.',
             show: ['car', 'sys-car'],
             focus: ['sys', 'car'],
             activeEdges: ['sys-car'],
@@ -386,15 +417,19 @@ export default defineLesson({
           },
           {
             title: 'Three interchangeable rules',
-            caption: 'FCFS, SSTF and LOOK each implement the same interface. The car never knows which one it has, so a rule can be swapped at run time, the way the lab below does. Both decisions now sit behind interfaces: the [Strategy](lesson:strategy) pattern, used twice.',
+            caption: 'FCFS, SSTF and LOOK each implement the same interface. The car never knows which one it has, so `setStrategy` can swap the rule at run time, the way the lab below does.',
             show: ['fcfs', 'sstf', 'look', 'fcfs-sched', 'sstf-sched', 'look-sched'],
             focus: ['sched', 'fcfs', 'sstf', 'look'],
             activeEdges: ['fcfs-sched', 'sstf-sched', 'look-sched'],
           },
+          {
+            title: 'Two decisions, two interfaces',
+            caption: 'The whole design. The system picks a car through `DispatchStrategy`, each car picks its stops through `SchedulingStrategy`, and requests answer `boardsGoing` themselves. That’s the [Strategy](lesson:strategy) pattern used twice, and no class switches on a type.',
+          },
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 1: a hall call is dispatched' },
+    { kind: 'heading', text: 'Key flow: a hall call is dispatched' },
     {
       kind: 'text',
       text: 'Here’s Meera’s moment, call by call, taken from the demo further down. Two seconds into the run, she presses the down button on floor 5.',
@@ -432,7 +467,7 @@ export default defineLesson({
           },
           {
             title: 'A request is created',
-            caption: 'The system checks that floor 5 exists and has a down button, then creates a `HallCall` stamped with the current time. No car already has this button lit, so it needs a car.',
+            caption: 'The system checks that floor 5 exists and has a down button, then creates a `HallCall` stamped with the current time. It asks the cars whether one already has this button lit. Neither does, so the call needs a car.',
             focus: ['dsys'],
             inspect: [{ label: 'New request', content: 'HallCall(floor = 5, direction = DOWN, createdAt = 2)', language: 'text' }],
           },
@@ -461,7 +496,7 @@ export default defineLesson({
           },
           {
             title: 'Car B wins',
-            caption: 'The lowest cost wins, so the strategy returns car B, and the system prints the choice. The nearer car lost because it was going the wrong way.',
+            caption: 'The lowest cost wins, so the strategy returns car B, and the system prints the choice.',
             focus: ['dsys', 'dd'],
             activeEdges: ['s-d'],
             packets: [{ path: ['dd', 'dsys'], label: 'carB', tone: 'response' }],
@@ -469,16 +504,27 @@ export default defineLesson({
           },
           {
             title: 'Car B gets the request',
-            caption: 'The system calls `addRequest(call, 2)` on car B. Its doors are closed, so the call simply joins its pending list. On its next tick, car B starts down toward Meera.',
+            caption: 'The system calls `addRequest(call, 2)` on car B. Its doors are closed, so the call simply joins its pending list, and the method returns false: nobody boarded on the spot.',
             focus: ['dsys', 'db'],
             activeEdges: ['s-b'],
-            packets: [{ path: ['dsys', 'db'], label: 'addRequest(call)' }],
+            packets: [
+              { path: ['dsys', 'db'], label: 'addRequest(call)' },
+              { path: ['db', 'dsys'], label: 'false', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'carB', content: 'floor   = 9\nheading = IDLE\npending = [hall call 5 DOWN]', language: 'text' }],
+          },
+          {
+            title: 'Meera waits for car B',
+            caption: '`pressHallButton` returns, and Meera’s button stays lit. On its next tick car B starts down, and its doors open for her at floor 5 at 6 s. The nearer car lost because it was going the wrong way.',
+            focus: ['code', 'dsys'],
+            activeEdges: ['c-s'],
+            nodeState: { db: { tone: 'busy', badge: 'next stop: 5' } },
+            packets: [{ path: ['dsys', 'code'], label: 'returns', tone: 'response' }],
           },
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 2: one tick of a car' },
+    { kind: 'heading', text: 'Key flow: one tick of a car' },
     {
       kind: 'text',
       text: 'Now follow car A through one second, from 2 s to 3 s. It runs LOOK, and it’s about to pick up Lakshmi, who cooks for two families in the tower and is going from floor 3 to floor 6. The car asks its strategy twice: before moving, and on arrival.',
@@ -504,7 +550,7 @@ export default defineLesson({
           },
           {
             title: 'Time passes',
-            caption: 'Your code calls `runFor(2)`. This step follows the first of those two seconds.',
+            caption: 'Your code calls `runFor(2)`: two simulated seconds, one tick each.',
             focus: ['code', 'tsys'],
             activeEdges: ['c-s'],
             packets: [{ path: ['code', 'tsys'], label: 'runFor(2)' }],
@@ -565,9 +611,28 @@ export default defineLesson({
           },
           {
             title: 'The system logs the stop',
-            caption: 'Lakshmi steps in. For the next 2 ticks the car only counts down its doors. Then it asks LOOK again and heads on up.',
+            caption: 'The list isn’t empty, so the system prints the stop. Lakshmi steps in.',
             focus: ['tsys'],
             inspect: [{ label: 'Console', content: '  3 s  car A opens at 3: hall call 3 UP (waited 2 s)', language: 'text' }],
+          },
+          {
+            title: 'The second tick: doors only',
+            caption: 'The clock moves to 4 seconds, and the system calls `tick(4)`. The doors are open, so the car only counts its timer down from 2 to 1 and returns an empty list. Nothing to log.',
+            focus: ['tsys', 'ta'],
+            activeEdges: ['s-a'],
+            nodeState: { ta: { tone: 'busy', badge: 'doors: 1 s left' } },
+            packets: [
+              { path: ['tsys', 'ta'], label: 'tick(4)' },
+              { path: ['ta', 'tsys'], label: '[]', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'carA', content: 'floor           = 3\ndoorSecondsLeft = 1\npending         = [car call 7]', language: 'text' }],
+          },
+          {
+            title: 'Two seconds done',
+            caption: '`runFor(2)` returns, and Lakshmi presses 6 inside the car. Each tick did exactly one thing, move and stop or count down the doors, and only the car changed its own state. LOOK just answered questions.',
+            focus: ['code', 'tsys'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['tsys', 'code'], label: 'returns', tone: 'response' }],
           },
         ],
       },
@@ -1847,6 +1912,61 @@ LOOK: 15 floors, average wait 11.4 s, longest 18 s`,
         '**A press at a car’s floor while its doors are open** boards at once with a wait of 0, if the strategy agrees. Under LOOK, a down call at a car about to go up waits for the return trip.',
         '**A car with no work** drops its heading to `IDLE` at its next tick, so LOOK starts fresh toward the oldest request instead of continuing an old sweep.',
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Kabir presses the lit button again',
+        width: 800,
+        height: 400,
+        nodes: [kCode, dSys, dCarA, kCarB],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'dsys' },
+          { id: 's-a', from: 'dsys', to: 'da' },
+          { id: 's-b', from: 'dsys', to: 'db' },
+        ],
+        steps: [
+          {
+            title: 'The same button, again',
+            caption: 'Still 2 s. Meera’s down call already sits in car B’s list. Kabir, worried about the bus, presses the same down button on floor 5.',
+            focus: ['code', 'dsys'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'dsys'], label: 'press(5, DOWN)' }],
+            inspect: [
+              { label: 'carA', content: 'pending = [car call 7, hall call 3 UP]', language: 'text' },
+              { label: 'carB', content: 'pending = [hall call 5 DOWN]', language: 'text' },
+            ],
+          },
+          {
+            title: 'Ask car A',
+            caption: 'The system builds `HallCall(5, DOWN, 2)` and asks each car in turn whether it already holds that button. Car A has a car call for 7 and an up call at 3: no match.',
+            focus: ['dsys', 'da'],
+            activeEdges: ['s-a'],
+            packets: [
+              { path: ['dsys', 'da'], label: 'hasRequest(call)' },
+              { path: ['da', 'dsys'], label: 'false', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Ask car B',
+            caption: 'Car B holds a hall call at floor 5 going down. `isSameButton` compares the kind of button, the floor and the direction, not the time, so it’s a match.',
+            focus: ['dsys', 'db'],
+            activeEdges: ['s-b'],
+            nodeState: { db: { tone: 'ok', badge: 'already lit' } },
+            packets: [
+              { path: ['dsys', 'db'], label: 'hasRequest(call)' },
+              { path: ['db', 'dsys'], label: 'true', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Nothing to do',
+            caption: '`pressHallButton` returns early: no new request, no dispatcher call, no log line. His other presses go the same way. A lit button stays lit, with one car on its way.',
+            focus: ['code', 'dsys'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['dsys', 'code'], label: 'returns', tone: 'response' }],
+          },
+        ],
+      },
     },
     {
       kind: 'think',

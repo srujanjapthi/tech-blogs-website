@@ -18,7 +18,7 @@ export const creationalPatterns: Module = {
       title: "Singleton",
       summary: "One shared instance of a class: how to build it safely, why it is often a trap, and better options.",
       level: 'intermediate',
-      minutes: 21,
+      minutes: 22,
       load: () => import('./singleton'),
     },
     {
@@ -26,7 +26,7 @@ export const creationalPatterns: Module = {
       title: "Factory Method",
       summary: "Let a method decide which class to create, so the code that uses an object does not depend on its concrete class.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 14,
       load: () => import('./factory-method'),
     },
     {
@@ -34,7 +34,7 @@ export const creationalPatterns: Module = {
       title: "Abstract Factory",
       summary: "Create whole families of related objects that are made to work together.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 15,
       load: () => import('./abstract-factory'),
     },
     {
@@ -42,7 +42,7 @@ export const creationalPatterns: Module = {
       title: "Builder",
       summary: "Build a complex object step by step, and stop writing constructors with ten parameters.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./builder'),
     },
     {

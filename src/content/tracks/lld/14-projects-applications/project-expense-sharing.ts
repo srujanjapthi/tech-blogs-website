@@ -7,7 +7,7 @@ const cUser: DiagramNode = {
   id: 'user',
   label: 'User',
   kind: 'class',
-  x: 370,
+  x: 360,
   y: 450,
   members: ['- id: String', '- name: String', '---', '+ getId(): String', '+ getName(): String'],
   info: '**User**: one friend in the app, with an id and a name. Two users are the same user when their ids match.',
@@ -23,10 +23,12 @@ const cGroup: DiagramNode = {
   members: [
     '- members: List<User>',
     '- expenses: List<Expense>',
+    '- payments: List<Transfer>',
     '- balances: BalanceSheet',
     '---',
-    '+ addExpense(desc, paidBy, paise, strategy): Expense',
+    '+ addExpense(...): Expense',
     '+ settleUp(from, to, paise): void',
+    '+ getBalance(user): long',
     '+ suggestTransfers(): List<Transfer>',
   ],
   info: '**Group**: the Goa trip itself. It is the only class your code talks to. It checks every expense, keeps the history and keeps the balances up to date.',
@@ -60,9 +62,9 @@ const cSheet: DiagramNode = {
   label: 'BalanceSheet',
   kind: 'class',
   x: 670,
-  y: 290,
+  y: 310,
   hidden: true,
-  members: ['- balances: Map<User, Long>', '---', '+ apply(e: Expense): void', '+ applyPayment(from, to, paise)', '+ getBalance(u: User): long'],
+  members: ['- balances: Map<User, Long>', '---', '+ apply(e: Expense): void', '+ applyPayment(from, to, paise)', '+ getBalance(u: User): long', '+ snapshot(): Map<User, Long>'],
   info: '**BalanceSheet**: one running number per member. Positive means the group owes you money. Negative means you owe the group.',
 };
 
@@ -70,11 +72,23 @@ const cSimplifier: DiagramNode = {
   id: 'simplifier',
   label: 'DebtSimplifier',
   kind: 'class',
-  x: 600,
+  x: 580,
   y: 450,
   hidden: true,
   members: ['+ simplify(balances): List<Transfer>'],
   info: '**DebtSimplifier**: turns the balances into a short list of payments, each one a `Transfer` (from, to, amount).',
+};
+
+const cTransfer: DiagramNode = {
+  id: 'transfer',
+  label: 'Transfer',
+  kind: 'class',
+  stereotype: 'record',
+  x: 690,
+  y: 105,
+  hidden: true,
+  members: ['- from: User', '- to: User', '- amountPaise: long'],
+  info: '**Transfer**: one payment from one friend to another. The group stores the payments people really made, and the simplifier suggests new ones in the same shape.',
 };
 
 /* ---------- Diagram 2: the split strategies ---------- */
@@ -188,7 +202,37 @@ const fSheet: DiagramNode = {
   info: 'The group’s running balances, one number per member, in paise.',
 };
 
-/* ---------- Diagram 4: simplifying debts ---------- */
+/* ---------- Diagram 4: a bill that doesn't add up ---------- */
+
+const xCode: DiagramNode = { ...fCode, info: 'The app screen where Meera types the taxi fare and each person’s share.' };
+const xGroup: DiagramNode = { ...fGroup, info: 'The Goa trip group. It checks the request, asks the strategy, and changes nothing until every check has passed.' };
+const xSplit: DiagramNode = {
+  id: 'split',
+  label: 'exact: ExactSplit',
+  kind: 'object',
+  x: 630,
+  y: 70,
+  w: 190,
+  info: 'An exact split with two typed shares: Asha ₹400 and Kabir ₹800. Meera forgot her own ₹650.',
+};
+const xSheet: DiagramNode = { ...fSheet, info: 'The group’s running balances, after the villa and the dinner.' };
+
+/* ---------- Diagram 6: a payment, then a fresh plan ---------- */
+
+const pCode: DiagramNode = { ...fCode, info: 'The app screen. Kabir records his UPI payment to Asha, then the app asks for a new plan.' };
+const pGroup: DiagramNode = { ...fGroup, info: 'The Goa trip group. It records payments and asks the simplifier for a plan whenever the app wants one.' };
+const pSheet: DiagramNode = { ...fSheet, y: 80, info: 'The group’s running balances, one number per member, in paise.' };
+const pSimplifier: DiagramNode = {
+  id: 'simplifier',
+  label: 'simplifier: DebtSimplifier',
+  kind: 'object',
+  x: 600,
+  y: 330,
+  w: 250,
+  info: 'The settlement planner. It works only on a copy of the balances and changes nothing.',
+};
+
+/* ---------- Diagram 5: simplifying debts ---------- */
 
 const dKabir: DiagramNode = {
   id: 'kabir',
@@ -363,8 +407,9 @@ Collected 99999 paise
         title: 'The core model',
         width: 800,
         height: 520,
-        nodes: [cUser, cGroup, cExpense, cSplit, cSheet, cSimplifier],
+        nodes: [cUser, cGroup, cExpense, cSplit, cSheet, cSimplifier, cTransfer],
         edges: [
+          { id: 'group-transfer', from: 'group', to: 'transfer', relation: 'composition', fromLabel: '1', toLabel: '0..*', hidden: true },
           { id: 'group-user', from: 'group', to: 'user', relation: 'association', fromLabel: '*', toLabel: '2..*', hidden: true },
           { id: 'group-expense', from: 'group', to: 'expense', relation: 'composition', fromLabel: '1', toLabel: '0..*', hidden: true },
           { id: 'expense-user', from: 'expense', to: 'user', relation: 'association', toLabel: '1', hidden: true },
@@ -381,7 +426,7 @@ Collected 99999 paise
           },
           {
             title: 'A group of friends',
-            caption: 'The Goa trip is a `Group` with four members. A group needs at least two. One friend can be in many groups, which is the `*` at the group end.',
+            caption: 'The Goa trip is a `Group` with four members. A group needs at least two. One friend can be in many groups, which is the `*` at the group end. In `addExpense(...)`, the dots stand for a description, the payer, the amount in paise and a split strategy.',
             show: ['group', 'group-user'],
             focus: ['group', 'user'],
             activeEdges: ['group-user'],
@@ -421,6 +466,19 @@ Collected 99999 paise
             show: ['simplifier', 'group-simplifier'],
             focus: ['group', 'simplifier'],
             activeEdges: ['group-simplifier'],
+          },
+          {
+            title: 'Payments are kept too',
+            caption: 'A `Transfer` is one payment: from, to and an amount. The group keeps every payment people really made, next to the expenses, and `DebtSimplifier` returns its suggested plan as a list of the same records.',
+            show: ['transfer', 'group-transfer'],
+            focus: ['group', 'transfer', 'simplifier'],
+            activeEdges: ['group-transfer'],
+          },
+          {
+            title: 'The whole model',
+            caption: 'The group checks and stores, the balance sheet keeps one number per friend, and the simplifier only suggests. The history of expenses and payments is the truth; the balances can always be rebuilt from it.',
+            focus: ['user', 'group', 'expense', 'split', 'sheet', 'simplifier', 'transfer'],
+            activeEdges: ['group-user', 'group-expense', 'expense-user', 'expense-split', 'split-user', 'group-sheet', 'group-simplifier', 'group-transfer'],
           },
         ],
       },
@@ -569,13 +627,84 @@ Collected 99999 paise
           },
           {
             title: 'The expense goes back',
-            caption: '`addExpense` returns the new expense, so the app can show it in the group’s list.',
+            caption: '`addExpense` returns the new expense, so the app can show it in the group’s list. One bill, four balances moved, and they still add up to zero.',
             focus: ['code', 'group'],
             activeEdges: ['c-g'],
             packets: [{ path: ['group', 'code'], label: 'dinner', tone: 'response' }],
           },
         ],
       },
+    },
+    { kind: 'heading', text: 'When a bill doesn’t add up' },
+    {
+      kind: 'text',
+      text: 'Meera adds the ₹1,850 taxi with exact amounts. She types ₹400 for Asha and ₹800 for Kabir, and forgets her own ₹650. The shares make ₹1,200, not ₹1,850. Watch where the mistake is caught, and what it never reaches.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Meera’s first taxi split is refused',
+        width: 800,
+        height: 410,
+        nodes: [xCode, xGroup, xSplit, xSheet],
+        edges: [
+          { id: 'c-g', from: 'code', to: 'group' },
+          { id: 'g-s', from: 'group', to: 'split' },
+          { id: 'g-b', from: 'group', to: 'sheet' },
+        ],
+        steps: [
+          {
+            title: 'Meera adds the taxi',
+            caption: 'Your code calls `addExpense` with the taxi’s amount and an `ExactSplit` holding the two shares Meera typed.',
+            focus: ['code', 'group'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['code', 'group'], label: 'addExpense(...)' }],
+            inspect: [{ label: 'arguments', content: 'description = "Taxi"\npaidBy      = Meera\namountPaise = 185000      (₹1,850)\nstrategy    = ExactSplit(Asha 40000, Kabir 80000)', language: 'text' }],
+          },
+          {
+            title: 'The first checks pass',
+            caption: 'Meera is a member, and ₹1,850 is above zero. Nothing is wrong with the request itself.',
+            focus: ['group'],
+            nodeState: { group: { tone: 'busy', badge: 'checking' } },
+          },
+          {
+            title: 'Ask the strategy',
+            caption: 'The group calls `split(185000)`, exactly as it did for the dinner. It doesn’t know this strategy works differently.',
+            focus: ['group', 'split'],
+            activeEdges: ['g-s'],
+            packets: [{ path: ['group', 'split'], label: 'split(185000)' }],
+          },
+          {
+            title: 'The shares don’t add up',
+            caption: 'The exact split adds up the typed amounts: 1,20,000 paise. That isn’t 1,85,000, so it throws, and the message says how far off the shares are.',
+            focus: ['group', 'split'],
+            activeEdges: ['g-s'],
+            nodeState: { split: { tone: 'error', badge: 'sum ≠ total' } },
+            packets: [{ path: ['split', 'group'], label: 'exception', tone: 'error' }],
+            inspect: [{ label: 'ExactSplit.split', content: 'Asha  40000\nKabir 80000\nsum   120000  !=  185000  -> throw', language: 'text' }],
+          },
+          {
+            title: 'The app shows why',
+            caption: 'The group doesn’t catch the exception, so it reaches the app with the message intact.',
+            focus: ['code', 'group'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['group', 'code'], label: 'rejected', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'Rejected: the exact amounts add up to ₹1,200.00, not ₹1,850.00', language: 'text' }],
+          },
+          {
+            title: 'The balances never saw it',
+            caption: 'No expense was created, no balance moved, and the next expense id is still 3. Meera types all three shares, and the taxi goes through like the dinner did.',
+            focus: ['group', 'sheet'],
+            activeEdges: ['g-b'],
+            nodeState: { sheet: { tone: 'ok', badge: 'unchanged' } },
+            inspect: [{ label: 'balances', content: BALANCES_AFTER_DINNER, language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: '**A bad bill is stopped before the first change, so the balances only ever see bills that add up.**',
     },
     { kind: 'heading', text: 'Where does the leftover paisa go?' },
     {
@@ -737,6 +866,86 @@ Collected 99999 paise
       kind: 'think',
       question: 'Five friends end a trip with these balances: Asha +₹4,000, Ravi +₹3,000, Meera -₹3,000, Kabir -₹2,000, Neha -₹2,000. How many transfers does the greedy plan make, and can you do better?',
       answer: 'Greedy makes four. Meera (largest debt) pays Asha ₹3,000, leaving Asha owed ₹1,000. Kabir pays Ravi ₹2,000, leaving Ravi owed ₹1,000. Then Neha pays Asha ₹1,000 and Ravi ₹1,000. Three are enough: Meera pays Ravi ₹3,000, and Kabir and Neha each pay Asha ₹2,000. The trick is spotting two groups that cancel on their own, {Ravi, Meera} and {Asha, Kabir, Neha}. Spotting such groups in general is the NP-hard part.',
+    },
+    { kind: 'heading', text: 'Key flow: a payment, then a fresh plan' },
+    {
+      kind: 'text',
+      text: 'Kabir sends Asha ₹10,099.98 on UPI and records it in the app. Then the app asks for the plan again. Watch which object changes, and which one only reads.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Kabir pays Asha, and the plan is worked out again',
+        width: 800,
+        height: 410,
+        nodes: [pCode, pGroup, pSheet, pSimplifier],
+        edges: [
+          { id: 'c-g', from: 'code', to: 'group' },
+          { id: 'g-b', from: 'group', to: 'sheet' },
+          { id: 'g-s', from: 'group', to: 'simplifier' },
+        ],
+        steps: [
+          {
+            title: 'Kabir records his payment',
+            caption: 'Your code calls `settleUp(kabir, asha, 1009998)`: a real payment that has already happened on UPI.',
+            focus: ['code', 'group'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['code', 'group'], label: 'settleUp(...)' }],
+          },
+          {
+            title: 'Checks first',
+            caption: 'Both are members, they are different people, and the amount is above zero. Then the group stores the payment in its list of payments.',
+            focus: ['group'],
+            nodeState: { group: { tone: 'busy', badge: 'checking' } },
+            inspect: [{ label: 'payments', content: 'Kabir pays Asha ₹10,099.98', language: 'text' }],
+          },
+          {
+            title: 'Two balances move',
+            caption: 'Kabir paid, so his balance goes up by ₹10,099.98, to zero. Asha received it, so hers comes down by the same amount. The sum stays zero.',
+            focus: ['group', 'sheet'],
+            activeEdges: ['g-b'],
+            nodeState: { sheet: { tone: 'ok', badge: 'sum = 0' } },
+            packets: [{ path: ['group', 'sheet'], label: 'applyPayment(...)' }],
+            inspect: [{ label: 'balances', content: 'Asha     ₹4,166.68   (was ₹14,266.66)\nRohan    ₹4,416.62\nMeera   -₹8,583.30\nKabir        ₹0.00   (was -₹10,099.98)\nsum          ₹0.00', language: 'text' }],
+          },
+          {
+            title: 'The app asks for a plan',
+            caption: 'Nothing stored the old plan, so there is nothing to cross out. The app simply calls `suggestTransfers()` again.',
+            focus: ['code', 'group'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['code', 'group'], label: 'suggestTransfers()' }],
+          },
+          {
+            title: 'A copy of the balances',
+            caption: 'The group asks the balance sheet for a snapshot: a copy the simplifier can read but can’t change.',
+            focus: ['group', 'sheet'],
+            activeEdges: ['g-b'],
+            packets: [
+              { path: ['group', 'sheet'], label: 'snapshot()' },
+              { path: ['sheet', 'group'], label: 'copy', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The greedy plan again',
+            caption: 'Kabir is at zero, so he isn’t in the plan. Rohan is now owed the most, so Meera pays him first, and then pays Asha the rest.',
+            focus: ['group', 'simplifier'],
+            activeEdges: ['g-s'],
+            packets: [
+              { path: ['group', 'simplifier'], label: 'simplify(copy)' },
+              { path: ['simplifier', 'group'], label: '2 transfers', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'rounds', content: 'Rohan +4,416.62  vs  Meera -8,583.30  ->  ₹4,416.62\nAsha  +4,166.68  vs  Meera -4,166.68  ->  ₹4,166.68', language: 'text' }],
+          },
+          {
+            title: 'Two payments left',
+            caption: 'The plan goes back to the app. Only `settleUp` moved money; asking for a plan is always safe, however often the app asks.',
+            focus: ['code', 'group'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['group', 'code'], label: 'plan', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Suggested:\n  Meera pays Rohan ₹4,416.62\n  Meera pays Asha ₹4,166.68', language: 'text' }],
+          },
+        ],
+      },
     },
     { kind: 'heading', text: 'The code' },
     {

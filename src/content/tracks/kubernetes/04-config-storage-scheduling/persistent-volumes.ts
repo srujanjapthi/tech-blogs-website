@@ -365,7 +365,10 @@ spec:
             focus: ['dev', 'api'],
             activeEdges: ['d-a'],
             nodeState: { api: { badge: 'PVC Pending' } },
-            packets: [{ path: ['dev', 'api'], label: 'create PVC' }],
+            packets: [
+              { path: ['dev', 'api'], label: 'create PVC' },
+              { path: ['api', 'dev'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'kubectl get pvc (trimmed)', content: '$ kubectl get pvc -n notes\nNAME            STATUS    VOLUME   CAPACITY   STORAGECLASS\npostgres-data   Pending                       gp3' }],
           },
           {
@@ -381,7 +384,10 @@ spec:
             focus: ['dev', 'api'],
             activeEdges: ['d-a'],
             nodeState: { api: { badge: 'Pod Pending' } },
-            packets: [{ path: ['dev', 'api'], label: 'create Pod' }],
+            packets: [
+              { path: ['dev', 'api'], label: 'create Pod' },
+              { path: ['api', 'dev'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'The Pod’s volume', language: 'yaml', content: 'volumes:\n  - name: data\n    persistentVolumeClaim:\n      claimName: postgres-data' }],
           },
           {
@@ -397,7 +403,10 @@ spec:
             caption: 'Before binding the Pod, the scheduler records the chosen node on the claim. Then it holds the Pod until a volume is bound, so the disk gets created where the Pod will run.',
             focus: ['api', 'sched'],
             activeEdges: ['a-s'],
-            packets: [{ path: ['sched', 'api'], label: 'selected: node-1' }],
+            packets: [
+              { path: ['sched', 'api'], label: 'selected: node-1' },
+              { path: ['api', 'sched'], label: 'OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The provisioner sees the claim',
@@ -416,6 +425,7 @@ spec:
             packets: [
               { path: ['csi', 'cloud'], label: 'CreateVolume' },
               { path: ['cloud', 'disk'], label: 'new disk', tone: 'data', delay: 1 },
+              { path: ['cloud', 'csi'], label: 'volume ID', tone: 'response', delay: 2 },
             ],
             inspect: [{ label: 'CreateVolume (simplified)', language: 'text', content: `name:      ${PV}\ncapacity:  20 GiB\naccess:    SINGLE_NODE_WRITER  (from ReadWriteOnce)\nparams:    type=gp3\ntopology:  zone us-east-2b` }],
           },
@@ -425,7 +435,10 @@ spec:
             focus: ['csi', 'api'],
             activeEdges: ['a-c'],
             nodeState: { api: { tone: 'ok', badge: 'PVC Bound' } },
-            packets: [{ path: ['csi', 'api'], label: 'create PV' }],
+            packets: [
+              { path: ['csi', 'api'], label: 'create PV' },
+              { path: ['api', 'csi'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'kubectl get pvc (trimmed)', content: '$ kubectl get pvc -n notes\nNAME            STATUS   CAPACITY   ACCESS MODES\npostgres-data   Bound    20Gi       RWO' }],
           },
           {
@@ -434,7 +447,10 @@ spec:
             focus: ['api', 'sched'],
             activeEdges: ['a-s'],
             nodeState: { api: { tone: 'ok', badge: 'Pod -> node-1' } },
-            packets: [{ path: ['sched', 'api'], label: 'bind Pod' }],
+            packets: [
+              { path: ['sched', 'api'], label: 'bind Pod' },
+              { path: ['api', 'sched'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The disk is attached to node-1',
@@ -446,7 +462,16 @@ spec:
             packets: [
               { path: ['api', 'csi'], label: 'VolumeAttachment', tone: 'data' },
               { path: ['csi', 'cloud'], label: 'attach to node-1', delay: 1 },
+              { path: ['cloud', 'csi'], label: 'attached', tone: 'response', delay: 2 },
             ],
+          },
+          {
+            title: 'node-1’s kubelet gets the Pod',
+            caption: 'Meanwhile, the kubelet on node-1 sees a Pod bound to its node on its watch. It can’t start the container yet: first it waits until the disk is attached to this machine.',
+            focus: ['api', 'kubelet'],
+            activeEdges: ['a-k'],
+            nodeState: { kubelet: { tone: 'busy', badge: 'waiting for disk' }, disk: { tone: 'ok', badge: 'attached' } },
+            packets: [{ path: ['api', 'kubelet'], label: 'Pod for node-1', tone: 'data' }],
           },
           {
             title: 'The kubelet mounts it and starts Postgres',

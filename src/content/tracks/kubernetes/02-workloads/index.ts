@@ -18,7 +18,7 @@ export const workloads: Module = {
       title: "ReplicaSets and Deployments",
       summary: "Keep a set number of Pods running, find them with labels, and heal automatically when one dies.",
       level: 'beginner',
-      minutes: 12,
+      minutes: 13,
       load: () => import('./replicasets-and-deployments'),
     },
     {

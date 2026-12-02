@@ -10,7 +10,7 @@ export const structuralPatterns: Module = {
       title: "Adapter",
       summary: "Make a class with the wrong interface fit the interface your code expects.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 17,
       load: () => import('./adapter'),
     },
     {
@@ -18,7 +18,7 @@ export const structuralPatterns: Module = {
       title: "Decorator",
       summary: "Add behavior to an object by wrapping it, without changing its class.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 17,
       load: () => import('./decorator'),
     },
     {
@@ -26,7 +26,7 @@ export const structuralPatterns: Module = {
       title: "Facade",
       summary: "One simple entry point in front of a complicated set of classes.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 16,
       load: () => import('./facade'),
     },
     {
@@ -34,7 +34,7 @@ export const structuralPatterns: Module = {
       title: "Proxy",
       summary: "A stand-in object that controls access to the real one: lazy loading, caching and access checks.",
       level: 'intermediate',
-      minutes: 17,
+      minutes: 19,
       load: () => import('./proxy'),
     },
     {
@@ -42,7 +42,7 @@ export const structuralPatterns: Module = {
       title: "Composite",
       summary: "Treat a single object and a group of objects the same way, using a tree.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./composite'),
     },
     {
@@ -58,7 +58,7 @@ export const structuralPatterns: Module = {
       title: "Flyweight",
       summary: "Save memory by sharing the parts that many objects have in common.",
       level: 'advanced',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./flyweight'),
     },
   ],

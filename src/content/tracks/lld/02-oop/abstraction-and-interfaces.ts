@@ -83,6 +83,17 @@ const cCard2: DiagramNode = {
   info: '**CardPayment** now implements two interfaces. It can be used wherever a `PaymentMethod` is expected, and wherever a `Refundable` is expected.',
 };
 
+const cFake: DiagramNode = {
+  id: 'fake',
+  label: 'FakePayment',
+  kind: 'class',
+  x: 125,
+  y: 85,
+  members: ['- approve: boolean', '- lastAmountPaise: long', '---', PAY, '+ getLastAmountPaise(): long'],
+  hidden: true,
+  info: '**FakePayment**, a payment method for tests. It takes no money: it records the amount it was asked for and approves or declines as told.',
+};
+
 /* ---------- Diagram 2: one line of code, two different methods at run time ---------- */
 
 const rCode: DiagramNode = {
@@ -502,7 +513,7 @@ export default defineLesson({
         title: 'Order depends on the interface, never on the payment classes',
         width: 800,
         height: 470,
-        nodes: [cOrder, cMethod, cRefundable, cUpi, cWallet, cCard, cCard2],
+        nodes: [cOrder, cMethod, cRefundable, cUpi, cWallet, cCard, cCard2, cFake],
         edges: [
           { id: 'order-pm', from: 'order', to: 'pm', relation: 'dependency', hidden: true },
           { id: 'card-pm', from: 'card', to: 'pm', relation: 'implements', hidden: true },
@@ -510,6 +521,7 @@ export default defineLesson({
           { id: 'wallet-pm', from: 'wallet', to: 'pm', relation: 'implements', hidden: true },
           { id: 'card2-pm', from: 'card2', to: 'pm', relation: 'implements', hidden: true },
           { id: 'card2-ref', from: 'card2', to: 'ref', relation: 'implements', hidden: true },
+          { id: 'fake-pm', from: 'fake', to: 'pm', relation: 'implements', hidden: true },
         ],
         steps: [
           {
@@ -565,6 +577,13 @@ export default defineLesson({
             ],
           },
           {
+            title: 'A stand-in for tests',
+            caption: 'Tests get a payment method of their own. `FakePayment` takes no money: it records the amount and says yes or no as told, like a bowling machine at practice. `Order` accepts it like any other `PaymentMethod`.',
+            show: ['fake', 'fake-pm'],
+            focus: ['fake', 'pm', 'order'],
+            activeEdges: ['fake-pm', 'order-pm'],
+          },
+          {
             title: 'A second contract: Refundable',
             caption: 'Some payment methods can also give money back. That is a separate ability, so it gets its own small interface with one method: `refund`.',
             show: ['ref'],
@@ -577,6 +596,12 @@ export default defineLesson({
             show: ['card2', 'card2-pm', 'card2-ref'],
             focus: ['card2', 'pm', 'ref'],
             activeEdges: ['card2-pm', 'card2-ref'],
+          },
+          {
+            title: 'The whole design',
+            caption: 'Four payment classes, two interfaces, and `Order` names only `PaymentMethod`. A new way to pay, or a fake in a test, plugs in without touching it.',
+            focus: ['order', 'pm', 'ref', 'upi', 'wallet', 'card2', 'fake'],
+            activeEdges: ['order-pm', 'upi-pm', 'wallet-pm', 'card2-pm', 'card2-ref', 'fake-pm'],
           },
         ],
       },

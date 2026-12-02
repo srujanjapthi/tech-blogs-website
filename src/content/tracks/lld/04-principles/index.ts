@@ -34,7 +34,7 @@ export const principles: Module = {
       title: "Liskov Substitution Principle",
       summary: "A subclass must work anywhere its parent works. Contracts, preconditions and invariants, and the classic ways it breaks.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 17,
       load: () => import('./liskov-substitution'),
     },
     {
@@ -50,7 +50,7 @@ export const principles: Module = {
       title: "Dependency Inversion and Injection",
       summary: "Depend on abstractions, not concrete classes, and pass dependencies in instead of creating them inside.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 16,
       load: () => import('./dependency-inversion'),
     },
     {
@@ -58,7 +58,7 @@ export const principles: Module = {
       title: "DRY, KISS, YAGNI and the Law of Demeter",
       summary: "Four rules of thumb for everyday code, and how to tell when following one too far makes things worse.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 16,
       load: () => import('./dry-kiss-yagni'),
     },
   ],

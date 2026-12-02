@@ -125,6 +125,47 @@ const rOrders: DiagramNode = {
   info: 'The end of the chain. Creates the order and returns 201 Created.',
 };
 
+/* ---------- Diagram 3: a first-one-handles chain (the helpline) ---------- */
+
+const hCaller: DiagramNode = {
+  id: 'caller',
+  label: 'Your call',
+  kind: 'mobile',
+  x: 100,
+  y: 140,
+  info: 'You, calling the one helpline number. You never choose who will end up solving your problem.',
+};
+
+const hBot: DiagramNode = {
+  id: 'bot',
+  label: 'Bot',
+  sublabel: 'first level',
+  kind: 'service',
+  x: 290,
+  y: 140,
+  info: 'The first level. It solves simple problems, like asking you to restart the router. Anything else it transfers, untouched, to the agent.',
+};
+
+const hAgent: DiagramNode = {
+  id: 'agent',
+  label: 'Agent',
+  sublabel: 'second level',
+  kind: 'user',
+  x: 480,
+  y: 140,
+  info: 'The second level. Fixes most problems, but cannot approve a refund, so it transfers those to the supervisor.',
+};
+
+const hSupervisor: DiagramNode = {
+  id: 'super',
+  label: 'Supervisor',
+  sublabel: 'the fallback',
+  kind: 'user',
+  x: 670,
+  y: 140,
+  info: 'The last level. It always gives an answer, even if the answer is no, so no call is ever left without one. In pattern terms, it is the fallback handler.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -780,7 +821,7 @@ console.log(\`\${chain.handle(new Request('/orders', 'tok-asha', '1x Filter Coff
     },
     {
       kind: 'text',
-      text: '**What just happened.** Five requests, four different endings. The first had no token, so the login check answered 401 and nothing else ran. The second passed every check and became order 1. The third was empty, so the validator answered 400.\n\nLook at that third request again. It still counted toward Asha’s limit, because the rate limiter runs before the validator. So the fifth request is the fourth one counted, and is refused. **The order of the chain is a design decision.**\n\nHere is a request that passes, then two that do not.',
+      text: '**What just happened.** Five requests, four different endings. The first had no token, so the login check answered 401 and nothing else ran. The second passed every check and became order 1. The third was empty, so the validator answered 400.\n\nLook at that third request again. It still counted toward Asha’s limit, because the rate limiter runs before the validator. So the fifth request is the fourth one counted, and is refused. **The order of the chain is a design decision.**\n\nHere are the same five requests again, one link at a time.',
     },
     { kind: 'heading', text: 'A request travels the chain' },
     {
@@ -799,7 +840,7 @@ console.log(\`\${chain.handle(new Request('/orders', 'tok-asha', '1x Filter Coff
         steps: [
           {
             title: 'The chain is built',
-            caption: 'Four objects, each holding a reference to the next. Your code holds only the first one, `auth`, typed as `Handler`.',
+            caption: 'Four objects, each holding a reference to the next. Your code holds only the first one, `auth`, typed as `Handler`. Let’s send the five requests from the demo through it.',
             focus: ['code', 'auth', 'limit', 'check', 'orders'],
             activeEdges: ['code-auth', 'auth-limit', 'limit-check', 'check-orders'],
             inspect: [
@@ -811,8 +852,28 @@ console.log(\`\${chain.handle(new Request('/orders', 'tok-asha', '1x Filter Coff
             ],
           },
           {
+            title: 'A request with no token',
+            caption: 'The first request arrives with no token at all. Your code calls `chain.handle(request)`, and the request goes to the first link only, like a call to the one helpline number.',
+            focus: ['code', 'auth'],
+            activeEdges: ['code-auth'],
+            packets: [{ path: ['code', 'auth'], label: 'handle(req)' }],
+            inspect: [{ label: 'request', content: 'path  = "/orders"\ntoken = null\nbody  = "1x Paneer Roll"', language: 'text' }],
+          },
+          {
+            title: 'The chain stops at the first link',
+            caption: '`auth` returns 401 itself and never calls `forward`. The rate limiter, the validator and the controller never run, so nothing is counted for this request.',
+            focus: ['code', 'auth'],
+            activeEdges: ['code-auth'],
+            nodeState: { auth: { tone: 'error', badge: 'no token' } },
+            packets: [{ path: ['auth', 'code'], label: '401', tone: 'error' }],
+            inspect: [
+              { label: 'Console', content: '401 missing or unknown token', language: 'text' },
+              { label: 'limit.counts', content: '{ }', language: 'text' },
+            ],
+          },
+          {
             title: 'Asha’s order arrives',
-            caption: 'Your code calls `chain.handle(request)`. The request goes to the first link only, like a call to the one helpline number.',
+            caption: 'The second request carries Asha’s token. It enters the chain at the same place: `auth`.',
             focus: ['code', 'auth'],
             activeEdges: ['code-auth'],
             packets: [{ path: ['code', 'auth'], label: 'handle(req)' }],
@@ -859,28 +920,49 @@ console.log(\`\${chain.handle(new Request('/orders', 'tok-asha', '1x Filter Coff
             focus: ['code', 'auth', 'limit', 'check'],
             activeEdges: ['limit-check', 'auth-limit', 'code-auth'],
             packets: [{ path: ['check', 'limit', 'auth', 'code'], label: '201 Created', tone: 'response' }],
-            inspect: [{ label: 'Console', content: '201 order 1 created', language: 'text' }],
+            inspect: [{ label: 'Console', content: '401 missing or unknown token\n201 order 1 created', language: 'text' }],
           },
           {
-            title: 'A request with no token',
-            caption: 'A second request arrives with no token at all. It enters the chain at the same place: `auth`.',
-            focus: ['code', 'auth'],
-            activeEdges: ['code-auth'],
-            packets: [{ path: ['code', 'auth'], label: 'handle(req)' }],
-            inspect: [{ label: 'request', content: 'path  = "/orders"\ntoken = null\nbody  = "1x Paneer Roll"', language: 'text' }],
+            title: 'An empty order',
+            caption: 'The third request has Asha’s token but a blank body. `auth` lets it through, and `limit` counts it before forwarding: `tok-asha` is now at 2 of 3.',
+            focus: ['code', 'auth', 'limit', 'check'],
+            activeEdges: ['code-auth', 'auth-limit', 'limit-check'],
+            nodeState: { auth: { tone: 'ok', badge: 'token ok' }, limit: { tone: 'ok', badge: '2 of 3' } },
+            packets: [{ path: ['code', 'auth', 'limit', 'check'], label: 'handle(req)' }],
+            inspect: [
+              { label: 'request', content: 'path  = "/orders"\ntoken = "tok-asha"\nbody  = "  "', language: 'text' },
+              { label: 'limit.counts', content: '{ "tok-asha": 2 }', language: 'text' },
+            ],
           },
           {
-            title: 'The chain stops at the first link',
-            caption: '`auth` returns 401 itself and never calls `forward`. The rate limiter, the validator and the controller do not run, and the count for `tok-asha` does not change.',
-            focus: ['code', 'auth'],
-            activeEdges: ['code-auth'],
-            nodeState: { auth: { tone: 'error', badge: 'no token' } },
-            packets: [{ path: ['auth', 'code'], label: '401', tone: 'error' }],
-            inspect: [{ label: 'Console', content: '401 missing or unknown token', language: 'text' }],
+            title: 'Validation stops it',
+            caption: '`check` returns 400 and never calls the controller. The 400 travels back through `limit` and `auth`. But the count already went up: this failed request still used one of Asha’s three.',
+            focus: ['code', 'auth', 'limit', 'check'],
+            activeEdges: ['limit-check', 'auth-limit', 'code-auth'],
+            nodeState: { check: { tone: 'error', badge: 'empty body' }, limit: { tone: 'warn', badge: '2 of 3' } },
+            packets: [{ path: ['check', 'limit', 'auth', 'code'], label: '400', tone: 'error' }],
+            inspect: [
+              { label: 'Console', content: '401 missing or unknown token\n201 order 1 created\n400 order is empty', language: 'text' },
+            ],
+          },
+          {
+            title: 'Order 2 goes through',
+            caption: 'The fourth request, 2x Masala Dosa, passes every check. Its count is 3, still within the limit, so the controller creates order 2 and the 201 comes back.',
+            focus: ['code', 'auth', 'limit', 'check', 'orders'],
+            activeEdges: ['code-auth', 'auth-limit', 'limit-check', 'check-orders'],
+            nodeState: { limit: { tone: 'ok', badge: '3 of 3' }, orders: { tone: 'ok', badge: 'order 2' } },
+            packets: [
+              { path: ['code', 'auth', 'limit', 'check', 'orders'], label: 'handle(req)' },
+              { path: ['orders', 'check', 'limit', 'auth', 'code'], label: '201 Created', tone: 'response', delay: 4 },
+            ],
+            inspect: [
+              { label: 'Console', content: '401 missing or unknown token\n201 order 1 created\n400 order is empty\n201 order 2 created', language: 'text' },
+              { label: 'limit.counts', content: '{ "tok-asha": 3 }', language: 'text' },
+            ],
           },
           {
             title: 'One request too many',
-            caption: 'Two more valid requests from `tok-asha` go through, so its count is 3. The next one passes `auth`, but `limit` counts it as 4, returns 429 and stops the chain there.',
+            caption: 'The fifth request passes `auth`, but `limit` counts it as 4, returns 429 and stops the chain there. Five requests, four endings: the order of the links decided which one answered.',
             focus: ['code', 'auth', 'limit'],
             activeEdges: ['code-auth', 'auth-limit'],
             nodeState: { limit: { tone: 'error', badge: '4 of 3' } },
@@ -888,7 +970,10 @@ console.log(\`\${chain.handle(new Request('/orders', 'tok-asha', '1x Filter Coff
               { path: ['code', 'auth', 'limit'], label: 'handle(req)' },
               { path: ['limit', 'auth', 'code'], label: '429', tone: 'error', delay: 2 },
             ],
-            inspect: [{ label: 'limit.counts', content: '{ "tok-asha": 4 }', language: 'text' }],
+            inspect: [
+              { label: 'Console', content: '401 missing or unknown token\n201 order 1 created\n400 order is empty\n201 order 2 created\n429 too many requests', language: 'text' },
+              { label: 'limit.counts', content: '{ "tok-asha": 4 }', language: 'text' },
+            ],
           },
         ],
       },
@@ -918,6 +1003,107 @@ console.log(\`\${chain.handle(new Request('/orders', 'tok-asha', '1x Filter Coff
         ['Typical end of the chain', 'The real work (a controller)', 'A fallback that answers "nobody could handle this"'],
         ['Examples', 'Web middleware, servlet filters', 'Helpline escalation, a UI click passed up to parent components'],
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Here is the helpline as a first-one-handles chain: one call each level can solve, one that climbs to the top, and what happens when the last level can also pass.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'First one handles: the helpline chain',
+        width: 800,
+        height: 280,
+        nodes: [hCaller, hBot, hAgent, hSupervisor],
+        edges: [
+          { id: 'caller-bot', from: 'caller', to: 'bot' },
+          { id: 'bot-agent', from: 'bot', to: 'agent' },
+          { id: 'agent-super', from: 'agent', to: 'super' },
+        ],
+        steps: [
+          {
+            title: 'One number, three levels',
+            caption: 'Each level either solves your problem, which ends the call, or transfers it untouched to the next level. Each one knows only who comes next.',
+            focus: ['caller', 'bot', 'agent', 'super'],
+            activeEdges: ['caller-bot', 'bot-agent', 'agent-super'],
+          },
+          {
+            title: 'A simple problem',
+            caption: 'Your internet is down. You dial the one number, and the bot picks up.',
+            focus: ['caller', 'bot'],
+            activeEdges: ['caller-bot'],
+            packets: [{ path: ['caller', 'bot'], label: 'internet down' }],
+          },
+          {
+            title: 'The bot solves it',
+            caption: 'The bot asks you to restart the router, and that fixes it. The call ends here: the agent and the supervisor never hear about it.',
+            focus: ['caller', 'bot'],
+            activeEdges: ['caller-bot'],
+            nodeState: { bot: { tone: 'ok', badge: 'handled' } },
+            packets: [{ path: ['bot', 'caller'], label: 'restart router', tone: 'response' }],
+          },
+          {
+            title: 'A harder problem',
+            caption: 'Later, after three days without internet, you call again to ask for a refund. The same bot picks up.',
+            focus: ['caller', 'bot'],
+            activeEdges: ['caller-bot'],
+            packets: [{ path: ['caller', 'bot'], label: 'refund, 3 days' }],
+          },
+          {
+            title: 'The bot passes it on',
+            caption: 'A refund is beyond the bot, so it transfers the call without acting on it. Your details go along.',
+            focus: ['bot', 'agent'],
+            activeEdges: ['bot-agent'],
+            nodeState: { bot: { badge: 'can’t help' } },
+            packets: [{ path: ['bot', 'agent'], label: 'refund, 3 days' }],
+          },
+          {
+            title: 'The agent passes it on',
+            caption: 'The agent fixes most problems, but cannot approve a refund. One more transfer.',
+            focus: ['agent', 'super'],
+            activeEdges: ['agent-super'],
+            nodeState: { agent: { badge: 'can’t approve' } },
+            packets: [{ path: ['agent', 'super'], label: 'refund, 3 days' }],
+          },
+          {
+            title: 'The supervisor answers',
+            caption: 'The supervisor decides, and this time the answer is yes. Exactly one level handled your call; the two before it only passed it along.',
+            focus: ['caller', 'bot', 'agent', 'super'],
+            activeEdges: ['agent-super', 'bot-agent', 'caller-bot'],
+            nodeState: { super: { tone: 'ok', badge: 'handled' } },
+            packets: [{ path: ['super', 'agent', 'bot', 'caller'], label: 'refund approved', tone: 'response' }],
+          },
+          {
+            title: 'A chain with no fallback',
+            caption: 'Now take the supervisor away, so the agent is the last level. The same refund call comes in and reaches the agent, as before.',
+            hide: ['super', 'agent-super'],
+            focus: ['caller', 'bot', 'agent'],
+            activeEdges: ['caller-bot', 'bot-agent'],
+            packets: [{ path: ['caller', 'bot', 'agent'], label: 'refund, 3 days' }],
+          },
+          {
+            title: 'The call falls off the end',
+            caption: 'The agent cannot help, and there is no next level to transfer to. Nobody answers, and you are left waiting on the line. The request has fallen off the end of the chain.',
+            focus: ['caller', 'agent'],
+            nodeState: {
+              agent: { tone: 'error', badge: 'no next level' },
+              caller: { tone: 'warn', badge: 'no answer' },
+            },
+          },
+          {
+            title: 'Every chain needs a last answer',
+            caption: 'Put the supervisor back as the fallback: a last level that always answers, even if only to say no. Now every call ends with exactly one answer.',
+            show: ['super', 'agent-super'],
+            focus: ['caller', 'bot', 'agent', 'super'],
+            activeEdges: ['agent-super', 'bot-agent', 'caller-bot'],
+            nodeState: { super: { tone: 'ok', badge: 'always answers' } },
+            packets: [
+              { path: ['agent', 'super'], label: 'refund, 3 days' },
+              { path: ['super', 'agent', 'bot', 'caller'], label: 'an answer', tone: 'response', delay: 1 },
+            ],
+          },
+        ],
+      },
     },
     {
       kind: 'callout',

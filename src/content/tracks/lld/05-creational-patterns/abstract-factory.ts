@@ -1,6 +1,49 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: the first version mixes families ---------- */
+
+const bCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  kind: 'generic',
+  x: 100,
+  y: 200,
+  info: 'The startup code. Priya’s phone is in dark mode, so it creates the screen with `darkMode = true`.',
+};
+
+const bScreen: DiagramNode = {
+  id: 'screen',
+  label: 'screen: CheckoutScreen',
+  kind: 'object',
+  x: 335,
+  y: 200,
+  w: 220,
+  info: 'The first `CheckoutScreen`. It holds a `darkMode` flag, and every widget line chooses its own class.',
+};
+
+const bDoor: DiagramNode = {
+  id: 'door',
+  label: 'door: DarkCheckbox',
+  kind: 'object',
+  x: 640,
+  y: 85,
+  w: 200,
+  hidden: true,
+  info: 'The checkbox line checked `darkMode`, so this one is dark.',
+};
+
+const bPay: DiagramNode = {
+  id: 'pay',
+  label: 'pay: LightButton',
+  kind: 'object',
+  x: 640,
+  y: 315,
+  w: 200,
+  hidden: true,
+  info: 'The button line never checked `darkMode`. A `LightButton` is a perfectly valid `Button`, so the compiler said nothing.',
+};
+
 /* ---------- Diagram 1: families and factories ---------- */
 
 const RENDER = '+ render(): String';
@@ -144,6 +187,7 @@ const rFactory: DiagramNode = {
   x: 640,
   y: 200,
   w: 240,
+  hidden: true,
   info: 'The dark theme’s factory. Every widget it makes belongs to the dark family.',
 };
 
@@ -426,7 +470,87 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: '**What just happened.** The checkbox line checked `darkMode` and came out dark. The button line never checked it, so a light button landed on a dark screen: the torch on Priya’s phone. Both Java and TypeScript compiled this happily, because a `LightButton` is a valid `Button`.',
+      text: '**What just happened.** The checkbox line checked `darkMode` and came out dark. The button line never checked it, so a light button landed on a dark screen: the torch on Priya’s phone. Both Java and TypeScript compiled this happily, because a `LightButton` is a valid `Button`. Here is that render, call by call.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Each widget chooses, and one chooses wrong',
+        width: 800,
+        height: 400,
+        nodes: [bCode, bScreen, bDoor, bPay],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'screen' },
+          { id: 's-door', from: 'screen', to: 'door', hidden: true },
+          { id: 's-pay', from: 'screen', to: 'pay', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'A screen with a flag',
+            caption: 'Priya’s phone is in dark mode, so your code creates the first `CheckoutScreen` with `darkMode = true`. Every widget line will make its own choice.',
+            focus: ['code', 'screen'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'screen'], label: 'new(true)' }],
+            inspect: [{ label: 'screen', content: 'darkMode = true', language: 'text' }],
+          },
+          {
+            title: 'Draw yourself',
+            caption: 'Priya taps Checkout, so your code calls `screen.render()`.',
+            focus: ['code', 'screen'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'screen'], label: 'render()' }],
+          },
+          {
+            title: 'The checkbox line checks the flag',
+            caption: 'The first line asks `darkMode ? … : …` and picks the dark class: `new DarkCheckbox("Leave at door")`.',
+            show: ['door', 's-door'],
+            focus: ['screen', 'door'],
+            activeEdges: ['s-door'],
+            packets: [{ path: ['screen', 'door'], label: 'new DarkCheckbox()' }],
+          },
+          {
+            title: 'The button line forgets',
+            caption: 'The next line was written without the check: `new LightButton("Place order")`. It compiles, because a `LightButton` is a `Button`.',
+            show: ['pay', 's-pay'],
+            focus: ['screen', 'pay'],
+            activeEdges: ['s-pay'],
+            nodeState: { pay: { tone: 'warn', badge: 'wrong family' } },
+            packets: [{ path: ['screen', 'pay'], label: 'new LightButton()' }],
+            inspect: [{ label: 'CheckoutScreen.render()', content: 'Button pay = new LightButton("Place order");\n// forgot dark mode', language: 'java' }],
+          },
+          {
+            title: 'The checkbox draws itself',
+            caption: 'The screen calls `render()` on the checkbox. It comes back white on charcoal, as it should.',
+            focus: ['screen', 'door'],
+            activeEdges: ['s-door'],
+            nodeState: { door: { tone: 'ok', badge: 'dark' } },
+            packets: [
+              { path: ['screen', 'door'], label: 'render()' },
+              { path: ['door', 'screen'], label: 'white on charcoal', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The button draws itself',
+            caption: 'Then `render()` on the button. It comes back black on white: a bright button on a dark screen.',
+            focus: ['screen', 'pay'],
+            activeEdges: ['s-pay'],
+            nodeState: { door: { tone: 'ok', badge: 'dark' }, pay: { tone: 'error', badge: 'light' } },
+            packets: [
+              { path: ['screen', 'pay'], label: 'render()' },
+              { path: ['pay', 'screen'], label: 'black on white', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The torch',
+            caption: '`render()` returns, and Priya sees the glare. Each widget made its own choice, and one forgotten check mixed the families. Nothing in the code could catch it.',
+            focus: ['code', 'screen', 'door', 'pay'],
+            activeEdges: ['c-s'],
+            nodeState: { door: { tone: 'ok', badge: 'dark' }, pay: { tone: 'error', badge: 'light' } },
+            packets: [{ path: ['screen', 'code'], label: 'returns', tone: 'response' }],
+            inspect: [{ label: 'Console', content: "[ ] Leave at door (white on charcoal)\nButton 'Place order' (black on white)", language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -579,6 +703,7 @@ export default defineLesson({
         height: 400,
         nodes: [rCode, rScreen, rFactory, rCheckbox, rButton],
         edges: [
+          { id: 'c-f', from: 'code', to: 'factory', curve: 110, hidden: true },
           { id: 'c-s', from: 'code', to: 'screen' },
           { id: 's-f', from: 'screen', to: 'factory' },
           { id: 'f-box', from: 'factory', to: 'box', hidden: true },
@@ -590,7 +715,10 @@ export default defineLesson({
           {
             title: 'Pick the family',
             caption: 'Your code reads Priya’s setting, `dark`, and creates a `DarkThemeFactory`. This is the only line in the app that decides the theme.',
+            show: ['factory', 'c-f'],
             focus: ['code', 'factory'],
+            activeEdges: ['c-f'],
+            packets: [{ path: ['code', 'factory'], label: 'new' }],
             inspect: [{ label: 'User settings', content: 'theme = dark', language: 'text' }],
           },
           {
@@ -653,12 +781,36 @@ export default defineLesson({
             packets: [{ path: ['factory', 'screen'], label: 'Button', tone: 'response' }],
           },
           {
-            title: 'Every widget matches',
-            caption: 'The screen calls `render()` on each widget and prints the results. Both are dark, no torch, and the screen code contains no theme check at all.',
-            show: ['s-box', 's-pay'],
-            focus: ['screen', 'box', 'pay'],
-            activeEdges: ['s-box', 's-pay'],
+            title: 'The checkbox draws itself',
+            caption: 'The screen calls `render()` on the checkbox it was given. It comes back white on charcoal.',
+            show: ['s-box'],
+            focus: ['screen', 'box'],
+            activeEdges: ['s-box'],
+            nodeState: { box: { tone: 'ok', badge: 'dark' } },
+            packets: [
+              { path: ['screen', 'box'], label: 'render()' },
+              { path: ['box', 'screen'], label: 'white on charcoal', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The button draws itself',
+            caption: 'Then `render()` on the button. It comes back white on charcoal too, because the same factory made it.',
+            show: ['s-pay'],
+            focus: ['screen', 'pay'],
+            activeEdges: ['s-pay'],
             nodeState: { box: { tone: 'ok', badge: 'dark' }, pay: { tone: 'ok', badge: 'dark' } },
+            packets: [
+              { path: ['screen', 'pay'], label: 'render()' },
+              { path: ['pay', 'screen'], label: 'white on charcoal', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Every widget matches',
+            caption: '`render()` returns to your code. Both widgets are dark, no torch, and the screen code contains no theme check at all.',
+            focus: ['code', 'screen', 'box', 'pay'],
+            activeEdges: ['c-s'],
+            nodeState: { box: { tone: 'ok', badge: 'dark' }, pay: { tone: 'ok', badge: 'dark' } },
+            packets: [{ path: ['screen', 'code'], label: 'returns', tone: 'response' }],
             inspect: [{ label: 'Console', content: "[ ] Leave at door (white on charcoal)\nButton 'Place order' (white on charcoal)", language: 'text' }],
           },
         ],

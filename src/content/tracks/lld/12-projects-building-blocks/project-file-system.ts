@@ -8,7 +8,7 @@ const cNode: DiagramNode = {
   label: 'Node',
   kind: 'class',
   stereotype: 'abstract',
-  x: 400,
+  x: 430,
   y: 80,
   members: [
     '- name: String',
@@ -24,10 +24,10 @@ const cFile: DiagramNode = {
   id: 'file',
   label: 'File',
   kind: 'class',
-  x: 140,
-  y: 280,
+  x: 135,
+  y: 252,
   hidden: true,
-  members: ['- content: String', '---', '+ read(): String', '+ write(content: String)', '+ size(): long'],
+  members: ['- content: String', '---', '+ read(): String', '+ write(content: String): void', '+ size(): long', '+ find(path, filter): List<String>'],
   info: '**File**: a leaf of the tree, such as `beach.jpg`. It holds text content, and its size is the number of bytes that text takes in UTF-8. Its `find` checks only itself.',
 };
 
@@ -35,16 +35,17 @@ const cDir: DiagramNode = {
   id: 'dir',
   label: 'Directory',
   kind: 'class',
-  x: 600,
-  y: 270,
+  x: 620,
+  y: 280,
   hidden: true,
   members: [
     '- children: Map<String, Node>',
     '---',
     '+ getChild(name: String): Optional<Node>',
-    '+ add(node: Node)',
+    '+ add(node: Node): void',
     '+ childNames(): List<String>',
     '+ size(): long',
+    '+ find(path, filter): List<String>',
   ],
   info: '**Directory**: a folder, such as `Goa-trip`. It holds child nodes by name, which may be files or more folders. Its size is the sum of its children’s sizes, and its `find` asks each child in turn.',
 };
@@ -53,18 +54,21 @@ const cFs: DiagramNode = {
   id: 'fs',
   label: 'FileSystem',
   kind: 'class',
-  x: 215,
-  y: 445,
+  x: 200,
+  y: 426,
   hidden: true,
   members: [
     '- root: Directory',
     '---',
     '+ mkdir(path: String)',
     '+ writeFile(path: String, content: String)',
+    '+ readFile(path: String): String',
     '+ ls(path: String): List<String>',
-    '+ find(path: String, filter: SearchFilter): List<String>',
+    '+ find(path, filter): List<String>',
+    '+ size(path: String): long',
+    '- resolve(names: List<String>): Node',
   ],
-  info: '**FileSystem**: the class your code uses. It turns path strings into walks through the tree. It also has `readFile` and `size`, left out of the box here.',
+  info: '**FileSystem**: the class your code uses. It turns path strings into walks through the tree. A private `split` helper, left out of the box, turns a path into its list of names before `resolve` walks them.',
 };
 
 const cFilter: DiagramNode = {
@@ -72,11 +76,17 @@ const cFilter: DiagramNode = {
   label: 'SearchFilter',
   kind: 'class',
   stereotype: 'interface',
-  x: 630,
-  y: 455,
+  x: 590,
+  y: 445,
   hidden: true,
-  members: ['+ matches(name: String, size: long): boolean', '+ and(other: SearchFilter): SearchFilter', '+ or(other: SearchFilter): SearchFilter'],
-  info: '**SearchFilter**: a yes-or-no test on a file’s name and size, like the filters in a folder’s search box. Small filters combine with `and` and `or` into bigger ones.',
+  members: [
+    '+ matches(name: String, size: long): boolean',
+    '+ and(other: SearchFilter): SearchFilter',
+    '+ or(other: SearchFilter): SearchFilter',
+    '+ static nameEndsWith(suffix: String): SearchFilter',
+    '+ static minSize(bytes: long): SearchFilter',
+  ],
+  info: '**SearchFilter**: a yes-or-no test on a file’s name and size, like the filters in a folder’s search box. The static methods make the basic filters, and `and` and `or` combine them into bigger ones.',
 };
 
 /* ---------- Diagram 2: resolving a path ---------- */
@@ -204,6 +214,61 @@ const sBeach: DiagramNode = {
   info: 'A stand-in for a photo: 2048 bytes of content.',
 };
 
+/* ---------- Diagram 4: two threads run mkdir at once ---------- */
+
+const rThreadA: DiagramNode = {
+  id: 'threadA',
+  label: 'thread A',
+  sublabel: 'mkdir("/Photos")',
+  kind: 'generic',
+  x: 110,
+  y: 80,
+  w: 170,
+  info: 'One of two threads sharing the same `FileSystem` object, running `mkdir("/Photos")`.',
+};
+
+const rThreadB: DiagramNode = {
+  id: 'threadB',
+  label: 'thread B',
+  sublabel: 'mkdir("/Photos")',
+  kind: 'generic',
+  x: 110,
+  y: 320,
+  w: 170,
+  info: 'The second thread, running the very same call at the very same moment.',
+};
+
+const rFs: DiagramNode = {
+  id: 'fs',
+  label: 'fs: FileSystem',
+  kind: 'object',
+  x: 380,
+  y: 200,
+  w: 170,
+  info: 'One file system object. Both threads run its `mkdir` code at once, with no lock.',
+};
+
+const rRoot: DiagramNode = {
+  id: 'root',
+  label: 'root: Directory',
+  kind: 'object',
+  x: 650,
+  y: 80,
+  w: 190,
+  info: 'The root directory. At the start it holds only `Downloads`.',
+};
+
+const rPhotos: DiagramNode = {
+  id: 'photos',
+  label: 'Photos: Directory',
+  kind: 'object',
+  x: 650,
+  y: 320,
+  w: 200,
+  hidden: true,
+  info: 'The `Photos` folder that thread A creates and adds to the root.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -271,7 +336,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'text',
-      text: 'The heart of the design is one loop in the diagram: a `Directory` *is a* `Node`, and it also *contains* `Node`s. That loop is what lets a folder hold files and other folders, to any depth, just like Photos holding Goa-trip. Watch for it as the diagram builds up.',
+      text: 'The heart of the design is one loop in the diagram: a `Directory` *is a* `Node`, and it also *contains* `Node`s. That loop is what lets a folder hold files and other folders, to any depth, just like Photos holding Goa-trip. Watch for it as the diagram builds up. To keep the boxes narrow, the `find` methods below `Node` list parameter names without types.',
     },
     {
       kind: 'diagram',
@@ -295,14 +360,14 @@ export default defineLesson({
           },
           {
             title: 'A file is a node',
-            caption: '`File` inherits from `Node`: a solid line with a hollow triangle at the parent. It adds content, and its `size` counts the bytes of that content.',
+            caption: '`File` inherits from `Node`: a solid line with a hollow triangle at the parent. It adds content, and its `size` counts the bytes of that content. Its `find` checks only the file itself.',
             show: ['file', 'file-node'],
             focus: ['file', 'node'],
             activeEdges: ['file-node'],
           },
           {
             title: 'A directory is a node too',
-            caption: '`Directory` also inherits from `Node`. Its `size` works completely differently: it asks each child for its size and adds them up.',
+            caption: '`Directory` also inherits from `Node`. Its `size` and `find` work completely differently: they ask each child in turn and combine the answers.',
             show: ['dir', 'dir-node'],
             focus: ['dir', 'node'],
             activeEdges: ['dir-node'],
@@ -316,17 +381,23 @@ export default defineLesson({
           },
           {
             title: 'The entry point',
-            caption: '`FileSystem` owns exactly one directory, the root. Your code never touches nodes directly: it passes path strings, and `FileSystem` finds the right node.',
+            caption: '`FileSystem` owns exactly one directory, the root. Your code never touches nodes directly: it passes path strings, and the private `resolve` walks from the root to the node a path names. Every public method starts that way.',
             show: ['fs', 'fs-root'],
             focus: ['fs', 'dir'],
             activeEdges: ['fs-root'],
           },
           {
             title: 'Filters for find',
-            caption: '`find` takes a `SearchFilter`: a test that says yes or no for a file’s name and size. The dashed arrow is a dependency, because `FileSystem` only receives a filter as a parameter and passes it down the tree.',
+            caption: '`find` takes a `SearchFilter`: a test that says yes or no for a file’s name and size. The underlined methods are static: they make the basic filters. The dashed arrow is a dependency, because `FileSystem` only receives a filter as a parameter and passes it down the tree.',
             show: ['filter', 'fs-filter'],
             focus: ['fs', 'filter'],
             activeEdges: ['fs-filter'],
+          },
+          {
+            title: 'The whole design',
+            caption: 'Your code speaks in paths to `FileSystem`, which finds a node. From there, `size` and `find` travel down the tree through `Node`, and no class ever asks what kind of node it holds.',
+            focus: ['node', 'file', 'dir', 'fs', 'filter'],
+            activeEdges: ['file-node', 'dir-node', 'dir-children', 'fs-root', 'fs-filter'],
           },
         ],
       },
@@ -413,7 +484,15 @@ export default defineLesson({
           },
           {
             title: 'A path that does not exist',
-            caption: 'Now `readFile("/Downloads/plans.txt")`. The walk reaches `Downloads` as before, but `getChild("plans.txt")` returns an empty `Optional`. The file system stops and throws, naming the exact path that is missing.',
+            caption: 'Now your code calls `readFile("/Downloads/plans.txt")`. The split gives two names again, and the first step of the walk goes exactly as before: the root hands back `Downloads`.',
+            focus: ['code', 'fs'],
+            activeEdges: ['c-f'],
+            packets: [{ path: ['code', 'fs'], label: 'readFile(path)' }],
+            inspect: [{ label: 'split("/Downloads/plans.txt")', content: '["Downloads", "plans.txt"]', language: 'text' }],
+          },
+          {
+            title: 'The name is not there',
+            caption: '`downloads.getChild("plans.txt")` finds no such child and returns an empty `Optional`. The walk can’t go on.',
             focus: ['fs', 'downloads'],
             activeEdges: ['f-d'],
             nodeState: { fs: { tone: 'error', badge: 'not found' } },
@@ -421,6 +500,15 @@ export default defineLesson({
               { path: ['fs', 'downloads'], label: 'getChild(…)' },
               { path: ['downloads', 'fs'], label: 'empty', tone: 'error', delay: 1 },
             ],
+            inspect: [{ label: 'walked so far', content: '/Downloads/plans.txt   (plans.txt is missing)', language: 'text' }],
+          },
+          {
+            title: 'The error names where it broke',
+            caption: '`resolve` throws, and the exception travels back to your code. Its message holds `walked`, the path up to the name that failed, so the caller learns exactly which part is missing.',
+            focus: ['code', 'fs'],
+            activeEdges: ['c-f'],
+            nodeState: { fs: { tone: 'error', badge: 'not found' } },
+            packets: [{ path: ['fs', 'code'], label: 'exception', tone: 'error' }],
             inspect: [{ label: 'Exception message', content: 'No such file or directory: /Downloads/plans.txt', language: 'text' }],
           },
         ],
@@ -1179,6 +1267,88 @@ error: Paths must start with /: Downloads`,
     {
       kind: 'text',
       text: 'This design assumes one thread. Share it between threads and `mkdir` breaks first. Two threads both run `mkdir("/Photos")`, and both see that `Photos` is missing. Then both create it. Depending on timing, the second `add` throws “already exists”, so a request that should have worked fails. Or both pass the check before either one adds, and one new folder quietly replaces the other, along with anything already put inside it. That’s a check-then-act race, explained in [Concurrency Basics](lesson:concurrency-basics).\n\nThe simplest safe fix is one read-write lock for the whole tree. Many threads can read at once, and a writer waits for exclusive access. Java provides `ReentrantReadWriteLock`, covered in [Concurrency Patterns](lesson:concurrency-patterns). A finer design locks each directory separately. To avoid deadlock, threads then always take locks from the root downward, in the same order.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two threads run mkdir("/Photos") at once',
+        width: 800,
+        height: 400,
+        nodes: [rThreadA, rThreadB, rFs, rRoot, rPhotos],
+        edges: [
+          { id: 'a-f', from: 'threadA', to: 'fs' },
+          { id: 'b-f', from: 'threadB', to: 'fs' },
+          { id: 'f-r', from: 'fs', to: 'root' },
+          { id: 'r-p', from: 'root', to: 'photos', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Two threads, one missing folder',
+            caption: 'Say two threads share the file system, and both call `mkdir("/Photos")` at the same moment. The tree holds only `Downloads`, so `Photos` doesn’t exist yet.',
+            focus: ['threadA', 'threadB', 'fs'],
+            activeEdges: ['a-f', 'b-f'],
+            packets: [
+              { path: ['threadA', 'fs'], label: 'mkdir("/Photos")' },
+              { path: ['threadB', 'fs'], label: 'mkdir("/Photos")' },
+            ],
+            inspect: [{ label: 'tree', content: '/\n└── Downloads/', language: 'text' }],
+          },
+          {
+            title: 'Both check, both see nothing',
+            caption: 'Each thread runs the same loop. Both call `root.getChild("Photos")` before either has added anything, and both get an empty `Optional`. Each now believes it must create the folder.',
+            focus: ['fs', 'root'],
+            activeEdges: ['f-r'],
+            packets: [
+              { path: ['fs', 'root'], label: 'getChild ×2' },
+              { path: ['root', 'fs'], label: 'empty, empty', tone: 'response', delay: 1 },
+            ],
+            nodeState: { threadA: { badge: 'Photos missing' }, threadB: { badge: 'Photos missing' } },
+          },
+          {
+            title: 'Thread A creates Photos',
+            caption: 'Thread A acts on what it saw. It makes a new `Directory("Photos")` and calls `root.add`. The name is free, so the folder goes in, and A’s `mkdir` returns.',
+            show: ['photos', 'r-p'],
+            focus: ['threadA', 'fs', 'root', 'photos'],
+            activeEdges: ['f-r', 'r-p', 'a-f'],
+            packets: [
+              { path: ['fs', 'root'], label: 'add(Photos)', tone: 'data' },
+              { path: ['fs', 'threadA'], label: 'done', tone: 'response', delay: 1 },
+            ],
+            nodeState: { threadA: { tone: 'ok', badge: 'created' }, threadB: { badge: 'Photos missing' }, photos: { tone: 'ok', badge: 'from A' } },
+          },
+          {
+            title: 'Thread B acts on old news',
+            caption: 'Thread B checked before A added, so it makes its own `Photos` and calls `root.add` too. Now the name is taken. `add` throws “Photos already exists”, and a request that should have worked fails.',
+            focus: ['threadB', 'fs', 'root'],
+            activeEdges: ['f-r', 'b-f'],
+            packets: [
+              { path: ['fs', 'root'], label: 'add(Photos)', tone: 'data' },
+              { path: ['root', 'fs'], label: 'already exists', tone: 'error', delay: 1 },
+              { path: ['fs', 'threadB'], label: 'already exists', tone: 'error', delay: 2 },
+            ],
+            nodeState: { threadB: { tone: 'error', badge: 'failed' }, photos: { tone: 'ok', badge: 'from A' } },
+          },
+          {
+            title: 'Or, worse, a lost folder',
+            caption: 'With slightly different timing, both threads pass the `containsKey` check inside `add` before either calls `put`. Then B’s `put` replaces A’s folder, along with anything A already put inside it, and neither thread sees an error.',
+            focus: ['root', 'photos'],
+            activeEdges: ['r-p'],
+            nodeState: { photos: { tone: 'error', badge: 'replaced by B' } },
+          },
+          {
+            title: 'One lock for the whole tree',
+            caption: 'The fix from the text: hold one write lock for the whole `mkdir`. Thread B now waits until A is done, so its `getChild("Photos")` finds the folder, and B finishes without creating anything.',
+            focus: ['threadB', 'fs', 'root', 'photos'],
+            activeEdges: ['f-r', 'b-f', 'r-p'],
+            packets: [
+              { path: ['fs', 'root'], label: 'getChild(…)' },
+              { path: ['root', 'fs'], label: 'Photos', tone: 'response', delay: 1 },
+              { path: ['fs', 'threadB'], label: 'done', tone: 'response', delay: 2 },
+            ],
+            nodeState: { threadA: { tone: 'ok', badge: 'done' }, threadB: { tone: 'ok', badge: 'done' }, photos: { tone: 'ok', badge: 'from A' } },
+          },
+        ],
+      },
     },
     {
       kind: 'table',

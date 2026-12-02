@@ -10,7 +10,7 @@ export const concurrency: Module = {
       title: "Concurrency Basics and Race Conditions",
       summary: "Threads, shared state, and how two operations on the same object can interleave and corrupt it.",
       level: 'advanced',
-      minutes: 18,
+      minutes: 20,
       load: () => import('./concurrency-basics'),
     },
     {
@@ -18,7 +18,7 @@ export const concurrency: Module = {
       title: "Locks, Semaphores and Deadlocks",
       summary: "Mutual exclusion, limiting access to N at a time, and how two locks can freeze a program.",
       level: 'advanced',
-      minutes: 21,
+      minutes: 25,
       load: () => import('./locks-and-synchronization'),
     },
     {
@@ -26,7 +26,7 @@ export const concurrency: Module = {
       title: "Designing Thread-Safe Classes",
       summary: "Immutability, confinement, atomic operations, concurrent collections, and optimistic versus pessimistic locking.",
       level: 'advanced',
-      minutes: 20,
+      minutes: 23,
       load: () => import('./thread-safe-design'),
     },
     {
@@ -34,7 +34,7 @@ export const concurrency: Module = {
       title: "Concurrency Patterns",
       summary: "Producer-consumer queues, thread pools and read-write locks: proven shapes for concurrent work.",
       level: 'advanced',
-      minutes: 18,
+      minutes: 21,
       load: () => import('./concurrency-patterns'),
     },
   ],

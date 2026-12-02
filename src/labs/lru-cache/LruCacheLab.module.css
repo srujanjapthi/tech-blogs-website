@@ -207,6 +207,7 @@
 }
 
 .empty {
+  display: block;
   font-size: 0.8rem;
   color: var(--text-subtle);
 }

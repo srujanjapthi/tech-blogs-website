@@ -30,6 +30,10 @@
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: saturate(1.2) blur(6px);
+  /* Carries the bottom line on into the reserved scrollbar gutter at the right
+     edge (border-image outset is drawn outside the box without making the page
+     scroll sideways). */
+  border-image: linear-gradient(to top, var(--border) 1px, transparent 1px) fill 0 / 0 / 0 100vmax;
   /* Kept still during page transitions (see global.css). */
   view-transition-name: site-header;
 }
@@ -119,12 +123,29 @@
   flex: 1;
 }
 
+.main:focus {
+  outline: none;
+}
+
+/* Touch screens: every header control is at least 40px tall, easy to tap. */
+@media (pointer: coarse) {
+  .headerInner :is(a, button) {
+    min-height: 40px;
+  }
+  .headerInner button {
+    min-width: 40px;
+  }
+}
+
 /* Footer: a quiet band under the page. Brand and purpose on the left, link
    columns on the right, the trademark notice in a strip of its own below. */
 .footer {
   margin-top: 96px;
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface-2) 55%, var(--bg));
+  /* Same band and top line continued into the scrollbar gutter at the right edge. */
+  border-image: linear-gradient(var(--border) 0 1px, color-mix(in srgb, var(--surface-2) 55%, var(--bg)) 1px) fill 0 / 0 / 0
+    100vmax;
 }
 
 .footerInner {
@@ -183,13 +204,15 @@
 
 .footerLinks {
   display: grid;
-  gap: 10px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .footerLinks a {
+  display: inline-block;
+  padding: 4px 0;
   font-size: 0.9375rem;
   color: var(--text-muted);
   text-decoration: none;
@@ -236,5 +259,14 @@
   }
   .brand span {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .footerLinks a {
+    padding: 10px 0;
+  }
+  .footerLinks {
+    gap: 0;
   }
 }

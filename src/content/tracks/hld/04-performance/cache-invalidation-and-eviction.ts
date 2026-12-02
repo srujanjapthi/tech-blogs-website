@@ -185,7 +185,10 @@ export default defineLesson({
             focus: ['srvA', 'db'],
             activeEdges: ['a-d'],
             nodeState: { cache: { note: 'group:42 = Trip' }, db: { badge: 'Goa', note: 'name = Goa' } },
-            packets: [{ path: ['srvA', 'db'], label: "SET name='Goa'" }],
+            packets: [
+              { path: ['srvA', 'db'], label: "SET name='Goa'" },
+              { path: ['db', 'srvA'], label: 'OK', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'SQL from server A', content: "UPDATE chat_groups SET name = 'Goa' WHERE id = 42;" }],
           },
           {
@@ -194,7 +197,10 @@ export default defineLesson({
             focus: ['srvB', 'db'],
             activeEdges: ['b-d'],
             nodeState: { srvA: { tone: 'warn', badge: 'paused' }, cache: { note: 'group:42 = Trip' }, db: { badge: 'Ooty', note: 'name = Ooty' } },
-            packets: [{ path: ['srvB', 'db'], label: "SET name='Ooty'" }],
+            packets: [
+              { path: ['srvB', 'db'], label: "SET name='Ooty'" },
+              { path: ['db', 'srvB'], label: 'OK', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'SQL from server B', content: "UPDATE chat_groups SET name = 'Ooty' WHERE id = 42;" }],
           },
           {
@@ -245,7 +251,9 @@ export default defineLesson({
             nodeState: { srvA: { tone: 'warn', badge: 'paused' }, cache: { note: 'group:42 = Trip' }, db: { badge: 'Ooty', note: 'name = Ooty' } },
             packets: [
               { path: ['srvA', 'db'], label: "SET name='Goa'" },
-              { path: ['srvB', 'db'], label: "SET name='Ooty'", delay: 1 },
+              { path: ['db', 'srvA'], label: 'OK', tone: 'data', delay: 1 },
+              { path: ['srvB', 'db'], label: "SET name='Ooty'", delay: 1.5 },
+              { path: ['db', 'srvB'], label: 'OK', tone: 'data', delay: 2.5 },
             ],
           },
           {
@@ -403,9 +411,12 @@ export default defineLesson({
             activeEdges: ['1-c', '2-c', '3-c'],
             nodeState: { app1: { badge: 'MISS' }, app2: { badge: 'MISS' }, app3: { badge: 'MISS' }, cache: { tone: 'warn', note: 'home:feed gone' } },
             packets: [
-              { path: ['cache', 'app1'], label: '(nil)', tone: 'data' },
-              { path: ['cache', 'app2'], label: '(nil)', tone: 'data' },
-              { path: ['cache', 'app3'], label: '(nil)', tone: 'data' },
+              { path: ['app1', 'cache'], label: 'GET home:feed' },
+              { path: ['app2', 'cache'], label: 'GET home:feed' },
+              { path: ['app3', 'cache'], label: 'GET home:feed' },
+              { path: ['cache', 'app1'], label: '(nil)', tone: 'data', delay: 1 },
+              { path: ['cache', 'app2'], label: '(nil)', tone: 'data', delay: 1 },
+              { path: ['cache', 'app3'], label: '(nil)', tone: 'data', delay: 1 },
             ],
           },
           {
@@ -422,10 +433,22 @@ export default defineLesson({
           },
           {
             title: 'Everything slows down',
-            caption: 'The overloaded database becomes slow for **every** query, not just the feed. Requests wait, some fail, users retry, and the extra load makes recovery harder. When the queries finally finish, each one writes the same value to the cache: hundreds of copies of wasted work.',
-            focus: ['app1', 'app2', 'app3', 'cache', 'db'],
-            activeEdges: ['1-c', '2-c', '3-c'],
+            caption: 'The overloaded database becomes slow for **every** query, not just the feed. Requests wait, some time out, users retry, and the extra load makes recovery harder. The feed queries finish one by one, seconds late.',
+            focus: ['app1', 'app2', 'app3', 'db'],
+            activeEdges: ['1-d', '2-d', '3-d'],
             nodeState: { db: { tone: 'error', badge: 'overloaded' }, app1: { tone: 'warn', badge: 'slow' }, app2: { tone: 'warn', badge: 'slow' }, app3: { tone: 'warn', badge: 'slow' } },
+            packets: [
+              { path: ['db', 'app1'], label: 'feed, seconds late', tone: 'data' },
+              { path: ['db', 'app2'], label: 'feed, seconds late', tone: 'data', delay: 0.6 },
+              { path: ['db', 'app3'], label: 'feed, seconds late', tone: 'data', delay: 1.2 },
+            ],
+          },
+          {
+            title: 'Hundreds of identical refills',
+            caption: 'Each finished request writes the same feed into the cache: hundreds of copies of wasted work, when one query and one write would have been enough.',
+            focus: ['app1', 'app2', 'app3', 'cache'],
+            activeEdges: ['1-c', '2-c', '3-c'],
+            nodeState: { db: { tone: 'warn', badge: 'recovering' }, cache: { tone: 'ok', note: 'home:feed (written 800 times)' } },
             packets: [
               { path: ['app1', 'cache'], label: 'SET home:feed', tone: 'data' },
               { path: ['app2', 'cache'], label: 'SET home:feed', tone: 'data', delay: 0.4 },
@@ -460,6 +483,14 @@ export default defineLesson({
             focus: ['app1', 'app2', 'app3', 'cache'],
             activeEdges: ['1-c', '2-c', '3-c'],
             nodeState: { app1: { badge: 'MISS' }, app2: { badge: 'MISS' }, app3: { badge: 'MISS' }, cache: { tone: 'warn', note: 'home:feed gone' } },
+            packets: [
+              { path: ['app1', 'cache'], label: 'GET home:feed' },
+              { path: ['app2', 'cache'], label: 'GET home:feed' },
+              { path: ['app3', 'cache'], label: 'GET home:feed' },
+              { path: ['cache', 'app1'], label: '(nil)', tone: 'data', delay: 1 },
+              { path: ['cache', 'app2'], label: '(nil)', tone: 'data', delay: 1 },
+              { path: ['cache', 'app3'], label: '(nil)', tone: 'data', delay: 1 },
+            ],
           },
           {
             title: 'Everyone tries to take the lock',
@@ -471,6 +502,9 @@ export default defineLesson({
               { path: ['app1', 'cache'], label: 'SET lock NX' },
               { path: ['app2', 'cache'], label: 'SET lock NX' },
               { path: ['app3', 'cache'], label: 'SET lock NX' },
+              { path: ['cache', 'app1'], label: 'OK', tone: 'data', delay: 1 },
+              { path: ['cache', 'app2'], label: '(nil)', tone: 'data', delay: 1 },
+              { path: ['cache', 'app3'], label: '(nil)', tone: 'data', delay: 1 },
             ],
             inspect: [
               { label: 'Server 1 (first)', content: '> SET lock:home:feed 7f3a NX PX 5000\nOK' },
@@ -483,7 +517,10 @@ export default defineLesson({
             focus: ['app1', 'db'],
             activeEdges: ['1-d'],
             nodeState: { db: { tone: 'busy', badge: '1 query' }, app2: { note: 'waiting 50 ms' }, app3: { note: 'waiting 50 ms' } },
-            packets: [{ path: ['app1', 'db'], label: 'feed query' }],
+            packets: [
+              { path: ['app1', 'db'], label: 'feed query' },
+              { path: ['db', 'app1'], label: 'feed', tone: 'data', delay: 1 },
+            ],
           },
           {
             title: 'Refill the cache and release the lock',
@@ -503,6 +540,8 @@ export default defineLesson({
             packets: [
               { path: ['app2', 'cache'], label: 'GET home:feed' },
               { path: ['app3', 'cache'], label: 'GET home:feed' },
+              { path: ['cache', 'app2'], label: 'feed', tone: 'data', delay: 1 },
+              { path: ['cache', 'app3'], label: 'feed', tone: 'data', delay: 1 },
             ],
           },
         ],

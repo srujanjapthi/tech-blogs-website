@@ -276,10 +276,13 @@ export default defineLesson({
           },
           {
             title: 'The app asks to open a file',
-            caption: 'notes-api wants to read its config file. It can’t read the disk itself, so it makes a **system call**: `openat`. The `strace` tool prints every system call a process makes, so we can watch.',
+            caption: 'notes-api wants to read its config file. It can’t touch the disk itself, so it makes a **system call**, `openat`. The kernel checks that user `maya` may read the file and answers `21`: a file descriptor, the number the process uses for this open file from now on. The `strace` tool prints every system call, so we can watch.',
             focus: ['pnotes', 'kernel'],
             activeEdges: ['n-k'],
-            packets: [{ path: ['pnotes', 'kernel'], label: 'openat(...)' }],
+            packets: [
+              { path: ['pnotes', 'kernel'], label: 'openat(...)' },
+              { path: ['kernel', 'pnotes'], label: 'fd 21', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'System call (strace output)',
@@ -289,12 +292,16 @@ export default defineLesson({
             ],
           },
           {
-            title: 'The kernel checks and reads the disk',
-            caption: 'The kernel checks that user `maya` may read this file, finds where its data lives on the disk, and reads it. The `21` above is a file descriptor: the number the process uses for this open file from now on.',
-            focus: ['kernel', 'disk'],
-            activeEdges: ['k-d'],
+            title: 'The kernel reads the disk',
+            caption: 'Next the app calls `read` on descriptor 21. The kernel finds where the file’s data lives on the disk and reads those blocks.',
+            focus: ['pnotes', 'kernel', 'disk'],
+            activeEdges: ['n-k', 'k-d'],
             nodeState: { kernel: { tone: 'busy', badge: 'reading' } },
-            packets: [{ path: ['kernel', 'disk'], label: 'read blocks', tone: 'data' }],
+            packets: [
+              { path: ['pnotes', 'kernel'], label: 'read(21, ...)' },
+              { path: ['kernel', 'disk'], label: 'read blocks', tone: 'data', delay: 1 },
+              { path: ['disk', 'kernel'], label: 'file data', tone: 'data', delay: 2 },
+            ],
           },
           {
             title: 'The data comes back',
@@ -312,14 +319,35 @@ export default defineLesson({
           },
           {
             title: 'Networking works the same way',
-            caption: 'To accept requests, notes-api asks the kernel to listen on port 3000. When a packet for port 3000 reaches the network card, the kernel hands it to this process.',
-            focus: ['pnotes', 'kernel', 'nic'],
-            activeEdges: ['n-k', 'k-n'],
-            packets: [{ path: ['pnotes', 'kernel'], label: 'listen :3000' }],
+            caption: 'To accept requests, notes-api asks the kernel for a socket that listens on port 3000. The kernel reserves the port for this process and returns 0, which means success.',
+            focus: ['pnotes', 'kernel'],
+            activeEdges: ['n-k'],
+            packets: [
+              { path: ['pnotes', 'kernel'], label: 'listen :3000' },
+              { path: ['kernel', 'pnotes'], label: 'ok (0)', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'System calls (simplified)',
                 content: 'socket(AF_INET6, SOCK_STREAM, ...) = 22\nbind(22, { port 3000, any address }) = 0\nlisten(22, 511) = 0',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'A connection arrives at the network card',
+            caption: 'A client connects to port 3000. The packet reaches the network card, and the kernel looks up which process owns that port and hands the new connection to notes-api. The app never touched the network card.',
+            focus: ['nic', 'kernel', 'pnotes'],
+            activeEdges: ['k-n', 'n-k'],
+            nodeState: { pnotes: { badge: 'new connection' } },
+            packets: [
+              { path: ['nic', 'kernel'], label: 'TCP to :3000' },
+              { path: ['kernel', 'pnotes'], label: 'new connection', tone: 'data', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'System call (simplified)',
+                content: 'accept4(22, ...) = 23     a new connection on port 3000',
                 language: 'text',
               },
             ],
@@ -456,6 +484,18 @@ export default defineLesson({
             ],
           },
           {
+            title: 'A kernel crash on the VM side',
+            caption: 'Suppose a bug crashes a kernel: a **kernel panic**. On the left it’s Guest OS 1’s kernel, so only VM 1 stops, and notes-api with it. billing keeps running in VM 2, on its own kernel.',
+            focus: ['gos1', 'app1', 'gos2', 'app2'],
+            nodeState: { gos1: { tone: 'error', badge: 'kernel panic' }, app1: { tone: 'error', badge: 'down' }, gos2: { tone: 'ok', badge: 'unaffected' }, app2: { tone: 'ok', badge: 'running' } },
+          },
+          {
+            title: 'A kernel crash on the container side',
+            caption: 'On the right there’s only one kernel. If the host kernel panics, the whole machine stops, and every container goes down with it: the burst main pipe that floods every flat.',
+            focus: ['hos', 'c1', 'c2', 'c3'],
+            nodeState: { hos: { tone: 'error', badge: 'kernel panic' }, c1: { tone: 'error', badge: 'down' }, c2: { tone: 'error', badge: 'down' }, c3: { tone: 'error', badge: 'down' } },
+          },
+          {
             title: 'Side by side',
             caption: 'VMs give each app its own kernel and stronger isolation, at the cost of a full OS each. Containers are lighter and start faster, but they all depend on one shared kernel.',
             focus: ['gos1', 'gos2', 'app1', 'app2', 'hyp', 'c1', 'c2', 'c3', 'hos'],
@@ -582,12 +622,33 @@ export default defineLesson({
             inspect: [{ label: 'On the Mac', content: '$ docker run --rm alpine uname -s' }],
           },
           {
-            title: 'The container uses the VM’s kernel',
-            caption: 'The daemon starts the container inside the VM, where it shares the VM’s Linux kernel. That’s why the same question now gets the answer Linux, not Darwin.',
-            show: ['ctr', 'd-c', 'c-k'],
-            focus: ['daemon', 'ctr', 'vmk'],
-            activeEdges: ['d-c', 'c-k'],
+            title: 'The daemon starts the container',
+            caption: 'The daemon starts an `alpine` container inside the VM. There it’s an ordinary Linux process, next to the daemon.',
+            show: ['ctr', 'd-c'],
+            focus: ['daemon', 'ctr'],
+            activeEdges: ['d-c'],
             nodeState: { ctr: { tone: 'ok', badge: 'running' } },
+            packets: [{ path: ['daemon', 'ctr'], label: 'start', tone: 'data' }],
+          },
+          {
+            title: 'The container uses the VM’s kernel',
+            caption: 'Inside the container, `uname -s` asks the kernel for its name. The only kernel it can reach is the VM’s Linux kernel, so the answer is Linux, not Darwin.',
+            show: ['c-k'],
+            focus: ['ctr', 'vmk'],
+            activeEdges: ['c-k'],
+            nodeState: { ctr: { tone: 'ok', badge: 'running' } },
+            packets: [
+              { path: ['ctr', 'vmk'], label: 'uname()' },
+              { path: ['vmk', 'ctr'], label: 'Linux', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The answer comes back to the Mac',
+            caption: 'The daemon passes the container’s output back to the `docker` command, which prints it on the Mac. The command has finished, so the container exits and `--rm` removes it. A Linux answer, from the Linux kernel Docker Desktop runs for you.',
+            focus: ['ctr', 'daemon', 'term'],
+            activeEdges: ['d-c', 't-d'],
+            nodeState: { ctr: { tone: 'warn', badge: 'removed' } },
+            packets: [{ path: ['ctr', 'daemon', 'term'], label: 'Linux', tone: 'response' }],
             inspect: [{ label: 'On the Mac', content: '$ docker run --rm alpine uname -s\nLinux' }],
           },
         ],

@@ -32,6 +32,24 @@ const lwwEdges: DiagramEdge[] = [
   { id: 'x-y', from: 'rx', to: 'ry' },
 ];
 
+// ---------- Version vector diagram (same people, same replicas) ----------
+
+const vvX: DiagramNode = {
+  ...replicaX,
+  sublabel: 'version vectors',
+  info: 'The same replica, now tagging every value with a version vector `[X, Y]`: how many writes from each replica this value has seen. Its clock no longer matters.',
+};
+const vvY: DiagramNode = {
+  ...replicaY,
+  sublabel: 'version vectors',
+  info: 'The other replica. It compares vectors slot by slot: a value whose vector is bigger in every slot replaces the old one, and concurrent values are both kept.',
+};
+const vvEdges: DiagramEdge[] = [
+  { id: 'p-x', from: 'priya', to: 'rx' },
+  { id: 'r-y', from: 'ravi', to: 'ry' },
+  { id: 'x-y', from: 'rx', to: 'ry', both: true },
+];
+
 // ---------- Logical clock diagrams (shared layout) ----------
 
 const p1: DiagramNode = { id: 'p1', label: 'P1', sublabel: 'process 1', kind: 'server', x: 130, y: 160, info: 'A process (a server or service) that keeps its own logical clock. It never looks at the wall clock.' };
@@ -131,11 +149,14 @@ export default defineLesson({
         steps: [
           {
             title: 'Priya writes through Replica X',
-            caption: 'At real time 10:00:00.000, Priya sets the title to "Draft". Replica X’s clock is 3 seconds fast and reads 10:00:03.000, so that’s the timestamp it stores.',
+            caption: 'Two replicas accept writes and keep the value with the highest timestamp. At real time 10:00:00.000, Priya sets the title to "Draft". Replica X’s clock is 3 seconds fast and reads 10:00:03.000, so that’s the timestamp it stores before confirming.',
             focus: ['priya', 'rx'],
             activeEdges: ['p-x'],
             nodeState: { rx: { tone: 'ok', badge: '"Draft"', note: 'ts 10:00:03.000' } },
-            packets: [{ path: ['priya', 'rx'], label: 'title = "Draft"' }],
+            packets: [
+              { path: ['priya', 'rx'], label: 'title = "Draft"' },
+              { path: ['rx', 'priya'], label: 'OK', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Stored on X', content: 'key:   doc:7:title\nvalue: "Draft"\nts:    10:00:03.000   (real time 10:00:00.000)' }],
           },
           {
@@ -152,7 +173,10 @@ export default defineLesson({
             focus: ['ravi', 'ry'],
             activeEdges: ['r-y'],
             nodeState: { rx: { badge: '"Draft"' }, ry: { badge: '"Draft"', note: 'ts 10:00:03.000' } },
-            packets: [{ path: ['ry', 'ravi'], label: '"Draft"', tone: 'response' }],
+            packets: [
+              { path: ['ravi', 'ry'], label: 'read title' },
+              { path: ['ry', 'ravi'], label: '"Draft"', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Ravi writes "Final", one second later',
@@ -164,16 +188,20 @@ export default defineLesson({
           },
           {
             title: 'Last write wins picks the wrong one',
-            caption: 'Y compares timestamps: 10:00:01.000 is lower than 10:00:03.000. By the LWW rule, "Draft" is the newer value, so Ravi’s write is thrown away. Ravi may even have received a success reply.',
-            focus: ['ry'],
-            nodeState: { rx: { badge: '"Draft"' }, ry: { tone: 'error', badge: '"Draft" kept', note: '"Final" discarded' } },
+            caption: 'Y compares timestamps: 10:00:01.000 is lower than 10:00:03.000. By the LWW rule, "Draft" is the newer value, so Ravi’s write is thrown away. Yet Y still replies OK: as far as the rule is concerned, nothing went wrong.',
+            focus: ['ry', 'ravi'],
+            activeEdges: ['r-y'],
+            nodeState: { rx: { badge: '"Draft"' }, ry: { tone: 'error', badge: '"Draft" kept', note: '"Final" discarded' }, ravi: { badge: 'OK' } },
+            packets: [{ path: ['ry', 'ravi'], label: 'OK', tone: 'response' }],
             inspect: [{ label: 'LWW decision on Y', content: '"Draft"  ts 10:00:03.000   <- highest, kept\n"Final"  ts 10:00:01.000   <- dropped\n\nreal order: "Draft" first, "Final" second' }],
           },
           {
             title: 'Everyone sees the older value',
-            caption: 'Both replicas now say "Draft". The write that really happened last is gone, with no error anywhere. The order of the timestamps didn’t match the order of events.',
+            caption: 'Y passes "Final" on to X, and X drops it for the same reason. Both replicas now say "Draft". The write that really happened last is gone, with no error anywhere: the order of the timestamps didn’t match the order of events.',
             focus: ['rx', 'ry', 'ravi'],
+            activeEdges: ['x-y'],
             nodeState: { rx: { tone: 'error', badge: '"Draft"' }, ry: { tone: 'error', badge: '"Draft"' }, ravi: { tone: 'warn', note: 'his edit vanished' } },
+            packets: [{ path: ['ry', 'rx'], label: '"Final" @ :01.000', tone: 'data' }],
           },
         ],
       },
@@ -228,7 +256,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Every counter starts at 0',
-            caption: 'Each process keeps its own counter. Nothing has happened yet.',
+            caption: 'Each process keeps its own counter. Nothing has happened yet. Next, P1 and P3 do some local work, and two messages travel from P1 to P2 and from P2 to P3.',
             nodeState: { p1: { badge: 'C = 0' }, p2: { badge: 'C = 0' }, p3: { badge: 'C = 0' } },
           },
           {
@@ -307,7 +335,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Every vector starts at zero',
-            caption: 'Each process holds a vector with one slot per process, all zero.',
+            caption: 'Each process holds a vector with one slot per process, all zero. The same events happen as before: two local events and two messages.',
             nodeState: { p1: { badge: '[0,0,0]' }, p2: { badge: '[0,0,0]' }, p3: { badge: '[0,0,0]' } },
           },
           {
@@ -366,7 +394,100 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'This is how some **Dynamo-style** databases handle conflicting writes. These are leaderless databases modeled on Amazon’s Dynamo. Any replica can accept a write, and reads and writes use [quorums](lesson:consistency-models). So two replicas can accept conflicting writes to the same key at once.\n\nEach stored value carries a vector (in databases usually called a **version vector**). If a new write’s vector is greater, it replaces the old value. If the two vectors are concurrent, the database keeps **both** versions (often called siblings) and lets the application merge them, like keeping both crossed letters for someone to reconcile. Last write wins would silently drop one. Amazon’s Dynamo paper and the Riak database use this approach.\n\nThe cost is size. The vector needs an entry for every process that writes, so it grows with the number of writers, and real systems need ways to keep it small.\n\n**Lamport clocks give you an order. Vector clocks also tell you when there is no order to give.**',
+      text: 'This is how some **Dynamo-style** databases handle conflicting writes. These are leaderless databases modeled on Amazon’s Dynamo. Any replica can accept a write, and reads and writes use [quorums](lesson:consistency-models). So two replicas can accept conflicting writes to the same key at once.\n\nEach stored value carries a vector (in databases usually called a **version vector**). If a new write’s vector is greater, it replaces the old value. If the two vectors are concurrent, the database keeps **both** versions (often called siblings) and lets the application merge them, like keeping both crossed letters for someone to reconcile. Last write wins would silently drop one. Amazon’s Dynamo paper and the Riak database use this approach.\n\nHere’s Priya and Ravi’s title again, with version vectors instead of timestamps. This time Priya also edits the title a second time, before she has seen Ravi’s change.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Version vectors keep the right write',
+        width: 800,
+        height: 380,
+        nodes: [priya, ravi, vvX, vvY],
+        edges: vvEdges,
+        steps: [
+          {
+            title: 'Priya writes "Draft" through X',
+            caption: 'Each value now carries a vector `[X, Y]` instead of a timestamp. X accepts Priya’s write and adds 1 to its own slot, so "Draft" gets `[1, 0]`.',
+            focus: ['priya', 'rx'],
+            activeEdges: ['p-x'],
+            nodeState: { rx: { tone: 'ok', badge: '"Draft" [1,0]' } },
+            packets: [
+              { path: ['priya', 'rx'], label: 'title = "Draft"' },
+              { path: ['rx', 'priya'], label: 'OK', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'X replicates to Y',
+            caption: 'X sends the value with its vector. Y has nothing for this key yet, so it stores "Draft" `[1, 0]`.',
+            focus: ['rx', 'ry'],
+            activeEdges: ['x-y'],
+            nodeState: { rx: { badge: '"Draft" [1,0]' }, ry: { badge: '"Draft" [1,0]' } },
+            packets: [{ path: ['rx', 'ry'], label: '"Draft" [1,0]', tone: 'data' }],
+          },
+          {
+            title: 'Ravi reads "Draft" and its vector',
+            caption: 'Y returns the value and its vector. Ravi’s app keeps the vector and sends it back with his next write, to say "this is the version I saw".',
+            focus: ['ravi', 'ry'],
+            activeEdges: ['r-y'],
+            nodeState: { rx: { badge: '"Draft" [1,0]' }, ry: { badge: '"Draft" [1,0]' } },
+            packets: [
+              { path: ['ravi', 'ry'], label: 'read title' },
+              { path: ['ry', 'ravi'], label: '"Draft" [1,0]', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Ravi writes "Final": it replaces "Draft"',
+            caption: 'Ravi’s write says he saw `[1, 0]`. Y adds 1 to its own slot, giving `[1, 1]`. That’s at least as big in every slot, so "Final" really is newer and replaces "Draft". Clocks don’t come into it.',
+            focus: ['ravi', 'ry'],
+            activeEdges: ['r-y'],
+            nodeState: { rx: { badge: '"Draft" [1,0]' }, ry: { tone: 'ok', badge: '"Final" [1,1]' } },
+            packets: [
+              { path: ['ravi', 'ry'], label: 'title = "Final"' },
+              { path: ['ry', 'ravi'], label: 'OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Y compares', content: '"Draft"  [1, 0]\n"Final"  [1, 1]   every slot >=, so it is newer\n=> keep "Final", drop "Draft"' }],
+          },
+          {
+            title: 'Meanwhile, Priya edits again',
+            caption: 'Priya hasn’t seen "Final" yet. She changes the title to "Draft v2" through X, saying she saw `[1, 0]`. X adds 1 to its own slot: `[2, 0]`.',
+            focus: ['priya', 'rx'],
+            activeEdges: ['p-x'],
+            nodeState: { rx: { tone: 'ok', badge: '"Draft v2" [2,0]' }, ry: { badge: '"Final" [1,1]' } },
+            packets: [
+              { path: ['priya', 'rx'], label: 'title = "Draft v2"' },
+              { path: ['rx', 'priya'], label: 'OK', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The replicas swap versions and keep both',
+            caption: 'X and Y replicate to each other. `[1, 1]` is bigger in Y’s slot, `[2, 0]` is bigger in X’s. Neither saw the other, so the writes are **concurrent**. Both replicas keep both values, called **siblings**, instead of guessing.',
+            focus: ['rx', 'ry'],
+            activeEdges: ['x-y'],
+            nodeState: { rx: { tone: 'warn', badge: '2 siblings' }, ry: { tone: 'warn', badge: '2 siblings' } },
+            packets: [
+              { path: ['rx', 'ry'], label: '"Draft v2" [2,0]', tone: 'data' },
+              { path: ['ry', 'rx'], label: '"Final" [1,1]', tone: 'data' },
+            ],
+            inspect: [{ label: 'Both replicas compare', content: '"Final"     [1, 1]\n"Draft v2"  [2, 0]\nslot X: 1 < 2    slot Y: 1 > 0\n=> concurrent: keep both' }],
+          },
+          {
+            title: 'The next read returns both',
+            caption: 'When Ravi next reads the title, he gets both siblings, and his app shows both so he can pick one or combine them. Nothing was dropped silently. When he saves his choice, the write says he saw `[2, 1]`, both siblings, so it replaces them both.',
+            focus: ['ravi', 'ry'],
+            activeEdges: ['r-y'],
+            nodeState: { rx: { tone: 'warn', badge: '2 siblings' }, ry: { tone: 'warn', badge: '2 siblings' }, ravi: { tone: 'warn', badge: 'picks one' } },
+            packets: [
+              { path: ['ravi', 'ry'], label: 'read title' },
+              { path: ['ry', 'ravi'], label: '2 versions', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Read result', content: 'siblings:\n  "Final"     [1, 1]\n  "Draft v2"  [2, 0]\ncontext for the next write: [2, 1]' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'The cost is size. The vector needs an entry for every process that writes, so it grows with the number of writers, and real systems need ways to keep it small.\n\n**Lamport clocks give you an order. Vector clocks also tell you when there is no order to give.**',
     },
     { kind: 'heading', text: 'Hybrid logical clocks' },
     {
@@ -400,11 +521,14 @@ export default defineLesson({
           },
           {
             title: 'Ask TrueTime for the time',
-            caption: 'Instead of one number, TrueTime returns an interval. The leader only knows that the real time is somewhere inside it.',
+            caption: 'The leader asks TrueTime for the time. Instead of one number, it gets an interval back. The leader only knows that the real time is somewhere inside it.',
             focus: ['leader', 'tt'],
             activeEdges: ['l-t'],
             nodeState: { client: { note: 'waiting…' } },
-            packets: [{ path: ['tt', 'leader'], label: '[.000, .008]', tone: 'data' }],
+            packets: [
+              { path: ['leader', 'tt'], label: 'TT.now()', tone: 'request' },
+              { path: ['tt', 'leader'], label: '[.000, .008]', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'TT.now()', content: 'earliest: 10:00:00.000\nlatest:   10:00:00.008\nuncertainty: 8 ms wide' }],
           },
           {
@@ -415,11 +539,14 @@ export default defineLesson({
           },
           {
             title: 'Commit wait',
-            caption: 'The leader keeps the commit invisible and holds its locks until TrueTime’s *earliest* is past s. Then s is guaranteed to be in the past everywhere. The wait is roughly the width of the uncertainty interval.',
+            caption: 'The leader keeps the commit invisible and holds its locks, asking TrueTime again until its *earliest* is past s. Then s is guaranteed to be in the past everywhere. The wait is roughly the width of the uncertainty interval.',
             focus: ['leader', 'tt'],
             activeEdges: ['l-t'],
             nodeState: { client: { note: 'waiting…' }, leader: { tone: 'warn', badge: 'waiting ~8 ms' } },
-            packets: [{ path: ['tt', 'leader'], label: '[.009, .017]', tone: 'data' }],
+            packets: [
+              { path: ['leader', 'tt'], label: 'TT.now()', tone: 'request' },
+              { path: ['tt', 'leader'], label: '[.009, .017]', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'TT.now() about 9 ms later', content: 'earliest: 10:00:00.009   > s (.008)\nlatest:   10:00:00.017\n-> safe to make the commit visible' }],
           },
           {

@@ -10,7 +10,7 @@ export const projectsBuildingBlocks: Module = {
       title: "Project: LRU Cache",
       summary: "A cache that removes the least recently used item, with get and put in constant time.",
       level: 'intermediate',
-      minutes: 21,
+      minutes: 25,
       load: () => import('./project-lru-cache'),
     },
     {
@@ -18,7 +18,7 @@ export const projectsBuildingBlocks: Module = {
       title: "Project: Logging Framework",
       summary: "Log levels, formatters and outputs that can be swapped and combined.",
       level: 'intermediate',
-      minutes: 21,
+      minutes: 23,
       load: () => import('./project-logging-framework'),
     },
     {
@@ -26,7 +26,7 @@ export const projectsBuildingBlocks: Module = {
       title: "Project: Rate Limiter",
       summary: "Limit how often each client can call an API, with algorithms you can swap.",
       level: 'advanced',
-      minutes: 21,
+      minutes: 23,
       load: () => import('./project-rate-limiter'),
     },
     {
@@ -34,7 +34,7 @@ export const projectsBuildingBlocks: Module = {
       title: "Project: Key-Value Store",
       summary: "An in-memory store with expiry times and transactions that can be committed or rolled back.",
       level: 'advanced',
-      minutes: 22,
+      minutes: 26,
       load: () => import('./project-key-value-store'),
     },
     {
@@ -42,7 +42,7 @@ export const projectsBuildingBlocks: Module = {
       title: "Project: Task Scheduler",
       summary: "Run tasks once, after a delay or on a repeating schedule, with a pool of workers.",
       level: 'advanced',
-      minutes: 21,
+      minutes: 24,
       load: () => import('./project-task-scheduler'),
     },
     {
@@ -50,7 +50,7 @@ export const projectsBuildingBlocks: Module = {
       title: "Project: Pub-Sub Message Queue",
       summary: "Topics, publishers and subscribers, with message order and delivery handled correctly.",
       level: 'advanced',
-      minutes: 20,
+      minutes: 22,
       load: () => import('./project-pub-sub-system'),
     },
     {
@@ -58,7 +58,7 @@ export const projectsBuildingBlocks: Module = {
       title: "Project: In-Memory File System",
       summary: "Folders, files, paths and commands such as mkdir, ls and find, built as a tree.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 20,
       load: () => import('./project-file-system'),
     },
   ],

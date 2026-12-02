@@ -212,6 +212,12 @@ const onlineEdges: DiagramEdge[] = [
   { id: 'gwb-chat', from: 'gwb', to: 'chat' },
 ];
 
+// Lost ack and resend layout (800 x 260)
+const rsPriya: DiagramNode = { ...priya, y: 130 };
+const rsGwA: DiagramNode = { ...gwA, y: 130 };
+const rsChat: DiagramNode = { ...chat, x: 430, y: 130 };
+const rsDb: DiagramNode = { ...msgdb, x: 660, y: 130 };
+
 // Offline flow layout
 const offPriya: DiagramNode = { ...priya, y: 80 };
 const offGwA: DiagramNode = { ...gwA, y: 80 };
@@ -285,6 +291,8 @@ const groupEdges: DiagramEdge[] = [
   { id: 'gwc-neha', from: 'gwc', to: 'neha' },
   { id: 'chat-push', from: 'chat', to: 'push' },
   { id: 'push-arjun', from: 'push', to: 'arjun' },
+  { id: 'gwb-chat', from: 'gwb', to: 'chat' },
+  { id: 'ps-gwa', from: 'pubsub', to: 'gwa' },
 ];
 
 // Presence layout (800 x 340)
@@ -615,7 +623,7 @@ CREATE TABLE inbox (       -- one partition per user
       kind: 'text',
       text: 'The [real-time communication](lesson:real-time-communication) lesson routed messages a little differently: one pub/sub channel per user, which a gateway subscribes to for each user it holds. That works too. A session store costs one extra lookup per message, but it also answers "is Ravi online at all?", and that decides whether to send a push notification.\n\n**Gateways hold the lines, the chat service keeps the order, and the session store knows where everyone is.**',
     },
-    { kind: 'heading', text: 'Key flow 1: a message to an online user' },
+    { kind: 'heading', text: 'Key flow: a message to an online user' },
     {
       kind: 'text',
       text: 'Priya and Ravi are both online, but their phones happen to be connected to different gateway servers. Let’s follow one message from Priya’s thumb to Ravi’s screen, and watch the ticks travel back.',
@@ -822,6 +830,80 @@ CREATE TABLE inbox (       -- one partition per user
       answer:
         'The second copy carries the same `clientMsgId`. The chat service remembers recent ids for each sender, so it spots the duplicate. It doesn’t store it again. It just repeats the original ack with the original message id. That `clientMsgId` is an [idempotency key](lesson:delivery-guarantees-and-idempotency) chosen by the client. Without it, retrying after a lost ack would create duplicates, and not retrying would lose messages.',
     },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A lost ack, then a safe resend',
+        width: 800,
+        height: 260,
+        nodes: [rsPriya, rsGwA, rsChat, rsDb],
+        edges: onlineEdges.filter((e) => ['a-gwa', 'gwa-chat', 'chat-db'].includes(e.id)),
+        steps: [
+          {
+            title: 'Priya sends a message',
+            caption: 'Priya taps send in the auto. Her app shows a clock icon and sends the event with its `clientMsgId`, exactly as in the first flow.',
+            focus: ['priya', 'gwa', 'chat'],
+            activeEdges: ['a-gwa', 'gwa-chat'],
+            nodeState: { priya: { tone: 'busy', badge: 'sending' } },
+            packets: [{ path: ['priya', 'gwa', 'chat'], label: 'send' }],
+            inspect: [{ label: 'WebSocket event', content: lines('{ "type": "send", "conversationId": "c_12",', '  "clientMsgId": "6f1c9e2a-…",', '  "body": "Running 5 minutes late" }') }],
+          },
+          {
+            title: 'The message is stored',
+            caption: 'The chat service sees a new `clientMsgId`, assigns the message id and stores the message. From here it goes on to Ravi as usual, whatever happens to Priya’s phone.',
+            focus: ['chat', 'msgdb'],
+            activeEdges: ['chat-db'],
+            nodeState: { msgdb: { tone: 'ok', badge: 'stored' } },
+            packets: [
+              { path: ['chat', 'msgdb'], label: 'INSERT', tone: 'data' },
+              { path: ['msgdb', 'chat'], label: 'ok', tone: 'data', delay: 1 },
+            ],
+          },
+          {
+            title: 'The ack is lost',
+            caption: 'The auto goes under a flyover, and Priya’s signal drops just as the ack goes out. It never reaches her phone. Her app still shows the clock: it can’t tell whether the message arrived.',
+            focus: ['chat', 'gwa', 'priya'],
+            activeEdges: ['gwa-chat', 'a-gwa'],
+            nodeState: { priya: { tone: 'error', badge: 'no signal' } },
+            packets: [{ path: ['chat', 'gwa', 'priya'], label: 'ack (lost)', tone: 'error' }],
+          },
+          {
+            title: 'Send it again',
+            caption: 'The signal comes back. The app reconnects and sends the same event again, with the same `clientMsgId`. Not retrying could lose the message, so retrying has to be safe.',
+            focus: ['priya', 'gwa', 'chat'],
+            activeEdges: ['a-gwa', 'gwa-chat'],
+            nodeState: { priya: { tone: 'busy', badge: 'resending' } },
+            packets: [{ path: ['priya', 'gwa', 'chat'], label: 'send (again)' }],
+          },
+          {
+            title: 'Spot the duplicate',
+            caption: 'The chat service has already seen this `clientMsgId` from Priya. So it doesn’t store the message again and doesn’t deliver it to Ravi again. It just finds the id it assigned the first time.',
+            focus: ['chat'],
+            nodeState: { chat: { tone: 'busy', badge: 'duplicate' } },
+            inspect: [
+              {
+                label: 'Checks',
+                content: lines(
+                  'SET seen:u_priya:6f1c9e2a NX   (nil): seen before',
+                  'original messageId             1865093741203456001',
+                  'store again?                   no',
+                  'deliver to Ravi again?         no',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'One tick, one copy',
+            caption: 'The chat service repeats the original ack with the original message id, and the clock becomes one tick. The store holds one message and Ravi sees one copy. **A client-chosen id makes "send it again" safe.**',
+            focus: ['chat', 'gwa', 'priya'],
+            activeEdges: ['gwa-chat', 'a-gwa'],
+            nodeState: { priya: { tone: 'ok', badge: 'sent' } },
+            packets: [{ path: ['chat', 'gwa', 'priya'], label: 'ack (same id)', tone: 'response' }],
+            inspect: [{ label: 'WebSocket event', content: lines('{ "type": "ack", "clientMsgId": "6f1c9e2a-…",', '  "messageId": "1865093741203456001" }') }],
+          },
+        ],
+      },
+    },
     { kind: 'heading', text: 'Ordering within a conversation' },
     {
       kind: 'text',
@@ -839,7 +921,7 @@ CREATE TABLE inbox (       -- one partition per user
       answer:
         'Before it accepts anything, the new owner reads the newest message id in `c_12` from the store, and only assigns ids above it. Ids start with a timestamp and a takeover takes seconds, so its clock is normally well past that id anyway. The read guards against the rare clock that’s behind. During the handover, messages for `c_12` fail briefly and clients retry with the same `clientMsgId`, so nothing is duplicated or lost.',
     },
-    { kind: 'heading', text: 'Key flow 2: a message to an offline user' },
+    { kind: 'heading', text: 'Key flow: a message to an offline user' },
     {
       kind: 'text',
       text: 'Now the post office’s other job: keeping letters for someone who isn’t home. This time, Ravi’s phone is in his pocket with the app closed. Priya sends him another message.',
@@ -863,11 +945,19 @@ CREATE TABLE inbox (       -- one partition per user
           },
           {
             title: 'Store it first',
-            caption: 'The message is stored before anything else, and Priya gets her one tick. Offline delivery is just normal storage: like a letter held at the post office, the message waits in Ravi’s conversation until he asks for it.',
+            caption: 'The message is stored before anything else. Offline delivery is just normal storage: like a letter held at the post office, the message waits in Ravi’s conversation until he asks for it.',
             focus: ['chat', 'msgdb'],
             activeEdges: ['chat-db'],
-            nodeState: { msgdb: { tone: 'ok', badge: 'stored' }, priya: { tone: 'ok', badge: 'sent' } },
+            nodeState: { msgdb: { tone: 'ok', badge: 'stored' }, ravi: { tone: 'warn', badge: 'offline' } },
             packets: [{ path: ['chat', 'msgdb'], label: 'INSERT', tone: 'data' }],
+          },
+          {
+            title: 'Priya gets one tick',
+            caption: 'The chat service acks Priya through Gateway A, and her clock icon becomes one tick. "Sent" only means stored, so it doesn’t matter that Ravi’s phone is in his pocket.',
+            focus: ['chat', 'gwa', 'priya'],
+            activeEdges: ['gwa-chat', 'a-gwa'],
+            nodeState: { priya: { tone: 'ok', badge: 'sent' }, ravi: { tone: 'warn', badge: 'offline' } },
+            packets: [{ path: ['chat', 'gwa', 'priya'], label: 'ack', tone: 'response' }],
           },
           {
             title: 'Ravi has no session',
@@ -989,11 +1079,19 @@ CREATE TABLE inbox (       -- one partition per user
             packets: [{ path: ['chat', 'gwb', 'ravi'], label: 'missed messages', tone: 'response' }],
           },
           {
-            title: 'Receipts flow as usual',
-            caption: 'Ravi’s app sends a delivered receipt up to the newest id, and a read receipt once he opens the chat. Priya sees them through the same route as in the first flow.',
+            title: 'Ravi’s app reports "delivered"',
+            caption: 'Ravi’s app sends a delivered receipt up to the newest id it now has. The chat service records it in his member row, exactly as in the first flow.',
             focus: ['ravi', 'gwb', 'chat'],
             activeEdges: ['ravi-gwb', 'gwb-chat'],
             packets: [{ path: ['ravi', 'gwb', 'chat'], label: 'delivered' }],
+          },
+          {
+            title: 'Priya sees two ticks',
+            caption: 'The receipt reaches Priya through pub/sub (not drawn here), and her one tick becomes two. A read receipt follows when Ravi opens the chat. The message never waited in any server’s memory: it sat in the store until Ravi’s phone asked for it.',
+            focus: ['chat', 'gwa', 'priya'],
+            activeEdges: ['gwa-chat', 'a-gwa'],
+            nodeState: { priya: { tone: 'ok', badge: 'delivered' } },
+            packets: [{ path: ['chat', 'gwa', 'priya'], label: 'delivered', tone: 'event' }],
           },
         ],
       },
@@ -1008,7 +1106,7 @@ CREATE TABLE inbox (       -- one partition per user
       kind: 'text',
       text: '**Store first, notify second, and let the phone ask for what it missed.**',
     },
-    { kind: 'heading', text: 'Key flow 3: a group message' },
+    { kind: 'heading', text: 'Key flow: a group message' },
     {
       kind: 'text',
       text: 'Priya’s Sunday cricket group has five members. A group message is stored once, then delivered to every member. The skill is in delivering it cheaply: one publish per gateway rather than one per member, and one notification per offline member.',
@@ -1035,6 +1133,14 @@ CREATE TABLE inbox (       -- one partition per user
             focus: ['chat', 'msgdb'],
             activeEdges: ['chat-db'],
             packets: [{ path: ['chat', 'msgdb'], label: 'INSERT', tone: 'data' }],
+          },
+          {
+            title: 'Priya sees "sent"',
+            caption: 'As soon as the row is stored, Priya gets her ack and one tick. Delivering to four people takes longer, and she doesn’t wait for it.',
+            focus: ['chat', 'gwa', 'priya'],
+            activeEdges: ['gwa-chat', 'a-gwa'],
+            nodeState: { priya: { tone: 'ok', badge: 'sent' } },
+            packets: [{ path: ['chat', 'gwa', 'priya'], label: 'ack', tone: 'response' }],
           },
           {
             title: 'Who is in the group?',
@@ -1110,9 +1216,23 @@ CREATE TABLE inbox (       -- one partition per user
             packets: [{ path: ['chat', 'push', 'arjun'], label: 'notify', tone: 'event' }],
           },
           {
+            title: 'Ravi and Meera read it',
+            caption: 'Ravi and Meera open the group, and each app sends a read receipt with the newest id it has shown. The chat service records each one as that member’s `last_read_id`.',
+            focus: ['ravi', 'meera', 'gwb', 'chat'],
+            activeEdges: ['gwb-ravi', 'gwb-meera', 'gwb-chat'],
+            nodeState: { ravi: { tone: 'ok', badge: 'read' }, meera: { tone: 'ok', badge: 'read' } },
+            packets: [
+              { path: ['ravi', 'gwb', 'chat'], label: 'read' },
+              { path: ['meera', 'gwb', 'chat'], label: 'read' },
+            ],
+            inspect: [{ label: 'Receipt', content: '{ "type": "read", "conversationId": "c_77", "upTo": "1865…441" }' }],
+          },
+          {
             title: 'Receipts in a group',
-            caption: 'Each member’s receipts update their own `last_read_id`. Priya’s app counts members whose value is at or above her message id. When every member is, the message is "read by all".',
-            focus: ['priya', 'chat'],
+            caption: 'The receipts reach Priya through pub/sub, like any message. Her app counts members whose `last_read_id` is at or above her message id: two of four so far. When every member is, the message is "read by all".',
+            focus: ['chat', 'pubsub', 'gwa', 'priya'],
+            activeEdges: ['chat-ps', 'ps-gwa', 'a-gwa'],
+            packets: [{ path: ['chat', 'pubsub', 'gwa', 'priya'], label: 'read × 2', tone: 'event' }],
             nodeState: { priya: { tone: 'ok', badge: 'read by 2 of 4' } },
             inspect: [
               {

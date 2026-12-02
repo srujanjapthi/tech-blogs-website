@@ -122,6 +122,8 @@ const stageEdges: DiagramEdge[] = [
   { id: 'e67', from: 's6', to: 's7' },
   { id: 'e78', from: 's7', to: 's8' },
   { id: 'e89', from: 's8', to: 's9' },
+  // Drawn only in the last steps: going back from a deep dive to the requirements.
+  { id: 'e71', from: 's7', to: 's1', dashed: true, curve: -200, hidden: true },
 ];
 
 export default defineLesson({
@@ -402,10 +404,43 @@ export default defineLesson({
             ],
           },
           {
+            title: 'A question comes up late',
+            caption:
+              'Real discussions loop back. During the deep dive on expiry, Kabir notices that nobody said whether a creator can delete a paste early. Instead of guessing, he goes back to step 1 and asks.',
+            show: ['e71'],
+            focus: ['s7', 's1'],
+            activeEdges: ['e71'],
+            packets: [{ path: ['s7', 's1'], label: 'delete early?', tone: 'event' }],
+            nodeState: { s7: { tone: 'warn', badge: 'gap found' } },
+          },
+          {
             title: 'A loop, not a waterfall',
             caption:
-              'Real discussions loop back. During the deep dive, Kabir notices that nobody said whether a creator can delete a paste early. He goes back, asks, and updates his list. An estimate can change a storage choice the same way. When that happens, go back, fix what you wrote, and say so out loud.',
-            nodeState: { s1: { tone: 'ok' }, s5: { tone: 'ok' }, s9: { tone: 'ok' } },
+              'The answer is yes. He adds the feature to his list, a `DELETE` endpoint to the API and one column to the data model. There are no accounts, so a secret token handed back at creation proves who the creator is. An estimate can change a storage choice the same way. **When that happens, go back, fix what you wrote, and say so out loud.**',
+            focus: ['s1', 's4', 's5'],
+            activeEdges: ['e71'],
+            nodeState: {
+              s1: { tone: 'ok', badge: 'updated' },
+              s4: { tone: 'ok', badge: 'updated' },
+              s5: { tone: 'ok', badge: 'updated' },
+            },
+            inspect: [
+              {
+                label: 'Updated: features, API, data',
+                content: lines(
+                  'In scope',
+                  '  + The creator can delete a paste early',
+                  '',
+                  'API',
+                  '  POST /pastes → 201 now also returns a deleteToken',
+                  '  + DELETE /pastes/aZ3kQ9x   (sends the deleteToken)',
+                  '    → 204 No Content; GET then returns 404',
+                  '',
+                  'Data model',
+                  '  + delete_token_hash  TEXT  -- store only a hash',
+                ),
+              },
+            ],
           },
         ],
       },

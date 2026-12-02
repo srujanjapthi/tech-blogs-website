@@ -18,7 +18,7 @@ export const reliability: Module = {
       title: "Timeouts, Retries and Backoff",
       summary: "Waiting the right amount, trying again without making things worse.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 16,
       load: () => import('./timeouts-retries-and-backoff'),
     },
     {
@@ -50,7 +50,7 @@ export const reliability: Module = {
       title: "Authentication and Authorization",
       summary: "Who are you and what may you do: passwords, session-based login, guest sessions and access control.",
       level: 'intermediate',
-      minutes: 20,
+      minutes: 22,
       load: () => import('./authentication-and-authorization'),
     },
     {

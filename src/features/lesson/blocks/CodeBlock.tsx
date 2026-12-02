@@ -4,6 +4,7 @@ import { CopyButton } from '@/components/CopyButton';
 import { HighlightedCode } from '@/components/HighlightedCode';
 import { languageName, sameLanguage, setCodeLanguage, useCodeLanguage } from '@/lib/codeLanguage';
 import { Inline } from '@/lib/inline';
+import { useOverflowX } from './useOverflowX';
 import styles from './CodeBlock.module.css';
 
 /** Source-code languages get line numbers; terminal sessions, requests and plain text do not. */
@@ -67,6 +68,8 @@ export function CodeBlock({ language, code, caption, filename, alternatives = []
   };
 
   const shownName = active.filename ?? filename;
+  // Long lines scroll sideways; then the code also takes a Tab stop so the keyboard can scroll it.
+  const [bodyRef, overflows] = useOverflowX<HTMLDivElement>();
 
   return (
     <figure className={styles.block}>
@@ -104,7 +107,13 @@ export function CodeBlock({ language, code, caption, filename, alternatives = []
           <CopyButton text={source} label={`${languageName(active.language)} code`} />
         </span>
       </div>
-      <div className={styles.body} role={tabbed ? 'tabpanel' : undefined}>
+      <div
+        ref={bodyRef}
+        className={styles.body}
+        role={tabbed ? 'tabpanel' : overflows ? 'region' : undefined}
+        tabIndex={overflows ? 0 : undefined}
+        aria-label={overflows || tabbed ? `Code: ${shownName ?? languageName(active.language)}` : undefined}
+      >
         <pre
           className={styles.pre}
           data-numbered={numbered || undefined}

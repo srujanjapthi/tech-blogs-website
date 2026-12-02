@@ -929,6 +929,14 @@ console.log(doc.getStateName());
             ],
           },
           {
+            title: 'The navigator answers',
+            caption: 'The navigator turns the chosen route into an instruction for the driver and returns it.',
+            focus: ['code', 'nav'],
+            activeEdges: ['c-nav'],
+            packets: [{ path: ['nav', 'code'], label: 'Take Expressway', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Take Expressway: 32 km, 25 min', language: 'text' }],
+          },
+          {
             title: 'The caller installs a new strategy',
             caption: 'The driver switches on “avoid tolls”. Your code calls `setStrategy` with the `AvoidTollsRoute`. Both the decision and the new object came from outside the navigator.',
             show: ['nav-tolls'],
@@ -939,14 +947,29 @@ console.log(doc.getStateName());
             inspect: [{ label: 'navigator', content: 'strategy = AvoidTollsRoute', language: 'text' }],
           },
           {
-            title: 'The same call, a new answer',
-            caption: 'The next `navigate` call reaches the new strategy. It drops the Expressway and asks its private `FastestRoute` helper to pick from what is left. The answer is Ring Road.',
+            title: 'Ask again',
+            caption: 'Your code calls `navigate(routes)` again, with the same two candidates.',
+            focus: ['code', 'nav'],
+            activeEdges: ['c-nav'],
+            packets: [{ path: ['code', 'nav'], label: 'navigate(routes)' }],
+          },
+          {
+            title: 'The new strategy chooses',
+            caption: 'This time the call reaches the new strategy. It drops the Expressway and asks its private `FastestRoute` helper to pick from what is left: Ring Road.',
             focus: ['nav', 'tolls'],
             activeEdges: ['nav-tolls'],
             packets: [
               { path: ['nav', 'tolls'], label: 'choose(routes)' },
               { path: ['tolls', 'nav'], label: 'Ring Road', tone: 'response', delay: 1 },
             ],
+          },
+          {
+            title: 'The same call, a new answer',
+            caption: 'Same method, same candidates, a different instruction, because the caller installed a different strategy.',
+            focus: ['code', 'nav'],
+            activeEdges: ['c-nav'],
+            packets: [{ path: ['nav', 'code'], label: 'Take Ring Road', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Take Ring Road: 28 km, 30 min', language: 'text' }],
           },
           {
             title: 'Submit the document',
@@ -1312,6 +1335,25 @@ console.log(report.readData());
             activeEdges: ['enc-file1'],
             packets: [{ path: ['enc', 'file1'], label: 'writeData("1284")' }],
             inspect: [{ label: 'Console', content: 'Wrote "1284" to locker.txt', language: 'text' }],
+          },
+          {
+            title: 'Read it back',
+            caption: 'Your code calls `readData()`. The decorator has nothing to add on the way in, so it forwards the call, and the file returns what it stored: "1284".',
+            focus: ['code', 'enc', 'file1'],
+            activeEdges: ['c-enc', 'enc-file1'],
+            packets: [
+              { path: ['code', 'enc', 'file1'], label: 'readData()' },
+              { path: ['file1', 'enc'], label: '"1284"', tone: 'response', delay: 2 },
+            ],
+          },
+          {
+            title: 'The decorator works on the way out',
+            caption: 'On the way back, the decorator reverses the text again. Your code gets the locker code it wrote and never sees the stored form.',
+            focus: ['code', 'enc'],
+            activeEdges: ['c-enc'],
+            nodeState: { enc: { tone: 'busy', badge: 'decrypts' } },
+            packets: [{ path: ['enc', 'code'], label: '"4821"', tone: 'response' }],
+            inspect: [{ label: 'Console', content: '4821', language: 'text' }],
           },
           {
             title: 'Write through the proxy',

@@ -67,12 +67,13 @@
 }
 
 .filename {
-  display: inline-flex;
-  align-items: center;
+  display: block;
+  align-self: center;
   min-width: 0;
   overflow: hidden;
   font-family: var(--font-mono);
   font-size: 0.76rem;
+  line-height: 18px;
   color: var(--text-subtle);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -82,12 +83,14 @@
 .language + .filename {
   padding-left: 10px;
   border-left: 1px solid var(--border);
-  margin: 10px 0;
 }
 
 .actions {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
+  /* Wide enough for "Copied", so the filename isn't squeezed when the label changes. */
+  min-width: 72px;
   margin-left: auto;
   flex-shrink: 0;
 }
@@ -96,8 +99,13 @@
   border: 1px solid var(--border);
   border-top: 0;
   border-radius: 0 0 var(--radius) var(--radius);
-  background: var(--code-bg);
   overflow-x: auto;
+  /* A soft shadow at the right edge while a line runs on past it (scrollbars are hidden site-wide). */
+  background:
+    linear-gradient(to left, var(--code-bg) 30%, transparent) right / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--text) 14%, transparent), transparent) right / 12px
+      100% no-repeat scroll,
+    var(--code-bg);
 }
 
 .pre {

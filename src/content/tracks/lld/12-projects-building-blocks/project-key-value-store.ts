@@ -22,6 +22,7 @@ const cStore: DiagramNode = {
     '+ begin(): void',
     '+ commit(): void',
     '+ rollback(): void',
+    '- liveEntry(key: String): Optional<Entry>',
   ],
   info: '**KeyValueStore** is the only class your code talks to. It owns the map of entries and the stack of open transactions, and it asks a `Clock` for the time.',
 };
@@ -33,7 +34,7 @@ const cEntry: DiagramNode = {
   stereotype: 'record',
   x: 620,
   y: 420,
-  members: ['- value: String', '- expiresAtMillis: long', '---', '+ isExpired(nowMillis: long): boolean'],
+  members: ['+ static NEVER: long', '- value: String', '- expiresAtMillis: long', '---', '+ isExpired(nowMillis: long): boolean'],
   hidden: true,
   info: '**Entry** is one line on the board: a value and the moment it stops counting. It never changes after it is made, so the store and its change logs can share it safely.',
 };
@@ -154,6 +155,68 @@ const tLog2: DiagramNode = {
   w: 190,
   hidden: true,
   info: 'The change log of the bold try, the inner transaction. It exists only while that try is open.',
+};
+
+/* ---------- Diagram 3: the active sweep ---------- */
+
+const aCode: DiagramNode = {
+  ...rCode,
+  sublabel: 'a timer',
+  info: 'Code that runs the sweep on a timer, like the guard’s nightly walk. In the demo, `main` calls it directly.',
+};
+const aStore: DiagramNode = { ...rStore, info: 'The store object. `removeExpired` reads the clock once and checks every entry against that one moment.' };
+const aClock: DiagramNode = { ...rClock, info: 'The demo clock, now at 900,000 ms: fifteen minutes after it started.' };
+const aData: DiagramNode = {
+  ...rData,
+  info: 'The store’s map. It still holds two OTPs that expired five minutes ago, because nobody has read them since.',
+};
+
+const SWEEP_BEFORE =
+  'otp:9988776655 -> Entry("550113", expiresAt=600000)\notp:9123456780 -> Entry("204871", expiresAt=600000)\nconfig:theme   -> Entry("dark", expiresAt=NEVER)';
+
+/* ---------- Diagram 5: an inner commit, then an outer rollback ---------- */
+
+const mCode: DiagramNode = { ...tCode, info: 'The admin panel’s code, acting for Meera. Her new session is open, and she has set the fee to ₹25.' };
+const mLog1: DiagramNode = {
+  ...tLog1,
+  info: 'The change log of Meera’s new session. It noted that `fee` was `"3000"` (₹30) before she set ₹25.',
+};
+const mLog2: DiagramNode = { ...tLog2, info: 'The change log of the inner try. It lives only until the inner `commit`.' };
+
+/* ---------- Diagram 6: two threads and a concurrent map ---------- */
+
+const xThreadA: DiagramNode = {
+  id: 'ta',
+  label: 'a: Thread',
+  sublabel: 'checks a code',
+  kind: 'object',
+  x: 110,
+  y: 80,
+  w: 150,
+  info: 'A thread checking the OTP Asha typed, the old one that has just expired.',
+};
+const xThreadB: DiagramNode = {
+  id: 'tb',
+  label: 'b: Thread',
+  sublabel: 'sends a new OTP',
+  kind: 'object',
+  x: 110,
+  y: 300,
+  w: 150,
+  info: 'A thread storing a fresh OTP for Asha, because she tapped Resend.',
+};
+const xStore: DiagramNode = {
+  ...rStore,
+  x: 355,
+  info: 'The store, changed to use a `ConcurrentHashMap` and no lock. Each map call is safe on its own, but two calls in a row are not one step.',
+};
+const xData: DiagramNode = {
+  ...rData,
+  label: 'data: ConcurrentHashMap',
+  x: 655,
+  y: 190,
+  w: 220,
+  info: 'A `ConcurrentHashMap`: many threads can call it at once, and each single call is atomic.',
 };
 
 /* ---------- Code ---------- */
@@ -686,7 +749,7 @@ export default defineLesson({
         { term: 'Nested transaction', meaning: 'A transaction opened inside another one. Rolling back the inner one undoes only its own changes.' },
       ],
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'text',
       text: 'In an interview, this problem often arrives as one line: “Design an in-memory key-value store with expiry and transactions.” Before you draw anything, pin down what it must do and what it won’t.',
@@ -699,7 +762,7 @@ export default defineLesson({
         '`delete(key)` removes a key and says whether it was there.',
         'An expired key is never returned, and its memory is freed sooner or later, even if nobody reads it again.',
         '`begin()`, `commit()` and `rollback()` group changes. Transactions can nest to any depth.',
-        '**Out of scope:** saving to disk, several clients with their own transactions, networking, and memory limits. Section 8 shows where each would fit.',
+        '**Out of scope:** saving to disk, several clients with their own transactions, networking, and memory limits. The Extensions section shows where each would fit.',
       ],
     },
     {
@@ -711,10 +774,10 @@ export default defineLesson({
         ['Does a plain `put` on a key with a TTL keep the TTL?', 'No. A new `put` replaces the whole entry, so the old expiry goes too. A plain Redis `SET` behaves the same way.'],
         ['Does a read inside a transaction see the transaction’s own writes?', 'Yes. Writes go straight into the store; the change log only remembers how to undo them.'],
         ['What does `commit` close?', 'Only the innermost open transaction. Its changes become part of the transaction around it, if there is one.'],
-        ['Must it be thread-safe?', 'Not in the first version. Section 7 covers what changes if it must be.'],
+        ['Must it be thread-safe?', 'Not in the first version. The section on concurrency covers what changes if it must be.'],
       ],
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'text',
       text: 'Read the requirements again and circle the things that hold data or make decisions. Four classes and one interface are enough.',
@@ -734,7 +797,7 @@ export default defineLesson({
       kind: 'text',
       text: 'Notice what didn’t become a class: the transaction. Here, a transaction is just a change log sitting on a stack, like a pad of sticky notes. The store already knows how to write data, so it also knows how to undo a write. Keeping the undo next to the write means one class owns both.',
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'text',
       text: 'Here’s the design, one class at a time. UML types are written the Java way; in TypeScript, `long` and `int` are `number`, and `Optional<Entry>` is `Entry | null`.',
@@ -761,14 +824,14 @@ export default defineLesson({
           },
           {
             title: 'Entries',
-            caption: 'Each key maps to an `Entry`: the value plus the moment it stops counting. A key with no TTL gets a special “never” time. One store holds many entries.',
+            caption: 'Each key maps to an `Entry`: the value plus the moment it stops counting. A key with no TTL gets the time `NEVER`, which is underlined because it is static: one value shared by the whole class. One store holds many entries.',
             show: ['entry', 'store-entry'],
             focus: ['store', 'entry'],
             activeEdges: ['store-entry'],
           },
           {
             title: 'Time comes from outside',
-            caption: 'The store asks a `Clock` for the time instead of reading the computer’s clock itself. The open arrow is an association: the store keeps one clock in a field.',
+            caption: 'The store asks a `Clock` for the time instead of reading the computer’s clock itself, inside the private `liveEntry` and in the sweep. The open arrow is an association: the store keeps one clock in a field.',
             show: ['clock', 'store-clock'],
             focus: ['store', 'clock'],
             activeEdges: ['store-clock'],
@@ -807,7 +870,7 @@ export default defineLesson({
       kind: 'text',
       text: '**The store owns its data and its undo notes. It only borrows the time.**',
     },
-    { kind: 'heading', text: '4. Key flows' },
+    { kind: 'heading', text: 'Key flows' },
     {
       kind: 'text',
       text: 'Two flows carry most of the design. The first is Asha’s late OTP. Her code `381920` was stored at time 0 with a TTL of 300,000 ms, so it stops counting at 300,000. The clock now says exactly 300,000: five minutes on the dot.',
@@ -899,6 +962,77 @@ export default defineLesson({
       text: '**Lazy expiry cleans up only when someone looks, for the price of one extra map operation.**\n\nIt has a gap, though. Ravi asked for an OTP too, and never typed it in. Nobody will read his key again, so lazy expiry never runs, and his entry sits in memory forever. Multiply that by every abandoned login, and memory slowly fills with dead codes.\n\nThat’s why the store also has `removeExpired()`, an active sweep that something calls on a timer, like the guard’s nightly walk. The [Task Scheduler](lesson:project-task-scheduler) project builds that kind of timer.',
     },
     {
+      kind: 'diagram',
+      diagram: {
+        title: 'Active expiry: the sweep removes what nobody reads',
+        width: 800,
+        height: 360,
+        nodes: [aCode, aStore, aClock, aData],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'store' },
+          { id: 's-k', from: 'store', to: 'clock' },
+          { id: 's-d', from: 'store', to: 'data' },
+        ],
+        steps: [
+          {
+            title: 'Two codes nobody will read',
+            caption: 'Ravi and Imran asked for OTPs at 300,000 ms and never typed them in. Both stopped counting at 600,000, but nobody has read them, so lazy expiry never ran. The clock now says 900,000, and all three entries are still in memory.',
+            focus: ['data', 'clock'],
+            nodeState: { data: { tone: 'warn', badge: '3 entries' } },
+            inspect: [
+              { label: 'data', content: SWEEP_BEFORE, language: 'text' },
+              { label: 'clock', content: 'nowMillis = 900000', language: 'text' },
+            ],
+          },
+          {
+            title: 'The sweep starts',
+            caption: 'Something calls `removeExpired()` on a timer, like the guard setting off on his nightly walk. In the demo, `main` calls it directly.',
+            focus: ['code', 'store'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'store'], label: 'removeExpired()' }],
+          },
+          {
+            title: 'One clock read for the whole walk',
+            caption: 'The store asks the clock once and judges every entry against that one moment: 900,000.',
+            focus: ['store', 'clock'],
+            activeEdges: ['s-k'],
+            packets: [
+              { path: ['store', 'clock'], label: 'nowMillis()' },
+              { path: ['clock', 'store'], label: '900000', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Every entry is checked',
+            caption: 'The store notes the map’s size, 3, then asks it to remove every entry whose time is up. Unlike lazy expiry, this visits keys that nobody asked about.',
+            focus: ['store', 'data'],
+            activeEdges: ['s-d'],
+            packets: [{ path: ['store', 'data'], label: 'removeIf(expired)', tone: 'data' }],
+            inspect: [
+              {
+                label: 'isExpired(900000) for each entry',
+                content: 'otp:9988776655   900000 >= 600000   remove\notp:9123456780   900000 >= 600000   remove\nconfig:theme     expires NEVER      keep',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'Two dead codes are gone',
+            caption: 'Both OTPs are gone. `config:theme` has no TTL, so it stays, and the map is down to one entry.',
+            focus: ['store', 'data'],
+            nodeState: { data: { tone: 'ok', badge: '1 entry' } },
+            inspect: [{ label: 'data', content: 'config:theme   -> Entry("dark", expiresAt=NEVER)', language: 'text' }],
+          },
+          {
+            title: 'The sweep reports back',
+            caption: '`removeExpired()` returns 2, the size before minus the size after. The sweep freed memory that lazy expiry would have held on to forever.',
+            focus: ['code', 'store'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['store', 'code'], label: '2', tone: 'response' }],
+          },
+        ],
+      },
+    },
+    {
       kind: 'callout',
       tone: 'real-world',
       text: 'Redis does both. Its documentation says keys "are expired in two ways: a passive way and an active way". A key is passively expired "when a client tries to access it and the key is timed out". For the rest, Redis regularly tests a few random keys among those that have an expiry and deletes the ones already expired ([Redis docs: EXPIRE](https://redis.io/docs/latest/commands/expire/)). Checking a sample keeps each sweep short, at the cost of freeing memory a little later.',
@@ -924,6 +1058,8 @@ export default defineLesson({
             title: 'Where we start',
             caption: 'One transaction is open: Meera’s session. Its log says `fee` was `"4000"` before she changed it. The store already holds the new value, `"3000"`.',
             focus: ['store', 'log1'],
+            activeEdges: ['s-l1'],
+            nodeState: { store: { badge: 'depth 1' } },
             inspect: [
               { label: 'data', content: 'fee = "3000"', language: 'text' },
               { label: 'log1', content: 'fee -> "4000"', language: 'text' },
@@ -1003,15 +1139,17 @@ export default defineLesson({
             title: 'commit() closes her session',
             caption: 'Happy with ₹30, Meera saves. The admin panel calls `commit()`, and the store pops `log1`. There’s no outer transaction to hand it to, so the log is simply dropped.',
             focus: ['code', 'store', 'log1'],
-            activeEdges: ['c-s'],
+            activeEdges: ['c-s', 's-l1'],
             packets: [{ path: ['code', 'store'], label: 'commit()' }],
           },
           {
             title: 'The change is permanent',
             caption: 'With no log left, nothing can undo `fee = "3000"` any more. Commit cost almost nothing, because the data was already in place.',
             hide: ['log1', 's-l1'],
-            focus: ['store'],
+            focus: ['code', 'store'],
+            activeEdges: ['c-s'],
             nodeState: { store: { tone: 'ok', badge: 'depth 0' } },
+            packets: [{ path: ['store', 'code'], label: 'return', tone: 'response' }],
             inspect: [{ label: 'data', content: 'fee = "3000"', language: 'text' }],
           },
         ],
@@ -1022,10 +1160,113 @@ export default defineLesson({
       question: 'Meera opens a session and sets the fee to ₹25 (`"2500"`). Inside it she opens a second transaction, sets ₹20 (`"2000"`), and commits that inner one. Then she rolls back the session. What is the fee at the end, if it was ₹30 (`"3000"`) before?',
       answer: '₹30. The inner `commit` hands `log2` to `log1` through `recordBefore`, which keeps a note that is already there and never overwrites it. `log1` already says the fee was `"3000"`, so the inner log’s “was 2500” is dropped. The session’s `rollback` then restores `"3000"`, undoing both. If the newer note had won, the rollback would have stopped at ₹25, halfway. The demo below runs exactly this case.',
     },
-    { kind: 'heading', text: '5. The code' },
     {
       kind: 'text',
-      text: 'The classes come in dependency order, so each one uses only what came before it. First the clock. It has one method, so in Java it is a functional interface, and any lambda that returns a `long` can be a clock. Production code passes one that reads real time; section 7 says which time source to pick.',
+      text: 'Here’s that case step by step, starting just after Meera opens the session and sets ₹25.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'An inner commit, then an outer rollback',
+        width: 800,
+        height: 380,
+        nodes: [mCode, tStore, mLog1, mLog2],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'store' },
+          { id: 's-l1', from: 'store', to: 'log1' },
+          { id: 's-l2', from: 'store', to: 'log2', hidden: true },
+          { id: 'l2-l1', from: 'log2', to: 'log1', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Where we start',
+            caption: 'Meera’s new session is open and the fee is ₹25, so the store holds `"2500"`. The session’s log remembers `"3000"`, the fee from before the session began.',
+            focus: ['store', 'log1'],
+            activeEdges: ['s-l1'],
+            nodeState: { store: { badge: 'depth 1' } },
+            inspect: [
+              { label: 'data', content: 'fee = "2500"', language: 'text' },
+              { label: 'log1', content: 'fee -> "3000"', language: 'text' },
+            ],
+          },
+          {
+            title: 'begin() opens an inner try',
+            caption: 'She opens a second transaction inside the session. The store pushes `log2` on top of the stack.',
+            show: ['log2', 's-l2'],
+            focus: ['code', 'store', 'log2'],
+            activeEdges: ['c-s'],
+            nodeState: { store: { badge: 'depth 2' } },
+            packets: [{ path: ['code', 'store'], label: 'begin()' }],
+          },
+          {
+            title: 'She sets ₹20',
+            caption: 'The admin panel calls `put("fee", "2000")`.',
+            focus: ['code', 'store'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'store'], label: 'put(fee, 2000)' }],
+          },
+          {
+            title: 'log2 notes ₹25',
+            caption: 'The top log notes the entry before this change, `"2500"`. Then the map gets `"2000"`.',
+            focus: ['store', 'log2'],
+            activeEdges: ['s-l2'],
+            packets: [{ path: ['store', 'log2'], label: 'recordBefore', tone: 'data' }],
+            inspect: [
+              { label: 'data', content: 'fee = "2000"', language: 'text' },
+              { label: 'log2', content: 'fee -> "2500"', language: 'text' },
+              { label: 'log1', content: 'fee -> "3000"', language: 'text' },
+            ],
+          },
+          {
+            title: 'commit() closes the inner try',
+            caption: 'Meera keeps ₹20 for now and commits the inner try. The store pops `log2`. This time there is a parent, `log1`, so the notes must not be thrown away.',
+            focus: ['code', 'store', 'log2', 'log1'],
+            activeEdges: ['c-s'],
+            nodeState: { store: { badge: 'depth 1' } },
+            packets: [{ path: ['code', 'store'], label: 'commit()' }],
+          },
+          {
+            title: 'log2 merges into log1',
+            caption: '`mergeInto` hands each note to `log1.recordBefore`. `log1` already has a note for `fee`, so it keeps `"3000"` and ignores `"2500"`. The earliest note wins.',
+            show: ['l2-l1'],
+            focus: ['log2', 'log1'],
+            activeEdges: ['l2-l1'],
+            nodeState: { log1: { tone: 'ok', badge: 'keeps "3000"' } },
+            packets: [{ path: ['log2', 'log1'], label: 'fee -> "2500"', tone: 'data' }],
+            inspect: [{ label: 'log1', content: 'fee -> "3000"      ("2500" is ignored)', language: 'text' }],
+          },
+          {
+            title: 'rollback() undoes the session',
+            caption: 'Then Meera changes her mind about the whole session. `log2` is gone, and the admin panel calls `rollback()`.',
+            hide: ['log2', 's-l2', 'l2-l1'],
+            focus: ['code', 'store'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'store'], label: 'rollback()' }],
+          },
+          {
+            title: 'The store reads log1',
+            caption: 'The store pops `log1` and walks through its one note.',
+            focus: ['store', 'log1'],
+            activeEdges: ['s-l1'],
+            packets: [{ path: ['log1', 'store'], label: '1 change', tone: 'data' }],
+          },
+          {
+            title: 'Back to ₹30',
+            caption: 'The store puts `"3000"` back. The ₹25 and the ₹20 changes are both undone, inner commit included. If the newer note had won, the fee would have stopped at ₹25, halfway.',
+            hide: ['log1', 's-l1'],
+            focus: ['code', 'store'],
+            activeEdges: ['c-s'],
+            nodeState: { store: { tone: 'ok', badge: 'depth 0' } },
+            packets: [{ path: ['store', 'code'], label: 'return', tone: 'response' }],
+            inspect: [{ label: 'data', content: 'fee = "3000"', language: 'text' }],
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'The code' },
+    {
+      kind: 'text',
+      text: 'The classes come in dependency order, so each one uses only what came before it. First the clock. It has one method, so in Java it is a functional interface, and any lambda that returns a `long` can be a clock. Production code passes one that reads real time; the section on concurrency says which time source to pick.',
     },
     {
       kind: 'code',
@@ -1103,7 +1344,7 @@ export default defineLesson({
       kind: 'text',
       text: '**What just happened.** Part 2 is Asha’s evening: the OTP worked at 4:59 and was gone at 5:00 sharp. Part 3 shows why lazy expiry isn’t enough. Ten minutes on, Ravi’s and Imran’s unused OTPs had both expired, yet all three entries were still in memory, because nobody had read them. The sweep removed the two dead codes and kept `config:theme`, which has no TTL.\n\nPart 4 is Meera’s try. Free delivery and the banner vanished on rollback, the ₹30 fee survived the commit, and the stack ended empty. Part 5 undid a whole session, inner commit included, and the last line shows there was nothing left to commit.',
     },
-    { kind: 'heading', text: '6. Design decisions' },
+    { kind: 'heading', text: 'Design decisions' },
     {
       kind: 'table',
       columns: ['Decision', 'Pattern or technique', 'Why'],
@@ -1139,7 +1380,7 @@ export default defineLesson({
       kind: 'text',
       text: '**A savepoint is a fresh pad of sticky notes on top of the old one.**',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'text',
       text: 'This store isn’t thread-safe. `HashMap` and `ArrayDeque` must not be changed by two threads at once, as [Concurrency Basics](lesson:concurrency-basics) explains. There are three common ways forward, from simplest to most involved.',
@@ -1152,6 +1393,84 @@ export default defineLesson({
         '**A read-write lock helps less than it seems.** In this design `get` can write: lazy expiry removes the entry. A read lock isn’t enough for a method that may change the map.',
         '**A concurrent map.** With Java’s `ConcurrentHashMap`, lazy expiry should call `data.remove(key, entry)`, which removes the key only if it still maps to that exact entry. A plain `remove(key)` could delete a fresh OTP another thread wrote between the expiry check and the removal. That is a check-then-act race, covered in [Designing Thread-Safe Classes](lesson:thread-safe-design).',
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Here’s that race with Asha’s OTP, in a version of the store that uses a `ConcurrentHashMap` and no lock.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Lazy expiry on a concurrent map: the wrong remove',
+        width: 800,
+        height: 380,
+        nodes: [xThreadA, xThreadB, xStore, xData],
+        edges: [
+          { id: 'a-s', from: 'ta', to: 'store' },
+          { id: 'b-s', from: 'tb', to: 'store' },
+          { id: 's-d', from: 'store', to: 'data' },
+        ],
+        steps: [
+          {
+            title: 'Two threads, one key',
+            caption: 'It’s 300,000 ms, and Asha’s first OTP has just expired, though it’s still in the map. Thread a is checking the code she typed. At the same moment, thread b is storing a fresh OTP, because she tapped Resend.',
+            focus: ['ta', 'tb', 'store', 'data'],
+            nodeState: { data: { tone: 'warn', badge: 'expired entry' } },
+            inspect: [{ label: 'data', content: `${OTP_KEY} -> Entry("381920", expiresAt=300000)`, language: 'text' }],
+          },
+          {
+            title: 'Thread a finds the old entry expired',
+            caption: 'Thread a calls `get`. Inside `liveEntry`, it reads the entry for `381920` and sees its time is up. Its next move will be to remove the key.',
+            focus: ['ta', 'store', 'data'],
+            activeEdges: ['a-s', 's-d'],
+            nodeState: { ta: { tone: 'busy', badge: 'saw: expired' } },
+            packets: [
+              { path: ['ta', 'store'], label: 'get(otp:…)' },
+              { path: ['store', 'data'], label: 'get(otp:…)', tone: 'data', delay: 1 },
+              { path: ['data', 'store'], label: 'old Entry', tone: 'response', delay: 2 },
+            ],
+          },
+          {
+            title: 'Thread b writes the fresh OTP',
+            caption: 'Before thread a gets to its removal, thread b stores the new code, `770412`, valid for 5 minutes. The key now maps to the fresh entry.',
+            focus: ['tb', 'store', 'data'],
+            activeEdges: ['b-s', 's-d'],
+            nodeState: { ta: { tone: 'busy', badge: 'saw: expired' }, data: { tone: 'ok', badge: 'fresh entry' } },
+            packets: [
+              { path: ['tb', 'store'], label: 'put(otp:…)' },
+              { path: ['store', 'data'], label: 'new Entry', tone: 'data', delay: 1 },
+              { path: ['store', 'tb'], label: 'return', tone: 'response', delay: 2 },
+            ],
+            inspect: [{ label: 'data', content: `${OTP_KEY} -> Entry("770412", expiresAt=600000)`, language: 'text' }],
+          },
+          {
+            title: 'Thread a removes the key',
+            caption: 'Thread a carries on with `data.remove(key)`. That removes whatever the key maps to now, and now it maps to Asha’s fresh OTP.',
+            focus: ['ta', 'store', 'data'],
+            activeEdges: ['a-s', 's-d'],
+            nodeState: { data: { tone: 'error', badge: 'fresh OTP gone' } },
+            packets: [{ path: ['store', 'data'], label: 'remove(key)', tone: 'data' }],
+            inspect: [{ label: 'data', content: '(empty)', language: 'text' }],
+          },
+          {
+            title: 'Asha’s new code fails',
+            caption: 'Thread a returns nothing, which is right for the old code. But when Asha types 770412 a moment later, there’s nothing to compare it with, and the app says her code has expired.',
+            focus: ['ta', 'store', 'data'],
+            activeEdges: ['a-s'],
+            nodeState: { data: { tone: 'error', badge: 'fresh OTP gone' } },
+            packets: [{ path: ['store', 'ta'], label: 'Optional.empty', tone: 'response' }],
+          },
+          {
+            title: 'The fix: remove only that entry',
+            caption: 'With `data.remove(key, entry)`, the map removes the key only if it still maps to the exact entry thread a checked. It maps to the fresh one, so nothing is removed and `770412` survives. The check and the removal now happen as one step inside the map.',
+            focus: ['ta', 'store', 'data'],
+            activeEdges: ['a-s', 's-d'],
+            nodeState: { data: { tone: 'ok', badge: 'fresh OTP kept' } },
+            packets: [{ path: ['store', 'data'], label: 'remove(key, old)', tone: 'data' }],
+            inspect: [{ label: 'data', content: `${OTP_KEY} -> Entry("770412", expiresAt=600000)`, language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',
@@ -1180,7 +1499,7 @@ export default defineLesson({
       question: 'Why does `ChangeLog` note the entry from `liveEntry(key)` instead of the raw value in the map?',
       answer: 'Because an expired entry is as good as absent. If the log stored the raw expired entry, rollback would put back an object that is already invisible, which is harmless but wasteful. Noting the live view also means the log describes what callers actually saw before the change. The one subtle case still works: an entry that was alive when noted but expires before rollback is restored with its old deadline, and lazy expiry hides it.',
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

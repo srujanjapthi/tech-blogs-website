@@ -1,6 +1,8 @@
 /* ---------- Player shell ---------- */
 
 .player {
+  /* Anchors the floating component details card. */
+  position: relative;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -29,9 +31,19 @@
 }
 
 .title {
+  min-width: 0;
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--text);
+  /* Long URLs or identifiers in a title wrap instead of widening the page. */
+  overflow-wrap: anywhere;
+}
+
+.title code {
+  padding: 0.05em 0.3em;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.9em;
 }
 
 .hint {
@@ -49,8 +61,8 @@
 .iconButton {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -65,7 +77,7 @@
 
 .outlineToggle {
   flex-shrink: 0;
-  height: 28px;
+  height: 32px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -165,6 +177,7 @@
   margin: 0;
   padding: 10px 12px;
   overflow-x: auto;
+  outline: none;
   font-family: var(--font-mono);
   font-size: 0.8rem;
   line-height: 1.55;
@@ -190,6 +203,12 @@
 
 .stage {
   overflow-x: auto;
+  outline: none;
+}
+
+:global(:root[data-keyboard-nav]) .stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* Narrow screens: soft fades on the side with more diagram, and a one-time swipe hint. */
@@ -221,20 +240,42 @@
   opacity: 1;
 }
 
-.scrollHint {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
+/* Under the canvas, never over it: the diagram scrolls sideways, with buttons to move along. */
+.scrollCaption {
+  position: relative;
   z-index: 3;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-top: 1px solid var(--border);
   background: var(--bg);
-  box-shadow: var(--shadow-sm);
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--text);
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.scrollNudge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
   cursor: pointer;
+}
+
+.scrollNudge:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.scrollNudge:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 /* "Click" for mouse users, "Tap" on touch screens. */
@@ -291,17 +332,18 @@
 }
 
 .canvas {
+  display: block;
   width: 100%;
   height: auto;
+  /* Never smaller than about 90% of its natural size (set per diagram): narrower columns scroll sideways. */
+  min-width: var(--canvas-min, 0);
   font-family: var(--font-sans);
   user-select: none;
 }
 
-/* On small screens keep text readable and let the diagram scroll sideways instead of shrinking. */
-@media (max-width: 700px) {
-  .canvas {
-    min-width: 640px;
-  }
+/* Showcase diagrams (fitWidth) shrink to the player instead. */
+.player[data-fit] .canvas {
+  min-width: 0;
 }
 
 .gridDot {
@@ -453,6 +495,11 @@
   fill: var(--text-muted);
   text-anchor: middle;
   font-style: italic;
+  /* A halo in the background colour keeps the note readable where an edge passes under it. */
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .node[data-focused='true'] .nodeBox {
@@ -466,7 +513,7 @@
 .node[data-tone='ok'] .nodeInner,
 .node[data-tone='warn'] .nodeInner,
 .node[data-tone='error'] .nodeInner {
-  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.18));
+  filter: drop-shadow(0 6px 14px var(--lift-shadow));
 }
 
 .node[data-focused='true'] .nodeIcon {
@@ -637,8 +684,10 @@
  * so short steps leave far less empty space and nothing moves between steps.
  */
 @container steps (min-width: 660px) {
+  /* The data column is only as wide as its longest line needs (--panel-col, set per diagram),
+     so the explanation gets the rest and wraps to fewer lines. */
   .stepStack[data-panels='narrow'] .stepPane:has(.inspect) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(var(--panel-col, 60%), 60%));
     column-gap: 20px;
     align-items: start;
   }
@@ -703,22 +752,21 @@
 .stepText code,
 .infoText code {
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-size: 0.86em;
   color: var(--text);
 }
 
+/* Component details: floats over the player where it covers the least (placed in DiagramPlayer). */
 .info {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 2;
+  z-index: 6;
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 4px 12px;
   align-items: start;
-  width: min(420px, calc(100% - 24px));
+  max-width: calc(100% - 24px);
   padding: 12px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -774,7 +822,8 @@
   font-weight: 500;
 }
 
-@media (hover: none) {
+/* Keyboard hints mean nothing on touch screens. */
+@media (hover: none), (pointer: coarse) {
   .keyHint {
     display: none;
   }
@@ -785,7 +834,8 @@
   display: flex;
   gap: 4px;
   flex: 1;
-  min-width: 120px;
+  /* Small enough that the whole control row still fits on one line in a 640px player. */
+  min-width: 64px;
 }
 
 .dot {
@@ -794,7 +844,7 @@
   max-width: 48px;
   border: 0;
   padding: 0;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--surface-3);
   cursor: pointer;
   transition:
@@ -874,7 +924,7 @@
   height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -896,10 +946,11 @@
 .closeButton {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   cursor: pointer;
   color: var(--text-subtle);
@@ -918,7 +969,7 @@
 /* Must stay last: overrides the default .dots/.controls rules above. */
 /* Narrow players (home page, phones): drop the dot strip so controls stay on one line.
    The "2/7" counter still shows position, and "All steps" lists every step. */
-@container (max-width: 700px) {
+@container (max-width: 520px) {
   .dots {
     display: none;
   }
@@ -990,21 +1041,57 @@
 .player[data-fullscreen='true'] > .stageWrap {
   grid-area: stage;
   display: flex;
+  flex-direction: column;
   min-height: 0;
 }
 
+/* The blueprint grid covers the whole stage, not just the drawing's box. */
 .player[data-fullscreen='true'] .stage {
   display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: center;
   min-height: 0;
   padding: 16px;
+  background-image: radial-gradient(circle, var(--grid-dot) 1px, transparent 1.4px);
+  background-size: 20px 20px;
+  background-position: center;
 }
 
+.player[data-fullscreen='true'] .gridRect {
+  display: none;
+}
+
+/* Auto margins centre the drawing without cutting off its left side when it scrolls. */
 .player[data-fullscreen='true'] .canvas {
-  max-height: 100%;
-  min-width: 0;
+  margin: auto;
+}
+
+/* Wide screens: the drawing fits the stage. Phones keep the readable minimum and scroll sideways. */
+@media (min-width: 701px) {
+  .player[data-fullscreen='true'] .canvas {
+    max-height: 100%;
+    min-width: 0;
+  }
+}
+
+/* Phones in study mode: a compact header (title and buttons only), so the diagram gets the room. */
+@media (max-width: 700px) {
+  .player[data-fullscreen='true'] > .header {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+  .player[data-fullscreen='true'] .headerText {
+    flex: 1 1 160px;
+  }
+  .player[data-fullscreen='true'] .hint,
+  .player[data-fullscreen='true'] .legend {
+    display: none;
+  }
+}
+
+/* Study mode: the step dots fill their row instead of stopping short. */
+.player[data-fullscreen='true'] .dot,
+.player[data-fullscreen='true'] .dot[data-state='current'] {
+  max-width: none;
 }
 
 .player[data-fullscreen='true'] > .controls {
@@ -1108,7 +1195,7 @@
   height: 26px;
   padding: 0 9px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   font-size: 0.78rem;
   font-weight: 500;
@@ -1217,7 +1304,7 @@
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 /* The path a packet has covered on its current hop, in the packet's colour. */
@@ -1297,7 +1384,8 @@
 .dot::before {
   content: '';
   position: absolute;
-  inset: -8px -2px;
+  /* A 24px tall hit area. */
+  inset: -10px -2px;
 }
 
 /* Hovering a dot previews that step's title above the row. */
@@ -1494,6 +1582,10 @@
   font-size: 10.5px;
   fill: var(--text-subtle);
   text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 /* Pans the picture so the visible part stays centred while a diagram builds up. */
@@ -1503,4 +1595,41 @@
 
 .camera[data-instant] {
   transition: none;
+}
+
+:global(:root[data-keyboard-nav]) .inspectPanel pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---------- Touch screens: every control is at least 44px tall ---------- */
+
+@media (pointer: coarse) {
+  .button,
+  .iconButton,
+  .outlineToggle,
+  .layoutOption {
+    height: 44px;
+    min-width: 44px;
+  }
+  .speedOption {
+    height: 40px;
+  }
+  .closeButton,
+  .scrollNudge {
+    width: 44px;
+    height: 44px;
+  }
+  .closeButton {
+    margin: -12px -12px -8px 0;
+  }
+  .scrollCaption {
+    min-height: 44px;
+  }
+  .dot::before {
+    inset: -20px -2px;
+  }
+  .outlineItem {
+    min-height: 44px;
+  }
 }

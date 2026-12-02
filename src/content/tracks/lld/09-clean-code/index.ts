@@ -26,7 +26,7 @@ export const cleanCode: Module = {
       title: "Designing Error Handling",
       summary: "Fail fast, validate at the edges, use custom exception types, and choose between exceptions and result values.",
       level: 'intermediate',
-      minutes: 20,
+      minutes: 21,
       load: () => import('./error-handling'),
     },
     {
@@ -34,7 +34,7 @@ export const cleanCode: Module = {
       title: "Designing for Testability",
       summary: "Code that is easy to test is usually well designed: seams, fakes and pure functions.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 17,
       load: () => import('./designing-for-testability'),
     },
     {

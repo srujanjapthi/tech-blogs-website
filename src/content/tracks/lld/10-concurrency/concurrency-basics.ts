@@ -85,6 +85,47 @@ const seatObj2: DiagramNode = {
   info: 'Seat S4-32, the last free seat on the train. Its field `bookedBy` is `null` while the seat is free.',
 };
 
+/* ---------- Diagram 3: the same race, with a lock ---------- */
+
+const threadA3: DiagramNode = {
+  id: 'ta',
+  label: 'Thread A',
+  kind: 'object',
+  x: 140,
+  y: 90,
+  info: 'The thread serving Asha. It runs the fixed `seat.book("A")`, which takes the seat’s lock first.',
+};
+
+const threadB3: DiagramNode = {
+  id: 'tb',
+  label: 'Thread B',
+  kind: 'object',
+  x: 140,
+  y: 330,
+  info: 'The thread serving Ravi. It runs the same fixed `seat.book("B")` a moment later.',
+};
+
+const seatLock: DiagramNode = {
+  id: 'lock',
+  label: 'seat.lock',
+  sublabel: 'ReentrantLock',
+  kind: 'object',
+  x: 140,
+  y: 210,
+  w: 150,
+  info: 'The seat’s private `ReentrantLock`: the one pen at the reservation office. Only one thread can hold it. A thread that calls `lock()` while another holds it waits until the holder calls `unlock()`.',
+};
+
+const seatObj3: DiagramNode = {
+  id: 'seat',
+  label: 'seat: Seat',
+  kind: 'object',
+  x: 600,
+  y: 210,
+  w: 160,
+  info: 'Seat S4-32 with the fixed `book` method: take the lock, check `bookedBy`, write it if the seat is free, and unlock in `finally`.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -204,21 +245,40 @@ export default defineLesson({
             packets: [
               { path: ['ta', 'seat'], label: 'isFree()' },
               { path: ['tb', 'seat'], label: 'isFree()' },
+              { path: ['seat', 'ta'], label: 'true', tone: 'response', delay: 1 },
+              { path: ['seat', 'tb'], label: 'true', tone: 'response', delay: 1 },
             ],
           },
           {
             title: 'Concurrent: taking turns on one core',
-            caption: 'With one core, the scheduler runs a thread for a short slice, pauses it, and runs the other. A thread can be paused between any two steps, without warning. The steps still mix, so the same bugs can happen.',
+            caption: 'With one core, the scheduler runs a thread for a short slice, pauses it, and runs the other. Here Thread A gets the core first, and Thread B waits its turn.',
             show: ['sched'],
             focus: ['sched', 'ta', 'tb'],
             nodeState: { ta: { tone: 'busy', badge: 'running' }, tb: { tone: 'warn', badge: 'paused' } },
+          },
+          {
+            title: 'The scheduler switches',
+            caption: 'A few milliseconds later the scheduler pauses Thread A, perhaps between two lines of the same method, and runs Thread B. Thread A gets no warning. The steps of the two threads still mix, so the same bugs can happen on one core.',
+            focus: ['sched', 'ta', 'tb'],
+            nodeState: { ta: { tone: 'warn', badge: 'paused' }, tb: { tone: 'busy', badge: 'running' } },
           },
           {
             title: 'main waits with join()',
             caption: '`main` calls `join()` on each thread. `join()` waits until that thread has finished, so `main` can safely print the result afterward.',
             focus: ['main', 'ta', 'tb'],
             activeEdges: ['m-a', 'm-b'],
-            nodeState: { main: { tone: 'warn', badge: 'waiting' } },
+            nodeState: { main: { tone: 'warn', badge: 'waiting' }, ta: { tone: 'busy', badge: 'running' }, tb: { tone: 'busy', badge: 'running' } },
+          },
+          {
+            title: 'Both threads finish',
+            caption: 'Each thread ends when its task returns, and each `join()` returns with it. `main` prints “Both threads have finished”. All three threads shared one `Seat` the whole time, and that sharing is where the next bug lives.',
+            focus: ['main', 'ta', 'tb', 'seat'],
+            activeEdges: ['m-a', 'm-b'],
+            nodeState: { main: { tone: 'busy', badge: 'running' }, ta: { tone: 'ok', badge: 'finished' }, tb: { tone: 'ok', badge: 'finished' } },
+            packets: [
+              { path: ['ta', 'main'], label: 'finished', tone: 'response' },
+              { path: ['tb', 'main'], label: 'finished', tone: 'response', delay: 0.6 },
+            ],
           },
         ],
       },
@@ -410,7 +470,7 @@ console.log(\`Seat \${seat.getId()} belongs to \${seat.getBookedBy()}\`);
         steps: [
           {
             title: 'One free seat, two threads',
-            caption: 'It is 10:00 am. Seat S4-32 is free. Thread A is about to run `seat.book("A")` for Asha, and Thread B is about to run `seat.book("B")` for Ravi.',
+            caption: 'It is 10:00 am. Seat S4-32 is free, and this first `Seat` has no lock at all. Thread A is about to run `seat.book("A")` for Asha, and Thread B is about to run `seat.book("B")` for Ravi.',
             focus: ['ta', 'tb', 'seat'],
             nodeState: { seat: { tone: 'ok', badge: 'free' } },
             inspect: [{ label: 'seat (shared)', content: 'bookedBy = null', language: 'text' }],
@@ -420,6 +480,7 @@ console.log(\`Seat \${seat.getId()} belongs to \${seat.getBookedBy()}\`);
             caption: 'Thread A runs step 1, `boolean free = isFree();`. The seat is free, so Thread A’s own local variable `free` is now `true`. Clerk 1 has glanced at the chart.',
             focus: ['ta', 'seat'],
             activeEdges: ['a-s'],
+            nodeState: { seat: { tone: 'ok', badge: 'free' } },
             packets: [
               { path: ['ta', 'seat'], label: 'isFree()' },
               { path: ['seat', 'ta'], label: 'true', tone: 'response', delay: 1 },
@@ -433,7 +494,7 @@ console.log(\`Seat \${seat.getId()} belongs to \${seat.getBookedBy()}\`);
             title: 'Thread A decides, then slows down',
             caption: 'Thread A runs step 2, `if (free)`. Its copy says true, so it goes inside the `if` and starts charging the card. It has not written anything yet.',
             focus: ['ta'],
-            nodeState: { ta: { tone: 'busy', badge: 'charging card' } },
+            nodeState: { ta: { tone: 'busy', badge: 'charging card' }, seat: { tone: 'ok', badge: 'free' } },
             inspect: [{ label: 'Thread A locals', content: 'free = true   (inside the if)', language: 'text' }],
           },
           {
@@ -441,7 +502,7 @@ console.log(\`Seat \${seat.getId()} belongs to \${seat.getBookedBy()}\`);
             caption: 'Meanwhile Thread B runs step 1. Nobody has written `bookedBy` yet, so Thread B also reads `true`. Two threads now hold a copy that says “free”.',
             focus: ['tb', 'seat'],
             activeEdges: ['b-s'],
-            nodeState: { ta: { tone: 'busy', badge: 'charging card' } },
+            nodeState: { ta: { tone: 'busy', badge: 'charging card' }, seat: { tone: 'ok', badge: 'free' } },
             packets: [
               { path: ['tb', 'seat'], label: 'isFree()' },
               { path: ['seat', 'tb'], label: 'true', tone: 'response', delay: 1 },
@@ -456,14 +517,14 @@ console.log(\`Seat \${seat.getId()} belongs to \${seat.getBookedBy()}\`);
             title: 'Thread B decides',
             caption: 'Thread B runs step 2. Its copy also says true, so it goes inside the `if` too. Each thread is acting on what it saw, not on what is true now.',
             focus: ['tb'],
-            nodeState: { ta: { tone: 'busy', badge: 'charging card' }, tb: { tone: 'busy', badge: 'charging card' } },
+            nodeState: { ta: { tone: 'busy', badge: 'charging card' }, tb: { tone: 'busy', badge: 'charging card' }, seat: { tone: 'ok', badge: 'free' } },
           },
           {
             title: 'Thread B writes',
             caption: 'Thread B finishes charging first and runs step 3, `bookedBy = "B"`. Ravi’s phone buzzes: booking confirmed.',
             focus: ['tb', 'seat'],
             activeEdges: ['b-s'],
-            nodeState: { tb: { tone: 'ok', badge: 'told: booked' }, ta: { tone: 'busy', badge: 'charging card' } },
+            nodeState: { tb: { tone: 'ok', badge: 'told: booked' }, ta: { tone: 'busy', badge: 'charging card' }, seat: { tone: 'ok', badge: 'bookedBy = B' } },
             packets: [{ path: ['tb', 'seat'], label: 'bookedBy = "B"', tone: 'data' }],
             inspect: [{ label: 'seat (shared)', content: 'bookedBy = "B"', language: 'text' }],
           },
@@ -472,7 +533,7 @@ console.log(\`Seat \${seat.getId()} belongs to \${seat.getBookedBy()}\`);
             caption: 'Thread A finishes and runs step 3, `bookedBy = "A"`. It does not look again, so it replaces Ravi’s booking without noticing. B’s write is lost, like a name written over on the chart.',
             focus: ['ta', 'seat'],
             activeEdges: ['a-s'],
-            nodeState: { seat: { tone: 'error', badge: 'overwritten' } },
+            nodeState: { seat: { tone: 'error', badge: 'overwritten' }, ta: { tone: 'ok', badge: 'told: booked' }, tb: { tone: 'ok', badge: 'told: booked' } },
             packets: [{ path: ['ta', 'seat'], label: 'bookedBy = "A"', tone: 'error' }],
             inspect: [{ label: 'seat (shared)', content: 'bookedBy = "A"   (was "B")', language: 'text' }],
           },
@@ -716,7 +777,135 @@ public class Seat {
     },
     {
       kind: 'text',
-      text: 'Notice that `getBookedBy` and `isFree` take the lock too, even though they only read. That is the visibility problem from the note above: taking the same lock guarantees that a reader sees the latest write. The next two lessons explain this rule, and lighter ways to get it.\n\n**One lock around the check and the act turns two steps into one.**',
+      text: 'Notice that `getBookedBy` and `isFree` take the lock too, even though they only read. That is the visibility problem from the note above: taking the same lock guarantees that a reader sees the latest write. The next two lessons explain this rule, and lighter ways to get it.\n\nHere is the same 10 am moment with the fixed seat. Watch who holds the lock at each step.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The same race, with a lock',
+        width: 800,
+        height: 400,
+        nodes: [threadA3, threadB3, seatLock, seatObj3],
+        edges: [
+          { id: 'a-l', from: 'ta', to: 'lock' },
+          { id: 'b-l', from: 'tb', to: 'lock' },
+          { id: 'a-s', from: 'ta', to: 'seat' },
+          { id: 'b-s', from: 'tb', to: 'seat' },
+        ],
+        steps: [
+          {
+            title: 'One free seat, one free lock',
+            caption: 'Back to 10:00 am, now with the fixed `Seat`. S4-32 is free, and nobody holds its lock: the pen is on the table. Both threads are about to call `book`.',
+            focus: ['ta', 'tb', 'lock', 'seat'],
+            nodeState: { lock: { tone: 'ok', badge: 'free' }, seat: { tone: 'ok', badge: 'free' } },
+            inspect: [{ label: 'seat (shared)', content: 'lock holder = none\nbookedBy    = null', language: 'text' }],
+          },
+          {
+            title: 'Thread A takes the lock',
+            caption: 'Thread A calls `book("A")`, whose first line is `lock.lock()`. The lock is free, so Thread A gets it at once. Until Thread A unlocks, no other thread can get past that line.',
+            focus: ['ta', 'lock'],
+            activeEdges: ['a-l'],
+            nodeState: { ta: { tone: 'busy', badge: 'holds lock' }, lock: { tone: 'busy', badge: 'held by A' }, seat: { tone: 'ok', badge: 'free' } },
+            packets: [
+              { path: ['ta', 'lock'], label: 'lock()' },
+              { path: ['lock', 'ta'], label: 'acquired', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'seat (shared)', content: 'lock holder = Thread A\nbookedBy    = null', language: 'text' }],
+          },
+          {
+            title: 'Thread B has to wait',
+            caption: 'Thread B calls `book("B")` a moment later. Its `lock.lock()` finds the lock taken, so Thread B stops on that line and waits. It has not looked at the seat, so it holds no stale copy of anything.',
+            focus: ['tb', 'lock'],
+            activeEdges: ['b-l'],
+            nodeState: { ta: { tone: 'busy', badge: 'holds lock' }, tb: { tone: 'warn', badge: 'waiting' }, lock: { tone: 'busy', badge: 'held by A' }, seat: { tone: 'ok', badge: 'free' } },
+            packets: [{ path: ['tb', 'lock'], label: 'lock()' }],
+            inspect: [{ label: 'seat (shared)', content: 'lock holder = Thread A\nwaiting     = Thread B\nbookedBy    = null', language: 'text' }],
+          },
+          {
+            title: 'Thread A checks, holding the lock',
+            caption: 'Thread A reads `bookedBy` and finds `null`, so its local `free` is `true`. This is the same check as before, but now Thread B cannot run in between: it is stuck at `lock()`.',
+            focus: ['ta', 'seat'],
+            activeEdges: ['a-s'],
+            nodeState: { ta: { tone: 'busy', badge: 'holds lock' }, tb: { tone: 'warn', badge: 'waiting' }, lock: { tone: 'busy', badge: 'held by A' }, seat: { tone: 'ok', badge: 'free' } },
+            packets: [
+              { path: ['ta', 'seat'], label: 'read bookedBy' },
+              { path: ['seat', 'ta'], label: 'null', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              { label: 'Thread A locals', content: 'free = true', language: 'text' },
+              { label: 'seat (shared)', content: 'lock holder = Thread A\nbookedBy    = null', language: 'text' },
+            ],
+          },
+          {
+            title: 'Thread A writes, still holding it',
+            caption: 'Thread A writes `bookedBy = "A"`. The check and the write ran back to back, with no gap for another thread to use.',
+            focus: ['ta', 'seat'],
+            activeEdges: ['a-s'],
+            nodeState: { ta: { tone: 'busy', badge: 'holds lock' }, tb: { tone: 'warn', badge: 'waiting' }, lock: { tone: 'busy', badge: 'held by A' }, seat: { tone: 'ok', badge: 'bookedBy = A' } },
+            packets: [{ path: ['ta', 'seat'], label: 'bookedBy = "A"', tone: 'data' }],
+            inspect: [{ label: 'seat (shared)', content: 'lock holder = Thread A\nbookedBy    = "A"', language: 'text' }],
+          },
+          {
+            title: 'Thread A unlocks',
+            caption: '`book` reaches its `finally` block and calls `lock.unlock()`. The lock is free again, and the waiting Thread B wakes up. `book` returns `true`: Asha has the seat.',
+            focus: ['ta', 'lock', 'tb'],
+            activeEdges: ['a-l'],
+            nodeState: { ta: { tone: 'ok', badge: 'booked' }, tb: { tone: 'warn', badge: 'waking up' }, lock: { tone: 'ok', badge: 'free' }, seat: { tone: 'ok', badge: 'bookedBy = A' } },
+            packets: [{ path: ['ta', 'lock'], label: 'unlock()', tone: 'data' }],
+            inspect: [{ label: 'seat (shared)', content: 'lock holder = none\nbookedBy    = "A"', language: 'text' }],
+          },
+          {
+            title: 'Thread B takes the lock',
+            caption: 'Thread B’s `lock.lock()` finally returns, and Thread B holds the lock. Thread A unlocked this same lock, so everything it wrote is visible to Thread B. Meanwhile, Thread A’s caller charges Asha’s card, outside the lock.',
+            focus: ['tb', 'lock'],
+            activeEdges: ['b-l'],
+            nodeState: { ta: { tone: 'busy', badge: 'charging card' }, tb: { tone: 'busy', badge: 'holds lock' }, lock: { tone: 'busy', badge: 'held by B' }, seat: { tone: 'ok', badge: 'bookedBy = A' } },
+            packets: [{ path: ['lock', 'tb'], label: 'acquired', tone: 'response' }],
+            inspect: [{ label: 'seat (shared)', content: 'lock holder = Thread B\nbookedBy    = "A"', language: 'text' }],
+          },
+          {
+            title: 'Thread B checks the real seat',
+            caption: 'Thread B reads `bookedBy` and finds `"A"`, so its `free` is `false` and it skips the write. This time the check looks at the seat as it really is.',
+            focus: ['tb', 'seat'],
+            activeEdges: ['b-s'],
+            nodeState: { tb: { tone: 'busy', badge: 'holds lock' }, lock: { tone: 'busy', badge: 'held by B' }, seat: { tone: 'ok', badge: 'bookedBy = A' } },
+            packets: [
+              { path: ['tb', 'seat'], label: 'read bookedBy' },
+              { path: ['seat', 'tb'], label: '"A"', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              { label: 'Thread B locals', content: 'free = false', language: 'text' },
+              { label: 'seat (shared)', content: 'lock holder = Thread B\nbookedBy    = "A"', language: 'text' },
+            ],
+          },
+          {
+            title: 'Thread B unlocks: sold out',
+            caption: 'Thread B unlocks in its `finally` block, and `book` returns `false`. Ravi is told the seat is sold out right away, before he pays anything.',
+            focus: ['tb', 'lock'],
+            activeEdges: ['b-l'],
+            nodeState: { ta: { tone: 'ok', badge: 'booked' }, tb: { tone: 'warn', badge: 'sold out' }, lock: { tone: 'ok', badge: 'free' }, seat: { tone: 'ok', badge: 'bookedBy = A' } },
+            packets: [{ path: ['tb', 'lock'], label: 'unlock()', tone: 'data' }],
+            inspect: [{ label: 'seat (shared)', content: 'lock holder = none\nbookedBy    = "A"', language: 'text' }],
+          },
+          {
+            title: 'One booking, whatever the order',
+            caption: 'Had Thread B reached the lock first, Ravi would have the seat and Asha the sold-out message. Either way there is exactly one booking, because only the thread holding the lock can check and write.',
+            focus: ['ta', 'tb', 'lock', 'seat'],
+            nodeState: { ta: { tone: 'ok', badge: 'booked' }, tb: { tone: 'warn', badge: 'sold out' }, lock: { tone: 'ok', badge: 'free' }, seat: { tone: 'ok', badge: 'bookedBy = A' } },
+            inspect: [
+              {
+                label: 'The order that ran',
+                content: 'Thread A  lock()           gets it      holder: A\nThread B  lock()           waits        holder: A\nThread A  read bookedBy    null         holder: A\nThread A  bookedBy = "A"                holder: A\nThread A  unlock()         wakes B      holder: none\nThread B  lock() returns                holder: B\nThread B  read bookedBy    "A"          holder: B\nThread B  unlock()                      holder: none',
+                language: 'text',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: '**One lock around the check and the act turns two steps into one.**',
     },
     {
       kind: 'text',

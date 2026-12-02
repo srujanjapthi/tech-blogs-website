@@ -179,7 +179,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Everyone starts as a follower',
-            caption: 'The cluster has just started. There’s no leader yet. Every node is a follower in term 0, and each one has picked a random election timeout.',
+            caption: 'The cluster has just started. There’s no leader yet. Every node is a follower in term 0, and each one has picked a random election timeout. Whichever timer runs out first starts the election.',
             nodeState: {
               s1: follower(0, 'term 0 · timeout 280 ms'),
               s2: follower(0, 'term 0 · timeout 240 ms'),
@@ -378,8 +378,17 @@ export default defineLesson({
             nodeState: { client: { tone: 'ok', badge: 'saved' } },
           },
           {
+            title: 'S3’s late reply arrives',
+            caption: 'S3’s success reply finally reaches the leader. Nothing waits on it any more: entry 3 was committed without it. The leader just notes that S3 is up to date too.',
+            focus: ['r1', 'r3'],
+            activeEdges: ['r1-r3'],
+            nodeState: { r1: { tone: 'ok', badge: 'commit index 3' }, r3: { badge: 'has entry 3' } },
+            packets: [{ path: ['r3', 'r1'], label: 'success', tone: 'response' }],
+            inspect: [{ label: 'Highest entry on each node', content: 'S1 (itself)  3\nS2           3\nS3           3   <- late reply arrived' }],
+          },
+          {
             title: 'Followers learn the entry is committed',
-            caption: 'The next AppendEntries (a heartbeat or the next write) carries `leaderCommit: 3`. By now S3’s delayed reply has arrived too, so all three nodes hold entry 3.',
+            caption: 'The next AppendEntries (a heartbeat or the next write) carries `leaderCommit: 3`. That’s how S2 and S3 find out entry 3 is committed.',
             focus: ['r1', 'r2', 'r3'],
             activeEdges: ['r1-r2', 'r1-r3'],
             packets: [
@@ -480,7 +489,7 @@ export default defineLesson({
           },
           {
             title: 'S1 restarts as a follower',
-            caption: 'S1 reboots. Raft nodes always restart as followers, and S1 reloads term 1 and its log from disk. The first heartbeat from S2 carries term 2, which is higher, so S1 adopts term 2. S2 then sends it any entries it missed.',
+            caption: 'S1 reboots as a follower, as Raft nodes always do, and reloads term 1 and its log from disk. S2’s first heartbeat carries term 2, which is higher, so S1 adopts it and catches up on any entries it missed. One leader again, and nobody had to step in.',
             focus: ['f1', 'f2'],
             activeEdges: ['f1-f2'],
             nodeState: { f1: follower(2, 'term 1 -> 2 · catching up'), f2: leader(2), f3: follower(2) },
@@ -562,11 +571,26 @@ export default defineLesson({
         steps: [
           {
             title: 'Worker A gets the lock',
-            caption: 'Worker A takes the lock with a 10-second lease. The lock service hands back fencing token 33.',
+            caption: 'Worker A asks for the lock with a 10-second lease. Nobody holds it, so the lock service grants it and hands back fencing token 33.',
             focus: ['ca', 'lock'],
             activeEdges: ['ca-lock'],
             nodeState: { ca: { tone: 'ok', badge: 'token 33' }, lock: { badge: 'held by A' } },
-            packets: [{ path: ['lock', 'ca'], label: 'granted, 33', tone: 'response' }],
+            packets: [
+              { path: ['ca', 'lock'], label: 'acquire lock', tone: 'request' },
+              { path: ['lock', 'ca'], label: 'granted, 33', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Lock record', content: 'holder:  Worker A\ntoken:   33\nlease:   10 s, renewed by the holder' }],
+          },
+          {
+            title: 'Worker B is refused',
+            caption: 'Worker B asks for the same lock. A holds it and its lease is still running, so the lock service says no. B will try again later.',
+            focus: ['cb', 'lock'],
+            activeEdges: ['cb-lock'],
+            nodeState: { ca: { tone: 'ok', badge: 'token 33' }, cb: { tone: 'warn', badge: 'waiting' }, lock: { badge: 'held by A' } },
+            packets: [
+              { path: ['cb', 'lock'], label: 'acquire lock', tone: 'request' },
+              { path: ['lock', 'cb'], label: 'held by A', tone: 'error', delay: 1 },
+            ],
           },
           {
             title: 'Worker A freezes',
@@ -576,19 +600,26 @@ export default defineLesson({
           },
           {
             title: 'Worker B gets the lock',
-            caption: 'The lease expired, so the lock service correctly grants the lock to Worker B, with the next token: 34.',
+            caption: 'B tries again. The lease has expired, so this time the lock service correctly grants the lock to Worker B, with the next token: 34.',
             focus: ['cb', 'lock'],
             activeEdges: ['cb-lock'],
             nodeState: { ca: { tone: 'warn', badge: 'paused' }, cb: { tone: 'ok', badge: 'token 34' }, lock: { badge: 'held by B' } },
-            packets: [{ path: ['lock', 'cb'], label: 'granted, 34', tone: 'response' }],
+            packets: [
+              { path: ['cb', 'lock'], label: 'acquire lock', tone: 'request' },
+              { path: ['lock', 'cb'], label: 'granted, 34', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Lock record', content: 'holder:  Worker B\ntoken:   34   (33 + 1)\nlease:   10 s' }],
           },
           {
             title: 'Worker B writes with token 34',
-            caption: 'B writes to storage and includes its token. Storage accepts it and remembers 34 as the highest token seen.',
+            caption: 'B writes to storage and includes its token. Storage accepts it, remembers 34 as the highest token seen, and confirms.',
             focus: ['cb', 'store'],
             activeEdges: ['cb-store'],
             nodeState: { ca: { tone: 'warn', badge: 'paused' }, store: { tone: 'ok', badge: 'max token 34' } },
-            packets: [{ path: ['cb', 'store'], label: 'write, token 34', tone: 'data' }],
+            packets: [
+              { path: ['cb', 'store'], label: 'write, token 34', tone: 'request' },
+              { path: ['store', 'cb'], label: 'ok', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Worker A wakes up and writes',
@@ -596,7 +627,7 @@ export default defineLesson({
             focus: ['ca', 'store'],
             activeEdges: ['ca-store'],
             nodeState: { ca: { badge: 'token 33' }, store: { badge: 'max token 34' } },
-            packets: [{ path: ['ca', 'store'], label: 'write, token 33', tone: 'data' }],
+            packets: [{ path: ['ca', 'store'], label: 'write, token 33', tone: 'request' }],
           },
           {
             title: 'Storage rejects the stale write',

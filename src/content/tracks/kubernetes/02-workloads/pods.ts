@@ -317,7 +317,10 @@ export default defineLesson({
             show: ['sandbox'],
             focus: ['kubelet', 'runtime', 'sandbox'],
             activeEdges: ['k-r'],
-            packets: [{ path: ['kubelet', 'runtime'], label: 'RunPodSandbox' }],
+            packets: [
+              { path: ['kubelet', 'runtime'], label: 'RunPodSandbox' },
+              { path: ['runtime', 'kubelet'], label: 'sandbox ready', tone: 'response', delay: 1 },
+            ],
             nodeState: { sandbox: { tone: 'ok', badge: '10.244.2.15' } },
             inspect: [
               {
@@ -448,11 +451,14 @@ export default defineLesson({
             ],
           },
           {
-            title: 'The app writes a log line',
-            caption: 'While handling the request, `notes-api` appends one line to its access log. The file lives in the shared `logs` volume, not in the container’s own filesystem.',
-            focus: ['app', 'volume'],
-            activeEdges: ['app-vol'],
-            packets: [{ path: ['app', 'volume'], label: 'append line', tone: 'data' }],
+            title: 'The app answers and logs the request',
+            caption: '`notes-api` answers `200 OK`. As the response goes out, it appends one line to its access log. The file lives in the shared `logs` volume, not in the container’s own filesystem.',
+            focus: ['client', 'app', 'volume'],
+            activeEdges: ['c-app', 'app-vol'],
+            packets: [
+              { path: ['app', 'client'], label: '200 OK', tone: 'response' },
+              { path: ['app', 'volume'], label: 'append line', tone: 'data' },
+            ],
             inspect: [{ label: '/var/log/notes/access.log', language: 'text', content: '10.244.1.8 GET /notes 200 12ms' }],
           },
           {
@@ -501,6 +507,8 @@ export default defineLesson({
             title: 'The Pod is deleted',
             caption: 'Dev runs `kubectl delete pod notes-api -n notes`. The kubelet sends each container a stop signal and gives them up to 30 seconds by default to exit. Then it removes the sandbox and deletes the `emptyDir` volume with everything in it.',
             focus: ['kubelet', 'app', 'sidecar', 'volume'],
+            activeEdges: ['k-app'],
+            packets: [{ path: ['kubelet', 'app'], label: 'SIGTERM', tone: 'event' }],
             nodeState: {
               app: { tone: 'warn', badge: 'stopping' },
               sidecar: { tone: 'warn', badge: 'stopping' },

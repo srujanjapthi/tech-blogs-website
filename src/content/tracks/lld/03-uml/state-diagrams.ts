@@ -39,9 +39,20 @@ const orderObj: DiagramNode = {
   label: 'order: Order',
   kind: 'object',
   x: 560,
-  y: 170,
+  y: 105,
   w: 170,
   info: 'Priya’s order, 1047. Its status changes only when an event arrives that has an arrow out of the current state, and only if that arrow’s guard holds.',
+};
+
+const otherObj: DiagramNode = {
+  id: 'other',
+  label: 'other: Order',
+  kind: 'object',
+  x: 560,
+  y: 250,
+  w: 170,
+  hidden: true,
+  info: 'A second order, 1048, for ₹180. Its customer cancels while it is still `PLACED`.',
 };
 
 export default defineLesson({
@@ -211,8 +222,11 @@ export default defineLesson({
         title: 'One order receives events',
         width: 800,
         height: 330,
-        nodes: [yourCode, orderObj],
-        edges: [{ id: 'c-o', from: 'code', to: 'order' }],
+        nodes: [yourCode, orderObj, otherObj],
+        edges: [
+          { id: 'c-o', from: 'code', to: 'order' },
+          { id: 'c-x', from: 'code', to: 'other', hidden: true },
+        ],
         steps: [
           {
             title: 'A new order',
@@ -279,6 +293,19 @@ export default defineLesson({
             nodeState: { order: { tone: 'ok', badge: 'DELIVERED' } },
             packets: [{ path: ['code', 'order'], label: 'deliver()', tone: 'request' }],
             inspect: [{ label: 'Console', content: 'Customer notified: order 1047 delivered', language: 'text' }],
+          },
+          {
+            title: 'cancel, from a state that allows it',
+            caption: 'Order 1048, for ₹180, is still `PLACED` when its customer cancels. That state has a `cancel` arrow, so the refund runs on the way to `CANCELLED`. Same event, different state, different result.',
+            show: ['other', 'c-x'],
+            focus: ['code', 'other', 'order'],
+            activeEdges: ['c-x'],
+            nodeState: { order: { tone: 'ok', badge: 'DELIVERED' }, other: { tone: 'warn', badge: 'CANCELLED' } },
+            packets: [{ path: ['code', 'other'], label: 'cancel()', tone: 'request' }],
+            inspect: [
+              { label: 'Console', content: 'Refunded 18000 paise for order 1048', language: 'text' },
+              { label: 'other', content: 'id         = 1048\ntotalPaise = 18000\nstatus     = CANCELLED', language: 'text' },
+            ],
           },
         ],
       },

@@ -1,6 +1,61 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: the first version, everyone makes their own ---------- */
+
+const bPricing: DiagramNode = {
+  id: 'pricing',
+  label: 'pricing: DeliveryPricing',
+  kind: 'object',
+  x: 135,
+  y: 90,
+  w: 236,
+  info: 'A `DeliveryPricing` object. In the first version it writes `new AppConfig()` whenever it needs a setting.',
+};
+
+const bOrders: DiagramNode = {
+  id: 'orders',
+  label: 'orders: OrderService',
+  kind: 'object',
+  x: 135,
+  y: 290,
+  w: 236,
+  info: 'An `OrderService` object, in another part of the app. It also writes `new AppConfig()`.',
+};
+
+const bFirst: DiagramNode = {
+  id: 'cfg1',
+  label: 'forPricing: AppConfig',
+  kind: 'object',
+  x: 430,
+  y: 90,
+  w: 210,
+  hidden: true,
+  info: 'The AppConfig object that `DeliveryPricing` created. It holds the values from the file as they were when it was read.',
+};
+
+const bSecond: DiagramNode = {
+  id: 'cfg2',
+  label: 'forOrders: AppConfig',
+  kind: 'object',
+  x: 430,
+  y: 290,
+  w: 210,
+  hidden: true,
+  info: 'A second AppConfig object, created by `OrderService`. It read the same file again.',
+};
+
+const bFile: DiagramNode = {
+  id: 'file',
+  label: 'app.properties',
+  sublabel: 'settings file',
+  kind: 'file',
+  x: 685,
+  y: 190,
+  w: 160,
+  info: 'The settings file: the delivery fee, the free-delivery amount and more. Reading and parsing it is slow next to reading a field.',
+};
+
 /* ---------- Diagram 1: the structure, built up ---------- */
 
 const FEE_FIELD = '- deliveryFeePaise: long';
@@ -259,7 +314,73 @@ console.log(forPricing === forOrders);
     },
     {
       kind: 'text',
-      text: '**What just happened.** Two `new` calls built two objects, and each one read the file. `false` says the two variables point at different objects. Now picture every class that needs a setting doing the same.',
+      text: '**What just happened.** Two `new` calls built two objects, and each one read the file. `false` says the two variables point at different objects. Here is the same run, one step at a time.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Everyone makes their own',
+        width: 800,
+        height: 380,
+        nodes: [bPricing, bOrders, bFirst, bSecond, bFile],
+        edges: [
+          { id: 'p-c1', from: 'pricing', to: 'cfg1', hidden: true },
+          { id: 'o-c2', from: 'orders', to: 'cfg2', hidden: true },
+          { id: 'c1-f', from: 'cfg1', to: 'file', hidden: true },
+          { id: 'c2-f', from: 'cfg2', to: 'file', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Two classes need a setting',
+            caption: 'In the first version, any class that needs a setting writes `new AppConfig()`. Watch two of them do it, from two parts of the app.',
+            focus: ['pricing', 'orders'],
+          },
+          {
+            title: 'DeliveryPricing makes one',
+            caption: '`DeliveryPricing` needs the delivery fee, so it runs `new AppConfig()`. The constructor is public, so nothing stops it.',
+            show: ['cfg1', 'p-c1'],
+            focus: ['pricing', 'cfg1'],
+            activeEdges: ['p-c1'],
+            packets: [{ path: ['pricing', 'cfg1'], label: 'new AppConfig()' }],
+          },
+          {
+            title: 'It reads the file',
+            caption: 'The new object’s constructor reads `app.properties` and keeps the values it found: a ₹30 delivery fee.',
+            show: ['c1-f'],
+            focus: ['cfg1', 'file'],
+            activeEdges: ['c1-f'],
+            nodeState: { cfg1: { badge: 'fee 3000' } },
+            packets: [{ path: ['file', 'cfg1'], label: 'fee 3000', tone: 'data' }],
+            inspect: [{ label: 'Console', content: 'Reading app.properties', language: 'text' }],
+          },
+          {
+            title: 'OrderService makes another',
+            caption: '`OrderService` needs a setting too. It has no way to find the first object, so it runs `new AppConfig()` again.',
+            show: ['cfg2', 'o-c2'],
+            focus: ['orders', 'cfg2'],
+            activeEdges: ['o-c2'],
+            packets: [{ path: ['orders', 'cfg2'], label: 'new AppConfig()' }],
+          },
+          {
+            title: 'The file is read again',
+            caption: 'The second constructor reads the same file a second time and keeps its own copy of the values.',
+            show: ['c2-f'],
+            focus: ['cfg2', 'file'],
+            activeEdges: ['c2-f'],
+            nodeState: { cfg1: { badge: 'fee 3000' }, cfg2: { badge: 'fee 3000' } },
+            packets: [{ path: ['file', 'cfg2'], label: 'fee 3000', tone: 'data' }],
+            inspect: [{ label: 'Console', content: 'Reading app.properties\nReading app.properties', language: 'text' }],
+          },
+          {
+            title: 'Two copies of one truth',
+            caption: 'Two objects, two reads, and nothing stops a third. If the file changes between two reads, as it did at 7 pm on Friday, the copies disagree: Ravi sees ₹25 and pays ₹30.',
+            focus: ['cfg1', 'cfg2', 'file'],
+            activeEdges: ['c1-f', 'c2-f'],
+            nodeState: { cfg1: { badge: 'copy 1' }, cfg2: { tone: 'warn', badge: 'copy 2' } },
+            inspect: [{ label: 'Check', content: 'forPricing == forOrders   -> false', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -593,7 +714,7 @@ console.log(forOrders.getDeliveryFeePaise());
         steps: [
           {
             title: 'Thread A checks',
-            caption: 'Thread A calls `getInstance()` and checks `instance == null`. It is `null`, so A decides to create the object.',
+            caption: 'Ravi’s and Meera’s requests arrive at nearly the same moment, on threads A and B, before any AppConfig exists. Thread A calls `getInstance()` and checks `instance == null`. It is `null`, so A decides to create the object.',
             focus: ['ta', 'cls'],
             activeEdges: ['a-c'],
             packets: [{ path: ['ta', 'cls'], label: 'getInstance()' }],

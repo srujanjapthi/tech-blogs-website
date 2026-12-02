@@ -857,7 +857,8 @@ customers.save(new Restaurant('R-8', 'Wrap Hut'));`,
           {
             title: 'One class, many repositories',
             caption: 'Each declaration fills in the parameters. The compiler checks every `save` and `findById` against them. A type that does not implement `Identifiable` is rejected.',
-            focus: ['mem', 'customer', 'restaurant'],
+            focus: ['repo', 'mem', 'ident', 'customer', 'restaurant'],
+            activeEdges: ['mem-repo', 'mem-ident', 'cust-ident', 'rest-ident'],
             inspect: [
               {
                 label: 'Uses of the one class',

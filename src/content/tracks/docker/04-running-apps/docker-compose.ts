@@ -360,7 +360,10 @@ export default defineLesson({
             show: ['net'],
             focus: ['compose', 'engine'],
             activeEdges: ['c-e'],
-            packets: [{ path: ['compose', 'engine'], label: 'create network' }],
+            packets: [
+              { path: ['compose', 'engine'], label: 'create network' },
+              { path: ['engine', 'compose'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'docker network ls (trimmed)',
@@ -374,19 +377,26 @@ export default defineLesson({
             show: ['vol'],
             focus: ['compose', 'engine', 'vol'],
             activeEdges: ['c-e'],
-            packets: [{ path: ['compose', 'engine'], label: 'create volume' }],
+            packets: [
+              { path: ['compose', 'engine'], label: 'create volume' },
+              { path: ['engine', 'compose'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'docker volume ls', content: lines('DRIVER    VOLUME NAME', 'local     notes_pgdata') }],
           },
           {
             title: 'Start db and cache together',
             caption: 'Neither depends on the other, so Compose creates and starts both at once. Each container joins `notes_default` under its service name. The secret file is mounted into `db` at `/run/secrets/db_password`.',
             show: ['db', 'cache', 'd-v'],
-            focus: ['engine', 'db', 'cache', 'vol'],
-            activeEdges: ['d-v'],
+            focus: ['compose', 'engine', 'db', 'cache', 'vol'],
+            activeEdges: ['c-e', 'd-v'],
             nodeState: {
               db: { tone: 'busy', badge: 'starting' },
               cache: { tone: 'busy', badge: 'starting' },
             },
+            packets: [
+              { path: ['compose', 'engine'], label: 'start db, cache' },
+              { path: ['engine', 'compose'], label: 'started', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'docker compose ps (trimmed)',
@@ -419,9 +429,15 @@ export default defineLesson({
           },
           {
             title: 'Now api starts',
-            caption: 'Both dependencies are healthy, so both `service_healthy` conditions are met. This is the wait from Maya’s comment, now done by Compose. It creates and starts `api` from the image it built, and port 8080 on the host now forwards to port 3000 inside it.',
+            caption: 'Both `service_healthy` conditions are met: the wait from Maya’s comment, now done by Compose. It creates and starts `api` from the image it built, with host port 8080 forwarded to port 3000 inside. Compose’s work is done, so it gives Kabir his terminal back.',
             show: ['api'],
-            focus: ['engine', 'api'],
+            focus: ['kabir', 'compose', 'engine', 'api'],
+            activeEdges: ['c-e', 'k-c'],
+            packets: [
+              { path: ['compose', 'engine'], label: 'start api' },
+              { path: ['engine', 'compose'], label: 'started', tone: 'response', delay: 1 },
+              { path: ['compose', 'kabir'], label: 'all started', tone: 'response', delay: 2 },
+            ],
             nodeState: {
               db: { tone: 'ok', badge: 'healthy' },
               cache: { tone: 'ok', badge: 'healthy' },
@@ -430,13 +446,18 @@ export default defineLesson({
             inspect: [{ label: 'docker compose logs api', content: lines('api-1  | notes-api listening on 0.0.0.0:3000') }],
           },
           {
-            title: 'api finds db by name',
-            caption: 'The API connects to host `db`. Docker’s built-in DNS server on the network answers with the `db` container’s IP address. No IP address appears anywhere in the Compose file.',
+            title: 'api finds db and cache by name',
+            caption: 'The API connects to the hosts `db` and `cache`. Docker’s built-in DNS server on the network answers with each container’s IP address. No IP address appears anywhere in the Compose file.',
             show: ['a-d', 'a-r'],
-            focus: ['api', 'db'],
-            activeEdges: ['a-d'],
+            focus: ['api', 'db', 'cache'],
+            activeEdges: ['a-d', 'a-r'],
             nodeState: { api: { tone: 'ok', badge: 'running' } },
-            packets: [{ path: ['api', 'db'], label: 'connect db:5432', tone: 'data' }],
+            packets: [
+              { path: ['api', 'db'], label: 'connect db:5432', tone: 'data' },
+              { path: ['api', 'cache'], label: 'cache:6379', tone: 'data' },
+              { path: ['db', 'api'], label: 'connected', tone: 'response', delay: 1 },
+              { path: ['cache', 'api'], label: 'connected', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Name lookup inside api',
@@ -524,7 +545,10 @@ export default defineLesson({
             focus: ['api', 'db'],
             activeEdges: ['a-d'],
             nodeState: { db: { tone: 'busy', badge: 'initializing', note: 'creating the database' }, api: { tone: 'error', badge: 'refused' } },
-            packets: [{ path: ['api', 'db'], label: 'connect', tone: 'error' }],
+            packets: [
+              { path: ['api', 'db'], label: 'connect' },
+              { path: ['db', 'api'], label: 'refused', tone: 'error', delay: 1 },
+            ],
             inspect: [{ label: 'docker compose logs api', content: lines('api-1  | Error: connect ECONNREFUSED 172.18.0.2:5432') }],
           },
           {

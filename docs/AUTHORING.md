@@ -165,6 +165,17 @@ Typical length: 8–16 blocks. Advanced lessons and projects can be longer.
 - `inspect`: up to 3 panels per step, ≤ 14 lines each, ≤ 64 characters per line.
 - Use `loop: true` only for steps that show continuous background traffic.
 
+**Complete diagrams** (every diagram is reviewed against this list)
+
+- Show the whole flow the text describes, end to end. Every request gets its reply (`response` or `error`), or the diagram shows plainly why not (a timeout, a crash, a dropped message). Don't jump over hops the text mentions, and don't stop halfway.
+- Show the cases the lesson teaches: the main path and the important failure or edge cases the text explains (a cache miss as well as a hit, a retry, a failover, a full queue, a lock already held). Add steps when the diagram stays readable; otherwise add a short second diagram beside the text that discusses that case. Don't invent cases the text doesn't teach.
+- Every node, group and edge on the canvas takes part in at least one step, or it's removed.
+- Step 1 says what the reader is looking at and what's about to happen. The last step lands the result in a sentence or two.
+- Names, numbers and the order of events match the prose, code and inspect panels. When a value changes, a badge, note or panel shows it at that step.
+- Pattern lessons that compare "before" and "after" in the text show both.
+
+**Behaviour you get for free** (don't fight it): on narrow screens each step scrolls the canvas sideways to its focus nodes and packets; a node's new `nodeState` appears when the packet heading to it lands, not before; with reduced motion, packets are drawn once, still, with their labels. `DiagramPlayer` takes an optional `fitWidth` that shrinks the whole drawing to the player width instead of scrolling: use it only for small diagrams, since large ones become unreadable on phones.
+
 **UML class diagrams (low-level design)**
 
 Give a node `members` and it draws as a UML class box instead of an icon box. Use `kind: 'class'` for classes and interfaces, and `kind: 'object'` for running objects (instances) in plain boxes.
@@ -217,7 +228,9 @@ Rules:
 - Build the UI from `src/labs/kit` (`LabFrame`, `Slider`, `Segmented`, `Toggle`, `LabButton`, `Stat`, `Sparkline`, `Meter`, `Narration`, `Missions`, `SimCanvas`, `SimNode`, `SimDot`, `SimLine`, `labStyles`). Colours only via CSS variables from `src/styles/tokens.css`. No hard-coded colours.
 - Drive time with `useSimulationClock(onFrame, running)` and pause when off-screen with `useInView`. Respect `usePrefersReducedMotion()` (resolve instantly instead of animating).
 - Use `createRandom(seed)` for randomness so behaviour is repeatable.
-- `Narration` explains what is happening *right now* in one or two plain sentences. It is the most important teaching element of a lab.
+- `Narration` explains what is happening *right now* in one or two plain sentences. It is the most important teaching element of a lab. Pass it to `LabFrame`'s `narration` prop, which places it directly under the stage and reserves its height (`narrationLines`, default 2, doubled on phones) so changing text never moves the layout.
+- `LabFrame` props: `title`, `goal`, `stage`, `controls`, optional `readout`, `onReset`, `narration`, `narrationLines`, `help` with `helpLabel` (longer instructions behind a disclosure under the goal, so the lab stays short) and `stageAnchor` (`'start' | 'center' | 'end'`: which part of a wide stage is in view first on a phone; anchor to where the action is).
+- A lab never changes height while it runs or when the learner clicks: reserve space for anything that appears later (wrap changing parts in `StableHeight` from the kit), and never scroll the page.
 - `Missions` ("Things to try") are 3–5 experiments that tick themselves off when the learner actually causes the behaviour. Each must be achievable; prove it in the model's tests.
 - Interactive SVG elements must be keyboard accessible (`SimNode` with `onClick` already is).
 - No new dependencies. No `dangerouslySetInnerHTML`. No network calls.

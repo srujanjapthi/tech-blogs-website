@@ -126,6 +126,63 @@ const rHtml: DiagramNode = {
   info: 'The visitor. Your code holds it in a variable of type `ExportVisitor`, so the loop does not know it produces HTML.',
 };
 
+/* ---------- Diagram 3: overloads are chosen at compile time ---------- */
+
+const oCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  sublabel: 'calls describe(…)',
+  kind: 'generic',
+  x: 120,
+  y: 195,
+  w: 160,
+  info: 'The demo code. It calls `describer.describe(...)` with the same paragraph through two variables, then in a loop.',
+};
+
+const oPara: DiagramNode = {
+  id: 'dpara',
+  label: 'describe(Paragraph)',
+  sublabel: 'returns "paragraph"',
+  kind: 'generic',
+  x: 570,
+  y: 60,
+  w: 240,
+  info: 'The overload for a `Paragraph` argument. It runs only when the compiler sees an argument declared as `Paragraph`.',
+};
+
+const oImg: DiagramNode = {
+  id: 'dimg',
+  label: 'describe(Image)',
+  sublabel: 'returns "image"',
+  kind: 'generic',
+  x: 570,
+  y: 150,
+  w: 240,
+  info: 'The overload for an `Image` argument.',
+};
+
+const oTable: DiagramNode = {
+  id: 'dtable',
+  label: 'describe(Table)',
+  sublabel: 'returns "table"',
+  kind: 'generic',
+  x: 570,
+  y: 240,
+  w: 240,
+  info: 'The overload for a `Table` argument.',
+};
+
+const oAny: DiagramNode = {
+  id: 'dany',
+  label: 'describe(DocumentElement)',
+  sublabel: 'returns "some element"',
+  kind: 'generic',
+  x: 570,
+  y: 330,
+  w: 240,
+  info: 'The catch-all overload. The compiler picks it for any argument declared as `DocumentElement`, whatever the object really is.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -262,7 +319,7 @@ export default defineLesson({
           },
           {
             title: 'The visitor interface',
-            caption: '`ExportVisitor` has one visit method per element class: `visitParagraph`, `visitImage` and `visitTable`. Each takes the concrete class, so inside it the element’s data is fully visible.',
+            caption: '`ExportVisitor` has one visit method per element class: `visitParagraph`, `visitImage` and `visitTable`. Each takes the concrete class, so inside it the element’s data is fully visible. The visitor interface names every element class.',
             show: ['visitor'],
             focus: ['visitor'],
           },
@@ -897,6 +954,69 @@ for (const e of SampleDocument.create()) {
     {
       kind: 'text',
       text: '**What just happened.** In Java, `describe(hours)` and `describe(element)` pass the very same object, yet they run different methods. The compiler chooses an overload from the *declared* type of the argument, while the program is being compiled. The Java Language Specification says so directly: "The descriptor (signature plus return type) of the most specific method is the one used at run time to perform the method dispatch." In the loop, `e` is declared as `DocumentElement`, so every call goes to the catch-all overload.\n\nTypeScript has no run-time overloads at all. Its overloads are only type signatures for one function body, so it prints "some element" every time.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Overloads are chosen from the declared type',
+        width: 800,
+        height: 390,
+        nodes: [oCode, oPara, oImg, oTable, oAny],
+        edges: [
+          { id: 'o-para', from: 'code', to: 'dpara' },
+          { id: 'o-img', from: 'code', to: 'dimg' },
+          { id: 'o-table', from: 'code', to: 'dtable' },
+          { id: 'o-any', from: 'code', to: 'dany' },
+        ],
+        steps: [
+          {
+            title: 'Four methods, one name',
+            caption: '`ElementDescriber` has four `describe` overloads. For each call, the compiler picks one of them while it compiles your code, from the declared type of the argument.',
+            focus: ['code', 'dpara', 'dimg', 'dtable', 'dany'],
+            activeEdges: ['o-para', 'o-img', 'o-table', 'o-any'],
+          },
+          {
+            title: 'Declared as Paragraph',
+            caption: '`describe(hours)`: the variable `hours` is declared as `Paragraph`, so the compiler picks `describe(Paragraph)`.',
+            focus: ['code', 'dpara'],
+            activeEdges: ['o-para'],
+            packets: [
+              { path: ['code', 'dpara'], label: 'describe(hours)' },
+              { path: ['dpara', 'code'], label: '"paragraph"', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Declared types', content: 'Paragraph       hours   = the paragraph\nDocumentElement element = the same object', language: 'text' }],
+          },
+          {
+            title: 'The same object, another variable',
+            caption: '`describe(element)` passes the very same paragraph. But `element` is declared as `DocumentElement`, so the compiler picks the catch-all. At run time, nothing checks the real class again.',
+            focus: ['code', 'dany'],
+            activeEdges: ['o-any'],
+            nodeState: { dpara: { badge: 'not chosen' } },
+            packets: [
+              { path: ['code', 'dany'], label: 'describe(element)' },
+              { path: ['dany', 'code'], label: '"some element"', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The loop: always the catch-all',
+            caption: 'In the loop over the page, `e` is declared as `DocumentElement`. A paragraph, an image and a table go in, and all three calls reach the catch-all.',
+            focus: ['code', 'dany', 'dimg', 'dtable'],
+            activeEdges: ['o-any'],
+            nodeState: { dimg: { tone: 'warn', badge: 'never chosen' }, dtable: { tone: 'warn', badge: 'never chosen' } },
+            packets: [
+              { path: ['code', 'dany'], label: 'describe(e) ×3' },
+              { path: ['dany', 'code'], label: '"some element"', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'paragraph\nsome element\nsome element\nsome element\nsome element', language: 'text' }],
+          },
+          {
+            title: 'What accept adds',
+            caption: 'The overload was fixed before the program ran, from what the compiler could see. Inside `Paragraph.accept`, `this` is declared as `Paragraph`, so the call to the visitor can name the exact method. That is the gap `accept` fills.',
+            focus: ['code', 'dpara', 'dany'],
+            activeEdges: ['o-para', 'o-any'],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

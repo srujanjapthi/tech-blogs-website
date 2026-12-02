@@ -252,6 +252,27 @@ const pullEdges: DiagramEdge[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Rebuilding an expired feed list
+// ---------------------------------------------------------------------------
+
+const arjun: DiagramNode = {
+  id: 'arjun',
+  label: 'Arjun',
+  sublabel: 'returning',
+  kind: 'mobile',
+  x: 60,
+  y: 190,
+  w: 110,
+  info: 'Arjun follows 150 accounts but hasn’t opened the app in two months, so nobody has kept a feed list for him.',
+};
+
+const rbFeed: DiagramNode = { ...feedSvc, x: 250, y: 190 };
+const rbFeedCache: DiagramNode = { ...feedCache, x: 560, y: 60, w: 150 };
+const rbGraph: DiagramNode = { ...graph, x: 560, y: 190, w: 150 };
+const rbPostsDb: DiagramNode = { ...postsDb, x: 560, y: 310, w: 150 };
+const rbWorkers: DiagramNode = { ...workers, x: 740, y: 60 };
+
+// ---------------------------------------------------------------------------
 // Hybrid read + hydration diagram
 // ---------------------------------------------------------------------------
 
@@ -717,6 +738,15 @@ CREATE TABLE likes (                -- one row per like
               },
             ],
           },
+          {
+            title: 'Ravi sees Priya’s post',
+            caption:
+              'The service turns the 20 ids into full posts (hydration, shown in the hybrid flow below) and sends the page back. Priya’s sunrise is at the top. **Priya’s post paid the cost once, so Ravi’s read is cheap.**',
+            focus: ['ravi', 'feed'],
+            activeEdges: ['r-feed'],
+            packets: [{ path: ['feed', 'ravi'], label: '20 posts', tone: 'response' }],
+            nodeState: { ravi: { tone: 'ok', badge: '200 OK' } },
+          },
         ],
       },
     },
@@ -1087,6 +1117,101 @@ CREATE TABLE likes (                -- one row per like
         '**Rebuild on return.** When an inactive user comes back, their list is missing. The feed service builds it once with fan-out on read, stores it, and from then on the workers keep it updated. The first load is slower, and that’s the only cost.',
         '**Replicas for availability.** The feed cache is on the critical read path, so each shard has a replica. Losing a node without a replica wouldn’t lose data, since everything can be rebuilt, but rebuilding millions of feeds at once would overload the database.',
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Arjun comes back after two months',
+        width: 800,
+        height: 370,
+        nodes: [arjun, rbFeed, rbFeedCache, rbGraph, rbPostsDb, rbWorkers],
+        edges: [
+          { id: 'a-feed', from: 'arjun', to: 'feed' },
+          { id: 'feed-fc', from: 'feed', to: 'feedcache' },
+          { id: 'feed-graph', from: 'feed', to: 'graph' },
+          { id: 'feed-db', from: 'feed', to: 'postsdb' },
+          { id: 'w-fc', from: 'workers', to: 'feedcache' },
+        ],
+        steps: [
+          {
+            title: 'Arjun opens the app again',
+            caption:
+              'Arjun hasn’t opened the app in two months. After 30 quiet days the workers stopped pushing posts to him, and his feed list expired. Now he’s back and asks for his feed.',
+            focus: ['arjun', 'feed'],
+            activeEdges: ['a-feed'],
+            packets: [{ path: ['arjun', 'feed'], label: 'GET /v1/feed' }],
+          },
+          {
+            title: 'His list is gone',
+            caption: 'The feed service reads his list as usual and gets nothing back. This isn’t an error: it’s what the TTL was for.',
+            focus: ['feed', 'feedcache'],
+            activeEdges: ['feed-fc'],
+            packets: [
+              { path: ['feed', 'feedcache'], label: 'ZREVRANGE' },
+              { path: ['feedcache', 'feed'], label: '(empty)', tone: 'data', delay: 1 },
+            ],
+            nodeState: { feedcache: { tone: 'warn', badge: 'no list' } },
+            inspect: [{ label: 'Cache command', content: lines('ZREVRANGE feed:u_arjun 0 19 WITHSCORES', '(empty array)') }],
+          },
+          {
+            title: 'Whom does Arjun follow?',
+            caption: 'So the service falls back to fan-out on read. First it asks the social graph for the 150 accounts Arjun follows.',
+            focus: ['feed', 'graph'],
+            activeEdges: ['feed-graph'],
+            packets: [
+              { path: ['feed', 'graph'], label: 'following of arjun' },
+              { path: ['graph', 'feed'], label: '150 ids', tone: 'data', delay: 1 },
+            ],
+          },
+          {
+            title: 'Pull their recent posts',
+            caption:
+              'It asks the posts DB for the newest posts of those 150 accounts, one query per shard in parallel, and merges the answers by id. Simplified: one box stands for all the shards here.',
+            focus: ['feed', 'postsdb'],
+            activeEdges: ['feed-db'],
+            packets: [
+              { path: ['feed', 'postsdb'], label: 'recent posts' },
+              { path: ['postsdb', 'feed'], label: 'posts by id', tone: 'data', delay: 1 },
+            ],
+            nodeState: { feed: { tone: 'busy', badge: 'merging' } },
+          },
+          {
+            title: 'Store the rebuilt list',
+            caption: 'The service writes the newest 500 ids back into Arjun’s feed list, with a fresh TTL. The expensive work happens once, not on every visit.',
+            focus: ['feed', 'feedcache'],
+            activeEdges: ['feed-fc'],
+            packets: [{ path: ['feed', 'feedcache'], label: 'ZADD × 500', tone: 'data' }],
+            nodeState: { feedcache: { tone: 'ok', badge: 'rebuilt' } },
+            inspect: [
+              {
+                label: 'Cache commands',
+                content: lines(
+                  'ZADD feed:u_arjun 1796023480000 p_9310',
+                  '                  1796022723000 p_9001 ...',
+                  'EXPIRE feed:u_arjun 2592000   -- 30 days',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Arjun gets his page',
+            caption: 'After hydration, the page goes back to Arjun. This first load was slower than usual, and that’s the only cost of skipping him for two months.',
+            focus: ['arjun', 'feed'],
+            activeEdges: ['a-feed'],
+            packets: [{ path: ['feed', 'arjun'], label: '20 posts', tone: 'response' }],
+            nodeState: { arjun: { tone: 'ok', badge: '200 OK' } },
+          },
+          {
+            title: 'The workers take over again',
+            caption:
+              'Arjun is active again, so the next post from anyone he follows is pushed into his list, and his next visit is one cache read. If millions return at once, after an outage say, the service caps how many lists it rebuilds at a time.',
+            focus: ['workers', 'feedcache'],
+            activeEdges: ['w-fc'],
+            packets: [{ path: ['workers', 'feedcache'], label: 'ZADD p_9342', tone: 'data' }],
+            nodeState: { feedcache: { tone: 'ok', badge: 'kept fresh' } },
+          },
+        ],
+      },
     },
     {
       kind: 'think',

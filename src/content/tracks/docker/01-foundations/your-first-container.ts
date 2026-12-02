@@ -213,12 +213,13 @@ export default defineLesson({
           {
             title: 'The daemon downloads the layers',
             caption: 'The daemon asks Docker Hub for the image’s layer list, then downloads each layer: about 64 MB for `nginx` on a typical 64-bit Intel or AMD machine. The CLI shows the progress.',
-            focus: ['daemon', 'hub'],
-            activeEdges: ['d-h'],
+            focus: ['cli', 'daemon', 'hub'],
+            activeEdges: ['d-h', 'c-d'],
             nodeState: { daemon: { tone: 'busy', badge: 'pulling' } },
             packets: [
               { path: ['daemon', 'hub'], label: 'GET manifest' },
-              { path: ['hub', 'daemon'], label: 'layers', tone: 'data', delay: 1 },
+              { path: ['hub', 'daemon'], label: 'layers', tone: 'response', delay: 1 },
+              { path: ['daemon', 'cli'], label: 'progress', tone: 'response', delay: 2 },
             ],
             inspect: [
               {
@@ -231,9 +232,14 @@ export default defineLesson({
             title: 'The daemon creates the container',
             caption: 'The CLI repeats the create request, and this time it works. The daemon adds an empty writable layer on top of the image and records the container’s settings: its name, the port to forward and the command to run. Nothing runs yet.',
             show: ['web', 'd-w'],
-            focus: ['daemon', 'web'],
-            activeEdges: ['d-w'],
+            focus: ['cli', 'daemon', 'web'],
+            activeEdges: ['c-d', 'd-w'],
             nodeState: { web: { tone: 'warn', badge: 'created' } },
+            packets: [
+              { path: ['cli', 'daemon'], label: 'create web' },
+              { path: ['daemon', 'web'], label: 'writable layer', tone: 'data', delay: 1 },
+              { path: ['daemon', 'cli'], label: '201 Created', tone: 'response', delay: 2 },
+            ],
             inspect: [
               { label: 'Daemon’s answer (shortened)', content: `HTTP/1.1 201 Created\nContent-Type: application/json\n\n{"Id":"${ID.slice(0, 24)}…","Warnings":[]}` },
               {
@@ -253,14 +259,19 @@ export default defineLesson({
               { path: ['cli', 'daemon'], label: 'start web' },
               { path: ['daemon', 'web'], label: 'start nginx', tone: 'data', delay: 1 },
             ],
-            inspect: [{ label: 'Request and answer (simplified)', content: `POST /containers/${SHORT_ID}/start HTTP/1.1\n\nHTTP/1.1 204 No Content` }],
+            inspect: [{ label: 'Engine API request (simplified)', content: `POST /containers/${SHORT_ID}/start HTTP/1.1` }],
           },
           {
             title: 'The CLI prints the ID and exits',
-            caption: 'Because of `-d`, the CLI doesn’t wait for nginx. It prints the container’s full ID and hands your prompt back, while the container keeps running in the background.',
-            focus: ['cli', 'web'],
+            caption: 'The daemon answers `204 No Content`: started. Because of `-d`, the CLI doesn’t wait for nginx. It prints the container’s full ID and hands your prompt back, while the container keeps running in the background.',
+            focus: ['cli', 'daemon', 'web'],
+            activeEdges: ['c-d'],
             nodeState: { web: { tone: 'ok', badge: 'running' } },
-            inspect: [{ label: 'Terminal', content: ID, language: 'text' }],
+            packets: [{ path: ['daemon', 'cli'], label: '204 No Content', tone: 'response' }],
+            inspect: [
+              { label: 'Daemon’s answer', content: 'HTTP/1.1 204 No Content' },
+              { label: 'Terminal', content: ID, language: 'text' },
+            ],
           },
           {
             title: 'A request to localhost:8080',
@@ -286,11 +297,21 @@ export default defineLesson({
             ],
           },
           {
-            title: 'The request shows up in the logs',
-            caption: 'nginx writes one line per request to its output. Docker collects everything a container prints, and `docker logs` shows it. The address is the gateway of Docker’s network on Linux.',
-            focus: ['cli', 'daemon', 'web'],
-            activeEdges: ['c-d', 'd-w'],
-            packets: [{ path: ['web', 'daemon', 'cli'], label: 'log lines', tone: 'data' }],
+            title: 'nginx logs the request',
+            caption: 'nginx writes one line per request to its output. Docker collects everything a container prints and keeps it, even though no terminal is watching.',
+            focus: ['daemon', 'web'],
+            activeEdges: ['d-w'],
+            packets: [{ path: ['web', 'daemon'], label: 'log line', tone: 'data' }],
+          },
+          {
+            title: 'docker logs shows it',
+            caption: '`docker logs web` asks the daemon for the lines it kept. The address at the start is the gateway of Docker’s network on Linux. Three requests started the container; now it serves pages, and Docker keeps its logs.',
+            focus: ['cli', 'daemon'],
+            activeEdges: ['c-d'],
+            packets: [
+              { path: ['cli', 'daemon'], label: 'logs web' },
+              { path: ['daemon', 'cli'], label: 'log lines', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Terminal (trimmed, wrapped)',
@@ -396,6 +417,18 @@ export default defineLesson({
             activeEdges: ['p1-w1', 'p2-w2'],
             nodeState: { w1: { tone: 'ok', badge: 'listens on :80' }, w2: { tone: 'ok', badge: 'listens on :80' } },
             inspect: [{ label: 'Terminal', content: '$ docker run -d --name web2 -p 8081:80 nginx' }],
+          },
+          {
+            title: 'Port 8081 leads to web2',
+            caption: 'A request to `localhost:8081` takes the other path, to port 80 inside `web2`. Same container port, different host port, different container.',
+            focus: ['client', 'p2', 'w2'],
+            activeEdges: ['c-p2', 'p2-w2'],
+            nodeState: { client: { tone: 'ok', badge: '200 OK' } },
+            packets: [
+              { path: ['client', 'p2', 'w2'], label: 'GET /' },
+              { path: ['w2', 'p2', 'client'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
+            inspect: [{ label: 'Terminal', content: '$ curl -s localhost:8081 | grep title\n<title>Welcome to nginx!</title>' }],
           },
           {
             title: 'A host port has one owner',

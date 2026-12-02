@@ -171,12 +171,24 @@ export default defineLesson({
             packets: [{ path: ['dns', 'mum'], label: 'health check', tone: 'error' }],
           },
           {
-            title: 'New lookups get the next-best region',
-            caption: 'DNS stops handing out Mumbai’s address. Devices that cached the old answer keep trying Mumbai until their 60-second TTL runs out. That’s why failover by DNS isn’t instant, and why TTLs are kept short.',
+            title: 'Cached answers still point to Mumbai',
+            caption: 'DNS has stopped handing out Mumbai’s address, but Kabir’s phone cached the old answer a few seconds ago. Until its 60-second TTL runs out, his requests keep going to Mumbai and failing.',
+            focus: ['user', 'mum'],
+            activeEdges: ['u-mum'],
+            nodeState: { mum: { tone: 'error', badge: 'unhealthy' }, va: { tone: 'ok', badge: 'healthy' }, user: { tone: 'error', note: 'cached: Mumbai IP' } },
+            packets: [{ path: ['user', 'mum'], label: 'GET /feed', tone: 'error' }],
+            inspect: [{ label: 'On Kabir’s phone', content: 'cached: app.example.com -> 203.0.113.10\nexpires in: 41 s\nGET /feed -> connection timed out' }],
+          },
+          {
+            title: 'A fresh lookup gets the next-best region',
+            caption: 'The TTL runs out, so the phone asks DNS again. This time the answer is Virginia. That wait is why failover by DNS isn’t instant, and why TTLs are kept short.',
             focus: ['user', 'dns'],
             activeEdges: ['u-dns'],
             nodeState: { mum: { tone: 'error', badge: 'unhealthy' }, va: { tone: 'ok', badge: 'healthy' } },
-            packets: [{ path: ['dns', 'user'], label: 'Virginia IP', tone: 'response' }],
+            packets: [
+              { path: ['user', 'dns'], label: 'app.example.com?' },
+              { path: ['dns', 'user'], label: 'Virginia IP', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'DNS answer', content: 'app.example.com.  60  IN  A  198.51.100.20\n; 198.51.100.20 = Virginia load balancer' }],
           },
           {
@@ -233,10 +245,14 @@ export default defineLesson({
           },
           {
             title: 'Why not replicate synchronously?',
-            caption: 'A user’s write is acknowledged as soon as the primary commits it. Waiting for the standby, a cross-region round trip of roughly 70–150 ms, would slow every write. Worse, it would stop writes entirely whenever the standby region was unreachable.',
-            focus: ['dbA', 'dbB'],
-            activeEdges: ['dba-dbb'],
+            caption: 'A user’s write is acknowledged as soon as the primary commits it, and the change reaches the standby a little later. Waiting for the standby, a cross-region round trip of roughly 70–150 ms, would slow every write. Worse, it would stop writes entirely whenever the standby region was unreachable.',
+            focus: ['users', 'appA', 'dbA', 'dbB'],
+            activeEdges: ['u-a', 'a-dba', 'dba-dbb'],
             nodeState: { dbA: { tone: 'ok', badge: 'at write 100' }, dbB: { badge: 'at write 97' } },
+            packets: [
+              { path: ['dbA', 'appA', 'users'], label: 'ack #100', tone: 'response' },
+              { path: ['dbA', 'dbB'], label: 'changes', tone: 'data', delay: 1 },
+            ],
           },
           {
             title: 'The primary region goes down',
@@ -258,7 +274,10 @@ export default defineLesson({
             show: ['u-b'],
             activeEdges: ['u-b', 'b-dbb'],
             nodeState: { appA: { tone: 'error', badge: 'down' }, dbA: { tone: 'error', badge: 'down' }, dbB: { tone: 'ok', badge: 'new primary' }, appB: { tone: 'ok', badge: 'serving' } },
-            packets: [{ path: ['users', 'appB', 'dbB'], label: 'writes' }],
+            packets: [
+              { path: ['users', 'appB', 'dbB'], label: 'writes' },
+              { path: ['dbB', 'appB', 'users'], label: 'ack', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'Failover timeline (example)', content: '10:00:05  primary region fails\n10:01:30  alerts confirm region-wide outage\n10:04:00  standby DB promoted\n10:07:00  DNS switched, traffic arriving\n=> recovery time about 7 minutes' }],
           },
           {
@@ -306,15 +325,21 @@ export default defineLesson({
             focus: ['kPhone', 'mumR'],
             activeEdges: ['p-m'],
             nodeState: { mumR: { tone: 'ok', badge: 'name = "Kabir"' }, usR: { badge: 'name = "K."' } },
-            packets: [{ path: ['kPhone', 'mumR'], label: 'name = "Kabir"' }],
+            packets: [
+              { path: ['kPhone', 'mumR'], label: 'name = "Kabir"' },
+              { path: ['mumR', 'kPhone'], label: 'saved', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'A concurrent write in the US',
-            caption: 'At almost the same moment, his office laptop saves "Kabir M". It’s routed to the US region, which hasn’t heard about the Mumbai write yet, so it accepts this one too.',
+            caption: 'At almost the same moment, his office laptop saves "Kabir M". It’s routed to the US region, which hasn’t heard about the Mumbai write yet, so it accepts this one too and replies.',
             focus: ['kLaptop', 'usR'],
             activeEdges: ['l-u'],
             nodeState: { mumR: { badge: 'name = "Kabir"' }, usR: { tone: 'ok', badge: 'name = "Kabir M"' } },
-            packets: [{ path: ['kLaptop', 'usR'], label: 'name = "Kabir M"' }],
+            packets: [
+              { path: ['kLaptop', 'usR'], label: 'name = "Kabir M"' },
+              { path: ['usR', 'kLaptop'], label: 'saved', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Replication crosses in flight',
@@ -336,7 +361,7 @@ export default defineLesson({
           },
           {
             title: 'Resolve: last write wins (one option)',
-            caption: 'Both regions keep the value with the later timestamp, "Kabir M". They converge, but "Kabir" is silently thrown away. And if the two clocks disagree, the "later" timestamp may not belong to the later write.',
+            caption: 'Both regions keep the value with the later timestamp, "Kabir M". They converge, but "Kabir" is silently thrown away, even though his phone was told it was saved. And if the two clocks disagree, the "later" timestamp may not belong to the later write.',
             focus: ['mumR', 'usR'],
             nodeState: { mumR: { tone: 'ok', badge: 'name = "Kabir M"' }, usR: { tone: 'ok', badge: 'name = "Kabir M"' }, kPhone: { tone: 'warn', note: 'his edit was dropped' } },
           },

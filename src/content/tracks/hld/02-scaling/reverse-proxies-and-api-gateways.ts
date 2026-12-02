@@ -150,7 +150,7 @@ export default defineLesson({
         edges: [
           { id: 'l-p', from: 'laptop', to: 'proxy' },
           { id: 'p-news', from: 'proxy', to: 'news' },
-          { id: 'p-games', from: 'proxy', to: 'games' },
+          { id: 'p-games', from: 'proxy', to: 'games', dashed: true },
         ],
         groups: [{ id: 'office', label: 'Office network', x: 20, y: 40, w: 360, h: 280 }],
         steps: [
@@ -168,12 +168,24 @@ export default defineLesson({
             focus: ['proxy', 'news'],
             activeEdges: ['p-news'],
             nodeState: { proxy: { tone: 'ok', badge: 'allowed' } },
-            packets: [{ path: ['proxy', 'news'], label: 'TCP connect' }],
+            packets: [
+              { path: ['proxy', 'news'], label: 'TCP connect' },
+              { path: ['news', 'proxy'], label: 'connected', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Proxy log', content: '10.1.0.25  CONNECT news.example:443  ALLOWED\nconnecting from 203.0.113.5' }],
           },
           {
+            title: 'The proxy says the tunnel is ready',
+            caption: 'The proxy answers the laptop’s `CONNECT` with `200 Connection established`. From now on it simply relays bytes in both directions without changing them.',
+            focus: ['laptop', 'proxy'],
+            activeEdges: ['l-p'],
+            nodeState: { proxy: { tone: 'ok', badge: 'tunnel open' } },
+            packets: [{ path: ['proxy', 'laptop'], label: '200 established', tone: 'response' }],
+            inspect: [{ label: 'Proxy reply to the laptop', content: 'HTTP/1.1 200 Connection established' }],
+          },
+          {
             title: 'The tunnel carries the encrypted page',
-            caption: 'The proxy tells the laptop the tunnel is ready, then relays bytes both ways. The TLS connection runs from the laptop all the way to the site, so the proxy sees which site is visited but not the page itself. The exception is **TLS inspection**: some companies install their own certificate authority on every laptop, which lets the proxy decrypt and re-encrypt the traffic.',
+            caption: 'The laptop starts TLS with the site through the tunnel. The encrypted connection runs from the laptop all the way to the site, so the proxy sees which site is visited but not the page itself. The exception is **TLS inspection**: some companies install their own certificate authority on every laptop, which lets the proxy decrypt and re-encrypt the traffic.',
             focus: ['laptop', 'proxy', 'news'],
             activeEdges: ['l-p', 'p-news'],
             nodeState: { laptop: { tone: 'ok', note: 'page loads' } },
@@ -181,14 +193,13 @@ export default defineLesson({
               { path: ['laptop', 'proxy', 'news'], label: 'encrypted' },
               { path: ['news', 'proxy', 'laptop'], label: 'encrypted', tone: 'response', delay: 2 },
             ],
-            inspect: [{ label: 'Proxy reply to the laptop', content: 'HTTP/1.1 200 Connection established' }],
           },
           {
             title: 'A blocked site is refused',
-            caption: 'Now the laptop asks for `games.example`. Company policy blocks it, so the proxy refuses and never contacts the site.',
-            focus: ['laptop', 'proxy'],
+            caption: 'Now the laptop asks for `games.example`. Company policy blocks it, so the proxy answers `403 Forbidden` itself and never opens a connection to that site.',
+            focus: ['laptop', 'proxy', 'games'],
             activeEdges: ['l-p'],
-            nodeState: { proxy: { tone: 'error', badge: 'blocked' }, laptop: { tone: 'warn', note: 'site blocked' } },
+            nodeState: { proxy: { tone: 'error', badge: 'blocked' }, laptop: { tone: 'warn', note: 'site blocked' }, games: { note: 'never contacted' } },
             packets: [
               { path: ['laptop', 'proxy'], label: 'CONNECT request' },
               { path: ['proxy', 'laptop'], label: '403 Forbidden', tone: 'error', delay: 1 },
@@ -270,6 +281,18 @@ export default defineLesson({
               { path: ['browser', 'rp'], label: 'GET /static/app.js' },
               { path: ['rp', 'browser'], label: '200 OK', tone: 'response', delay: 1 },
             ],
+          },
+          {
+            title: 'The next request goes to app server 2',
+            caption: 'Then the browser asks for `/cart`. Like a load balancer, the proxy spreads dynamic requests across its upstream servers, so this one goes to app server 2. Its answer comes back through the proxy, the same way as before.',
+            focus: ['browser', 'rp', 'app2'],
+            activeEdges: ['b-rp', 'rp-2'],
+            nodeState: { rp: { tone: 'busy', badge: 'to app server 2' }, app2: { tone: 'busy', badge: 'working' } },
+            packets: [
+              { path: ['browser', 'rp', 'app2'], label: 'GET /cart' },
+              { path: ['app2', 'rp', 'browser'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
+            inspect: [{ label: 'Forwarded to 10.0.1.12:3000', content: 'GET /cart HTTP/1.1\nHost: shop.example.com\nX-Forwarded-For: 198.51.100.7\nX-Forwarded-Proto: https' }],
           },
           {
             title: 'The app servers stay hidden',
@@ -413,6 +436,59 @@ export default defineLesson({
             nodeState: { mobile: { tone: 'ok', note: 'shows order 1001' } },
             packets: [{ path: ['gw', 'mobile'], label: '200 OK', tone: 'response' }],
             inspect: [{ label: 'Gateway access log', content: 'GET /orders/1001  user=42  → orders  200  38 ms' }],
+          },
+          {
+            title: 'One screen, three services',
+            caption: 'Next, Ravi opens the home screen. It needs his profile, his recent orders and his saved payment methods. The app sends one request, `GET /home`. After the same token and limit checks, the gateway calls all three services at the same time.',
+            focus: ['mobile', 'gw', 'users', 'orders', 'payments'],
+            activeEdges: ['m-gw', 'gw-users', 'gw-orders', 'gw-pay'],
+            nodeState: { gw: { tone: 'busy', badge: 'calling 3' } },
+            packets: [
+              { path: ['mobile', 'gw'], label: 'GET /home' },
+              { path: ['gw', 'users'], label: 'profile', delay: 1 },
+              { path: ['gw', 'orders'], label: 'recent orders', delay: 1 },
+              { path: ['gw', 'payments'], label: 'saved methods', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'Gateway calls, in parallel',
+                content: 'GET /users/42          → users service\nGET /orders/recent     → orders service\nGET /payments/methods  → payments service\n\neach with  X-User-Id: 42',
+              },
+            ],
+          },
+          {
+            title: 'One combined answer',
+            caption: 'All three services answer, and the gateway combines their replies into one small response. The phone made one round trip instead of three, which matters on a weak signal. This is **aggregation**, the kind of work a mobile BFF often does.',
+            focus: ['mobile', 'gw', 'users', 'orders', 'payments'],
+            activeEdges: ['m-gw', 'gw-users', 'gw-orders', 'gw-pay'],
+            nodeState: { mobile: { tone: 'ok', note: 'shows the home screen' } },
+            packets: [
+              { path: ['users', 'gw'], label: '200 OK', tone: 'response' },
+              { path: ['orders', 'gw'], label: '200 OK', tone: 'response' },
+              { path: ['payments', 'gw'], label: '200 OK', tone: 'response' },
+              { path: ['gw', 'mobile'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'Combined response to the app',
+                content: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\n  "profile": { "name": "Ravi" },\n  "recentOrders": [ { "id": 1001, "status": "shipped" } ],\n  "paymentMethods": [ "UPI" ]\n}',
+              },
+            ],
+          },
+          {
+            title: 'Too many requests: 429',
+            caption: 'Another day, a bug makes Ravi’s app repeat the same call in a tight loop. His 101st request within one minute goes over the limit, so the gateway answers `429 Too Many Requests` itself. The orders service never feels the burst.',
+            focus: ['mobile', 'gw'],
+            activeEdges: ['m-gw'],
+            nodeState: { gw: { tone: 'error', badge: '101 of 100 used' }, mobile: { tone: 'warn', note: 'told to slow down' } },
+            packets: [
+              { path: ['mobile', 'gw'], label: 'GET /orders/1001' },
+              { path: ['gw', 'mobile'], label: '429 Too Many', tone: 'error', delay: 1 },
+            ],
+            inspect: [
+              { label: 'Rate limit', content: 'key:     user 42\nlimit:   100 requests per minute\nused:    101   →  rejected' },
+              { label: 'HTTP response', content: 'HTTP/1.1 429 Too Many Requests\nRetry-After: 23' },
+            ],
           },
           {
             title: 'A bad token is stopped at the door',

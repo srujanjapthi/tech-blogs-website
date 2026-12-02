@@ -18,7 +18,7 @@ export const aiSystems: Module = {
       title: "RAG and Vector Search",
       summary: "Grounding answers in your own data with embeddings and vector databases.",
       level: 'advanced',
-      minutes: 16,
+      minutes: 17,
       load: () => import('./rag-and-vector-search'),
     },
     {
@@ -26,7 +26,7 @@ export const aiSystems: Module = {
       title: "AI Agents and Tool Execution",
       summary: "Letting a model call tools and run code safely: loops, sandboxes and guardrails.",
       level: 'advanced',
-      minutes: 18,
+      minutes: 19,
       load: () => import('./ai-agents-and-tool-execution'),
     },
   ],

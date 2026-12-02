@@ -94,6 +94,17 @@ const recordingBox: DiagramNode = {
   info: 'A test double, like the coach with a notebook in the nets. It sends nothing; it only writes down what it was asked to send, so a test can check it.',
 };
 
+const policyBox: DiagramNode = {
+  id: 'policy',
+  label: 'CancellationPolicy',
+  kind: 'class',
+  x: 400,
+  y: 450,
+  members: ['+ static FREE_WINDOW: Duration', '---', '+ static isWithinFreeWindow(placedAt: Instant, now: Instant): boolean'],
+  hidden: true,
+  info: 'The five-minute rule as a pure function. It needs only two instants, so a test calls it directly with no doubles.',
+};
+
 /* ---------- Diagram 2: one test, step by step ---------- */
 
 const testCode: DiagramNode = {
@@ -141,6 +152,19 @@ const senderObj: DiagramNode = {
   w: 160,
   hidden: true,
   info: 'A recording sender. It keeps a list of every message instead of sending email.',
+};
+
+/* ---------- Diagram 3: the refusal test ---------- */
+
+const lateClock: DiagramNode = {
+  id: 'clock',
+  label: 'clock',
+  sublabel: 'fixed at 12:06',
+  kind: 'object',
+  x: 650,
+  y: 90,
+  w: 150,
+  info: 'A fixed clock set 6 minutes after the order. Every call to `instant()` returns 12:06:00 UTC on 1 December 2026.',
 };
 
 export default defineLesson({
@@ -326,8 +350,8 @@ public class CancellationService {
       diagram: {
         title: 'From hidden dependencies to seams',
         width: 800,
-        height: 400,
-        nodes: [serviceBefore, serviceMid, serviceAfter, instantBox, clockBox, notifierBox, emailBox, recordingBox],
+        height: 520,
+        nodes: [serviceBefore, serviceMid, serviceAfter, instantBox, clockBox, notifierBox, emailBox, recordingBox, policyBox],
         edges: [
           { id: 'sb-e', from: 'svc-before', to: 'email', relation: 'composition' },
           { id: 'sb-i', from: 'svc-before', to: 'instant', relation: 'dependency', hidden: true },
@@ -337,6 +361,7 @@ public class CancellationService {
           { id: 's-c', from: 'svc', to: 'clock', relation: 'association', hidden: true },
           { id: 'e-n', from: 'email', to: 'notifier', relation: 'implements', hidden: true },
           { id: 'r-n', from: 'recording', to: 'notifier', relation: 'implements', hidden: true },
+          { id: 's-p', from: 'svc', to: 'policy', relation: 'dependency', hidden: true },
         ],
         steps: [
           {
@@ -360,12 +385,19 @@ public class CancellationService {
             nodeState: { instant: { tone: 'warn', badge: 'real time' }, email: { tone: 'warn', badge: 'real email' } },
           },
           {
-            title: 'Seam 1: an interface for sending',
-            caption: 'Introduce `NotificationSender`. `EmailSender` implements it, and the service receives a `NotificationSender` in its constructor. Any class that implements the interface can now be passed in.',
+            title: 'An interface for sending',
+            caption: 'Introduce `NotificationSender`, the promise any sender keeps. `EmailSender` implements it, shown by the dashed line with a hollow triangle. Its body does not change.',
+            show: ['notifier', 'e-n'],
+            focus: ['notifier', 'email'],
+            activeEdges: ['e-n'],
+          },
+          {
+            title: 'Seam 1: the sender comes in',
+            caption: 'The service stops creating its sender. It receives a `NotificationSender` in its constructor and keeps it in a field. Any class that implements the interface can now be passed in.',
             hide: ['svc-before', 'sb-e', 'sb-i'],
-            show: ['svc-mid', 'notifier', 'e-n', 'sm-n', 'sm-i'],
-            focus: ['svc-mid', 'notifier', 'email'],
-            activeEdges: ['sm-n', 'e-n'],
+            show: ['svc-mid', 'sm-n', 'sm-i'],
+            focus: ['svc-mid', 'notifier'],
+            activeEdges: ['sm-n'],
           },
           {
             title: 'Seam 2: a clock passed in',
@@ -374,6 +406,13 @@ public class CancellationService {
             show: ['svc', 's-n', 'clock', 's-c'],
             focus: ['svc', 'clock'],
             activeEdges: ['s-c'],
+          },
+          {
+            title: 'The rule moves into a pure function',
+            caption: 'The five-minute check moves into `CancellationPolicy`, which is explained further down. The service still makes a static call, but this one is pure: same inputs, same answer, no clock and no network. A pure function needs no seam.',
+            show: ['policy', 's-p'],
+            focus: ['svc', 'policy'],
+            activeEdges: ['s-p'],
           },
           {
             title: 'Wired for production',
@@ -386,8 +425,8 @@ public class CancellationService {
             title: 'Wired for a test',
             caption: 'A test passes a fixed clock and a `RecordingSender` that only remembers messages. The service cannot tell the difference, and the test runs in milliseconds.',
             show: ['recording', 'r-n'],
-            focus: ['svc', 'clock', 'notifier', 'recording'],
-            activeEdges: ['s-c', 's-n', 'r-n'],
+            focus: ['svc', 'clock', 'notifier', 'recording', 'policy'],
+            activeEdges: ['s-c', 's-n', 'r-n', 's-p'],
             nodeState: { recording: { tone: 'ok', badge: 'test double' }, clock: { tone: 'ok', badge: 'fixed' } },
             inspect: [{ label: 'Test wiring', content: 'new CancellationService(\n    Clock.fixed(twelveOhFour, ZoneOffset.UTC),\n    new RecordingSender())', language: 'java' }],
           },
@@ -882,6 +921,80 @@ test('allows a cancel at exactly five minutes', () => {
 });`,
         },
       ],
+    },
+    {
+      kind: 'text',
+      text: 'The second test checks the other path: a cancel that comes too late, and the message that must not be sent. Here it is through the same objects.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The refusal test: 12:06, nothing sent',
+        width: 800,
+        height: 400,
+        nodes: [testCode, { ...serviceObj, hidden: false }, lateClock, { ...senderObj, hidden: false }],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'service' },
+          { id: 'c-sender', from: 'code', to: 'sender' },
+          { id: 's-clock', from: 'service', to: 'clock' },
+          { id: 's-sender', from: 'service', to: 'sender' },
+        ],
+        steps: [
+          {
+            title: 'Arrange: six minutes after ordering',
+            caption: 'The test builds the same three objects, with one difference: the clock is fixed at 12:06, 6 minutes after Meera ordered. The spy starts with an empty list.',
+            focus: ['code', 'service', 'clock', 'sender'],
+            activeEdges: ['c-s', 's-clock', 's-sender'],
+            packets: [{ path: ['code', 'service'], label: 'new(clock, sender)', tone: 'data' }],
+            inspect: [{ label: 'Doubles', content: 'clock  = fixed at 2026-12-01T12:06:00Z\nsender = RecordingSender, sent = []', language: 'text' }],
+          },
+          {
+            title: 'Act: cancel the order',
+            caption: 'The test calls `cancel` with the same order `o-1001`, placed at 12:00.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'service'], label: 'cancel(o-1001)' }],
+          },
+          {
+            title: 'The clock says 12:06',
+            caption: 'The service asks its clock for the time and gets 12:06, exactly as the test arranged.',
+            focus: ['service', 'clock'],
+            activeEdges: ['s-clock'],
+            packets: [
+              { path: ['service', 'clock'], label: 'instant()' },
+              { path: ['clock', 'service'], label: '12:06:00Z', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The pure rule says no',
+            caption: '6 minutes is past the 5-minute limit, so `isWithinFreeWindow` returns `false`.',
+            focus: ['service'],
+            nodeState: { service: { tone: 'warn', badge: 'too late' } },
+            inspect: [{ label: 'isWithinFreeWindow', content: 'placedAt = 12:00:00Z\nnow      = 12:06:00Z\nlimit    = 12:05:00Z\nnow is after limit -> false', language: 'text' }],
+          },
+          {
+            title: 'No message, and false comes back',
+            caption: '`cancel` returns `false` before it reaches the line that sends a message. The spy is never called.',
+            focus: ['code', 'service', 'sender'],
+            activeEdges: ['c-s'],
+            nodeState: { service: { tone: 'warn', badge: 'too late' }, sender: { tone: 'ok', badge: 'never called' } },
+            packets: [{ path: ['service', 'code'], label: 'false', tone: 'response' }],
+            inspect: [{ label: 'sender', content: 'sent = []', language: 'text' }],
+          },
+          {
+            title: 'Assert: false, and nothing sent',
+            caption: 'The test checks the return value, then asks the spy and finds an empty list. Both checks pass. It proved what did not happen as well as what did, in milliseconds instead of six real minutes.',
+            focus: ['code', 'sender'],
+            activeEdges: ['c-sender'],
+            nodeState: { code: { tone: 'ok', badge: 'passed' } },
+            packets: [
+              { path: ['code', 'sender'], label: 'getSent()' },
+              { path: ['sender', 'code'], label: '[ ]', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Assertions', content: 'assertFalse(cancelled)                OK\nassertEquals(List.of(), sent)         OK', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

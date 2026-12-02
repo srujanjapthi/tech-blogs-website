@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { LessonContent, LessonMeta } from '@/content/types';
-import { setLessonComplete, useProgress } from '@/features/progress/progressStore';
+import { useProgress } from '@/features/progress/progressStore';
+import { setLessonCompleteByReader } from './readingState';
 import { CopyLessonButton } from './CopyLessonButton';
 import { ShareDialog } from './ShareDialog';
 import styles from './LessonActions.module.css';
 
 interface LessonActionsProps {
   lesson: LessonMeta;
-  content: LessonContent;
+  /** Null while the lesson is loading (copying the whole lesson waits for it). */
+  content: LessonContent | null;
   /** "track/slug", for marking the lesson done. */
   lessonKey: string;
   /** The section being read, for "Copy link to this section". */
@@ -155,7 +157,7 @@ function MoreMenu({
               <span className={styles.itemHint}>Includes every diagram step</span>
             </span>
           </button>
-          <button type="button" role="menuitem" className={styles.item} onClick={() => run(() => setLessonComplete(lessonKey, !complete))}>
+          <button type="button" role="menuitem" className={styles.item} onClick={() => run(() => setLessonCompleteByReader(lessonKey, !complete))}>
             <CheckIcon done={complete} />
             <span className={styles.itemText}>{complete ? 'Mark as not done' : 'Mark as done'}</span>
           </button>

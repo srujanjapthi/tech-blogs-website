@@ -191,7 +191,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Every device has an address',
-            caption: 'The laptop has a **private** address from the home router. The router has one **public** address for the whole home. The web server has its own public address.',
+            caption: 'The laptop has a **private** address from the home router. The router has one **public** address for the whole home. The web server has its own public address. Let’s follow one packet from the laptop to the server and back.',
             nodeState: {
               laptop: { badge: 'private' },
               router: { badge: 'public' },
@@ -239,7 +239,7 @@ export default defineLesson({
           },
           {
             title: 'The router delivers it home',
-            caption: 'The router looks up port `40001` in its table. It changes the destination back to the laptop’s private address and port, and passes the packet on.',
+            caption: 'The router looks up port `40001` in its table. It changes the destination back to the laptop’s private address and port, and passes the packet on. The server never saw the private address, and the laptop never noticed the swap.',
             focus: ['router', 'laptop'],
             activeEdges: ['l-r'],
             nodeState: { laptop: { tone: 'ok', badge: 'reply' } },
@@ -444,7 +444,7 @@ export default defineLesson({
         steps: [
           {
             title: 'One minute later',
-            caption: 'Sixty seconds after your lookup, your neighbor asks the same resolver for `www.example.com`.',
+            caption: 'Sixty seconds after your lookup, your neighbor asks the same resolver for `www.example.com`. Watch how many other servers the resolver has to contact this time.',
             focus: ['other', 'resolver'],
             activeEdges: ['u-r'],
             packets: [{ path: ['other', 'resolver'], label: 'www.example.com?' }],
@@ -480,20 +480,38 @@ export default defineLesson({
           },
           {
             title: 'Straight to the authoritative server',
-            caption: 'The resolver still knows who is authoritative for `example.com`, so it skips the root and `.com` servers entirely and asks `ns1.example.com` directly. One round trip instead of three.',
+            caption: 'The resolver still knows who is authoritative for `example.com`, so it skips the root server and the `.com` server entirely and asks `ns1.example.com` directly. One round trip instead of three.',
             focus: ['resolver', 'auth'],
             activeEdges: ['r-auth'],
-            nodeState: { resolver: { tone: 'busy', badge: 'resolving' } },
+            nodeState: {
+              resolver: { tone: 'busy', badge: 'resolving' },
+              root: { badge: 'skipped' },
+              tld: { badge: 'skipped' },
+            },
             packets: [{ path: ['resolver', 'auth'], label: 'www.example.com?' }],
           },
           {
-            title: 'A fresh answer with a fresh TTL',
-            caption: 'The authoritative server answers. The resolver caches the answer for another 300 seconds and passes it on. If the domain owner had changed the address in the meantime, this is when the new address would start reaching this resolver’s users.',
-            focus: ['auth', 'resolver', 'other'],
-            activeEdges: ['r-auth', 'u-r'],
-            nodeState: { resolver: { tone: 'ok', badge: 'cached' } },
-            packets: [{ path: ['auth', 'resolver', 'other'], label: '203.0.113.10', tone: 'response' }],
-            inspect: [{ label: 'Answer', content: 'www.example.com.   300   IN   A   203.0.113.10' }],
+            title: 'A fresh answer',
+            caption: 'The authoritative server answers with the record, and a full TTL of 300 seconds. If the domain owner had changed the address in the meantime, this answer would carry the new one.',
+            focus: ['resolver', 'auth'],
+            activeEdges: ['r-auth'],
+            nodeState: { auth: { tone: 'ok', badge: 'answer' } },
+            packets: [{ path: ['auth', 'resolver'], label: '203.0.113.10', tone: 'response' }],
+            inspect: [{ label: 'Authoritative reply', content: ';; flags: qr aa\n;; ANSWER SECTION:\nwww.example.com.   300   IN   A   203.0.113.10' }],
+          },
+          {
+            title: 'Cached again for 300 seconds',
+            caption: 'The resolver caches the answer for another 300 seconds and passes it on. Until it expires, everyone who uses this resolver gets an instant answer. It’s also why a changed address reaches people only as old copies expire.',
+            focus: ['resolver', 'other'],
+            activeEdges: ['u-r'],
+            nodeState: { resolver: { tone: 'ok', badge: 'cached' }, other: { tone: 'ok', badge: '203.0.113.10' } },
+            packets: [{ path: ['resolver', 'other'], label: '203.0.113.10', tone: 'response' }],
+            inspect: [
+              {
+                label: 'Resolver cache',
+                content: 'www.example.com.  A   203.0.113.10   expires in 300 s\nexample.com.      NS  ns1, ns2       expires in ~2 days\ncom.              NS  a.gtld-...     expires in ~2 days',
+              },
+            ],
           },
         ],
       },

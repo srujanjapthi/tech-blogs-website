@@ -102,6 +102,62 @@ const cEmail2 = sub('email2', 'EmailSender', 135, true, '**EmailSender** now kno
 const cSms2 = sub('sms2', 'SmsSender', 400, true, '**SmsSender** now knows its own rule: a phone number is digits and spaces.');
 const cPush2 = sub('push2', 'PushSender', 665, true, '**PushSender** now knows its own rule: a device token starts with `device-`.');
 
+/* ---------- Diagram 3: the compiler picks the overload ---------- */
+
+const oVarSms: DiagramNode = {
+  id: 'v-sms',
+  label: 'sms',
+  sublabel: 'declared SmsSender',
+  kind: 'generic',
+  x: 130,
+  y: 90,
+  w: 230,
+  info: 'The variable `sms`, declared with the type `SmsSender`. It refers to the one `SmsSender` object.',
+};
+
+const oVarSender: DiagramNode = {
+  id: 'v-sender',
+  label: 'sender',
+  sublabel: 'declared NotificationSender',
+  kind: 'generic',
+  x: 130,
+  y: 250,
+  w: 230,
+  info: 'The variable `sender`, declared with the type `NotificationSender`. It refers to the same `SmsSender` object as `sms`.',
+};
+
+const oObject: DiagramNode = {
+  id: 'obj',
+  label: 'SmsSender object',
+  kind: 'object',
+  x: 400,
+  y: 170,
+  w: 180,
+  info: 'The one object both variables refer to. Its class is `SmsSender`, but the compiler never looks at objects, only at declared types.',
+};
+
+const oSpecific: DiagramNode = {
+  id: 'o-sms',
+  label: 'channelOf(SmsSender)',
+  sublabel: 'returns "SMS"',
+  kind: 'generic',
+  x: 658,
+  y: 100,
+  w: 240,
+  info: 'The specific overload in `SupportScreen`. The compiler chooses it only when the argument’s declared type is `SmsSender`.',
+};
+
+const oGeneral: DiagramNode = {
+  id: 'o-gen',
+  label: 'channelOf(NotificationSender)',
+  sublabel: 'returns "some channel"',
+  kind: 'generic',
+  x: 658,
+  y: 250,
+  w: 270,
+  info: 'The general overload in `SupportScreen`. The compiler chooses it for any argument declared as a `NotificationSender`.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -743,6 +799,7 @@ try {
             title: 'The sender family',
             caption: 'An abstract `NotificationSender` with three subclasses. Its name and `deliver` are in italics because they are abstract.',
             focus: ['base', 'email', 'sms', 'push'],
+            activeEdges: ['email-base', 'sms-base', 'push-base'],
           },
           {
             title: 'OrderNotifier uses the superclass',
@@ -784,11 +841,25 @@ try {
             activeEdges: ['email2-base2', 'sms2-base2', 'push2-base2'],
           },
           {
+            title: 'Each sender answers for itself',
+            caption: '`send` asks the object, and dynamic dispatch runs that object’s `accepts`. Given an SMS sender, a phone number passes and an email address is refused, without a single `instanceof`.',
+            focus: ['base2', 'sms2'],
+            activeEdges: ['sms2-base2'],
+            nodeState: { sms2: { tone: 'warn', badge: 'refuses email' } },
+            inspect: [
+              {
+                label: 'Two calls on an SmsSender',
+                content: 'send("98765 43210", text)\n  accepts(...) -> true    deliver runs\nsend("asha@example.com", text)\n  accepts(...) -> false   IllegalArgumentException',
+                language: 'text',
+              },
+            ],
+          },
+          {
             title: 'One line left',
             caption: '`OrderNotifier` depends only on `NotificationSender` again. Adding a channel now means writing one subclass with its own `accepts` and `deliver`, and nothing else changes.',
             show: ['n-base2'],
-            focus: ['notifier', 'base2'],
-            activeEdges: ['n-base2'],
+            focus: ['notifier', 'base2', 'email2', 'sms2', 'push2'],
+            activeEdges: ['n-base2', 'email2-base2', 'sms2-base2', 'push2-base2'],
             nodeState: { notifier: { tone: 'ok', badge: 'no type checks' } },
           },
         ],
@@ -869,7 +940,73 @@ console.log(support.channelOf(sender)); // SMS (the one body checks the object)`
     },
     {
       kind: 'text',
-      text: '**What just happened.** In Java, the second call printed "some channel", even though the object is an SMS sender. The compiler chose the overload by looking at the variable’s declared type, `NotificationSender`, long before the program ran. The support screen would tell someone that an SMS went out through "some channel". If you want the object to decide, use an overridden method, not an overload. In TypeScript, both calls printed "SMS", because the single body checked the object.\n\nThe TypeScript Handbook gives a simple rule for overloads: "Always prefer parameters with union types instead of overloads when possible". In Java, keep overloads for methods that do the same job with different inputs, such as `println`, and never let them differ in meaning.',
+      text: '**What just happened.** In Java, the second call printed "some channel", even though the object is an SMS sender. The compiler chose the overload by looking at the variable’s declared type, `NotificationSender`, long before the program ran. The support screen would tell someone that an SMS went out through "some channel". If you want the object to decide, use an overridden method, not an overload. In TypeScript, both calls printed "SMS", because the single body checked the object.\n\nThe TypeScript Handbook gives a simple rule for overloads: "Always prefer parameters with union types instead of overloads when possible". In Java, keep overloads for methods that do the same job with different inputs, such as `println`, and never let them differ in meaning.\n\nHere are the two Java calls side by side. Watch what the compiler looks at, and what it ignores.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Java picks the overload before the program runs',
+        width: 800,
+        height: 330,
+        groups: [{ id: 'screen', label: 'SupportScreen', x: 515, y: 40, w: 280, h: 270 }],
+        nodes: [oVarSms, oVarSender, oObject, oSpecific, oGeneral],
+        edges: [
+          { id: 'r-sms', from: 'v-sms', to: 'obj' },
+          { id: 'r-sender', from: 'v-sender', to: 'obj' },
+          { id: 'pick-1', from: 'v-sms', to: 'o-sms', dashed: true, hidden: true },
+          { id: 'pick-2', from: 'v-sender', to: 'o-gen', dashed: true, hidden: true },
+        ],
+        steps: [
+          {
+            title: 'One object, two declared types',
+            caption: '`sms` and `sender` refer to the same `SmsSender` object. The only difference is the type each variable was declared with.',
+            focus: ['v-sms', 'v-sender', 'obj'],
+            activeEdges: ['r-sms', 'r-sender'],
+          },
+          {
+            title: 'Two methods with one name',
+            caption: '`SupportScreen` has two overloads of `channelOf`: a specific one for `SmsSender`, and a general one for any `NotificationSender`. In Java they are two separate methods.',
+            focus: ['o-sms', 'o-gen'],
+          },
+          {
+            title: 'channelOf(sms): the compiler chooses',
+            caption: 'While compiling, Java looks at the declared type of the argument. `sms` is declared `SmsSender`, so the call is fixed to the specific overload, before anything runs.',
+            show: ['pick-1'],
+            focus: ['v-sms', 'o-sms'],
+            activeEdges: ['pick-1'],
+            inspect: [{ label: 'What javac sees', content: 'support.channelOf(sms)\n  declared type of sms:  SmsSender\n  chosen:                channelOf(SmsSender)', language: 'text' }],
+          },
+          {
+            title: 'It runs and answers "SMS"',
+            caption: 'When the program runs, the chosen method gets the object and returns "SMS".',
+            focus: ['v-sms', 'o-sms'],
+            activeEdges: ['pick-1'],
+            packets: [
+              { path: ['v-sms', 'o-sms'], label: 'channelOf(sms)', tone: 'request' },
+              { path: ['o-sms', 'v-sms'], label: '"SMS"', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'channelOf(sender): a different choice',
+            caption: 'Same object, but `sender` is declared `NotificationSender`. The compiler sees only that type, so this call is fixed to the general overload.',
+            show: ['pick-2'],
+            focus: ['v-sender', 'o-gen'],
+            activeEdges: ['pick-2'],
+            inspect: [{ label: 'What javac sees', content: 'support.channelOf(sender)\n  declared type of sender:  NotificationSender\n  chosen:                   channelOf(NotificationSender)', language: 'text' }],
+          },
+          {
+            title: 'The object never got a say',
+            caption: 'It returns "some channel", though the object is an SMS sender. An overload is chosen from declared types before the program runs. Only an overridden method looks at the object.',
+            focus: ['v-sender', 'o-gen', 'obj'],
+            activeEdges: ['pick-2'],
+            nodeState: { 'o-gen': { tone: 'warn', badge: 'wrong channel' } },
+            packets: [
+              { path: ['v-sender', 'o-gen'], label: 'channelOf(sender)', tone: 'request' },
+              { path: ['o-gen', 'v-sender'], label: '"some channel"', tone: 'response', delay: 1 },
+            ],
+          },
+        ],
+      },
     },
     {
       kind: 'table',

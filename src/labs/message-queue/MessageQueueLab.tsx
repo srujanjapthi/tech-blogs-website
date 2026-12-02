@@ -280,7 +280,7 @@ export default function MessageQueueLab() {
 
   const readout = (
     <>
-      <StatRow>
+      <StatRow columns={3}>
         <Stat label="Publish rate" value={metrics ? `${Math.round(metrics.publishRate)}/s` : '—'} hint="jobs accepted" />
         <Stat label="Processing rate" value={metrics ? `${Math.round(metrics.processRate)}/s` : '—'} hint="jobs acknowledged" />
         <Stat label="Queue depth" value={String(depth)} tone={depthTone(depth)} hint={`max ${MAX_DEPTH}`} />
@@ -291,7 +291,6 @@ export default function MessageQueueLab() {
       <StatRow>
         <Sparkline label="Queue depth (last 30 s)" values={depthHistory} threshold={BACKLOG_TARGET} />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <Missions missions={missions} />
     </>
   );
@@ -302,7 +301,10 @@ export default function MessageQueueLab() {
         title="Message Queue Simulator"
         goal="Producers publish jobs, the queue holds them, consumers work through them. Change the rates, fire a spike, make jobs fail and crash consumers to see what the queue does."
         stage={stage}
+        stageAnchor="center"
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

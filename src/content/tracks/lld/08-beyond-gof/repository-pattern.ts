@@ -138,6 +138,24 @@ const uDb: DiagramNode = {
   info: 'The database. It receives all the writes inside one transaction, so they succeed or fail together.',
 };
 
+/* ---------- The old way at run time: SQL inside the service ---------- */
+
+const oService: DiagramNode = {
+  ...rService,
+  info: 'The old service. It holds a `DataSource`, which hands out database connections, and writes its own SQL.',
+};
+
+const oDb: DiagramNode = {
+  id: 'db',
+  label: 'Database',
+  sublabel: 'orders table',
+  kind: 'database',
+  x: 650,
+  y: 200,
+  w: 160,
+  info: 'The old service’s database. Every step of `cancelOrder` except the rule itself is a conversation with it.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -222,6 +240,77 @@ class OrderService {
     {
       kind: 'text',
       text: 'Find the business rule. It is the `if` in the middle: two lines. Everything around it is plumbing: get a connection, prepare a statement, fill in the `?`, read a row, prepare another statement. For Rohan’s team, this design has a worse problem: none of it can run until the database exists.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The old cancelOrder: one rule between two SQL statements',
+        width: 800,
+        height: 340,
+        nodes: [rCode, oService, oDb],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'service' },
+          { id: 's-db', from: 'service', to: 'db' },
+        ],
+        steps: [
+          {
+            title: 'Business code that talks to the database',
+            caption: 'The old `OrderService` holds a `DataSource` and writes SQL itself. Watch how many steps of “cancel an order” are about the database.',
+            focus: ['service', 'db'],
+            activeEdges: ['s-db'],
+          },
+          {
+            title: 'Ask to cancel',
+            caption: 'Ravi taps Cancel order, so your code calls `service.cancelOrder("A-1001")`.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'service'], label: 'cancelOrder' }],
+          },
+          {
+            title: 'Read the status with SQL',
+            caption: 'The service gets a connection, prepares a `SELECT`, fills in the `?` and reads the row that comes back.',
+            focus: ['service', 'db'],
+            activeEdges: ['s-db'],
+            packets: [
+              { path: ['service', 'db'], label: 'SELECT status…' },
+              { path: ['db', 'service'], label: '"PLACED"', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL sent', content: "SELECT status FROM orders WHERE id = ?\n-- ? = 'A-1001'   row: status = 'PLACED'" }],
+          },
+          {
+            title: 'The business rule, at last',
+            caption: 'Between the two statements sit the only lines about cancelling: placed or preparing orders may be cancelled. Everything else in the method is plumbing.',
+            focus: ['service'],
+            nodeState: { service: { tone: 'busy', badge: 'rule: 2 lines' } },
+            inspect: [
+              {
+                label: 'The rule',
+                content: 'if (!status.equals("PLACED") && !status.equals("PREPARING")) {\n    throw new IllegalStateException(...);\n}',
+                language: 'java',
+              },
+            ],
+          },
+          {
+            title: 'Write the new status with SQL',
+            caption: 'The service prepares a second statement, an `UPDATE`, and the database changes one row.',
+            focus: ['service', 'db'],
+            activeEdges: ['s-db'],
+            packets: [
+              { path: ['service', 'db'], label: 'UPDATE orders…' },
+              { path: ['db', 'service'], label: '1 row', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL sent', content: "UPDATE orders SET status = 'CANCELLED' WHERE id = ?" }],
+          },
+          {
+            title: 'Done, if there is a database',
+            caption: 'The method returns. It works, but every step except the rule talked to the database. Rohan’s team has no database for three weeks, so this code could not even run, let alone be tested.',
+            focus: ['code', 'service', 'db'],
+            activeEdges: ['c-s'],
+            nodeState: { service: { tone: 'warn', badge: 'needs a database' } },
+            packets: [{ path: ['service', 'code'], label: 'done', tone: 'response' }],
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -748,6 +837,74 @@ console.log(repo.findById('Z-9999') !== null); // false`,
     },
     {
       kind: 'text',
+      text: 'The second call, `cancelOrder("A-1002")`, is Ravi’s delivered lunch. The rule says no, and it says so from inside `Order`.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A delivered order refuses to be cancelled',
+        width: 800,
+        height: 380,
+        nodes: [
+          rCode,
+          rService,
+          rRepo,
+          { ...rOrder, label: 'lunch: Order', info: 'Order A-1002: last week’s ₹320 lunch (32000 paise), already delivered. It checks its own rule.' },
+        ],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'service' },
+          { id: 's-r', from: 'service', to: 'repo' },
+          { id: 's-o', from: 'service', to: 'order' },
+        ],
+        steps: [
+          {
+            title: 'Ask to cancel the lunch',
+            caption: 'Your code calls `service.cancelOrder("A-1002")`. Tonight’s dinner is already cancelled in the map.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'service'], label: 'cancelOrder' }],
+            inspect: [{ label: 'repo.orders', content: mapAfter, language: 'text' }],
+          },
+          {
+            title: 'Find the order',
+            caption: 'The service asks the repository for A-1002 and gets the lunch back, wrapped in an `Optional`.',
+            focus: ['service', 'repo'],
+            activeEdges: ['s-r'],
+            packets: [
+              { path: ['service', 'repo'], label: 'findById("A-1002")' },
+              { path: ['repo', 'service'], label: 'Optional[lunch]', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Ask the order to cancel itself',
+            caption: 'The service calls `cancel()`, exactly as it did for the dinner. It does not check the status itself.',
+            focus: ['service', 'order'],
+            activeEdges: ['s-o'],
+            packets: [{ path: ['service', 'order'], label: 'cancel()' }],
+          },
+          {
+            title: 'The order refuses',
+            caption: 'The status is `DELIVERED`, which is neither `PLACED` nor `PREPARING`. `Order` throws an `IllegalStateException`, and its status stays as it was.',
+            focus: ['service', 'order'],
+            activeEdges: ['s-o'],
+            nodeState: { order: { tone: 'error', badge: 'refused' } },
+            packets: [{ path: ['order', 'service'], label: 'IllegalState…', tone: 'error' }],
+            inspect: [{ label: 'Exception message', content: 'Cannot cancel an order that is DELIVERED', language: 'text' }],
+          },
+          {
+            title: 'Nothing is saved',
+            caption: 'The exception skips `orders.save(order)` and travels back to your code. The repository still holds the lunch as `DELIVERED`. The rule ran with no database at all.',
+            focus: ['code', 'service', 'repo'],
+            activeEdges: ['c-s'],
+            nodeState: { repo: { tone: 'ok', badge: 'unchanged' } },
+            packets: [{ path: ['service', 'code'], label: 'IllegalState…', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'Cannot cancel an order that is DELIVERED', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
       text: '**The cupboard is not a toy. It let the team build and test every business rule before the database existed.**',
     },
     { kind: 'heading', text: 'Three weeks later: the database is ready' },
@@ -1022,6 +1179,71 @@ class SqlOrderRepository implements OrderRepository {
             focus: ['code', 'uow'],
             activeEdges: ['c-u'],
             packets: [{ path: ['uow', 'code'], label: 'committed', tone: 'response' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'That is the happy path. The transaction earns its place when a write fails halfway through the commit.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'One write fails, so nothing is written',
+        width: 800,
+        height: 330,
+        nodes: [uCode, uUow, uDb],
+        edges: [
+          { id: 'c-u', from: 'code', to: 'uow' },
+          { id: 'u-d', from: 'uow', to: 'db' },
+        ],
+        steps: [
+          {
+            title: 'The same three changes, one commit',
+            caption: 'Ravi’s checkout has registered the same three changes as before and calls `commit()`.',
+            focus: ['code', 'uow'],
+            activeEdges: ['c-u'],
+            packets: [{ path: ['code', 'uow'], label: 'commit()' }],
+            inspect: [{ label: 'uow', content: 'new:     [Order A-1003]\nchanged: [Wallet C-1]\nremoved: [Cart C-1]', language: 'text' }],
+          },
+          {
+            title: 'The first write succeeds',
+            caption: 'The unit of work opens a transaction and inserts the order. Until the commit, no one else can see that row.',
+            focus: ['uow', 'db'],
+            activeEdges: ['u-d'],
+            nodeState: { db: { tone: 'busy', badge: 'in transaction' } },
+            packets: [{ path: ['uow', 'db'], label: 'BEGIN + INSERT', tone: 'data' }],
+            inspect: [{ label: 'SQL sent', content: "BEGIN;\nINSERT INTO orders (id, customer_id, total_paise, status)\n  VALUES ('A-1003', 'C-1', 25000, 'PLACED');" }],
+          },
+          {
+            title: 'The wallet write fails',
+            caption: 'The `UPDATE` on the wallet fails with a database error. Without a transaction, this is the moment Ravi would be left with an order and no payment record.',
+            focus: ['uow', 'db'],
+            activeEdges: ['u-d'],
+            nodeState: { db: { tone: 'error', badge: 'write failed' } },
+            packets: [
+              { path: ['uow', 'db'], label: 'UPDATE wallets…', tone: 'data' },
+              { path: ['db', 'uow'], label: 'error', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'Roll back',
+            caption: 'The unit of work sends `ROLLBACK`. The database undoes the order insert, as if it never happened.',
+            focus: ['uow', 'db'],
+            activeEdges: ['u-d'],
+            nodeState: { db: { tone: 'ok', badge: 'rolled back' } },
+            packets: [{ path: ['uow', 'db'], label: 'ROLLBACK', tone: 'data' }],
+            inspect: [{ label: 'SQL sent', content: 'ROLLBACK;' }],
+          },
+          {
+            title: 'Nothing changed, and the checkout knows',
+            caption: 'The checkout gets an error instead of a half-finished order. Every table is exactly as it was, so the checkout can tell Ravi to try again.',
+            focus: ['code', 'uow'],
+            activeEdges: ['c-u'],
+            nodeState: { code: { tone: 'warn', badge: 'try again' } },
+            packets: [{ path: ['uow', 'code'], label: 'commit failed', tone: 'error' }],
+            inspect: [{ label: 'Database after', content: 'orders:  no A-1003\nwallets: C-1 balance still 60000 paise (₹600)\ncarts:   C-1 still there', language: 'text' }],
           },
         ],
       },

@@ -67,8 +67,8 @@ const linksUp: DiagramEdge[] = [
 ];
 
 const linksDown: DiagramEdge[] = [
-  { id: 'x13', from: 'n1', to: 'n3', dashed: true },
-  { id: 'x23', from: 'n2', to: 'n3', dashed: true },
+  { id: 'x13', from: 'n1', to: 'n3', dashed: true, both: true },
+  { id: 'x23', from: 'n2', to: 'n3', dashed: true, both: true },
 ];
 
 const sides: DiagramGroup[] = [
@@ -149,6 +149,7 @@ export default defineLesson({
             show: ['side1', 'side2', 'x13', 'x23'],
             hide: ['n1-n3', 'n2-n3'],
             focus: ['n1', 'n2', 'n3'],
+            activeEdges: ['x13', 'x23'],
             nodeState: { n3: { tone: 'warn', badge: 'cut off' } },
           },
           {
@@ -186,11 +187,22 @@ export default defineLesson({
           },
           {
             title: 'Rohan claims "cricket" on node 3',
-            caption: 'Rohan’s request reaches node 3. Its own copy still says "cricket" is free. But it can’t reach a majority to confirm anything, and it can’t know what side 1 has done.',
+            caption: 'Rohan’s request reaches node 3. Its own copy still says "cricket" is free, and it has no way to know what side 1 has done.',
             focus: ['rohan', 'n3'],
             activeEdges: ['n3-r'],
-            nodeState: { n3: { tone: 'warn', badge: '1 of 3' } },
+            nodeState: { n3: { tone: 'warn', badge: 'cut off' } },
             packets: [{ path: ['rohan', 'n3'], label: 'claim cricket' }],
+          },
+          {
+            title: 'Node 3 can’t reach a majority',
+            caption: 'Node 3 tries to copy the claim to nodes 1 and 2, as it always does. The messages never arrive. Without them it can’t gather 2 of 3, so it can’t commit anything.',
+            focus: ['n1', 'n2', 'n3'],
+            activeEdges: ['x13', 'x23'],
+            nodeState: { n3: { tone: 'warn', badge: '1 of 3' } },
+            packets: [
+              { path: ['n3', 'n1'], label: 'cricket → Rohan', tone: 'error' },
+              { path: ['n3', 'n2'], label: 'cricket → Rohan', tone: 'error' },
+            ],
           },
           {
             title: 'Node 3 refuses',
@@ -210,6 +222,18 @@ export default defineLesson({
             activeEdges: ['n1-n3'],
             nodeState: { n3: { tone: 'ok', badge: 'caught up' } },
             packets: [{ path: ['n1', 'n3'], label: 'cricket → Asha', tone: 'data' }],
+          },
+          {
+            title: 'Rohan tries again',
+            caption: 'Rohan taps Claim again. Node 3 now knows the truth and answers straight away: the handle is taken. Disappointing, but true. Under CP, nobody was ever promised something the system couldn’t keep.',
+            focus: ['rohan', 'n3'],
+            activeEdges: ['n3-r'],
+            nodeState: { n3: { tone: 'ok', badge: 'cricket → Asha' }, rohan: { tone: 'warn', badge: '409' } },
+            packets: [
+              { path: ['rohan', 'n3'], label: 'claim cricket' },
+              { path: ['n3', 'rohan'], label: '409 Conflict', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 409 Conflict\nContent-Type: application/json\n\n{ "error": "Username already taken" }' }],
           },
         ],
       },
@@ -233,6 +257,7 @@ export default defineLesson({
             title: 'Already split',
             caption: 'The network has split exactly as before. Every node is running, and node 3 is cut off from nodes 1 and 2. "cricket" is free on every copy.',
             focus: ['n1', 'n2', 'n3'],
+            activeEdges: ['x13', 'x23'],
             nodeState: { n3: { tone: 'warn', badge: 'cut off' } },
           },
           {
@@ -296,11 +321,19 @@ export default defineLesson({
             inspect: [{ label: 'Two versions of one key', content: 'username:cricket\n  version from node 1: owner = asha\n  version from node 3: owner = rohan' }],
           },
           {
-            title: 'Resolve, and live with the cost',
-            caption: 'A rule picks a winner, such as "keep the earliest claim" or "last write wins". Or both versions are kept for the app to sort out. Either way, one person was promised something they won’t get, and the app must handle it: rename Rohan and tell him.',
-            focus: ['n1', 'n2', 'n3', 'rohan'],
-            nodeState: { n1: { tone: 'ok', badge: 'cricket → Asha' }, n3: { tone: 'ok', badge: 'cricket → Asha' }, rohan: { tone: 'warn', badge: 'renamed' } },
-            inspect: [{ label: 'After reconciliation', content: 'username  | owner\n----------+------\ncricket   | asha\ncricket_2 | rohan  (Rohan is notified)' }],
+            title: 'Resolve the conflict',
+            caption: 'A rule picks a winner, such as "keep the earliest claim" or "last write wins". Or both versions are kept for the app to sort out. Here Asha’s claim wins, every node agrees again, and Rohan’s account gets a new handle.',
+            focus: ['n1', 'n2', 'n3'],
+            nodeState: { n1: { tone: 'ok', badge: 'cricket → Asha' }, n2: { tone: 'ok', badge: 'cricket → Asha' }, n3: { tone: 'ok', badge: 'cricket → Asha' } },
+            inspect: [{ label: 'After reconciliation', content: 'username  | owner\n----------+------\ncricket   | asha\ncricket_2 | rohan' }],
+          },
+          {
+            title: 'Rohan gets the bad news',
+            caption: 'Rohan was told he owns "cricket", and he doesn’t. The app renames him to cricket_2 and tells him. AP said yes to everyone during the split. This broken promise is the bill.',
+            focus: ['n3', 'rohan'],
+            activeEdges: ['n3-r'],
+            nodeState: { n3: { badge: 'cricket → Asha' }, rohan: { tone: 'warn', badge: 'renamed' } },
+            packets: [{ path: ['n3', 'rohan'], label: 'renamed: cricket_2', tone: 'event' }],
           },
         ],
       },

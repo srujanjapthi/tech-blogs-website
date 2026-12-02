@@ -307,7 +307,7 @@ spec:
             activeEdges: ['ms-kub'],
             packets: [
               { path: ['ms', 'kub'], label: 'GET metrics', tone: 'request' },
-              { path: ['kub', 'ms'], label: 'usage', tone: 'data', delay: 1 },
+              { path: ['kub', 'ms'], label: 'usage', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'One scrape (simplified)', language: 'text', content: 'GET https://10.0.1.12:10250/metrics/resource\n\ncontainer notes-api in Pod 2xkqp, CPU-seconds:\n  09:00:00   1834.210\n  09:00:15   1837.660\nrate = 3.450 s / 15 s = 0.230 cores = 230m' }],
           },
@@ -324,7 +324,7 @@ spec:
             caption: 'metrics-server answers with the latest usage of each Pod. CPU is given in nanocores (`n`): 229871432n is about 230m.',
             focus: ['hpa', 'api', 'ms'],
             activeEdges: ['api-hpa', 'ms-api'],
-            packets: [{ path: ['ms', 'api', 'hpa'], label: 'PodMetricsList', tone: 'data' }],
+            packets: [{ path: ['ms', 'api', 'hpa'], label: 'PodMetricsList', tone: 'response' }],
             inspect: [{ label: 'Response (trimmed)', language: 'json', content: PODS_LIST }],
           },
           {
@@ -339,7 +339,10 @@ spec:
             caption: 'The HPA writes the new count to the Deployment’s `scale` subresource, a small part of the object that holds only the replica count. It also records a `SuccessfulRescale` event.',
             focus: ['hpa', 'api'],
             activeEdges: ['api-hpa'],
-            packets: [{ path: ['hpa', 'api'], label: 'replicas: 5', tone: 'request' }],
+            packets: [
+              { path: ['hpa', 'api'], label: 'replicas: 5', tone: 'request' },
+              { path: ['api', 'hpa'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
             inspect: [
               { label: 'Request (path wrapped)', language: 'text', content: 'PUT /apis/apps/v1/namespaces/notes/deployments/\n    notes-api/scale' },
               { label: 'Body', language: 'json', content: '{ "apiVersion": "autoscaling/v1",\n  "kind": "Scale",\n  "metadata": { "name": "notes-api",\n                "namespace": "notes" },\n  "spec": { "replicas": 5 } }' },
@@ -347,10 +350,14 @@ spec:
           },
           {
             title: 'The Deployment updates its ReplicaSet',
-            caption: 'The Deployment controller sees the new count and sets its current ReplicaSet to 5 replicas. It’s exactly what happens after `kubectl scale`.',
+            caption: 'The Deployment controller sees the new count on its watch and sets its current ReplicaSet to 5 replicas. It’s exactly what happens after `kubectl scale`.',
             focus: ['ctrl', 'api'],
             activeEdges: ['api-ctrl'],
-            packets: [{ path: ['ctrl', 'api'], label: 'ReplicaSet: 5', tone: 'request' }],
+            packets: [
+              { path: ['api', 'ctrl'], label: 'scale: 5', tone: 'event' },
+              { path: ['ctrl', 'api'], label: 'ReplicaSet: 5', tone: 'request', delay: 1 },
+              { path: ['api', 'ctrl'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'kubectl get rs', language: 'bash', content: '$ kubectl get rs -n notes\nNAME                  DESIRED   CURRENT   READY   AGE\nnotes-api-7c9d8b6f4   5         3         3       6d' }],
           },
           {
@@ -358,7 +365,11 @@ spec:
             caption: 'The ReplicaSet controller sees 3 Pods where 5 are wanted and creates 2 more. They start out Pending, with no node yet.',
             focus: ['ctrl', 'api'],
             activeEdges: ['api-ctrl'],
-            packets: [{ path: ['ctrl', 'api'], label: 'create 2 Pods', tone: 'request' }],
+            packets: [
+              { path: ['api', 'ctrl'], label: 'RS wants 5', tone: 'event' },
+              { path: ['ctrl', 'api'], label: 'create 2 Pods', tone: 'request', delay: 1 },
+              { path: ['api', 'ctrl'], label: '201 Created x2', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'kubectl get pods', language: 'bash', content: '$ kubectl get pods -n notes -l app=notes-api\nNAME                        READY   STATUS    RESTARTS   AGE\nnotes-api-7c9d8b6f4-2xkqp   1/1     Running   0          6d\nnotes-api-7c9d8b6f4-q8wzt   1/1     Running   0          6d\nnotes-api-7c9d8b6f4-x2k8p   1/1     Running   0          6d\nnotes-api-7c9d8b6f4-t5zrb   0/1     Pending   0          1s\nnotes-api-7c9d8b6f4-hw9nl   0/1     Pending   0          1s' }],
           },
           {
@@ -369,6 +380,7 @@ spec:
             packets: [
               { path: ['api', 'sched'], label: '2 new Pods', tone: 'event' },
               { path: ['sched', 'api'], label: 'Binding x2', tone: 'request', delay: 1 },
+              { path: ['api', 'sched'], label: '201 Created x2', tone: 'response', delay: 2 },
             ],
           },
           {
@@ -377,14 +389,22 @@ spec:
             focus: ['api', 'kub'],
             activeEdges: ['api-kub'],
             nodeState: { kub: { tone: 'ok', badge: '5 replicas' } },
-            packets: [{ path: ['api', 'kub'], label: 'start 2 Pods', tone: 'data' }],
+            packets: [
+              { path: ['api', 'kub'], label: 'start 2 Pods', tone: 'data' },
+              { path: ['kub', 'api'], label: 'Ready x2', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'kubectl get deployment', language: 'bash', content: '$ kubectl get deployment notes-api -n notes\nNAME        READY   UP-TO-DATE   AVAILABLE   AGE\nnotes-api   5/5     5            5           6d' }],
           },
           {
             title: 'The next pass: inside the tolerance',
-            caption: 'Fifteen seconds later the HPA runs again. Total usage is about the same, but now it’s spread over 5 requests. Utilization is 55% and the ratio is 0.92, inside the tolerance band. Nothing changes.',
-            focus: ['hpa'],
+            caption: 'Fifteen seconds later the HPA reads the metrics again. Total usage is about the same, but now it’s spread over 5 requests. Utilization is 55% and the ratio is 0.92, inside the tolerance band. Nothing changes: the loop has settled.',
+            focus: ['hpa', 'api', 'ms'],
+            activeEdges: ['api-hpa', 'ms-api'],
             nodeState: { hpa: { tone: 'ok', badge: 'no change' } },
+            packets: [
+              { path: ['hpa', 'api', 'ms'], label: 'GET pod metrics', tone: 'request' },
+              { path: ['ms', 'api', 'hpa'], label: 'PodMetricsList', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'The calculation', language: 'text', content: 'cpu used:       about 690m in total\ncpu requested:  5 x 250m = 1250m\nutilization:    690 / 1250 = 55%\nratio:          55% / 60%  = 0.92\ntolerance:      0.9 <= 0.92 <= 1.1 -> keep 5' }],
           },
         ],
@@ -489,7 +509,6 @@ Events:
         edges: [
           { id: 'sched-api', from: 'sched', to: 'api', both: true },
           { id: 'auto-api', from: 'auto', to: 'api', both: true },
-          { id: 'api-nodes', from: 'api', to: 'nodes' },
           { id: 'auto-cloud', from: 'auto', to: 'cloud' },
           { id: 'api-new', from: 'api', to: 'new', both: true, hidden: true },
           { id: 'cloud-new', from: 'cloud', to: 'new', hidden: true },
@@ -531,7 +550,10 @@ Events:
             caption: 'Cluster Autoscaler raises the size of a preconfigured **node group**, a set of identical VMs. Karpenter instead creates a **NodeClaim** and launches one VM of a type it picks itself.',
             focus: ['auto', 'cloud'],
             activeEdges: ['auto-cloud'],
-            packets: [{ path: ['auto', 'cloud'], label: 'create VM', tone: 'request' }],
+            packets: [
+              { path: ['auto', 'cloud'], label: 'create VM', tone: 'request' },
+              { path: ['cloud', 'auto'], label: 'VM launching', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'The request, by autoscaler', language: 'text', content: 'Cluster Autoscaler:\n  node group "general-us-east-1b": size 3 -> 4\n\nKarpenter:\n  NodeClaim general-x7f2q from NodePool "general"\n  -> launch one instance that fits the Pods' }],
           },
           {
@@ -541,7 +563,10 @@ Events:
             focus: ['cloud', 'new', 'api'],
             activeEdges: ['cloud-new', 'api-new'],
             nodeState: { new: { tone: 'ok', badge: 'Ready' } },
-            packets: [{ path: ['new', 'api'], label: 'register Node', tone: 'request' }],
+            packets: [
+              { path: ['new', 'api'], label: 'register Node', tone: 'request' },
+              { path: ['api', 'new'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The scheduler binds the Pending Pods',
@@ -551,6 +576,7 @@ Events:
             packets: [
               { path: ['api', 'sched'], label: 'Node added', tone: 'event' },
               { path: ['sched', 'api'], label: 'Binding x2', tone: 'request', delay: 1 },
+              { path: ['api', 'sched'], label: '201 Created x2', tone: 'response', delay: 2 },
             ],
           },
           {
@@ -559,7 +585,10 @@ Events:
             focus: ['api', 'new'],
             activeEdges: ['api-new'],
             nodeState: { new: { tone: 'ok', badge: '2 Pods running' } },
-            packets: [{ path: ['api', 'new'], label: 'start 2 Pods', tone: 'data' }],
+            packets: [
+              { path: ['api', 'new'], label: 'start 2 Pods', tone: 'data' },
+              { path: ['new', 'api'], label: 'Running x2', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Later: the node is removed',
@@ -567,7 +596,10 @@ Events:
             focus: ['auto', 'cloud', 'new'],
             activeEdges: ['auto-cloud', 'cloud-new'],
             nodeState: { new: { tone: 'warn', badge: 'draining' } },
-            packets: [{ path: ['auto', 'cloud'], label: 'delete VM', tone: 'request' }],
+            packets: [
+              { path: ['auto', 'cloud'], label: 'delete VM', tone: 'request' },
+              { path: ['cloud', 'auto'], label: 'terminated', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'When a node counts as unneeded', language: 'text', content: 'Cluster Autoscaler (defaults):\n  requests below 50% of allocatable\n  all its Pods can move elsewhere\n  unneeded for 10 minutes -> remove\n\nKarpenter: consolidation, set in the NodePool\n  (empty or underused nodes are removed\n   or replaced by cheaper ones)' }],
           },
         ],

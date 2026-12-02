@@ -322,9 +322,11 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'The API server assigns a cluster IP',
-            caption: 'The API server picks a free address from the cluster’s Service range, here `10.96.0.0/12`, and stores the Service in etcd. That IP stays with the Service for its whole life, like the number printed on the menu card.',
-            focus: ['api'],
+            caption: 'The API server picks a free address from the cluster’s Service range, here `10.96.0.0/12`, stores the Service in etcd and answers `201 Created`. That IP stays with the Service for its whole life, like the number printed on the menu card.',
+            focus: ['dev', 'api'],
+            activeEdges: ['d-a'],
             nodeState: { api: { tone: 'ok', badge: '10.96.120.15' } },
+            packets: [{ path: ['api', 'dev'], label: '201 Created', tone: 'response' }],
             inspect: [{ label: 'Stored Service (excerpt)', content: 'spec:\n  type: ClusterIP\n  clusterIP: 10.96.120.15\n  selector:\n    app: notes-api\n  ports:\n  - name: http\n    port: 80\n    targetPort: 3000' }],
           },
           {
@@ -367,11 +369,14 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'A Pod stops being ready',
-            caption: 'Later, the Pod `…-tq4vw` fails its readiness probe ([Probes and Pod health](lesson:probes-and-pod-health)). The controller sees the Pod’s status change and marks that endpoint `ready: false`. The Pod stays on the list, with a Closed sign.',
+            caption: 'Later, the Pod `…-tq4vw` fails its readiness probe ([Probes and Pod health](lesson:probes-and-pod-health)). The controller’s watch reports the Pod’s status change, and it marks that endpoint `ready: false`. The Pod stays on the list, with a Closed sign.',
             focus: ['api', 'ctrl'],
             activeEdges: ['a-c'],
             nodeState: { ctrl: { tone: 'warn', badge: '1 not ready' } },
-            packets: [{ path: ['ctrl', 'api'], label: 'ready: false', tone: 'data' }],
+            packets: [
+              { path: ['api', 'ctrl'], label: 'Pod not ready', tone: 'event' },
+              { path: ['ctrl', 'api'], label: 'ready: false', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'EndpointSlice (excerpt)', language: 'yaml', content: '- addresses: ["10.244.1.14"]\n  conditions:\n    ready: false\n    serving: false\n    terminating: false' }],
           },
           {
@@ -444,7 +449,7 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
             caption: 'CoreDNS returns the Service’s cluster IP, not a Pod IP. The answer is the same whichever Pods are running, and that’s the whole point.',
             focus: ['web', 'rules', 'coredns'],
             activeEdges: ['w-r', 'r-d'],
-            packets: [{ path: ['coredns', 'rules', 'web'], label: '10.96.120.15', tone: 'data' }],
+            packets: [{ path: ['coredns', 'rules', 'web'], label: '10.96.120.15', tone: 'response' }],
             inspect: [{ label: 'DNS answer', language: 'dns', content: ';; ANSWER SECTION:\nnotes-api.notes.svc.cluster.local. 30 IN A 10.96.120.15' }],
           },
           {
@@ -464,9 +469,10 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'The Service chain picks a Pod at random',
-            caption: 'The first rule matches one time in three. If it misses, the next matches one time in two, and the last always matches. That works out to an equal chance for each Pod. This time the second rule wins: `10.244.2.7`.',
-            focus: ['rules'],
-            nodeState: { rules: { tone: 'busy', badge: 'pick 1 of 3' } },
+            caption: 'The first rule matches one time in three. If it misses, the next matches one time in two, and the last always matches. That works out to an equal chance for each of the three Pods. This time the second rule wins: `10.244.2.7`.',
+            focus: ['rules', 'api1', 'api3', 'api2'],
+            activeEdges: ['r-a1', 'r-a3', 'r-a2'],
+            nodeState: { rules: { tone: 'busy', badge: 'pick 1 of 3' }, api2: { tone: 'ok', badge: 'picked' } },
             inspect: [{ label: 'iptables-save (trimmed)', language: 'text', content: '-A KUBE-SVC-K3QJ7TQ2WXQ6N5MR -m statistic --mode random\n  --probability 0.33333333349 -j KUBE-SEP-AAQ5MEKH3NVDLGFT\n-A KUBE-SVC-K3QJ7TQ2WXQ6N5MR -m statistic --mode random\n  --probability 0.50000000000 -j KUBE-SEP-BXR2LZ6WQ4M7TPJA\n-A KUBE-SVC-K3QJ7TQ2WXQ6N5MR -j KUBE-SEP-C7LM3YH5RZ2KD6VE' }],
           },
           {
@@ -497,11 +503,29 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
             inspect: [{ label: 'Reply as notes-web sees it', language: 'text', content: 'IP   10.96.120.15 -> 10.244.1.21\nTCP  80 -> 52814  [SYN, ACK]' }],
           },
           {
+            title: 'GET /notes rides the same connection',
+            caption: 'notes-web completes the handshake and sends `GET /notes`. conntrack already knows this connection, so the kernel rewrites every packet to `10.244.2.7` without walking the rules again. The Pod answers with the notes.',
+            focus: ['web', 'rules', 'api2'],
+            activeEdges: ['w-r', 'r-a2'],
+            nodeState: { web: { tone: 'ok', badge: '200 OK' } },
+            packets: [
+              { path: ['web', 'rules', 'api2'], label: 'GET /notes' },
+              { path: ['api2', 'rules', 'web'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
+            inspect: [
+              { label: 'HTTP request', content: 'GET /notes HTTP/1.1\nHost: notes-api\nAccept: application/json' },
+              { label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n[{ "id": 7, "title": "Groceries" }]' },
+            ],
+          },
+          {
             title: 'The next connection may land elsewhere',
             caption: 'The choice is made once per connection, not per HTTP request. A new connection rolls the dice again and might reach `10.244.1.12`. Requests sent over one kept-alive connection all go to the same Pod.',
             focus: ['web', 'rules', 'api1'],
             activeEdges: ['w-r', 'r-a1'],
-            packets: [{ path: ['web', 'rules', 'api1'], label: 'new connection' }],
+            packets: [
+              { path: ['web', 'rules', 'api1'], label: 'new connection' },
+              { path: ['api1', 'rules', 'web'], label: 'SYN-ACK', tone: 'response', delay: 2 },
+            ],
           },
         ],
       },
@@ -573,10 +597,10 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'A client connects to any node’s port',
-            caption: 'The client sends a request to node-1 on port 31380. It could pick any node. Every node accepts traffic on the port, even one with no notes-api Pod.',
+            caption: 'The client sends `GET /notes` to node-1 on port 31380. It could pick any node. Every node accepts traffic on the port, even one with no notes-api Pod.',
             focus: ['client', 'node1'],
             activeEdges: ['c-n1'],
-            packets: [{ path: ['client', 'node1'], label: 'SYN :31380' }],
+            packets: [{ path: ['client', 'node1'], label: 'GET /notes' }],
           },
           {
             title: 'node-1 forwards it to a Pod',
@@ -612,10 +636,13 @@ notes-api-x7k2p   IPv4          3000    10.244.1.12,10.244.2.7,10.244.1.14   2m`
           },
           {
             title: 'node-2 sends it to a Pod',
-            caption: 'From the node port on, the path is the same as before: the Service chain picks a ready Pod. This time the pick is on node-2 itself, so no extra hop is needed.',
-            focus: ['node2', 'pod'],
-            activeEdges: ['n2-p'],
-            packets: [{ path: ['node2', 'pod'], label: 'to :3000' }],
+            caption: 'From the node port on, the path is the same as before: the Service chain picks a ready Pod. This time the pick is on node-2 itself, so no extra hop is needed. The reply goes back the way it came.',
+            focus: ['client', 'lb', 'node2', 'pod'],
+            activeEdges: ['n2-p', 'lb-n2', 'c-lb'],
+            packets: [
+              { path: ['node2', 'pod'], label: 'to :3000' },
+              { path: ['pod', 'node2', 'lb', 'client'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Optional: keep traffic on the node',

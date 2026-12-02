@@ -8,7 +8,7 @@ const cMachine: DiagramNode = {
   label: 'VendingMachine',
   kind: 'class',
   x: 200,
-  y: 82,
+  y: 104,
   members: [
     '- data: MachineData',
     '- static STATES: Map<StateName, VendingState>',
@@ -16,8 +16,11 @@ const cMachine: DiagramNode = {
     '+ insertCoin(coin: Coin): String',
     '+ selectProduct(product: Product): String',
     '+ cancel(): String',
+    '+ dispense(): String',
+    '+ restock(): String',
+    '+ removeAllStock(): String',
   ],
-  info: '**VendingMachine** is the context: the object the buttons call. Three more methods, `dispense`, `restock` and `removeAllStock`, work the same way: each one passes the request to the current state object.',
+  info: '**VendingMachine** is the context: the object the buttons, the motor and the operator’s panel call. Each method passes the request to the current state object.',
 };
 
 const cData: DiagramNode = {
@@ -25,7 +28,7 @@ const cData: DiagramNode = {
   label: 'MachineData',
   kind: 'class',
   x: 620,
-  y: 98,
+  y: 120,
   hidden: true,
   members: [
     '- state: StateName',
@@ -36,19 +39,23 @@ const cData: DiagramNode = {
     '+ moveTo(next: StateName): void',
     '+ addCoin(coin: Coin): void',
     '+ takeBalance(): int',
+    '+ select(product: Product): void',
+    '+ clearSelection(): void',
+    '+ getInventory(): Inventory',
   ],
   info: '**MachineData** holds everything that changes: the current state name, the rupees inserted, the chosen product and the stock. State objects read it and change it.',
 };
 
-const cInventory: DiagramNode = {
-  id: 'inv',
-  label: 'Inventory',
+const cStateName: DiagramNode = {
+  id: 'sname',
+  label: 'StateName',
   kind: 'class',
-  x: 640,
-  y: 302,
+  stereotype: 'enum',
+  x: 620,
+  y: 345,
   hidden: true,
-  members: ['- counts: Map<Product, Integer>', '---', '+ takeOne(product: Product): void', '+ refillAll(): void', '+ isAllSoldOut(): boolean'],
-  info: '**Inventory** counts the items in each slot, up to 3 per slot. It’s created outside the machine and handed in, so the line is an aggregation.',
+  members: ['IDLE', 'HAS_MONEY', 'DISPENSING', 'OUT_OF_SERVICE'],
+  info: '**StateName** lists the four states. The data stores the current name, and each state object names the next state with it instead of referring to another state class.',
 };
 
 const cState: DiagramNode = {
@@ -57,7 +64,7 @@ const cState: DiagramNode = {
   kind: 'class',
   stereotype: 'interface',
   x: 230,
-  y: 301,
+  y: 347,
   hidden: true,
   members: [
     '+ insertCoin(m: MachineData, coin: Coin): String',
@@ -70,10 +77,79 @@ const cState: DiagramNode = {
   info: '**VendingState** has one method per thing the machine can be asked to do. Every state must answer every request, even when the answer is "no".',
 };
 
-const cIdle: DiagramNode = { id: 'idle', label: 'IdleState', kind: 'class', x: 100, y: 446, hidden: true, members: [], info: '**IdleState**: waiting for a customer. A coin starts a purchase.' };
-const cHas: DiagramNode = { id: 'has', label: 'HasMoneyState', kind: 'class', x: 290, y: 446, hidden: true, members: [], info: '**HasMoneyState**: money is in. It takes more coins, a product choice, or a cancel.' };
-const cDisp: DiagramNode = { id: 'disp', label: 'DispensingState', kind: 'class', x: 480, y: 446, hidden: true, members: [], info: '**DispensingState**: the sale is decided and the item is dropping. It refuses everything except `dispense`.' };
-const cOut: DiagramNode = { id: 'out', label: 'OutOfServiceState', kind: 'class', x: 680, y: 446, hidden: true, members: [], info: '**OutOfServiceState**: every product is sold out. It returns coins at once and waits for a restock.' };
+const cIdle: DiagramNode = { id: 'idle', label: 'IdleState', kind: 'class', x: 100, y: 488, hidden: true, members: [], info: '**IdleState**: waiting for a customer. A coin starts a purchase.' };
+const cHas: DiagramNode = { id: 'has', label: 'HasMoneyState', kind: 'class', x: 290, y: 488, hidden: true, members: [], info: '**HasMoneyState**: money is in. It takes more coins, a product choice, or a cancel.' };
+const cDisp: DiagramNode = { id: 'disp', label: 'DispensingState', kind: 'class', x: 480, y: 488, hidden: true, members: [], info: '**DispensingState**: the sale is decided and the item is dropping. It refuses everything except `dispense`.' };
+const cOut: DiagramNode = { id: 'out', label: 'OutOfServiceState', kind: 'class', x: 680, y: 488, hidden: true, members: [], info: '**OutOfServiceState**: every product is sold out. It returns coins at once and waits for a restock.' };
+
+/* ---------- Diagram: the types the states work with ---------- */
+
+const tProduct: DiagramNode = {
+  id: 'product',
+  label: 'Product',
+  kind: 'class',
+  stereotype: 'enum',
+  x: 130,
+  y: 100,
+  hidden: true,
+  members: ['WATER', 'COLD_DRINK', 'CHIPS', '---', '+ getLabel(): String', '+ getPriceRupees(): int'],
+  info: '**Product**: the three things the machine sells, each with the name on the display and a price in whole rupees.',
+};
+
+const tInventory: DiagramNode = {
+  id: 'inv',
+  label: 'Inventory',
+  kind: 'class',
+  x: 440,
+  y: 110,
+  hidden: true,
+  members: [
+    '+ static CAPACITY: int',
+    '- counts: Map<Product, Integer>',
+    '---',
+    '+ isInStock(product: Product): boolean',
+    '+ takeOne(product: Product): void',
+    '+ refillAll(): void',
+    '+ removeAll(): void',
+    '+ isAllSoldOut(): boolean',
+    '+ isAllFull(): boolean',
+  ],
+  info: '**Inventory** counts the items in each slot, up to 3 per slot. It’s created outside the machine and handed in, so the line from `MachineData` is an aggregation.',
+};
+
+const tData: DiagramNode = {
+  id: 'data',
+  label: 'MachineData',
+  kind: 'class',
+  x: 260,
+  y: 335,
+  hidden: true,
+  members: ['- balanceRupees: int', '- inventory: Inventory', '---', '+ addCoin(coin: Coin): void', '+ takeBalance(): int'],
+  info: '**MachineData**, showing only the parts that touch stock and money. Its other fields and methods are in the diagram above.',
+};
+
+const tCoin: DiagramNode = {
+  id: 'coin',
+  label: 'Coin',
+  kind: 'class',
+  stereotype: 'enum',
+  x: 710,
+  y: 100,
+  hidden: true,
+  members: ['TEN', 'FIVE', 'TWO', 'ONE', '---', '+ getRupees(): int'],
+  info: '**Coin**: the four accepted coins, declared largest first, because change-making walks them in that order.',
+};
+
+const tChange: DiagramNode = {
+  id: 'change',
+  label: 'ChangeMaker',
+  kind: 'class',
+  x: 620,
+  y: 340,
+  hidden: true,
+  members: ['+ static makeChange(rupees: int): List<Coin>', '+ static format(coins: List<Coin>): String'],
+  info: '**ChangeMaker** turns an amount into coins, largest first, and formats a list of coins for the display. It has only static methods.',
+};
 
 /* ---------- Diagram 2: the state machine ---------- */
 
@@ -190,11 +266,11 @@ export default defineLesson({
       diagram: {
         title: 'The vending machine with the State pattern',
         width: 800,
-        height: 480,
-        nodes: [cMachine, cData, cInventory, cState, cIdle, cHas, cDisp, cOut],
+        height: 520,
+        nodes: [cMachine, cData, cStateName, cState, cIdle, cHas, cDisp, cOut],
         edges: [
           { id: 'vm-data', from: 'vm', to: 'data', relation: 'composition', fromLabel: '1', toLabel: '1', hidden: true },
-          { id: 'data-inv', from: 'data', to: 'inv', relation: 'aggregation', hidden: true },
+          { id: 'data-sname', from: 'data', to: 'sname', relation: 'association', hidden: true },
           { id: 'vm-state', from: 'vm', to: 'state', relation: 'association', toLabel: '4', hidden: true },
           { id: 'state-data', from: 'state', to: 'data', relation: 'dependency', hidden: true },
           { id: 'idle-state', from: 'idle', to: 'state', relation: 'implements', hidden: true },
@@ -216,11 +292,11 @@ export default defineLesson({
             activeEdges: ['vm-data'],
           },
           {
-            title: 'The stock',
-            caption: '`Inventory` is created outside and handed in, so the line is an aggregation (hollow diamond). An operator could, in principle, move it to another machine.',
-            show: ['inv', 'data-inv'],
-            focus: ['data', 'inv'],
-            activeEdges: ['data-inv'],
+            title: 'The state names',
+            caption: '`StateName` is an enum of the four states. `MachineData` keeps the current one in a single field, and each state object names the next state with it.',
+            show: ['sname', 'data-sname'],
+            focus: ['data', 'sname'],
+            activeEdges: ['data-sname'],
           },
           {
             title: 'The state contract',
@@ -257,12 +333,69 @@ export default defineLesson({
             focus: ['out', 'state'],
             activeEdges: ['out-state'],
           },
+          {
+            title: 'The whole pattern',
+            caption: 'The machine makes no decisions. It reads the state name from the data, looks up that state object and passes the request on. Each state class decides what the button does and which name comes next.',
+          },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'Four cards, one till, one cash drawer. **The data stays put; only the card that’s showing changes.**',
+      text: 'Four cards, one till, one cash drawer. **The data stays put; only the card that’s showing changes.**\n\nThe cards lean on a few small helpers: the products, the stock, the coins and the change.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Products, stock, coins and change',
+        width: 800,
+        height: 420,
+        nodes: [tProduct, tInventory, tData, tCoin, tChange],
+        edges: [
+          { id: 'inv-product', from: 'inv', to: 'product', relation: 'association', hidden: true },
+          { id: 'data-inv', from: 'data', to: 'inv', relation: 'aggregation', hidden: true },
+          { id: 'change-coin', from: 'change', to: 'coin', relation: 'dependency', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Three products',
+            caption: '`Product` is an enum. Each value knows its label for the display and its price in whole rupees: Water ₹20, Cold drink ₹40, Chips ₹15.',
+            show: ['product'],
+            focus: ['product'],
+          },
+          {
+            title: 'The stock',
+            caption: '`Inventory` keeps a count per product, at most `CAPACITY` (3) per slot. It answers `isInStock`, and `takeOne` refuses a product it doesn’t have.',
+            show: ['inv', 'inv-product'],
+            focus: ['inv', 'product'],
+            activeEdges: ['inv-product'],
+          },
+          {
+            title: 'Handed to the machine data',
+            caption: '`MachineData` holds the inventory but doesn’t create it. The inventory is built outside and handed in, so the line is an aggregation (hollow diamond). An operator could, in principle, move it to another machine.',
+            show: ['data', 'data-inv'],
+            focus: ['data', 'inv'],
+            activeEdges: ['data-inv'],
+          },
+          {
+            title: 'Four coins',
+            caption: '`Coin` lists the accepted coins, largest first, each with its value in rupees. `addCoin` on the machine data takes one of them.',
+            show: ['coin'],
+            focus: ['coin', 'data'],
+          },
+          {
+            title: 'Change, largest coin first',
+            caption: '`ChangeMaker` has only static methods, so their names are underlined. `makeChange(5)` returns one ₹5 coin, and `format` turns a list of coins into text for the display.',
+            show: ['change', 'change-coin'],
+            focus: ['change', 'coin'],
+            activeEdges: ['change-coin'],
+          },
+          {
+            title: 'Small classes, one job each',
+            caption: 'None of these types knows about states. The state objects use them: they ask the inventory, change the balance, and call `ChangeMaker` for refunds and change.',
+          },
+        ],
+      },
     },
     { kind: 'heading', text: 'The states and their transitions' },
     {
@@ -357,7 +490,7 @@ export default defineLesson({
     { kind: 'heading', text: 'Key flow: chips for ₹15, paid with two ₹10 coins' },
     {
       kind: 'text',
-      text: 'Let’s replay Arjun’s purchase with objects. He puts in ₹10, presses Chips too early, adds another ₹10, and buys Chips for ₹15. Watch who decides at each step. The machine only looks up the current state object and passes the request on.',
+      text: 'Let’s replay Arjun’s purchase with objects. He presses Chips before paying, puts in ₹10, presses Chips too early, adds another ₹10 and buys Chips for ₹15. Then he presses Cancel, too late. Watch who decides at each step. The machine only looks up the current state object and passes the request on.',
     },
     {
       kind: 'diagram',
@@ -384,6 +517,16 @@ export default defineLesson({
             inspect: [{ label: 'data', content: 'state    = IDLE\nbalance  = ₹0\nselected = none\nstock    = Water 3, Cold drink 2, Chips 1', language: 'text' }],
           },
           {
+            title: 'Chips, with no money',
+            caption: 'Arjun presses Chips before putting in a coin. The state is IDLE, so the request goes to `IdleState`, which answers "Insert money first" and changes nothing.',
+            focus: ['code', 'vm', 'idle'],
+            activeEdges: ['c-v', 'v-i'],
+            packets: [
+              { path: ['code', 'vm', 'idle'], label: 'selectProduct' },
+              { path: ['idle', 'vm', 'code'], label: 'Insert money first', tone: 'response', delay: 2 },
+            ],
+          },
+          {
             title: 'A ₹10 coin goes in',
             caption: 'The coin slot calls `vm.insertCoin(TEN)`.',
             focus: ['code', 'vm'],
@@ -392,17 +535,24 @@ export default defineLesson({
           },
           {
             title: 'The machine asks the Idle object',
-            caption: 'The state name is IDLE, so the machine looks up the shared `IdleState` object and calls its `insertCoin`, passing the data along.',
-            focus: ['vm', 'idle'],
-            activeEdges: ['v-i'],
-            packets: [{ path: ['vm', 'idle'], label: 'insertCoin(data)' }],
+            caption: 'The machine reads the state name from the data: IDLE. It looks up the shared `IdleState` object and calls its `insertCoin`, passing the data along.',
+            focus: ['vm', 'data', 'idle'],
+            activeEdges: ['v-d', 'v-i'],
+            packets: [
+              { path: ['vm', 'data'], label: 'getState()' },
+              { path: ['data', 'vm'], label: 'IDLE', tone: 'response', delay: 1 },
+              { path: ['vm', 'idle'], label: 'insertCoin(data)', delay: 2 },
+            ],
           },
           {
             title: 'Idle decides',
-            caption: '`IdleState` adds ₹10 to the balance and moves the machine to HAS_MONEY. From now on, `HasMoneyState` answers every button.',
-            focus: ['idle', 'data'],
-            activeEdges: ['i-d'],
-            packets: [{ path: ['idle', 'data'], label: 'addCoin, moveTo', tone: 'data' }],
+            caption: '`IdleState` adds ₹10 to the balance and moves the machine to HAS_MONEY, then answers "Balance ₹10". From now on, `HasMoneyState` answers every button.',
+            focus: ['code', 'vm', 'idle', 'data'],
+            activeEdges: ['i-d', 'v-i', 'c-v'],
+            packets: [
+              { path: ['idle', 'data'], label: 'addCoin, moveTo', tone: 'data' },
+              { path: ['idle', 'vm', 'code'], label: 'Balance ₹10', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'data', content: 'state    = HAS_MONEY\nbalance  = ₹10\nselected = none', language: 'text' }],
           },
           {
@@ -418,10 +568,13 @@ export default defineLesson({
           },
           {
             title: 'The second ₹10',
-            caption: 'The next coin also reaches `HasMoneyState`, because the state name is still HAS_MONEY. It adds ₹10 and stays put.',
+            caption: 'The next coin also reaches `HasMoneyState`, because the state name is still HAS_MONEY. It adds ₹10, stays put and answers "Balance ₹20".',
             focus: ['code', 'vm', 'has'],
             activeEdges: ['c-v', 'v-h'],
-            packets: [{ path: ['code', 'vm', 'has'], label: 'insertCoin(₹10)' }],
+            packets: [
+              { path: ['code', 'vm', 'has'], label: 'insertCoin(₹10)' },
+              { path: ['has', 'vm', 'code'], label: 'Balance ₹20', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'data', content: 'state    = HAS_MONEY\nbalance  = ₹20', language: 'text' }],
           },
           {
@@ -433,13 +586,26 @@ export default defineLesson({
           },
           {
             title: 'In stock and paid',
-            caption: 'Chips has 1 left, and ₹20 covers the price of ₹15. `HasMoneyState` records the choice and moves to DISPENSING. The stock doesn’t change yet.',
-            focus: ['has', 'data'],
-            activeEdges: ['h-d'],
-            packets: [{ path: ['has', 'data'], label: 'select, moveTo', tone: 'data' }],
+            caption: 'Chips has 1 left, and ₹20 covers the price of ₹15. `HasMoneyState` records the choice, moves to DISPENSING and answers "Dispensing Chips". The stock doesn’t change yet.',
+            focus: ['code', 'vm', 'has', 'data'],
+            activeEdges: ['h-d', 'v-h', 'c-v'],
+            packets: [
+              { path: ['has', 'data'], label: 'select, moveTo', tone: 'data' },
+              { path: ['has', 'vm', 'code'], label: 'Dispensing Chips', tone: 'response', delay: 1 },
+            ],
             inspect: [
               { label: 'Checks', content: 'Chips stock 1 > 0         -> in stock\nbalance ₹20 >= price ₹15  -> paid', language: 'text' },
               { label: 'data', content: 'state    = DISPENSING\nbalance  = ₹20\nselected = CHIPS', language: 'text' },
+            ],
+          },
+          {
+            title: 'Cancel, too late',
+            caption: 'Arjun changes his mind and presses Cancel while the packet drops. The state is DISPENSING now, so `DispensingState` answers. Its answer is "Too late to cancel", and nothing changes.',
+            focus: ['code', 'vm', 'disp'],
+            activeEdges: ['c-v', 'v-x'],
+            packets: [
+              { path: ['code', 'vm', 'disp'], label: 'cancel()' },
+              { path: ['disp', 'vm', 'code'], label: 'Too late to cancel', tone: 'response', delay: 2 },
             ],
           },
           {
@@ -1527,7 +1693,71 @@ show(vm, 'restock()', vm.restock());
     },
     {
       kind: 'text',
-      text: '**What just happened.** Arjun’s visit is the first seven lines, and they match the flow diagram: "Insert money first" while the machine was Idle, "Insert ₹5 more" after one coin, then the drop with one ₹5 coin back. Look at "Too late to cancel". Once the machine was in `DISPENSING`, the cancel went to `DispensingState`, and that card says no.\n\nNeha put in ₹2 + ₹2 + ₹1, but Arjun had bought the last chips. Her refund came back as a single ₹5 coin, because a refund is an amount, not the same coins. And while the machine was out of service, the ₹10 coin came straight back.',
+      text: '**What just happened.** Arjun’s visit is the first seven lines, and they match the flow diagram: "Insert money first" while the machine was Idle, "Insert ₹5 more" after one coin, then the drop with one ₹5 coin back. Look at "Too late to cancel". Once the machine was in `DISPENSING`, the cancel went to `DispensingState`, and that card says no.\n\nNeha put in ₹2 + ₹2 + ₹1, but Arjun had bought the last chips. Her refund came back as a single ₹5 coin, because a refund is an amount, not the same coins. And while the machine was out of service, the ₹10 coin came straight back.\n\nHere is Neha’s visit with objects, from the moment her three coins are in.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Sold out, then a refund',
+        width: 800,
+        height: 410,
+        nodes: [rCode, rVm, rData, { ...rHas, y: 110 }],
+        edges: [
+          { id: 'c-v', from: 'code', to: 'vm' },
+          { id: 'v-h', from: 'vm', to: 'has' },
+          { id: 'h-d', from: 'has', to: 'data' },
+        ],
+        steps: [
+          {
+            title: 'Neha has ₹5 in',
+            caption: 'Neha has put in ₹2, ₹2 and ₹1. Her first coin went to `IdleState`, the next two to `HasMoneyState`. Arjun bought the last chips a minute ago.',
+            focus: ['vm', 'data'],
+            inspect: [{ label: 'data', content: 'state    = HAS_MONEY\nbalance  = ₹5\nselected = none\nstock    = Water 3, Cold drink 2, Chips 0', language: 'text' }],
+          },
+          {
+            title: 'She presses Chips',
+            caption: 'The state is HAS_MONEY, so `selectProduct(CHIPS)` goes to `HasMoneyState`.',
+            focus: ['code', 'vm', 'has'],
+            activeEdges: ['c-v', 'v-h'],
+            packets: [{ path: ['code', 'vm', 'has'], label: 'selectProduct' }],
+          },
+          {
+            title: 'Stock first',
+            caption: 'Chips has 0 left, so the answer is "Chips is sold out", and the price is never checked. Checking the price first would have told her "Insert ₹10 more" for chips she can’t have. Her ₹5 stays in, so she could still pick something else.',
+            focus: ['code', 'vm', 'has'],
+            activeEdges: ['c-v', 'v-h'],
+            nodeState: { has: { tone: 'warn', badge: 'sold out' } },
+            packets: [{ path: ['has', 'vm', 'code'], label: 'Chips is sold out', tone: 'response' }],
+            inspect: [{ label: 'Checks', content: 'Chips stock 0  -> sold out\n(price not checked)', language: 'text' }],
+          },
+          {
+            title: 'She cancels',
+            caption: 'Neha presses Cancel. The state is still HAS_MONEY, so the request goes to `HasMoneyState` again.',
+            focus: ['code', 'vm', 'has'],
+            activeEdges: ['c-v', 'v-h'],
+            packets: [{ path: ['code', 'vm', 'has'], label: 'cancel()' }],
+          },
+          {
+            title: 'Balance out, back to Idle',
+            caption: '`cancel` empties the balance with `takeBalance`, which returns ₹5, and moves the machine back to IDLE.',
+            focus: ['has', 'data'],
+            activeEdges: ['h-d'],
+            packets: [
+              { path: ['has', 'data'], label: 'takeBalance()', tone: 'data' },
+              { path: ['has', 'data'], label: 'moveTo(IDLE)', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'data', content: 'state    = IDLE\nbalance  = ₹0\nselected = none', language: 'text' }],
+          },
+          {
+            title: 'One ₹5 coin back',
+            caption: '`ChangeMaker` turns ₹5 into coins, largest first: a single ₹5 coin. Neha put in three coins and gets one back, because a refund is an amount, not the same coins.',
+            focus: ['code', 'vm', 'has'],
+            activeEdges: ['c-v', 'v-h'],
+            packets: [{ path: ['has', 'vm', 'code'], label: 'Refunded ₹5', tone: 'response' }],
+            inspect: [{ label: 'Display', content: 'Refunded ₹5: ₹5', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'think',

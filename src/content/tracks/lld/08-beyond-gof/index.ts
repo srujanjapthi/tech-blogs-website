@@ -10,7 +10,7 @@ export const beyondGof: Module = {
       title: "Null Object",
       summary: "Replace null checks everywhere with an object that safely does nothing.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 16,
       load: () => import('./null-object'),
     },
     {
@@ -18,7 +18,7 @@ export const beyondGof: Module = {
       title: "Repository",
       summary: "Hide how objects are stored behind a collection-like interface, so business code never writes queries.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 21,
       load: () => import('./repository-pattern'),
     },
     {
@@ -26,7 +26,7 @@ export const beyondGof: Module = {
       title: "Layered Architecture and MVC",
       summary: "Split an application into layers with one job each: controllers, services, repositories and models.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 19,
       load: () => import('./layered-architecture-and-mvc'),
     },
     {
@@ -34,7 +34,7 @@ export const beyondGof: Module = {
       title: "Object Pool",
       summary: "Reuse a fixed set of expensive objects, such as database connections, instead of creating new ones.",
       level: 'intermediate',
-      minutes: 17,
+      minutes: 18,
       load: () => import('./object-pool'),
     },
     {
@@ -42,7 +42,7 @@ export const beyondGof: Module = {
       title: "Choosing the Right Pattern",
       summary: "Patterns that look alike and solve different problems: Strategy or State, Decorator or Proxy, Factory or Builder.",
       level: 'advanced',
-      minutes: 21,
+      minutes: 22,
       load: () => import('./choosing-the-right-pattern'),
     },
     {
@@ -50,7 +50,7 @@ export const beyondGof: Module = {
       title: "Design Anti-Patterns",
       summary: "Common designs that look reasonable and cause pain: God objects, anemic models, overuse of singletons and more.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 19,
       load: () => import('./design-anti-patterns'),
     },
   ],

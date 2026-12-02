@@ -208,7 +208,6 @@ export default function RateLimiterLab() {
         {rps >= STEADY_MIN_RPS && <Stat label="No-429 streak" value={`${(Math.min(sim.steadyCleanMs, 99_999) / 1000).toFixed(1)} s`} tone={sim.steadyCleanMs >= STEADY_TARGET_MS ? 'ok' : 'neutral'} hint="at this steady rate" />}
       </StatRow>
       <Sparkline label="Accepted in the last second (dashed line: limit)" values={rateHistory} threshold={settings.limit} max={Math.max(settings.limit * 2, settings.capacity)} />
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <Missions missions={missions} />
     </>
   );
@@ -219,7 +218,10 @@ export default function RateLimiterLab() {
         title="Rate Limiter Playground"
         goal="Send requests through a rate limiter and watch each algorithm decide: pass it on to the API, or answer 429 Too Many Requests."
         stage={stage}
+        stageAnchor="center"
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

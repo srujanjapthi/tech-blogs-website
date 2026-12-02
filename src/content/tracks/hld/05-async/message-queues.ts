@@ -159,6 +159,7 @@ const edges5: DiagramEdge[] = [
   { id: 'q-w1', from: 'queue', to: 'w1' },
   { id: 'q-w2', from: 'queue', to: 'w2', hidden: true },
   { id: 'q-w3', from: 'queue', to: 'w3', hidden: true },
+  { id: 'q-w4', from: 'queue', to: 'w4', hidden: true },
 ];
 
 export default defineLesson({
@@ -240,12 +241,41 @@ export default defineLesson({
           },
           {
             title: 'Asha sees an error, but her account exists',
-            caption: 'The handler treats the email failure as a signup failure and returns `500`. Asha thinks signup failed, yet user 42 is in the database. When she tries again, she’s told the email is already registered.',
+            caption: 'The handler treats the email failure as a signup failure and returns `500`. Asha thinks signup failed. Yet user 42 is sitting in the database.',
             focus: ['browser', 'app', 'db'],
             activeEdges: ['b-a'],
             nodeState: { browser: { tone: 'error', badge: '500' }, db: { tone: 'warn', badge: 'user 42 saved' } },
             packets: [{ path: ['app', 'browser'], label: '500 error', tone: 'error' }],
             inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 500 Internal Server Error\nContent-Type: application/json\n\n{ "error": "Signup failed, please try again" }' }],
+          },
+          {
+            title: 'Asha taps Sign up again',
+            caption: 'The message said "try again", so she does. Same email, same name, a fresh request.',
+            focus: ['browser', 'app'],
+            activeEdges: ['b-a'],
+            nodeState: { browser: { tone: 'busy', badge: 'attempt 2' }, db: { badge: 'user 42 saved' } },
+            packets: [{ path: ['browser', 'app'], label: 'POST /signup' }],
+          },
+          {
+            title: 'The insert hits the unique email',
+            caption: 'The `email` column is unique, and `asha@example.com` is already there from the first attempt. The database refuses the second insert.',
+            focus: ['app', 'db'],
+            activeEdges: ['a-d'],
+            nodeState: { browser: { note: 'waiting…' }, db: { tone: 'warn', badge: 'already exists' } },
+            packets: [
+              { path: ['app', 'db'], label: 'INSERT', tone: 'data' },
+              { path: ['db', 'app'], label: 'duplicate key', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Database error', content: 'ERROR:  duplicate key value violates unique\n        constraint "users_email_key"\nDETAIL:  Key (email)=(asha@example.com) already exists.' }],
+          },
+          {
+            title: '"This email is already registered"',
+            caption: 'The server answers `409 Conflict`. Her first signup worked all along. One optional extra, the welcome email, made a working signup look broken, and then confusing.',
+            focus: ['browser', 'app'],
+            activeEdges: ['b-a'],
+            nodeState: { browser: { tone: 'error', badge: '409' }, db: { badge: 'user 42 saved' } },
+            packets: [{ path: ['app', 'browser'], label: '409 Conflict', tone: 'error' }],
+            inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 409 Conflict\nContent-Type: application/json\n\n{ "error": "This email is already registered." }' }],
           },
         ],
       },
@@ -363,7 +393,7 @@ export default defineLesson({
           },
           {
             title: 'The worker acknowledges',
-            caption: 'Only after the email has gone out does the worker send an **ack**. Now the queue knows the job is done and deletes the message.',
+            caption: 'Only after the email has gone out does the worker send an **ack**, and the queue deletes the message. Asha got her answer in milliseconds, and her welcome email still went out.',
             focus: ['queue', 'worker'],
             activeEdges: ['q-w'],
             nodeState: { worker: { tone: 'ok', badge: 'done' }, queue: { tone: 'ok', badge: 'empty' } },
@@ -411,7 +441,6 @@ export default defineLesson({
         edges: [
           { id: 'q-a', from: 'queue', to: 'worker-a' },
           { id: 'q-b', from: 'queue', to: 'worker-b' },
-          { id: 'a-e', from: 'worker-a', to: 'email' },
           { id: 'b-e', from: 'worker-b', to: 'email' },
         ],
         steps: [
@@ -546,7 +575,7 @@ export default defineLesson({
             caption: 'The attempt limit is reached. Instead of delivering it a fourth time, the queue moves `msg-91c2` to the dead-letter queue.',
             focus: ['queue', 'dlq'],
             activeEdges: ['q-d'],
-            nodeState: { dlq: { tone: 'warn', badge: '1 message' } },
+            nodeState: { queue: { badge: 'moved to DLQ' }, dlq: { tone: 'warn', badge: '1 message' } },
             packets: [{ path: ['queue', 'dlq'], label: 'msg-91c2', tone: 'error' }],
             inspect: [{ label: 'Queue settings', content: 'queue:         email-jobs\ndead-letter:   email-jobs-dlq\nmax attempts:  3\n(SQS calls this maxReceiveCount)' }],
           },
@@ -596,7 +625,7 @@ export default defineLesson({
         title: 'Adding consumers to keep up',
         width: 800,
         height: 330,
-        nodes: [producers5, queue5, workerNode(1, 65, false), workerNode(2, 165, true), workerNode(3, 265, true)],
+        nodes: [producers5, queue5, workerNode(1, 50, false), workerNode(2, 125, true), workerNode(3, 200, true), workerNode(4, 275, true)],
         edges: edges5,
         steps: [
           {
@@ -644,11 +673,11 @@ export default defineLesson({
           },
           {
             title: 'The backlog stops growing, but doesn’t shrink',
-            caption: 'Three workers process about 300 per second, exactly what arrives. The backlog stays at about 2,000. To drain it, you need *more* capacity than the arrival rate. For example, add a fourth worker, or wait for the rush to end.',
+            caption: 'Three workers process about 300 per second, exactly what arrives. The backlog stays at about 2,000. To drain it, you need *more* capacity than the arrival rate.',
             focus: ['producers', 'queue', 'w1', 'w2', 'w3'],
             activeEdges: ['p-q', 'q-w1', 'q-w2', 'q-w3'],
             loop: true,
-            nodeState: { queue: { badge: 'depth 2,000' } },
+            nodeState: { queue: { tone: 'warn', badge: 'depth 2,000' } },
             packets: [
               { path: ['producers', 'queue'], tone: 'event' },
               { path: ['queue', 'w1'], tone: 'event', delay: 1 },
@@ -656,6 +685,29 @@ export default defineLesson({
               { path: ['queue', 'w3'], tone: 'event', delay: 1 },
             ],
             inspect: [{ label: 'Queue metrics', content: 'published:  ~300 / s\nprocessed:  ~300 / s\ndepth:      steady at ~2,000' }],
+          },
+          {
+            title: 'A fourth worker starts',
+            caption: 'You add one more copy. Together the workers can now finish about 400 jobs per second, while about 300 arrive. An autoscaler watching queue depth would make this same move for you.',
+            show: ['w4', 'q-w4'],
+            focus: ['queue', 'w4'],
+            nodeState: { queue: { tone: 'warn', badge: 'depth 2,000' }, w4: { badge: 'new' } },
+          },
+          {
+            title: 'Now the backlog drains',
+            caption: 'The queue shrinks by about 100 jobs every second, so the 2,000 waiting are gone in about 20 seconds. A backlog drains only when consumers are faster than producers.',
+            focus: ['producers', 'queue', 'w1', 'w2', 'w3', 'w4'],
+            activeEdges: ['p-q', 'q-w1', 'q-w2', 'q-w3', 'q-w4'],
+            loop: true,
+            nodeState: { queue: { tone: 'ok', badge: 'depth falling' } },
+            packets: [
+              { path: ['producers', 'queue'], tone: 'event' },
+              { path: ['queue', 'w1'], tone: 'event', delay: 1 },
+              { path: ['queue', 'w2'], tone: 'event', delay: 1 },
+              { path: ['queue', 'w3'], tone: 'event', delay: 1 },
+              { path: ['queue', 'w4'], tone: 'event', delay: 1 },
+            ],
+            inspect: [{ label: 'Queue metrics', content: 'published:  ~300 / s\nprocessed:  ~400 / s\ndepth:      -100 every second\nempty in:   ~2,000 ÷ 100 = about 20 s' }],
           },
         ],
       },

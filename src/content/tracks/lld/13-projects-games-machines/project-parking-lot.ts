@@ -24,7 +24,7 @@ const cLevel: DiagramNode = {
   label: 'Level',
   kind: 'class',
   x: 135,
-  y: 300,
+  y: 284,
   hidden: true,
   members: ['- number: int', '- spots: List<ParkingSpot>', '---', '+ getSpots(): List<ParkingSpot>', '+ freeCount(size: SpotSize): long'],
   info: '**Level** is one floor. It creates its own spots in its constructor, so a spot never exists without a level.',
@@ -35,10 +35,19 @@ const cSpot: DiagramNode = {
   label: 'ParkingSpot',
   kind: 'class',
   x: 454,
-  y: 300,
+  y: 284,
   hidden: true,
-  members: ['- size: SpotSize', '- vehicle: Vehicle', '---', '+ fits(vehicle: Vehicle): boolean', '+ park(vehicle: Vehicle): void', '+ free(): void'],
-  info: '**ParkingSpot** is one painted space. It knows its size and which vehicle, if any, is in it. It refuses a vehicle that is too big, or a second vehicle.',
+  members: [
+    '- id: String',
+    '- size: SpotSize',
+    '- vehicle: Vehicle',
+    '---',
+    '+ isFree(): boolean',
+    '+ fits(vehicle: Vehicle): boolean',
+    '+ park(vehicle: Vehicle): void',
+    '+ free(): void',
+  ],
+  info: '**ParkingSpot** is one painted space with an ID such as `0-C1`. It knows its size and which vehicle, if any, is in it. It refuses a vehicle that is too big, or a second vehicle.',
 };
 
 const cSize: DiagramNode = {
@@ -69,10 +78,10 @@ const cType: DiagramNode = {
   label: 'VehicleType',
   kind: 'class',
   stereotype: 'enum',
-  x: 680,
-  y: 467,
+  x: 690,
+  y: 450,
   hidden: true,
-  members: ['TWO_WHEELER', 'CAR', 'VAN'],
+  members: ['TWO_WHEELER', 'CAR', 'VAN', '---', '+ getSmallestSpot(): SpotSize'],
   info: '**VehicleType** lists the kinds of vehicle. Each one also knows the smallest spot size it needs: SMALL for a two-wheeler, COMPACT for a car, LARGE for a van.',
 };
 
@@ -81,7 +90,7 @@ const cTicket: DiagramNode = {
   label: 'Ticket',
   kind: 'class',
   x: 710,
-  y: 300,
+  y: 284,
   hidden: true,
   members: ['- id: String', '- vehicle: Vehicle', '- spot: ParkingSpot', '- entryTime: Instant'],
   info: '**Ticket** records who parked where, and when. It never changes after it’s printed, so it’s a record in Java.',
@@ -224,6 +233,54 @@ const xUpi: DiagramNode = {
 };
 
 const xSpot: DiagramNode = { ...rSpot, x: 640, y: 350 };
+
+/* ---------- Diagram: two barriers at the same moment ---------- */
+
+const kGateA: DiagramNode = {
+  id: 'gateA',
+  label: 'Barrier A',
+  sublabel: 'thread 1',
+  kind: 'generic',
+  x: 95,
+  y: 100,
+  w: 140,
+  info: 'The first entry barrier. Its code runs on its own thread and calls `lot.enter` for car `KA04GH7788`.',
+};
+
+const kGateB: DiagramNode = {
+  id: 'gateB',
+  label: 'Barrier B',
+  sublabel: 'thread 2',
+  kind: 'generic',
+  x: 95,
+  y: 300,
+  w: 140,
+  info: 'The second entry barrier, on a second thread. It calls `lot.enter` for car `KA51JK9900` at the same moment.',
+};
+
+const kLot: DiagramNode = { ...rLot, x: 370, y: 200, info: 'The one `ParkingLot` both barriers share. Its `enter` method is `synchronized`, so only one thread at a time can run it.' };
+
+const kCompact: DiagramNode = {
+  id: 'compact',
+  label: 'compact: ParkingSpot',
+  sublabel: 'spot 1-C1',
+  kind: 'object',
+  x: 640,
+  y: 100,
+  w: 200,
+  info: 'Spot `1-C1`, the last free compact spot at 6:20 pm.',
+};
+
+const kLarge: DiagramNode = {
+  id: 'large',
+  label: 'large: ParkingSpot',
+  sublabel: 'spot 1-L1',
+  kind: 'object',
+  x: 640,
+  y: 300,
+  w: 200,
+  info: 'Spot `1-L1`, a large spot on level 1. A car fits here too, but smallest fit prefers `1-C1`.',
+};
 
 export default defineLesson({
   blocks: [
@@ -393,6 +450,10 @@ export default defineLesson({
             focus: ['lot', 'ticket', 'spot', 'vehicle'],
             activeEdges: ['lot-ticket', 'ticket-spot', 'ticket-vehicle'],
           },
+          {
+            title: 'The whole lot',
+            caption: 'Ownership runs down one side: lot, levels, spots. Tickets only point at a vehicle and a spot. The fit rule needs just two facts, the spot’s size and the vehicle type’s smallest size, so it lives in one method: `fits`.',
+          },
         ],
       },
     },
@@ -455,6 +516,10 @@ export default defineLesson({
             focus: ['lot2', 'pay'],
             activeEdges: ['lot-pay'],
           },
+          {
+            title: 'Three plug points',
+            caption: 'Every arrow from the lot ends at an interface. Choosing a spot, pricing and payment can each change without anyone editing `ParkingLot`.',
+          },
         ],
       },
     },
@@ -486,6 +551,13 @@ export default defineLesson({
             focus: ['code', 'lot'],
             activeEdges: ['c-l'],
             packets: [{ path: ['code', 'lot'], label: 'enter(KA01MX4321)' }],
+          },
+          {
+            title: 'Is this car already inside?',
+            caption: 'First the lot checks its unpaid tickets for this plate. Only Ravi’s scooter is inside, so the car may go on. A plate that’s already parked would be refused here with an error, which catches a misread plate or a copied ticket.',
+            focus: ['lot'],
+            nodeState: { lot: { tone: 'busy', badge: 'checking plate' } },
+            inspect: [{ label: 'lot.activeTickets', content: 'T1 -> KA05EF1122 in 0-S1', language: 'text' }],
           },
           {
             title: 'The lot lists spots that fit',
@@ -634,7 +706,68 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'The order of those last steps is the whole point. **Charge first, free the spot second.**',
+      text: 'The order of those last steps is the whole point. **Charge first, free the spot second.**\n\nTo see why, replay the same exit on a bad evening. Priya’s bank is down, and her UPI app says no.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The same exit, but the payment fails',
+        width: 800,
+        height: 400,
+        nodes: [xCode, xLot, xPricing, xUpi, xSpot],
+        edges: [
+          { id: 'c-l', from: 'code', to: 'lot' },
+          { id: 'l-pr', from: 'lot', to: 'pricing' },
+          { id: 'l-up', from: 'lot', to: 'upi' },
+        ],
+        steps: [
+          {
+            title: 'The booth calls exit',
+            caption: 'It’s 8:40 pm again. The booth calls `lot.exit("T2", 20:40, upi)`, and the lot finds ticket `T2` and works out 155 minutes, exactly as before.',
+            focus: ['code', 'lot'],
+            activeEdges: ['c-l'],
+            packets: [{ path: ['code', 'lot'], label: 'exit(T2)' }],
+          },
+          {
+            title: 'The fee is ₹120',
+            caption: 'The pricing strategy turns 155 minutes for a car into 12000 paise, the same ₹120.',
+            focus: ['lot', 'pricing'],
+            activeEdges: ['l-pr'],
+            packets: [
+              { path: ['lot', 'pricing'], label: 'feePaise(155 min)' },
+              { path: ['pricing', 'lot'], label: '12000', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The lot asks for payment',
+            caption: 'The lot calls `pay(12000)` on the payment method. Nothing has been freed or deleted yet.',
+            focus: ['lot', 'upi', 'spot'],
+            activeEdges: ['l-up'],
+            nodeState: { spot: { tone: 'busy', badge: 'taken' } },
+            packets: [{ path: ['lot', 'upi'], label: 'pay(12000)' }],
+          },
+          {
+            title: 'The payment is declined',
+            caption: 'The bank doesn’t answer, so `pay` returns `false`.',
+            focus: ['lot', 'upi'],
+            activeEdges: ['l-up'],
+            nodeState: { upi: { tone: 'error', badge: 'declined' } },
+            packets: [{ path: ['upi', 'lot'], label: 'false', tone: 'error' }],
+          },
+          {
+            title: 'Nothing changes',
+            caption: 'The lot throws "Payment failed for T2" before it touches the spot or the ticket. The barrier stays down, `0-C1` still holds Priya’s car and `T2` is still valid, so she can pay another way and the normal exit runs to the end.',
+            focus: ['code', 'lot', 'spot'],
+            activeEdges: ['c-l'],
+            nodeState: { spot: { tone: 'busy', badge: 'still taken' }, lot: { tone: 'error', badge: 'exception' } },
+            packets: [{ path: ['lot', 'code'], label: 'Payment failed', tone: 'error' }],
+            inspect: [
+              { label: 'c1 (spot 0-C1)', content: 'size    = COMPACT\nvehicle = KA01MX4321', language: 'text' },
+              { label: 'lot.activeTickets', content: 'T1 -> KA05EF1122 in 0-S1\nT2 -> KA01MX4321 in 0-C1', language: 'text' },
+            ],
+          },
+        ],
+      },
     },
     { kind: 'heading', text: 'The code' },
     {
@@ -1386,7 +1519,58 @@ park(lot, new Vehicle('KA01AB1357', 'CAR'), '20:45');
     },
     {
       kind: 'text',
-      text: '**What just happened.** Follow the cars. The 6:20 car (`KA04GH7788`) went to level 1’s compact spot rather than the free large spot on level 0, because smallest fit ranks size above distance. The 6:25 car found no compact spot left, so it took the large spot `1-L1`. That left nothing for the second van at 6:30.\n\nThen Priya left. Her 155 minutes cost ₹120, the lot charged her before freeing anything, and spot `0-C1` became free again. The 8:45 car got that very spot.',
+      text: '**What just happened.** Follow the cars. The 6:20 car (`KA04GH7788`) went to level 1’s compact spot rather than the free large spot on level 0, because smallest fit ranks size above distance. The 6:25 car found no compact spot left, so it took the large spot `1-L1`. That left nothing for the second van at 6:30.\n\nThen Priya left. Her 155 minutes cost ₹120, the lot charged her before freeing anything, and spot `0-C1` became free again. The 8:45 car got that very spot.\n\nHere is the 6:30 van at the barrier, the one the demo turned away.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The second van finds no spot',
+        width: 800,
+        height: 370,
+        nodes: [rCode, rLot, rStrategy],
+        edges: [
+          { id: 'c-l', from: 'code', to: 'lot' },
+          { id: 'l-s', from: 'lot', to: 'strategy' },
+        ],
+        steps: [
+          {
+            title: 'The van calls enter',
+            caption: 'At 6:30 pm the barrier calls `lot.enter(van, 18:30)` for `KA53VN2468`. The plate isn’t inside yet, so the lot goes on.',
+            focus: ['code', 'lot'],
+            activeEdges: ['c-l'],
+            packets: [{ path: ['code', 'lot'], label: 'enter(KA53VN2468)' }],
+          },
+          {
+            title: 'No spot fits a van',
+            caption: 'A van needs a LARGE spot. The first van has `0-L1` and a car took `1-L1` five minutes ago, so the list of free spots that fit is empty.',
+            focus: ['lot'],
+            nodeState: { lot: { tone: 'warn', badge: '0 spots fit' } },
+            inspect: [
+              { label: 'Large spots', content: '0-L1  LARGE  KA03VN5566 (VAN)  T4\n1-L1  LARGE  KA51JK9900 (CAR)  T6', language: 'text' },
+              { label: 'Free spots that fit a van', content: '(none)', language: 'text' },
+            ],
+          },
+          {
+            title: 'Nothing to pick',
+            caption: 'The lot still asks its strategy, with an empty list. The strategy has nothing to choose from and returns an empty result.',
+            focus: ['lot', 'strategy'],
+            activeEdges: ['l-s'],
+            packets: [
+              { path: ['lot', 'strategy'], label: 'pick(0 spots)' },
+              { path: ['strategy', 'lot'], label: 'Optional.empty()', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Full is a normal answer',
+            caption: '`enter` returns the empty result, and the barrier shows "No free spot". Nothing was thrown, no spot was touched and no ticket number was used, which is why the 8:45 car still gets `T7`.',
+            focus: ['code', 'lot'],
+            activeEdges: ['c-l'],
+            nodeState: { code: { tone: 'warn', badge: 'no spot' } },
+            packets: [{ path: ['lot', 'code'], label: 'Optional.empty()', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'No free spot for KA53VN2468', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'think',
@@ -1415,6 +1599,140 @@ park(lot, new Vehicle('KA01AB1357', 'CAR'), '20:45');
     {
       kind: 'text',
       text: 'Back to Saturday, 6:20 pm. Two cars reach the two entry barriers at the same moment, and only one compact spot, `1-C1`, is left. Each barrier runs on its own thread. Without a lock, both could call `freeSpotsFor` at the same moment, both see `1-C1` free, and both pick it. This is the check-then-act race from [Concurrency basics](lesson:concurrency-basics).\n\nThe spot’s own check in `park` doesn’t save us, because it’s check-then-act too. Both threads can see `isFree()` return `true` before either stores its car. One car would then overwrite the other in the spot’s record, and two drivers would hold tickets for the same spot.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two barriers, one compact spot: without and with the lock',
+        width: 800,
+        height: 400,
+        nodes: [kGateA, kGateB, kLot, kCompact, kLarge],
+        edges: [
+          { id: 'a-l', from: 'gateA', to: 'lot' },
+          { id: 'b-l', from: 'gateB', to: 'lot' },
+          { id: 'l-c', from: 'lot', to: 'compact' },
+          { id: 'l-g', from: 'lot', to: 'large' },
+        ],
+        steps: [
+          {
+            title: 'Two cars, one compact spot',
+            caption: 'It’s 6:20 pm. Two cars reach the two entry barriers at the same moment, and each barrier runs on its own thread. The only compact spot left is `1-C1`. First, watch what happens without a lock.',
+            nodeState: { compact: { tone: 'ok', badge: 'free' }, large: { tone: 'ok', badge: 'free' } },
+            inspect: [{ label: 'Free spots that fit a car', content: '1-C1  COMPACT  level 1\n1-L1  LARGE    level 1', language: 'text' }],
+          },
+          {
+            title: 'No lock: both look at once',
+            caption: 'Both barriers call `enter` together. Both threads walk the levels at the same moment, both see `1-C1` free, and the strategy picks it for both, because it’s the smallest spot that fits.',
+            focus: ['gateA', 'gateB', 'lot'],
+            activeEdges: ['a-l', 'b-l'],
+            nodeState: { lot: { tone: 'warn', badge: 'no lock' } },
+            packets: [
+              { path: ['gateA', 'lot'], label: 'enter(KA04GH7788)' },
+              { path: ['gateB', 'lot'], label: 'enter(KA51JK9900)' },
+            ],
+          },
+          {
+            title: 'Two cars, one spot',
+            caption: 'Both threads call `park` on `1-C1`. Each `isFree()` check passes before the other thread stores its car, so one car overwrites the other in the spot’s record.',
+            focus: ['lot', 'compact'],
+            activeEdges: ['l-c'],
+            nodeState: { lot: { tone: 'warn', badge: 'no lock' }, compact: { tone: 'error', badge: 'two cars' } },
+            packets: [
+              { path: ['lot', 'compact'], label: 'park(KA04GH7788)' },
+              { path: ['lot', 'compact'], label: 'park(KA51JK9900)' },
+            ],
+          },
+          {
+            title: 'Two tickets, one spot',
+            caption: 'Both calls finish and both barriers print a ticket for `1-C1`. Two drivers now hold tickets for the same spot, and one of them will find another car in it.',
+            focus: ['gateA', 'gateB', 'lot', 'compact'],
+            activeEdges: ['a-l', 'b-l'],
+            nodeState: { compact: { tone: 'error', badge: '2 tickets' } },
+            packets: [
+              { path: ['lot', 'gateA'], label: 'Ticket: 1-C1', tone: 'error' },
+              { path: ['lot', 'gateB'], label: 'Ticket: 1-C1', tone: 'error' },
+            ],
+            inspect: [{ label: 'Tickets printed', content: 'KA04GH7788 -> 1-C1\nKA51JK9900 -> 1-C1   <- same spot', language: 'text' }],
+          },
+          {
+            title: 'With synchronized: one at a time',
+            caption: 'Now the real code, where `enter` is `synchronized`. Both barriers call it at the same moment again. Say barrier A gets the lot’s lock first. Barrier B’s thread must wait until A’s call has finished.',
+            focus: ['gateA', 'gateB', 'lot'],
+            activeEdges: ['a-l', 'b-l'],
+            nodeState: {
+              lot: { tone: 'busy', badge: 'locked by A' },
+              gateB: { tone: 'warn', badge: 'waiting' },
+              compact: { tone: 'ok', badge: 'free' },
+              large: { tone: 'ok', badge: 'free' },
+            },
+            packets: [
+              { path: ['gateA', 'lot'], label: 'enter(KA04GH7788)' },
+              { path: ['gateB', 'lot'], label: 'enter(KA51JK9900)' },
+            ],
+          },
+          {
+            title: 'A parks in 1-C1',
+            caption: 'Inside the lock, A’s call lists the free spots that fit, the strategy picks `1-C1` as it did for Priya, and the spot takes the car. No other thread can look at the spots meanwhile.',
+            focus: ['lot', 'compact'],
+            activeEdges: ['l-c'],
+            nodeState: {
+              lot: { tone: 'busy', badge: 'locked by A' },
+              gateB: { tone: 'warn', badge: 'waiting' },
+              compact: { tone: 'ok', badge: 'taken' },
+            },
+            packets: [{ path: ['lot', 'compact'], label: 'park(KA04GH7788)' }],
+          },
+          {
+            title: 'A gets its ticket',
+            caption: 'A’s call returns ticket `T5` and releases the lock. Only now can barrier B’s call start.',
+            focus: ['gateA', 'lot'],
+            activeEdges: ['a-l'],
+            nodeState: {
+              gateA: { tone: 'ok', badge: 'T5' },
+              gateB: { tone: 'warn', badge: 'waiting' },
+              compact: { tone: 'ok', badge: 'taken' },
+            },
+            packets: [{ path: ['lot', 'gateA'], label: 'Ticket T5', tone: 'response' }],
+          },
+          {
+            title: 'B looks again',
+            caption: 'B’s call now holds the lock. It walks the levels and finds `1-C1` taken. The only free spot that fits a car is the large spot `1-L1`, so the strategy returns that.',
+            focus: ['lot', 'compact', 'large'],
+            nodeState: {
+              lot: { tone: 'busy', badge: 'locked by B' },
+              compact: { tone: 'ok', badge: 'taken' },
+              large: { tone: 'ok', badge: 'free' },
+            },
+            inspect: [{ label: 'Free spots that fit a car', content: '1-L1  LARGE    level 1', language: 'text' }],
+          },
+          {
+            title: 'B parks in 1-L1',
+            caption: 'The large spot checks that it’s free and that the car fits, then stores the car.',
+            focus: ['lot', 'large'],
+            activeEdges: ['l-g'],
+            nodeState: {
+              lot: { tone: 'busy', badge: 'locked by B' },
+              compact: { tone: 'ok', badge: 'taken' },
+              large: { tone: 'ok', badge: 'taken' },
+            },
+            packets: [{ path: ['lot', 'large'], label: 'park(KA51JK9900)' }],
+          },
+          {
+            title: 'One car per spot',
+            caption: 'B gets ticket `T6`. The lock turned two overlapping calls into one after the other, so each car got its own spot, the same result the demo printed.',
+            focus: ['gateB', 'lot'],
+            activeEdges: ['b-l'],
+            nodeState: {
+              gateA: { tone: 'ok', badge: 'T5' },
+              gateB: { tone: 'ok', badge: 'T6' },
+              compact: { tone: 'ok', badge: 'taken' },
+              large: { tone: 'ok', badge: 'taken' },
+            },
+            packets: [{ path: ['lot', 'gateB'], label: 'Ticket T6', tone: 'response' }],
+            inspect: [{ label: 'lot.activeTickets', content: 'T1 to T4 (as before)\nT5 -> KA04GH7788 in 1-C1\nT6 -> KA51JK9900 in 1-L1', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

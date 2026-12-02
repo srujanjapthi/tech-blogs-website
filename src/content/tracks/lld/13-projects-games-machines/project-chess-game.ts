@@ -141,6 +141,16 @@ const rTrial: DiagramNode = {
   info: 'A throwaway copy of the board. The game tries the move here and looks at the result, the way grandma tries a move in her head, without touching the real position.',
 };
 
+const rRook: DiagramNode = {
+  id: 'rpiece',
+  label: 'rook: Rook',
+  kind: 'object',
+  x: 580,
+  y: 200,
+  w: 170,
+  info: 'Arjun’s white rook in the a1 corner. His own pawn on a2 stands right in front of it.',
+};
+
 const RUNTIME_EDGES = [
   { id: 'c-g', from: 'code', to: 'rgame' },
   { id: 'g-b', from: 'rgame', to: 'rboard' },
@@ -155,7 +165,11 @@ const AFTER_MATE = '8 r . b q k b . r\n7 p p p p . Q p p\n6 . . n . . n . .\n5 .
 
 const BEFORE_PIN = '8 r . b q k b n r\n7 p p p p . p p p\n6 . . n . . . . .\n5 . . . . p . . Q\n4 . . B . P . . .\n3 . . . . . . . .\n2 P P P P . P P P\n1 R N B . K . N R\n  a b c d e f g h';
 
-const TRIAL_PIN = '8 r . b q k b n r\n7 p p p p . . p p\n6 . . n . . p . .\n5 . . . . p . . Q\n4 . . B . P . . .\n3 . . . . . . . .\n2 P P P P . P P P\n1 R N B . K . N R\n  a b c d e f g h';
+const START = '8 r n b q k b n r\n7 p p p p p p p p\n6 . . . . . . . .\n5 . . . . . . . .\n4 . . . . . . . .\n3 . . . . . . . .\n2 P P P P P P P P\n1 R N B Q K B N R\n  a b c d e f g h';
+
+const AFTER_E4 = '8 r n b q k b n r\n7 p p p p p p p p\n6 . . . . . . . .\n5 . . . . . . . .\n4 . . . . P . . .\n3 . . . . . . . .\n2 P P P P . P P P\n1 R N B Q K B N R\n  a b c d e f g h';
+
+const TRIAL_PIN ='8 r . b q k b n r\n7 p p p p . . p p\n6 . . n . . p . .\n5 . . . . p . . Q\n4 . . B . P . . .\n3 . . . . . . . .\n2 P P P P . P P P\n1 R N B . K . N R\n  a b c d e f g h';
 
 export default defineLesson({
   blocks: [
@@ -299,13 +313,12 @@ export default defineLesson({
           {
             title: 'Who knows what',
             caption: 'Pieces know movement. The board knows positions. The game knows the rules that need the whole position: turns, check, checkmate and stalemate. Each rule lives in exactly one class.',
-            focus: ['game', 'board', 'piece', 'view'],
             activeEdges: ['game-board', 'board-piece', 'piece-view'],
           },
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 1: a move that would expose the king' },
+    { kind: 'heading', text: 'Key flow: a move that would expose the king' },
     {
       kind: 'text',
       text: 'Here’s Priya’s pawn move from the verandah, as the program sees it. The move follows the pawn’s movement rule, but it’s illegal: the pawn on f7 is the only thing between Arjun’s queen and Priya’s king.',
@@ -327,28 +340,75 @@ export default defineLesson({
           },
           {
             title: 'Priya asks to move the pawn',
-            caption: 'Your code calls `makeMove("f7", "f6")`. There is a black pawn on f7, and it’s Black’s turn.',
+            caption: 'Your code calls `makeMove("f7", "f6")`. The game isn’t over, and both square names are valid.',
             focus: ['code', 'rgame'],
             activeEdges: ['c-g'],
             packets: [{ path: ['code', 'rgame'], label: 'makeMove(f7, f6)' }],
           },
           {
-            title: 'The pawn says yes',
-            caption: 'A black pawn moves toward rank 1. f6 is one square forward and empty, so the pawn’s movement rule allows it. That was Priya’s argument, and the pawn agrees.',
-            focus: ['rgame', 'rpiece'],
-            activeEdges: ['g-p'],
+            title: 'What is on f7?',
+            caption: 'The game asks the board for the piece on f7. It’s a black pawn, and it’s Black’s turn, so the game goes on.',
+            focus: ['rgame', 'rboard'],
+            activeEdges: ['g-b'],
             packets: [
-              { path: ['rgame', 'rpiece'], label: 'canMove(b, f7, f6)' },
-              { path: ['rpiece', 'rgame'], label: 'true', tone: 'response', delay: 1 },
+              { path: ['rgame', 'rboard'], label: 'getPiece(f7)' },
+              { path: ['rboard', 'rgame'], label: 'Pawn(BLACK)', tone: 'response', delay: 1 },
             ],
           },
           {
-            title: 'Try it on a copy',
-            caption: 'Grandma’s advice, in code: the game copies the board and moves the pawn on the copy. Now nothing stands between the queen and the king.',
+            title: 'Can the pawn get there?',
+            caption: 'The game asks the pawn, passing the board as a `BoardView`.',
+            focus: ['rgame', 'rpiece'],
+            activeEdges: ['g-p'],
+            packets: [{ path: ['rgame', 'rpiece'], label: 'canMove(b, f7, f6)' }],
+          },
+          {
+            title: 'Not an own piece',
+            caption: 'First the rule every piece shares. f6 holds no piece at all, so it can’t hold one of Black’s own.',
+            focus: ['rpiece', 'rboard'],
+            activeEdges: ['p-b'],
+            packets: [
+              { path: ['rpiece', 'rboard'], label: 'colorAt(f6)' },
+              { path: ['rboard', 'rpiece'], label: 'empty', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'One square forward',
+            caption: 'Then the pawn’s own rule. A black pawn moves toward rank 1, and f6 is one square forward from f7. A step forward needs an empty square, and f6 is empty.',
+            focus: ['rpiece', 'rboard'],
+            activeEdges: ['p-b'],
+            packets: [
+              { path: ['rpiece', 'rboard'], label: 'isEmpty(f6)' },
+              { path: ['rboard', 'rpiece'], label: 'true', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The pawn says yes',
+            caption: 'The pawn answers `true`. That was Priya’s argument, and the pawn agrees. Whether the move is legal is still the game’s question.',
+            focus: ['rgame', 'rpiece'],
+            activeEdges: ['g-p'],
+            packets: [{ path: ['rpiece', 'rgame'], label: 'true', tone: 'response' }],
+          },
+          {
+            title: 'Copy the board',
+            caption: 'Grandma’s advice, in code. The game notes the mover’s color, Black, and asks the board for a copy. The copy has its own grid but shares the piece objects.',
             show: ['rtrial', 'g-t'],
+            focus: ['rgame', 'rboard'],
+            activeEdges: ['g-b'],
+            packets: [
+              { path: ['rgame', 'rboard'], label: 'copy()' },
+              { path: ['rboard', 'rgame'], label: 'trial', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Try it on the copy',
+            caption: 'The game moves the pawn on the copy. Nothing is captured. Now nothing stands between the queen and the king.',
             focus: ['rgame', 'rtrial'],
             activeEdges: ['g-t'],
-            packets: [{ path: ['rgame', 'rtrial'], label: 'movePiece(f7, f6)' }],
+            packets: [
+              { path: ['rgame', 'rtrial'], label: 'movePiece(f7, f6)' },
+              { path: ['rtrial', 'rgame'], label: 'no capture', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'trial', content: TRIAL_PIN, language: 'text' }],
           },
           {
@@ -364,7 +424,7 @@ export default defineLesson({
           },
           {
             title: 'Rejected',
-            caption: 'The game throws an exception and changes nothing: same board, still Black’s turn. The copy is simply dropped. The pawn is pinned.',
+            caption: 'The game throws an exception and changes nothing: same board, still Black’s turn. The copy is simply dropped. The pawn is pinned: its own rule said yes, and the whole board said no.',
             focus: ['code', 'rgame'],
             activeEdges: ['c-g'],
             packets: [{ path: ['rgame', 'code'], label: 'exception', tone: 'error' }],
@@ -373,7 +433,7 @@ export default defineLesson({
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 2: a capture that ends the game' },
+    { kind: 'heading', text: 'Key flow: a capture that ends the game' },
     {
       kind: 'text',
       text: 'Priya plays her knight to f6 instead, and walks into a famous trap called Scholar’s mate: 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7. Follow the last move, Arjun’s queen taking the pawn on f7. This time we also look inside the piece’s answer.',
@@ -460,6 +520,7 @@ export default defineLesson({
             caption: 'The move is legal. The game moves the queen on the real board, which returns the captured pawn. The game records a `Move` and passes the turn to Black.',
             focus: ['rgame', 'rboard'],
             activeEdges: ['g-b'],
+            nodeState: { rgame: { tone: 'busy', badge: 'turn: BLACK' } },
             packets: [
               { path: ['rgame', 'rboard'], label: 'movePiece(h5, f7)' },
               { path: ['rboard', 'rgame'], label: 'Pawn(BLACK)', tone: 'response', delay: 1 },
@@ -489,6 +550,7 @@ export default defineLesson({
             caption: 'In check with no legal move is checkmate. The game returns the move, and its status is now `CHECKMATE`, with White as the winner. Arjun wins, and grandma calls it before either cousin can argue.',
             focus: ['code', 'rgame'],
             activeEdges: ['c-g'],
+            nodeState: { rgame: { tone: 'ok', badge: 'CHECKMATE' } },
             packets: [{ path: ['rgame', 'code'], label: 'Qh5xf7', tone: 'response' }],
             inspect: [{ label: 'Console', content: 'Qh5xf7  CHECKMATE', language: 'text' }],
           },
@@ -1672,6 +1734,107 @@ WHITE wins
     {
       kind: 'text',
       text: '**What just happened.** Each rejected move left the game exactly as it was: same board, same turn. The rook failed its movement rule, Arjun’s second move failed the turn check, and Priya’s pawn passed its movement rule but failed the trial on a copy. Then `Qh5xf7` left Black in check with no legal move, so the status became `CHECKMATE` and `getWinner` named White.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two early rejections: a blocked rook, then a move out of turn',
+        width: 800,
+        height: 400,
+        nodes: [rCode, rGame, rBoard, rRook],
+        edges: RUNTIME_EDGES.filter((e) => e.id !== 'g-t'),
+        steps: [
+          {
+            title: 'A rook in the corner',
+            caption: 'A fresh game, White to move. Arjun reaches for his rook first, and your code calls `makeMove("a1", "a3")`.',
+            focus: ['code', 'rgame'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['code', 'rgame'], label: 'makeMove(a1, a3)' }],
+            inspect: [{ label: 'board', content: START, language: 'text' }],
+          },
+          {
+            title: 'What is on a1?',
+            caption: 'The board has a white rook on a1, and it’s White’s turn. So far, so good.',
+            focus: ['rgame', 'rboard'],
+            activeEdges: ['g-b'],
+            packets: [
+              { path: ['rgame', 'rboard'], label: 'getPiece(a1)' },
+              { path: ['rboard', 'rgame'], label: 'Rook(WHITE)', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Ask the rook',
+            caption: 'The game asks the rook whether it can reach a3.',
+            focus: ['rgame', 'rpiece'],
+            activeEdges: ['g-p'],
+            packets: [{ path: ['rgame', 'rpiece'], label: 'canMove(b, a1, a3)' }],
+          },
+          {
+            title: 'Not an own piece',
+            caption: 'The shared rule first: a3 is empty, so it holds none of White’s pieces.',
+            focus: ['rpiece', 'rboard'],
+            activeEdges: ['p-b'],
+            packets: [
+              { path: ['rpiece', 'rboard'], label: 'colorAt(a3)' },
+              { path: ['rboard', 'rpiece'], label: 'empty', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The path is blocked',
+            caption: 'Then the rook’s own rule. a1 and a3 share a file, so it’s a rook move. But the board walks from a1 toward a3 and stops at once on a2, where Arjun’s own pawn stands.',
+            focus: ['rpiece', 'rboard'],
+            activeEdges: ['p-b'],
+            nodeState: { rboard: { tone: 'warn', badge: 'a2 occupied' } },
+            packets: [
+              { path: ['rpiece', 'rboard'], label: 'isPathClear(a1,a3)' },
+              { path: ['rboard', 'rpiece'], label: 'false', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'The rook says no',
+            caption: 'No clear path, no move. The rook answers `false`.',
+            focus: ['rgame', 'rpiece'],
+            activeEdges: ['g-p'],
+            packets: [{ path: ['rpiece', 'rgame'], label: 'false', tone: 'error' }],
+          },
+          {
+            title: 'Rejected before any copy',
+            caption: 'The game throws at once. It never copies the board, because a cheaper check already failed. The board and the turn are unchanged.',
+            focus: ['code', 'rgame'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['rgame', 'code'], label: 'exception', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'rejected: illegal move: a1-a3', language: 'text' }],
+          },
+          {
+            title: 'Out of turn',
+            caption: 'Arjun plays e2-e4, and now it’s Black’s turn. Too excited to wait, he asks for d2-d4 straight away.',
+            focus: ['code', 'rgame'],
+            activeEdges: ['c-g'],
+            nodeState: { rgame: { tone: 'busy', badge: 'turn: BLACK' } },
+            packets: [{ path: ['code', 'rgame'], label: 'makeMove(d2, d4)' }],
+            inspect: [{ label: 'board', content: AFTER_E4, language: 'text' }],
+          },
+          {
+            title: 'A white pawn on d2',
+            caption: 'The board has a white pawn on d2. But the turn is BLACK, so the colors don’t match.',
+            focus: ['rgame', 'rboard'],
+            activeEdges: ['g-b'],
+            nodeState: { rgame: { tone: 'warn', badge: 'turn: BLACK' } },
+            packets: [
+              { path: ['rgame', 'rboard'], label: 'getPiece(d2)' },
+              { path: ['rboard', 'rgame'], label: 'Pawn(WHITE)', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Not your turn',
+            caption: 'The game throws before the pawn is even asked. Each rejection stops at the first check that fails, cheapest first, and leaves the game exactly as it was.',
+            focus: ['code', 'rgame'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['rgame', 'code'], label: 'exception', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'rejected: not your turn: BLACK to move', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

@@ -219,13 +219,15 @@ export default defineLesson({
         steps: [
           {
             title: 'All servers run v1',
-            caption: 'Four servers run version 1 and share the traffic.',
+            caption: 'Four servers run version 1 and share the traffic. Watch what users see when all four are replaced at once.',
             focus: ['users', 'lb', 's1', 's2', 's3', 's4'],
             activeEdges: ['u-lb', 'lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
             nodeState: allV1,
             packets: [
               { path: ['users', 'lb', 's1'], label: 'request' },
               { path: ['users', 'lb', 's3'], label: 'request', delay: 0.5 },
+              { path: ['s1', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['s3', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2.5 },
             ],
             loop: true,
           },
@@ -253,7 +255,10 @@ export default defineLesson({
               s3: { tone: 'busy', badge: 'starting v2' },
               s4: { tone: 'busy', badge: 'starting v2' },
             },
-            packets: [{ path: ['lb', 'users'], label: '503', tone: 'error' }],
+            packets: [
+              { path: ['users', 'lb'], label: 'request' },
+              { path: ['lb', 'users'], label: '503', tone: 'error', delay: 1 },
+            ],
           },
           {
             title: 'All servers run v2',
@@ -269,6 +274,8 @@ export default defineLesson({
             packets: [
               { path: ['users', 'lb', 's2'], label: 'request' },
               { path: ['users', 'lb', 's4'], label: 'request', delay: 0.5 },
+              { path: ['s2', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['s4', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2.5 },
             ],
             loop: true,
           },
@@ -291,17 +298,27 @@ export default defineLesson({
         steps: [
           {
             title: 'All servers run v1',
-            caption: 'Four servers share the traffic. Each carries about 25%, and the fleet has enough spare capacity to run on three.',
+            caption: 'Four servers share the traffic. Each carries about 25%, and the fleet has enough spare capacity to run on three. Let’s replace them one at a time while users keep ordering.',
             focus: ['users', 'lb', 's1', 's2', 's3', 's4'],
             activeEdges: ['u-lb', 'lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
             nodeState: allV1,
+            packets: [
+              { path: ['users', 'lb', 's1'], label: 'request' },
+              { path: ['s1', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
+            loop: true,
           },
           {
             title: 'Drain server 1',
-            caption: 'The load balancer stops sending **new** requests to server 1. Requests already in progress are allowed to finish, so nobody gets cut off. This is called draining.',
-            focus: ['lb', 's1'],
-            activeEdges: ['lb-s2', 'lb-s3', 'lb-s4'],
+            caption: 'The load balancer stops sending **new** requests to server 1, so the next request goes to server 2. Requests already in progress on server 1 are allowed to finish, so nobody gets cut off. This is called draining.',
+            focus: ['users', 'lb', 's1', 's2'],
+            activeEdges: ['u-lb', 'lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
             nodeState: { ...allV1, s1: { tone: 'warn', badge: 'draining' } },
+            packets: [
+              { path: ['s1', 'lb', 'users'], label: 'last reply', tone: 'response' },
+              { path: ['users', 'lb', 's2'], label: 'new request', delay: 0.5 },
+              { path: ['s2', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2.5 },
+            ],
           },
           {
             title: 'Upgrade server 1',
@@ -323,22 +340,40 @@ export default defineLesson({
           },
           {
             title: 'Repeat for server 2',
-            caption: 'Server 2 is drained, upgraded and returned in the same way. Half the fleet now runs v2.',
+            caption: 'Server 2 is drained, upgraded and health-checked in the same way, then returned to rotation. Half the fleet now runs v2.',
             focus: ['lb', 's2'],
             activeEdges: ['lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
             nodeState: { s1: { tone: 'ok', badge: 'v2' }, s2: { tone: 'ok', badge: 'v2' }, s3: { badge: 'v1' }, s4: { badge: 'v1' } },
+            packets: [
+              { path: ['lb', 's2'], label: 'GET /healthz' },
+              { path: ['s2', 'lb'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'A bad instance stops the rollout',
-            caption: 'Suppose server 3 never becomes healthy on v2. A good rollout **pauses** here instead of continuing. The team, or automation, rolls back. Most of the fleet is unaffected.',
+            caption: 'Suppose server 3 never becomes healthy on v2: its health checks fail. A good rollout **pauses** here instead of continuing, and server 3 gets no traffic. Most of the fleet is unaffected.',
             focus: ['lb', 's3'],
             activeEdges: ['lb-s1', 'lb-s2', 'lb-s4'],
             nodeState: { s1: { tone: 'ok', badge: 'v2' }, s2: { tone: 'ok', badge: 'v2' }, s3: { tone: 'error', badge: 'v2 unhealthy' }, s4: { badge: 'v1' } },
-            packets: [{ path: ['lb', 's3'], label: 'GET /healthz', tone: 'error' }],
+            packets: [
+              { path: ['lb', 's3'], label: 'GET /healthz' },
+              { path: ['s3', 'lb'], label: '500', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'Roll back, in reverse',
+            caption: 'The team, or automation, rolls back by running the same process in reverse. Server 3 goes back to v1 and rejoins. Servers 2 and 1 are next, drained and returned to v1 one at a time. That isn’t instant.',
+            focus: ['lb', 's1', 's2', 's3'],
+            activeEdges: ['lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
+            nodeState: { s1: { tone: 'warn', badge: 'v2 · next' }, s2: { tone: 'busy', badge: 'back to v1' }, s3: { tone: 'ok', badge: 'v1' }, s4: { badge: 'v1' } },
+            packets: [
+              { path: ['lb', 's3'], label: 'GET /healthz' },
+              { path: ['s3', 'lb'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Or, if all is well, finish',
-            caption: 'In the normal case, servers 3 and 4 follow and the whole fleet runs v2. Rolling back means running the same process in reverse, one instance at a time. That isn’t instant.',
+            caption: 'Rewind to server 3. In the normal case it becomes healthy, server 4 follows, and the whole fleet runs v2 with no downtime at any point.',
             focus: ['users', 'lb', 's1', 's2', 's3', 's4'],
             activeEdges: ['u-lb', 'lb-s1', 'lb-s2', 'lb-s3', 'lb-s4'],
             nodeState: { s1: { tone: 'ok', badge: 'v2' }, s2: { tone: 'ok', badge: 'v2' }, s3: { tone: 'ok', badge: 'v2' }, s4: { tone: 'ok', badge: 'v2' } },
@@ -374,11 +409,14 @@ export default defineLesson({
         steps: [
           {
             title: 'Blue is live',
-            caption: 'All production traffic goes to the blue environment, running v1. Green is idle.',
+            caption: 'All production traffic goes to the blue environment, running v1. Green is idle, ready to receive the new version.',
             focus: ['users', 'router', 'blue'],
             activeEdges: ['u-r', 'r-b'],
             nodeState: { blue: { tone: 'ok', badge: 'v1 · LIVE' }, green: { badge: 'idle' } },
-            packets: [{ path: ['users', 'router', 'blue'], label: 'requests' }],
+            packets: [
+              { path: ['users', 'router', 'blue'], label: 'requests' },
+              { path: ['blue', 'router', 'users'], label: 'responses', tone: 'response', delay: 2 },
+            ],
             loop: true,
           },
           {
@@ -401,7 +439,10 @@ export default defineLesson({
             focus: ['users', 'router', 'green'],
             activeEdges: ['u-r', 'r-g'],
             nodeState: { green: { tone: 'ok', badge: 'v2 · LIVE' }, blue: { badge: 'v1 · standby' } },
-            packets: [{ path: ['users', 'router', 'green'], label: 'requests' }],
+            packets: [
+              { path: ['users', 'router', 'green'], label: 'requests' },
+              { path: ['green', 'router', 'users'], label: 'responses', tone: 'response', delay: 2 },
+            ],
             loop: true,
           },
           {
@@ -410,7 +451,10 @@ export default defineLesson({
             focus: ['router', 'blue', 'green'],
             activeEdges: ['u-r', 'r-b'],
             nodeState: { blue: { tone: 'ok', badge: 'v1 · LIVE' }, green: { tone: 'error', badge: 'v2 · errors' } },
-            packets: [{ path: ['users', 'router', 'blue'], label: 'requests' }],
+            packets: [
+              { path: ['users', 'router', 'blue'], label: 'requests' },
+              { path: ['blue', 'router', 'users'], label: 'responses', tone: 'response', delay: 2 },
+            ],
           },
           {
             title: 'The catch: one shared database',
@@ -419,6 +463,10 @@ export default defineLesson({
             focus: ['blue', 'green', 'db'],
             activeEdges: ['b-db', 'g-db'],
             nodeState: { db: { tone: 'warn', badge: 'suits v1 and v2' } },
+            packets: [
+              { path: ['blue', 'db'], label: 'v1 queries', tone: 'data' },
+              { path: ['green', 'db'], label: 'v2 queries', tone: 'data', delay: 0.5 },
+            ],
           },
         ],
       },
@@ -449,11 +497,14 @@ export default defineLesson({
         steps: [
           {
             title: '100% on the stable version',
-            caption: 'All traffic goes to the stable fleet running v1.',
+            caption: 'All traffic goes to the stable fleet running v1. Next, a few servers with v2 will get a small, measured share.',
             focus: ['users', 'lb', 'stable'],
             activeEdges: ['u-lb', 'lb-st'],
             nodeState: { stable: { tone: 'ok', badge: '100%' } },
-            packets: [{ path: ['users', 'lb', 'stable'], label: 'requests' }],
+            packets: [
+              { path: ['users', 'lb', 'stable'], label: 'requests' },
+              { path: ['stable', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2 },
+            ],
             loop: true,
           },
           {
@@ -466,6 +517,8 @@ export default defineLesson({
             packets: [
               { path: ['users', 'lb', 'stable'], label: 'requests' },
               { path: ['users', 'lb', 'canary'], label: '1 in 20', delay: 0.5 },
+              { path: ['stable', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2 },
+              { path: ['canary', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2.5 },
             ],
             loop: true,
           },
@@ -491,6 +544,8 @@ export default defineLesson({
             packets: [
               { path: ['users', 'lb', 'stable'], label: 'requests' },
               { path: ['users', 'lb', 'canary'], label: 'requests', delay: 0.5 },
+              { path: ['stable', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2 },
+              { path: ['canary', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2.5 },
             ],
             loop: true,
           },
@@ -500,14 +555,21 @@ export default defineLesson({
             focus: ['users', 'lb', 'canary'],
             activeEdges: ['u-lb', 'lb-ca'],
             nodeState: { canary: { tone: 'ok', badge: '100%' }, stable: { badge: '0% · retiring' } },
-            packets: [{ path: ['users', 'lb', 'canary'], label: 'requests' }],
+            packets: [
+              { path: ['users', 'lb', 'canary'], label: 'requests' },
+              { path: ['canary', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2 },
+            ],
             loop: true,
           },
           {
             title: 'Rewind: a bad canary',
-            caption: 'Now imagine a different v2. Five minutes into the 5% stage, the analysis sees its error rate far above the stable fleet’s.',
-            focus: ['stable', 'canary', 'metrics'],
-            activeEdges: ['st-m', 'ca-m'],
+            caption: 'Now imagine a different v2. At the 5% stage, some of the requests it gets fail with `500`. Five minutes in, the analysis sees its error rate far above the stable fleet’s.',
+            focus: ['users', 'lb', 'stable', 'canary', 'metrics'],
+            activeEdges: ['lb-ca', 'st-m', 'ca-m'],
+            packets: [
+              { path: ['users', 'lb', 'canary'], label: '1 in 20' },
+              { path: ['canary', 'lb', 'users'], label: '500', tone: 'error', delay: 2 },
+            ],
             nodeState: { stable: { tone: 'ok', badge: '95%' }, canary: { tone: 'error', badge: '5% · errors' }, metrics: { tone: 'error', badge: 'FAIL' } },
             inspect: [{ label: 'Canary analysis (5 min)', content: '              stable v1   canary v2   limit\nerror rate    0.21%       2.40%       +0.1 pts\np99 latency   310 ms      890 ms      +10%\n\nresult: FAIL -> roll back' }],
           },
@@ -517,7 +579,10 @@ export default defineLesson({
             focus: ['lb', 'stable', 'canary'],
             activeEdges: ['u-lb', 'lb-st'],
             nodeState: { stable: { tone: 'ok', badge: '100%' }, canary: { tone: 'error', badge: '0% · rolled back' }, metrics: { tone: 'error', badge: 'FAIL' } },
-            packets: [{ path: ['users', 'lb', 'stable'], label: 'requests' }],
+            packets: [
+              { path: ['users', 'lb', 'stable'], label: 'requests' },
+              { path: ['stable', 'lb', 'users'], label: 'responses', tone: 'response', delay: 2 },
+            ],
             loop: true,
           },
         ],
@@ -605,11 +670,14 @@ return renderOldCheckout(cart);`,
         steps: [
           {
             title: 'Why not just rename?',
-            caption: 'If the migration runs `RENAME COLUMN` while a rollout is in progress, every old instance still running `SELECT name …` fails immediately.',
+            caption: 'If the migration runs `RENAME COLUMN` while a rollout is in progress, every old instance still running `SELECT name …` fails immediately. The safe way takes six small steps.',
             focus: ['old', 'db'],
             activeEdges: ['o-db'],
             nodeState: { old: { tone: 'error', badge: 'reads name' }, db: { tone: 'error', badge: 'name is gone' } },
-            packets: [{ path: ['db', 'old'], label: 'column not found', tone: 'error' }],
+            packets: [
+              { path: ['old', 'db'], label: 'SELECT name' },
+              { path: ['db', 'old'], label: 'column not found', tone: 'error', delay: 1 },
+            ],
             inspect: [{ label: 'The tempting migration', content: 'ALTER TABLE users RENAME COLUMN name TO full_name;\n\n-- old code, still running on some instances:\nSELECT id, name FROM users WHERE id = 42;\nERROR:  column "name" does not exist' }],
           },
           {
@@ -644,7 +712,10 @@ return renderOldCheckout(cart);`,
             focus: ['new', 'db'],
             activeEdges: ['n-db'],
             nodeState: { new: { tone: 'ok', badge: 'reads full_name' }, db: { tone: 'ok', badge: 'both complete' } },
-            packets: [{ path: ['db', 'new'], label: 'full_name', tone: 'data' }],
+            packets: [
+              { path: ['new', 'db'], label: 'SELECT full_name' },
+              { path: ['db', 'new'], label: 'Asha Rao', tone: 'data', delay: 1 },
+            ],
           },
           {
             title: '5. Stop writing the old column',
@@ -652,6 +723,7 @@ return renderOldCheckout(cart);`,
             focus: ['new', 'db'],
             activeEdges: ['n-db'],
             nodeState: { new: { tone: 'ok', badge: 'full_name only' }, db: { badge: 'name unused' } },
+            packets: [{ path: ['new', 'db'], label: 'UPDATE full_name' }],
           },
           {
             title: '6. Contract: drop the old column',

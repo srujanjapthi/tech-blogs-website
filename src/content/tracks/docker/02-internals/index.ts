@@ -34,7 +34,7 @@ export const internals: Module = {
       title: "The Container Lifecycle",
       summary: "Created, running, paused, stopped and removed: states, signals, exit codes and restart policies.",
       level: 'intermediate',
-      minutes: 12,
+      minutes: 13,
       load: () => import('./container-lifecycle'),
     },
   ],

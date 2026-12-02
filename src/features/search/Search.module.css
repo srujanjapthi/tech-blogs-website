@@ -49,7 +49,6 @@
 
 .dialog {
   width: min(640px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 120px));
   margin: 12vh auto auto;
   padding: 0;
   border: 1px solid var(--border-strong);
@@ -61,16 +60,16 @@
 }
 
 .panel {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  max-height: inherit;
+  display: flex;
+  flex-direction: column;
 }
 
 .inputRow {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
+  height: 50px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--border);
   color: var(--text-subtle);
 }
@@ -86,14 +85,65 @@
   color: var(--text);
 }
 
+.input::placeholder {
+  color: var(--text-subtle);
+}
+
 .input::-webkit-search-cancel-button {
   display: none;
 }
 
+/* Shown instead of the Esc key on touch screens. */
+.cancel {
+  display: none;
+  align-items: center;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cancel:hover {
+  color: var(--text);
+}
+
+/*
+ * Everything under the search field. Its height never changes: results,
+ * suggestions and messages all fill the same box, so the panel does not
+ * grow or shrink while typing.
+ */
+.body {
+  display: flex;
+  flex-direction: column;
+  height: min(464px, 60vh);
+}
+
+/*
+ * Scrollbars are hidden site-wide, so the last few pixels fade out to show
+ * there is more below. The bottom padding is as tall as the fade, so at the
+ * end of the list nothing is faded, and scroll-padding keeps a row reached
+ * with the arrow keys clear of it.
+ */
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 6px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 6px 0 24px;
+  -webkit-mask-image: linear-gradient(to bottom, var(--surface) calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, var(--surface) calc(100% - 24px), transparent);
+}
+
 .results {
   margin: 0;
-  padding: 6px;
-  overflow-y: auto;
+  padding: 0;
   list-style: none;
 }
 
@@ -105,6 +155,12 @@
   padding: 9px 10px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background 120ms var(--ease);
+}
+
+/* Suggestions without a lesson number (the courses, the lesson to continue). */
+.resultPlain {
+  grid-template-columns: 1fr;
 }
 
 .result[data-selected='true'] {
@@ -136,17 +192,111 @@
   color: var(--text-muted);
 }
 
-.empty {
-  padding: 28px 16px;
+.resultSection {
+  color: var(--text);
+}
+
+.resumeLabel {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.groupLabel {
+  padding: 12px 10px 4px;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.note {
+  margin: 0;
+  padding: 6px 10px 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.noteQuery {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.more {
+  margin: 0;
+  padding: 8px 10px 6px;
+  font-size: 0.8rem;
+  color: var(--text-subtle);
+}
+
+/* Messages (no results, loading) sit in the middle of the same fixed box. */
+.message {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 24px 20px;
   text-align: center;
   color: var(--text-muted);
 }
 
+.messageText {
+  max-width: 44ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Inline links with balanced wrapping, so a narrow screen shows two and two, not three and one. */
+.courseLinks {
+  max-width: 44ch;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 2;
+  text-wrap: balance;
+}
+
+.courseLinks a {
+  margin: 0 8px;
+  white-space: nowrap;
+}
+
+/* Appears only if loading takes longer than a moment, so a fast load never flashes it. */
+.loading {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-subtle);
+  animation: fade-in 200ms var(--ease) 300ms both;
+}
+
 .footer {
+  flex: none;
+  margin: 0;
   padding: 8px 14px;
   border-top: 1px solid var(--border);
   font-size: 0.75rem;
   color: var(--text-subtle);
+}
+
+/* Touch screens: a real Cancel button, no keyboard hints, and the panel near the top so the
+   on-screen keyboard does not cover the results. */
+@media (pointer: coarse) {
+  .dialog {
+    margin-top: 16px;
+  }
+
+  .body {
+    height: min(464px, 50vh);
+  }
+
+  .escKey,
+  .footer {
+    display: none;
+  }
+
+  .cancel {
+    display: inline-flex;
+  }
 }
 
 /* ---------- Open and close ---------- */
@@ -171,7 +321,7 @@
 
 /* The page behind is softly blurred and dimmed, so the panel stands out without a harsh overlay. */
 .dialog::backdrop {
-  background: rgb(18 17 15 / 0.28);
+  background: var(--backdrop);
   -webkit-backdrop-filter: blur(6px) saturate(1.05);
   backdrop-filter: blur(6px) saturate(1.05);
 }
@@ -226,10 +376,8 @@
   }
 }
 
-.result {
-  transition: background 120ms var(--ease);
-}
-
-.resultSection {
-  color: var(--text);
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }

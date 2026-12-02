@@ -59,7 +59,7 @@ const gw1: DiagramNode = {
   x: 380,
   y: 80,
   w: 140,
-  info: 'One of several identical gateway instances. It keeps no counts in its own memory. It asks Redis instead.',
+  info: 'One of several identical gateway instances. It keeps no counts in its own memory. It asks Redis instead. Requests it allows go on to the API behind it (not shown).',
 };
 
 const gw2: DiagramNode = {
@@ -171,7 +171,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The bucket starts full',
-            caption: 'The client hasn’t called for a while, so its bucket holds the maximum: 5 tokens.',
+            caption: 'The client hasn’t called for a while, so its bucket holds the maximum: 5 tokens. Let’s spend them and watch the bucket refill.',
             focus: ['limiter'],
             nodeState: { limiter: { tone: 'ok', badge: '5/5 tokens' } },
             inspect: [{ label: 'Bucket for k_42', content: 'capacity:  5\nrefill:    1 token every 200 ms (5/s)\ntokens:    5' }],
@@ -188,6 +188,7 @@ export default defineLesson({
               { path: ['client', 'limiter', 'api'], label: 'req 3', delay: 0.5 },
               { path: ['client', 'limiter', 'api'], label: 'req 4', delay: 0.75 },
               { path: ['client', 'limiter', 'api'], label: 'req 5', delay: 1 },
+              { path: ['api', 'limiter', 'client'], label: '200 OK ×5', tone: 'response', delay: 3 },
             ],
           },
           {
@@ -210,11 +211,14 @@ export default defineLesson({
           },
           {
             title: 'The next request passes',
-            caption: 'At t = 250 ms the client sends one request. It takes the new token and goes through. The bucket is empty again.',
+            caption: 'At t = 250 ms the client sends one request. It takes the new token, goes through and gets its answer. The bucket is empty again.',
             focus: ['client', 'limiter', 'api'],
             activeEdges: ['c-l', 'l-a'],
             nodeState: { limiter: { tone: 'warn', badge: '0/5 tokens' } },
-            packets: [{ path: ['client', 'limiter', 'api'], label: 'req 7' }],
+            packets: [
+              { path: ['client', 'limiter', 'api'], label: 'req 7' },
+              { path: ['api', 'limiter', 'client'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
           },
           {
             title: 'A quiet second refills the bucket',
@@ -229,7 +233,10 @@ export default defineLesson({
             focus: ['client', 'limiter', 'api'],
             activeEdges: ['c-l', 'l-a'],
             nodeState: { limiter: { tone: 'ok', badge: 'steady 5/s' } },
-            packets: [{ path: ['client', 'limiter', 'api'], label: 'every 200 ms' }],
+            packets: [
+              { path: ['client', 'limiter', 'api'], label: 'every 200 ms' },
+              { path: ['api', 'limiter', 'client'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
             loop: true,
           },
         ],
@@ -266,7 +273,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A new window starts',
-            caption: 'At 12:00:00.000 a new one-second window begins, and this client’s counter is 0.',
+            caption: 'At 12:00:00.000 a new one-second window begins, and this client’s counter is 0. Watch what a client can get away with around the end of the window.',
             focus: ['limiter'],
             nodeState: { limiter: { tone: 'ok', badge: '0/5 this second' } },
             inspect: [{ label: 'Counter', content: 'key:     k_42:12:00:00\ncount:   0\nlimit:   5\nresets:  12:00:01.000' }],
@@ -279,6 +286,7 @@ export default defineLesson({
             nodeState: { limiter: { tone: 'warn', badge: '5/5 this second' } },
             packets: [
               { path: ['client', 'limiter', 'api'], label: '5 requests' },
+              { path: ['api', 'limiter', 'client'], label: '200 OK ×5', tone: 'response', delay: 2 },
             ],
           },
           {
@@ -305,7 +313,10 @@ export default defineLesson({
             focus: ['client', 'limiter', 'api'],
             activeEdges: ['c-l', 'l-a'],
             nodeState: { limiter: { tone: 'warn', badge: '5/5 this second' } },
-            packets: [{ path: ['client', 'limiter', 'api'], label: '5 requests' }],
+            packets: [
+              { path: ['client', 'limiter', 'api'], label: '5 requests' },
+              { path: ['api', 'limiter', 'client'], label: '200 OK ×5', tone: 'response', delay: 2 },
+            ],
           },
           {
             title: '10 requests in 150 ms',
@@ -391,7 +402,7 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
         steps: [
           {
             title: 'One request left in the window',
-            caption: 'The limit is 100 requests per minute. This client has used 99, so exactly one more should be allowed.',
+            caption: 'The limit is 100 requests per minute. This client has used 99, so exactly one more should be allowed. Let’s see what happens when two arrive at once.',
             focus: ['redis'],
             nodeState: { redis: { badge: 'count = 99' } },
             inspect: [{ label: 'Redis', content: 'GET rl:k_42:202611291200\n"99"' }],
@@ -413,19 +424,32 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
             activeEdges: ['g1-r', 'g2-r'],
             nodeState: { gw1: { badge: 'read 99' }, gw2: { badge: 'read 99' }, redis: { badge: 'count = 99' } },
             packets: [
-              { path: ['redis', 'gw1'], label: '99', tone: 'data' },
-              { path: ['redis', 'gw2'], label: '99', tone: 'data' },
+              { path: ['gw1', 'redis'], label: 'GET' },
+              { path: ['gw2', 'redis'], label: 'GET' },
+              { path: ['redis', 'gw1'], label: '99', tone: 'data', delay: 1 },
+              { path: ['redis', 'gw2'], label: '99', tone: 'data', delay: 1 },
             ],
           },
           {
-            title: 'Both write 100: one request too many',
-            caption: 'Each gateway writes back 99 + 1 = 100 and lets its request through. The counter says 100, but **101** requests were allowed. When many requests arrive at once, the overshoot can be much larger.',
+            title: 'Both write 100',
+            caption: 'Each gateway writes back 99 + 1 = 100. The second write simply overwrites the first, so the counter says 100.',
             focus: ['gw1', 'gw2', 'redis'],
             activeEdges: ['g1-r', 'g2-r'],
-            nodeState: { gw1: { tone: 'error', badge: 'allowed' }, gw2: { tone: 'error', badge: 'allowed' }, redis: { tone: 'error', badge: 'count = 100' } },
+            nodeState: { gw1: { badge: 'wrote 100' }, gw2: { badge: 'wrote 100' }, redis: { tone: 'warn', badge: 'count = 100' } },
             packets: [
               { path: ['gw1', 'redis'], label: 'SET 100' },
               { path: ['gw2', 'redis'], label: 'SET 100' },
+            ],
+          },
+          {
+            title: 'Both are allowed: one request too many',
+            caption: 'Both gateways let their request through to the API, and the client gets two successes. The counter says 100, but **101** requests were allowed. When many requests arrive at once, the overshoot can be much larger.',
+            focus: ['client', 'gw1', 'gw2', 'redis'],
+            activeEdges: ['c-g1', 'c-g2'],
+            nodeState: { gw1: { tone: 'error', badge: 'allowed' }, gw2: { tone: 'error', badge: 'allowed' }, redis: { tone: 'error', badge: 'count = 100' } },
+            packets: [
+              { path: ['gw1', 'client'], label: '200 OK', tone: 'response' },
+              { path: ['gw2', 'client'], label: '200 OK', tone: 'response' },
             ],
             inspect: [{ label: 'What happened', content: 'gw1: GET  -> 99\ngw2: GET  -> 99\ngw1: SET 100   (allows request A)\ngw2: SET 100   (allows request B)\n\n101 requests allowed, counter shows 100' }],
           },
@@ -442,16 +466,27 @@ allow if estimate + 1 <= limit  ->  9 + 1 <= 10  ->  allowed`,
           },
           {
             title: 'One gets 100, the other gets 101',
-            caption: 'Gateway 1 gets 100 back: allowed. Gateway 2 gets 101: over the limit, so it answers `429`. Exactly 100 requests got through.',
-            focus: ['client', 'gw1', 'gw2', 'redis'],
-            activeEdges: ['g1-r', 'g2-r', 'c-g2'],
-            nodeState: { gw1: { tone: 'ok', badge: 'got 100: allow' }, gw2: { tone: 'warn', badge: 'got 101: 429' }, redis: { tone: 'ok', badge: 'count = 101' } },
+            caption: 'Gateway 1’s `INCR` ran first, so it gets 100 back: within the limit. Gateway 2’s ran next and gets 101: over the limit.',
+            focus: ['gw1', 'gw2', 'redis'],
+            activeEdges: ['g1-r', 'g2-r'],
+            nodeState: { gw1: { tone: 'ok', badge: 'got 100: allow' }, gw2: { tone: 'warn', badge: 'got 101: reject' }, redis: { tone: 'ok', badge: 'count = 101' } },
             packets: [
               { path: ['redis', 'gw1'], label: '100', tone: 'data' },
-              { path: ['redis', 'gw2'], label: '101', tone: 'data' },
-              { path: ['gw2', 'client'], label: '429', tone: 'error', delay: 1 },
+              { path: ['redis', 'gw2'], label: '101', tone: 'data', delay: 0.3 },
             ],
             inspect: [{ label: 'Redis', content: 'gw1: INCR rl:k_42:202611291200  -> 100\ngw2: INCR rl:k_42:202611291200  -> 101\n\nallow if result <= 100' }],
+          },
+          {
+            title: 'Exactly one more request gets through',
+            caption: 'Request A goes on to the API and succeeds. Request B gets `429`. Exactly 100 requests got through this minute, however many arrive at the same moment.',
+            focus: ['client', 'gw1', 'gw2'],
+            activeEdges: ['c-g1', 'c-g2'],
+            nodeState: { gw1: { tone: 'ok', badge: 'allowed' }, gw2: { tone: 'warn', badge: '429' }, redis: { tone: 'ok', badge: 'count = 101' } },
+            packets: [
+              { path: ['gw1', 'client'], label: '200 OK', tone: 'response' },
+              { path: ['gw2', 'client'], label: '429', tone: 'error' },
+            ],
+            inspect: [{ label: 'HTTP response (request B)', content: 'HTTP/1.1 429 Too Many Requests\nRetry-After: 20\nContent-Type: application/json\n\n{ "error": "rate_limited" }' }],
           },
         ],
       },

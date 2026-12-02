@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInView, usePrefersReducedMotion } from '@/lib/hooks';
-import { ButtonRow, LabButton, LabFrame, Missions, Narration, Segmented, Stat, StatRow, Toggle, useSimulationClock, type Mission, type StatTone } from '../kit';
+import { LabButton, LabFrame, Missions, Narration, Segmented, StableHeight, Stat, StatRow, Toggle, useSimulationClock, type Mission, type StatTone } from '../kit';
 import {
   BuildCacheModel,
   DOCKERIGNORE_LINES,
@@ -168,33 +168,40 @@ export default function BuildCacheLab() {
       <div className={styles.fileHead}>
         <span className={styles.fileName}>Dockerfile</span>
         <span className={styles.fileMeta}>notes-api, Node.js 22</span>
+        {/* Build sits next to the file it builds, so the results are right under the button. */}
+        <LabButton variant="primary" onClick={build}>
+          Build
+        </LabButton>
       </div>
-      <ol className={styles.lines} aria-label="Dockerfile instructions and their build result">
-        {model.order.map((id, i) => {
-          const step = showResult ? result.steps[i] : undefined;
-          const state = !step ? 'idle' : i < anim.index ? step.status : i === anim.index ? 'working' : 'waiting';
-          const progress = step && i === anim.index ? Math.min(1, anim.elapsed / phaseMs(step)) : 1;
-          return (
-            <StepRow
-              key={id}
-              index={i}
-              text={model.instruction(id)}
-              step={step}
-              state={state}
-              progress={progress}
-              movable={model.isMovable(id)}
-              canUp={model.canMove(id, -1)}
-              canDown={model.canMove(id, 1)}
-              onMove={(direction) => move(id, direction)}
-              registerButton={(direction, el) => {
-                const key = `${id}:${direction}`;
-                if (el) moveButtons.current.set(key, el);
-                else moveButtons.current.delete(key);
-              }}
-            />
-          );
-        })}
-      </ol>
+      {/* Keeps its tallest height: the "source first" Dockerfile has one step fewer. */}
+      <StableHeight>
+        <ol className={styles.lines} aria-label="Dockerfile instructions and their build result">
+          {model.order.map((id, i) => {
+            const step = showResult ? result.steps[i] : undefined;
+            const state = !step ? 'idle' : i < anim.index ? step.status : i === anim.index ? 'working' : 'waiting';
+            const progress = step && i === anim.index ? Math.min(1, anim.elapsed / phaseMs(step)) : 1;
+            return (
+              <StepRow
+                key={id}
+                index={i}
+                text={model.instruction(id)}
+                step={step}
+                state={state}
+                progress={progress}
+                movable={model.isMovable(id)}
+                canUp={model.canMove(id, -1)}
+                canDown={model.canMove(id, 1)}
+                onMove={(direction) => move(id, direction)}
+                registerButton={(direction, el) => {
+                  const key = `${id}:${direction}`;
+                  if (el) moveButtons.current.set(key, el);
+                  else moveButtons.current.delete(key);
+                }}
+              />
+            );
+          })}
+        </ol>
+      </StableHeight>
       <div className={styles.context}>
         <span className={styles.contextTitle}>Build context: the files COPY . . can see</span>
         <ul className={styles.chips}>
@@ -235,11 +242,6 @@ export default function BuildCacheLab() {
         <Segmented label="Change before the next build" value={change} options={CHANGE_OPTIONS} onChange={setChange} />
         <p className={styles.panelText}>{changeHint(change, model)}</p>
       </div>
-      <ButtonRow>
-        <LabButton variant="primary" onClick={build}>
-          Build
-        </LabButton>
-      </ButtonRow>
     </>
   );
 
@@ -258,7 +260,6 @@ export default function BuildCacheLab() {
         <Stat label="Build context" value={formatMb(model.contextSizeMb())} hint="sent to the builder" />
         <Stat label="Builds" value={String(model.builds)} />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <Missions missions={missions} />
     </>
   );
@@ -270,6 +271,7 @@ export default function BuildCacheLab() {
         goal="Order the Dockerfile, make a change and build. See which steps Docker reuses from its cache and which run again."
         stage={stage}
         controls={controls}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />
@@ -329,17 +331,16 @@ function StepRow({ index, text, step, state, progress, movable, canUp, canDown, 
       <span className={styles.lineNo} aria-hidden="true">
         {index + 1}
       </span>
-      <div className={styles.lineMain}>
-        <code className={styles.code}>
-          <span className={styles.keyword}>{keyword}</span> {rest.join(' ')}
-        </code>
-        {done && step && <span className={styles.note}>{stepNote(step)}</span>}
-        {showBar && (
-          <span className={styles.bar} aria-hidden="true">
-            <span className={styles.barFill} data-status={step.status} style={{ width: `${Math.max(width, 1.5)}%` }} />
-          </span>
-        )}
-      </div>
+      <code className={styles.code}>
+        <span className={styles.keyword}>{keyword}</span> {rest.join(' ')}
+      </code>
+      {/* Always present (empty before a build), so a build never makes the rows taller. */}
+      <span className={styles.note}>{done && step ? stepNote(step) : ''}</span>
+      {showBar && (
+        <span className={styles.bar} aria-hidden="true">
+          <span className={styles.barFill} data-status={step.status} style={{ width: `${Math.max(width, 1.5)}%` }} />
+        </span>
+      )}
       <div className={styles.result}>
         {badge && (
           <span className={styles.badge} data-state={done ? step!.status : 'working'}>
@@ -381,7 +382,7 @@ function StepRow({ index, text, step, state, progress, movable, canUp, canDown, 
 function Arrow({ up = false }: { up?: boolean }) {
   return (
     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
-      <path d={up ? 'M2.5 7.5L6 4l3.5 3.5' : 'M2.5 4.5L6 8l3.5-3.5'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={up ? 'M2.5 7.5L6 4l3.5 3.5' : 'M2.5 4.5L6 8l3.5-3.5'} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

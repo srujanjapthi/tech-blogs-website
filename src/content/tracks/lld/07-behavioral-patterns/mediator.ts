@@ -158,11 +158,12 @@ const rMeera: DiagramNode = {
   kind: 'object',
   x: 680,
   y: 340,
-  info: 'Meera. Later in this walk-through, she posts an ad and the admin mutes her.',
+  info: 'Meera. In this walk-through she joins the group, and later she posts an ad and the admin mutes her.',
 };
 
 const ROOM_STATE = 'members = [asha, ravi, meera]\nmuted   = {}';
 const WATER = 'No water on Sunday, 10 am to 2 pm';
+const JOINED = ['Asha sees room: Ravi joined', 'Asha sees room: Meera joined', 'Ravi sees room: Meera joined'];
 
 export default defineLesson({
   blocks: [
@@ -717,7 +718,7 @@ meera.send('Saree sale today, 20% off');
     },
     {
       kind: 'text',
-      text: '**What just happened.** The first three lines are join announcements: Asha hears about Ravi and Meera, Ravi only about Meera. Ravi’s notice then reached both neighbors without Ravi knowing either of them. After the mute, Meera’s ad reached nobody. The mute rule touched one class, `ChatRoom`, and `User` did not change.\n\nHere are the last two messages, call by call.',
+      text: '**What just happened.** The first three lines are join announcements: Asha hears about Ravi and Meera, Ravi only about Meera. Ravi’s notice then reached both neighbors without Ravi knowing either of them. After the mute, Meera’s ad reached nobody. The mute rule touched one class, `ChatRoom`, and `User` did not change.\n\nHere are Meera’s join and the last two messages, call by call.',
     },
     { kind: 'heading', text: 'A message goes through the group' },
     {
@@ -736,10 +737,39 @@ meera.send('Saree sale today, 20% off');
         ],
         steps: [
           {
-            title: 'Everyone has joined',
-            caption: 'Three residents are in the group. Each one holds a reference to the group. Only the group holds the list of members.',
+            title: 'Two residents so far',
+            caption: 'Asha and Ravi have joined, and Asha was told when Ravi arrived. Meera’s object exists and already knows the group, but she is not a member yet. Only the group holds the member list.',
+            focus: ['room', 'ravi', 'asha'],
+            activeEdges: ['ravi-room', 'room-asha'],
+            inspect: [
+              { label: 'room', content: 'members = [asha, ravi]\nmuted   = {}', language: 'text' },
+              { label: 'Console', content: JOINED.slice(0, 1).join('\n'), language: 'text' },
+            ],
+          },
+          {
+            title: 'Meera joins',
+            caption: 'Your code calls `room.join(meera)`. Meera does not contact Asha or Ravi; joining is the group’s job.',
+            focus: ['code', 'room'],
+            activeEdges: ['code-room'],
+            packets: [{ path: ['code', 'room'], label: 'join(meera)' }],
+          },
+          {
+            title: 'The group announces her',
+            caption: 'The group walks its member list and tells each member already there: first Asha, then Ravi. Meera is not on the list yet, so she is not told about her own arrival.',
+            focus: ['room', 'asha', 'ravi'],
+            activeEdges: ['room-asha', 'ravi-room'],
+            packets: [
+              { path: ['room', 'asha'], label: 'receive(…)', tone: 'data' },
+              { path: ['room', 'ravi'], label: 'receive(…)', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: JOINED.join('\n'), language: 'text' }],
+          },
+          {
+            title: 'Then adds her',
+            caption: 'Only after announcing does the group add Meera to its list. Three residents, each holding one reference to the group.',
             focus: ['room', 'ravi', 'asha', 'meera'],
             activeEdges: ['ravi-room', 'room-asha', 'room-meera'],
+            nodeState: { meera: { tone: 'ok', badge: 'joined' } },
             inspect: [{ label: 'room', content: ROOM_STATE, language: 'text' }],
           },
           {
@@ -762,7 +792,7 @@ meera.send('Saree sale today, 20% off');
             focus: ['room', 'asha'],
             activeEdges: ['room-asha'],
             packets: [{ path: ['room', 'asha'], label: 'receive(…)', tone: 'data' }],
-            inspect: [{ label: 'Console', content: `Asha sees Ravi: ${WATER}`, language: 'text' }],
+            inspect: [{ label: 'Console', content: [...JOINED, `Asha sees Ravi: ${WATER}`].join('\n'), language: 'text' }],
           },
           {
             title: 'And to Meera, but not to Ravi',
@@ -770,7 +800,7 @@ meera.send('Saree sale today, 20% off');
             focus: ['room', 'meera'],
             activeEdges: ['room-meera'],
             packets: [{ path: ['room', 'meera'], label: 'receive(…)', tone: 'data' }],
-            inspect: [{ label: 'Console', content: `Asha sees Ravi: ${WATER}\nMeera sees Ravi: ${WATER}`, language: 'text' }],
+            inspect: [{ label: 'Console', content: [...JOINED, `Asha sees Ravi: ${WATER}`, `Meera sees Ravi: ${WATER}`].join('\n'), language: 'text' }],
           },
           {
             title: 'The admin mutes Meera',
@@ -789,12 +819,18 @@ meera.send('Saree sale today, 20% off');
           },
           {
             title: 'The group refuses',
-            caption: 'Meera is in the muted set. The group sends her a notice and delivers nothing to Asha or Ravi.',
+            caption: 'Meera is in the muted set. The group sends her a notice and delivers nothing to Asha or Ravi. The whole mute rule lives in the group, and no `User` changed.',
             focus: ['room', 'meera'],
             activeEdges: ['room-meera'],
             nodeState: { meera: { tone: 'warn', badge: 'muted' } },
             packets: [{ path: ['room', 'meera'], label: 'you are muted', tone: 'error' }],
-            inspect: [{ label: 'Console', content: 'Meera sees room: you are muted', language: 'text' }],
+            inspect: [
+              {
+                label: 'Console',
+                content: [...JOINED, `Asha sees Ravi: ${WATER}`, `Meera sees Ravi: ${WATER}`, 'Meera sees room: you are muted'].join('\n'),
+                language: 'text',
+              },
+            ],
           },
         ],
       },

@@ -1,4 +1,7 @@
 .layout {
+  /* The compact reading bar (ReadingBar) below 1241px; its height is reserved from the first frame. */
+  --reading-bar-height: 44px;
+  --reading-bar-offset: 0px;
   display: grid;
   grid-template-columns: var(--sidebar-width, 280px) minmax(0, 1fr) 210px;
   gap: 40px;
@@ -106,10 +109,15 @@
   }
 }
 
-/* "Continue reading": jumps back to the section the reader was on last time. */
+/*
+ * "Continue reading": jumps back to the section the reader was on last time.
+ * Its space is reserved from the first frame and kept after it is used (it only
+ * fades), so nothing below it ever moves.
+ */
 .resume {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: 8px;
   max-width: 100%;
   margin-top: 14px;
@@ -120,8 +128,19 @@
   font-size: 0.85rem;
   color: var(--text);
   cursor: pointer;
-  animation: enter 260ms var(--ease) backwards;
-  transition: background var(--dur) var(--ease);
+  transition:
+    background var(--dur) var(--ease),
+    opacity 200ms var(--ease),
+    visibility 0s linear 0s;
+}
+
+.resume[data-shown='false'] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 200ms var(--ease),
+    visibility 0s linear 200ms;
 }
 
 .resume:hover {
@@ -159,9 +178,14 @@
   grid-row: 1;
 }
 
-/* Not enough room for three columns: drop the outline, keep the content wide. */
+/*
+ * Not enough room for three columns: the outline moves into the compact
+ * reading bar, which sticks under the site header in the lesson's own grid
+ * cell; the article starts below it.
+ */
 @media (max-width: 1240px) {
   .layout {
+    --reading-bar-offset: var(--reading-bar-height);
     grid-template-columns: var(--sidebar-width, 280px) minmax(0, 1fr);
   }
   .layout[data-collapsed='true'] {
@@ -169,6 +193,21 @@
   }
   .rail {
     display: none;
+  }
+  .layout > .article {
+    padding-top: calc(var(--reading-bar-height) + 36px);
+  }
+  /* The "show sidebar" button sits below the bar. */
+  .sidebarTab {
+    top: calc(var(--header-height) + var(--reading-bar-height) + 12px);
+  }
+}
+
+/* With the sidebar hidden, the bar runs to the window's left edge. */
+@media (min-width: 961px) and (max-width: 1240px) {
+  .layout[data-collapsed='true'] > [data-reading-bar] {
+    margin-left: -108px;
+    padding-left: 108px;
   }
 }
 
@@ -203,7 +242,7 @@
   flex-wrap: wrap;
   gap: 8px;
   font-size: 0.85rem;
-  color: var(--text-subtle);
+  color: var(--text-muted);
 }
 
 .breadcrumb a {
@@ -229,14 +268,16 @@
   line-height: 1.55;
 }
 
+/* The action buttons are there from the first frame; the row's height never changes. */
 .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
+  min-height: 28px;
   margin-top: 4px;
   font-size: 0.85rem;
-  color: var(--text-subtle);
+  color: var(--text-muted);
 }
 
 .body {
@@ -248,9 +289,12 @@
   animation: enter 260ms var(--ease) backwards;
 }
 
+/* At least a screen tall, so whatever follows is already out of view and never jumps when the lesson arrives. */
 .skeleton {
   display: grid;
+  align-content: start;
   gap: 14px;
+  min-height: calc(100vh - var(--header-height));
   max-width: var(--content-width);
   margin-inline: auto;
   width: 100%;
@@ -290,21 +334,33 @@
   color: var(--text-muted);
 }
 
+/* The small uppercase label used across the lesson page (closing sections, pager, "Builds on"). */
 .sectionLabel {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
+  line-height: 1.4;
   text-transform: uppercase;
-  color: var(--text-subtle);
+  color: var(--text-muted);
 }
 
-.explain {
+/*
+ * The closing part of every lesson ("Explain it out loud", "Remember this",
+ * "Go deeper"): each has its label above its content, and extra room before
+ * the first one sets the whole part apart from the lesson body.
+ */
+.closing {
   display: grid;
   gap: 8px;
-  margin-top: 1.5em;
 }
 
-.explainHint {
+.closingFirst {
+  margin-top: 2.5em;
+  padding-top: 1.75em;
+  border-top: 1px solid var(--border);
+}
+
+.closingHint {
   font-size: 0.9rem;
   color: var(--text-muted);
 }
@@ -322,20 +378,14 @@
   line-height: 1.65;
 }
 
-.takeaways {
-  display: grid;
-  gap: 10px;
-  padding: 20px 22px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
 .takeaways ul {
   display: grid;
   gap: 8px;
-  margin: 0;
-  padding-left: 1.2em;
+  margin: 4px 0 0;
+  padding: 18px 22px 18px calc(22px + 1.2em);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .takeaways li::marker {
@@ -350,11 +400,27 @@
   border-top: 1px solid var(--border);
 }
 
+/* "Mark as complete" and, beside it, what "Next lesson" will do. The row is as tall as the button either way. */
+.completeRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+}
+
+.completeHint {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
 .completeButton {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 10px;
-  justify-self: start;
   height: 40px;
   padding: 0 16px;
   border: 1px solid var(--border-strong);
@@ -417,17 +483,17 @@
 }
 
 .pagerLabel {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--text-subtle);
+  color: var(--text-muted);
 }
 
 @media (max-width: 960px) {
   .article {
     grid-column: 1;
-    grid-row: auto;
+    grid-row: 1;
   }
   .sidebarTab {
     display: none;
@@ -443,8 +509,8 @@
     gap: 0;
     padding: 0 16px;
   }
-  .article {
-    padding-top: 24px;
+  .layout > .article {
+    padding-top: calc(var(--reading-bar-height) + 24px);
   }
 }
 
@@ -458,18 +524,7 @@
 }
 
 .sectionLabel {
-  scroll-margin-top: calc(var(--header-height) + 24px);
-}
-
-.references {
-  display: grid;
-  gap: 10px;
-  padding-top: 8px;
-}
-
-.referencesHint {
-  font-size: 0.88rem;
-  color: var(--text-muted);
+  scroll-margin-top: calc(var(--header-height) + var(--reading-bar-offset) + 24px);
 }
 
 .references ul {
@@ -484,7 +539,7 @@
   display: grid;
   gap: 2px;
   padding-left: 14px;
-  border-left: 2px solid var(--border);
+  border-left: 2px solid var(--border-strong);
 }
 
 .referenceLink {
@@ -496,7 +551,7 @@
 
 .referenceLink svg {
   flex-shrink: 0;
-  color: var(--text-subtle);
+  color: var(--text-muted);
   transform: translateY(1px);
 }
 
@@ -575,12 +630,31 @@
   border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
 }
 
+/* For the moment the lesson is still loading, there is nothing to copy yet. */
+.copyLesson:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* 28px to look at, 40px to touch. */
+.copyLesson {
+  position: relative;
+}
+
+@media (pointer: coarse) {
+  .copyLesson::after {
+    content: '';
+    position: absolute;
+    inset: -6px -3px;
+  }
+}
+
 /* Decorative labels never join a text selection, so highlights stay clean. */
 .breadcrumb,
 .meta,
 .sectionLabel,
-.referencesHint,
-.explainHint {
+.closingHint,
+.completeHint {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -593,4 +667,25 @@
 /* Inline code chips inside the selection drop their own background, so the highlight reads as one even colour. */
 .article[data-smooth-selection] code[data-selected] {
   background: transparent;
+}
+
+/* The title is focused when you move to another lesson (for screen readers); it never shows a ring. */
+.title:focus {
+  outline: none;
+}
+
+/* Printing: one column of lesson text, without the reading chrome. */
+@media print {
+  .layout {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+  .article {
+    max-width: none;
+    padding-top: 0;
+  }
+  .resume {
+    display: none;
+  }
 }

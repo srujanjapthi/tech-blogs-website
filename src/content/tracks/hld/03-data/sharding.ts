@@ -205,8 +205,9 @@ export default defineLesson({
         steps: [
           {
             title: 'Three shards, three ranges',
-            caption: 'The users table is split by `user_id` into three ranges. Each shard is a normal database with the same schema. It just holds fewer rows. The **shard map** records which range lives where, like the notice at the exam gate.',
+            caption: 'The users table is split by `user_id` into three ranges. Each shard is a normal database with the same schema. It just holds fewer rows. The **shard map** records which range lives where, like the notice at the exam gate. The app can reach every shard, and the map tells it which one to ask.',
             focus: ['app', 's1', 's2', 's3'],
+            activeEdges: ['a-s1', 'a-s2', 'a-s3'],
             inspect: [{ label: 'Shard map', content: 'user_id range          → shard\n1         – 1,000,000  → shard 1\n1,000,001 – 2,000,000  → shard 2\n2,000,001 – ∞          → shard 3' }],
           },
           {
@@ -245,7 +246,11 @@ export default defineLesson({
             caption: 'Here’s a strength of ranges: neighboring keys live together. "Users 1,000,001 to 1,000,500" is answered by shard 2 alone, in one efficient scan.',
             focus: ['app', 's2'],
             activeEdges: ['a-s2'],
-            packets: [{ path: ['app', 's2'], label: 'id BETWEEN …' }],
+            nodeState: { s2: { tone: 'ok', badge: '500 rows' } },
+            packets: [
+              { path: ['app', 's2'], label: 'id BETWEEN …' },
+              { path: ['s2', 'app'], label: '500 rows', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'SQL sent to shard 2', content: 'SELECT id, name\nFROM users\nWHERE id BETWEEN 1000001 AND 1000500;' }],
           },
           {
@@ -284,7 +289,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Hash the shard key',
-            caption: 'The app needs user 42, so it hashes the id. The exact number doesn’t matter. What matters is that `hash(42)` gives the same answer every time, on every server.',
+            caption: 'Same users, now on four shards chosen by a formula instead of a map. The app needs user 42, so it hashes the id. The exact number doesn’t matter. What matters is that `hash(42)` gives the same answer every time, on every server.',
             focus: ['app'],
             nodeState: { app: { tone: 'busy', badge: 'hashing' } },
             inspect: [{ label: 'Hash (illustrative value)', content: 'hash(42) = 2,953,115,094' }],
@@ -333,10 +338,19 @@ export default defineLesson({
           },
           {
             title: 'The price: range queries ask everyone',
-            caption: 'Because neighbors scatter, "users 1,000 to 2,000" could be on any shard. The app has to ask **all four** and combine the answers. Hashing trades range queries for an even spread.',
+            caption: 'Because neighbors scatter, "users 1,000 to 2,000" could be on any shard. The app has to send the query to **all four**.',
             focus: ['app', ...allHashShards],
             activeEdges: allHashEdges,
             packets: allHashShards.map((id) => ({ path: ['app', id], label: 'id BETWEEN …' })),
+            inspect: [{ label: 'SQL sent to every shard', content: 'SELECT id, name\nFROM users\nWHERE id BETWEEN 1000 AND 2000;' }],
+          },
+          {
+            title: 'Every shard answers, the app merges',
+            caption: 'Each shard returns its share, about a quarter of the 1,001 users, and the app merges and sorts the four lists. Four queries did the work one shard did with ranges. Hashing trades range queries for an even spread.',
+            focus: ['app', ...allHashShards],
+            activeEdges: allHashEdges,
+            nodeState: { app: { tone: 'ok', badge: 'merged 1,001' } },
+            packets: allHashShards.map((id) => ({ path: [id, 'app'], label: '~250 rows', tone: 'data' as const })),
           },
         ],
       },
@@ -362,8 +376,16 @@ export default defineLesson({
         edges: dirEdges,
         steps: [
           {
+            title: 'Tenants placed by hand',
+            caption: 'Each customer company, a tenant, lives wholly on one shard. Many small tenants share shard 1, medium ones sit on shard 2, and acme, a very large customer, has shard 3 to itself. The directory records every placement.',
+            focus: ['app', 'dir', 'd1', 'd2', 'd3'],
+            activeEdges: ['a-d1', 'a-d2', 'a-d3'],
+            nodeState: { d1: { badge: 'kaveri, nilgiri' }, d2: { badge: 'sahyadri' }, d3: { badge: 'acme' } },
+            inspect: [{ label: 'Directory table', content: 'tenant   | shard\n---------+------\nacme     | 3\nkaveri   | 1\nnilgiri  | 1\nsahyadri | 2' }],
+          },
+          {
             title: 'Ask the directory',
-            caption: 'Someone at the company "acme" opens their projects. The app doesn’t know where acme’s data lives, so it asks the directory.',
+            caption: 'Someone at acme opens their projects. The app doesn’t know where acme’s data lives, so it asks the directory.',
             focus: ['app', 'dir'],
             activeEdges: ['a-dir'],
             packets: [{ path: ['app', 'dir'], label: 'where is acme?' }],
@@ -404,10 +426,32 @@ export default defineLesson({
           },
           {
             title: 'Moving a tenant: flip one entry',
-            caption: 'Once shard 2 has a full copy, you change **one row** in the directory. New requests for acme go to shard 2. No other tenant moved, and no formula changed. That flexibility is the main reason to pay for a directory.',
+            caption: 'Once shard 2 has a full copy, you change **one row** in the directory. No other tenant moved, and no formula changed.',
             focus: ['dir', 'd2'],
             nodeState: { dir: { tone: 'ok', badge: 'acme → 2' }, d2: { tone: 'ok', badge: 'now has acme' } },
             inspect: [{ label: 'Directory update', content: "UPDATE shard_directory\nSET shard = 2\nWHERE tenant = 'acme';" }],
+          },
+          {
+            title: 'The app asks again',
+            caption: 'The app’s cached answer still says shard 3, so it must be thrown away, either when it expires or because the move clears it. The next lookup for acme gets the new answer.',
+            focus: ['app', 'dir'],
+            activeEdges: ['a-dir'],
+            nodeState: { dir: { tone: 'ok', badge: 'acme → 2' } },
+            packets: [
+              { path: ['app', 'dir'], label: 'where is acme?' },
+              { path: ['dir', 'app'], label: 'shard 2', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'acme’s requests now go to shard 2',
+            caption: 'The app queries shard 2 and gets the same 12 projects back. acme moved without any other tenant noticing. That flexibility is the main reason to pay for a directory.',
+            focus: ['app', 'd2'],
+            activeEdges: ['a-d2'],
+            nodeState: { d2: { tone: 'ok', badge: '12 rows' }, d3: { badge: 'acme moved out' } },
+            packets: [
+              { path: ['app', 'd2'], label: 'SELECT …' },
+              { path: ['d2', 'app'], label: '12 rows', tone: 'data', delay: 1 },
+            ],
           },
         ],
       },
@@ -497,11 +541,15 @@ export default defineLesson({
           },
           {
             title: 'Each shard answers for itself',
-            caption: 'Each shard returns its own 10 most recent big orders. None of them knows what the others hold.',
+            caption: 'Each shard returns its own 10 most recent big orders. None of them knows what the others hold. Shard 3 is busy with other work today, so its answer arrives last, and the app can’t finish until it does.',
             focus: ['app', ...allScatter],
             activeEdges: allScatterEdges,
-            nodeState: { o1: { badge: '10 rows' }, o2: { badge: '10 rows' }, o3: { badge: '10 rows' } },
-            packets: allScatter.map((id) => ({ path: [id, 'app'], label: '10 rows', tone: 'data' as const })),
+            nodeState: { o1: { badge: '10 rows' }, o2: { badge: '10 rows' }, o3: { tone: 'warn', badge: '10 rows, slowest' }, app: { note: 'waiting for all 3' } },
+            packets: [
+              { path: ['o1', 'app'], label: '10 rows', tone: 'data' },
+              { path: ['o2', 'app'], label: '10 rows', tone: 'data', delay: 0.3 },
+              { path: ['o3', 'app'], label: '10 rows', tone: 'data', delay: 1.2 },
+            ],
           },
           {
             title: 'Gather: merge and cut',

@@ -28,7 +28,7 @@ const cState: DiagramNode = {
   label: 'AtmState',
   kind: 'class',
   stereotype: 'enum',
-  x: 110,
+  x: 90,
   y: 80,
   hidden: true,
   members: ['IDLE', 'CARD_INSERTED', 'AUTHENTICATED'],
@@ -40,7 +40,7 @@ const cCard: DiagramNode = {
   label: 'Card',
   kind: 'class',
   x: 110,
-  y: 215,
+  y: 240,
   hidden: true,
   members: ['- number: String'],
   info: '**Card** is a record with the card number. The ATM holds at most one card at a time.',
@@ -51,8 +51,8 @@ const cBank: DiagramNode = {
   label: 'BankService',
   kind: 'class',
   stereotype: 'interface',
-  x: 210,
-  y: 320,
+  x: 212,
+  y: 350,
   hidden: true,
   members: [
     '+ verifyPin(cardNumber: String, pin: String): PinResult',
@@ -66,19 +66,36 @@ const cMemBank: DiagramNode = {
   id: 'membank',
   label: 'InMemoryBank',
   kind: 'class',
-  x: 210,
-  y: 465,
+  x: 285,
+  y: 522,
   hidden: true,
-  members: ['- balances: Map<String, Long>', '- failedAttempts: Map<String, Integer>'],
+  members: [
+    '+ static MAX_PIN_ATTEMPTS: int',
+    '- pins: Map<String, String>',
+    '- balances: Map<String, Long>',
+    '- failedAttempts: Map<String, Integer>',
+  ],
   info: '**InMemoryBank** is a simple bank for the demo and for tests. A real one would call the bank’s servers over the network.',
+};
+
+const cPin: DiagramNode = {
+  id: 'pin',
+  label: 'PinResult',
+  kind: 'class',
+  stereotype: 'enum',
+  x: 65,
+  y: 522,
+  hidden: true,
+  members: ['CORRECT', 'WRONG', 'BLOCKED'],
+  info: '**PinResult** is the bank’s answer to one PIN attempt. BLOCKED covers both the attempt that used up the last try and every attempt after it.',
 };
 
 const cNotes: DiagramNode = {
   id: 'notes',
   label: 'NoteDispenser',
   kind: 'class',
-  x: 615,
-  y: 320,
+  x: 614,
+  y: 385,
   hidden: true,
   members: [
     '- noteValue: int',
@@ -102,6 +119,18 @@ const cTx: DiagramNode = {
   info: '**Transaction** is an unchangeable record of one request: a balance check or a withdrawal, and whether it worked.',
 };
 
+const cTxType: DiagramNode = {
+  id: 'txtype',
+  label: 'TransactionType',
+  kind: 'class',
+  stereotype: 'enum',
+  x: 700,
+  y: 250,
+  hidden: true,
+  members: ['BALANCE_INQUIRY', 'WITHDRAWAL'],
+  info: '**TransactionType** says what kind of request a record is about.',
+};
+
 /* ---------- Diagram 2: the session states ---------- */
 
 const sIdle: DiagramNode = { id: 'Idle', label: 'Idle', kind: 'generic', x: 100, y: 220, w: 140, info: 'No card in the machine. The ATM waits for the next person in the queue.' };
@@ -116,6 +145,25 @@ const rBank: DiagramNode = { id: 'bank', label: 'bank: InMemoryBank', kind: 'obj
 const rD500: DiagramNode = { id: 'd500', label: 'd500: NoteDispenser', kind: 'object', x: 620, y: 70, w: 200, info: 'The first link: the ₹500 cassette. Its `next` is the ₹200 link.' };
 const rD200: DiagramNode = { id: 'd200', label: 'd200: NoteDispenser', kind: 'object', x: 620, y: 200, w: 200, info: 'The second link: the ₹200 cassette. Its `next` is the ₹100 link.' };
 const rD100: DiagramNode = { id: 'd100', label: 'd100: NoteDispenser', kind: 'object', x: 620, y: 330, w: 200, info: 'The last link: the ₹100 cassette. Its `next` is `null`.' };
+
+/* ---------- Diagram 5: two refusals ---------- */
+
+const fCash: DiagramNode = {
+  id: 'cash',
+  label: 'cash: NoteDispenser',
+  sublabel: '₹500 → ₹200 → ₹100',
+  kind: 'object',
+  x: 620,
+  y: 200,
+  w: 200,
+  info: 'The ATM’s `cash` field: the ₹500 link at the head of the chain. The ₹200 and ₹100 links sit behind it and plan exactly as in the diagrams above.',
+};
+
+/* ---------- Diagram 6: two withdrawals at once ---------- */
+
+const kAtm: DiagramNode = { id: 'atm', label: 'atm: Atm', kind: 'object', x: 140, y: 100, w: 150, info: 'Ravi at the ATM. The notes are planned, so `Atm.withdraw` asks the bank for 50000 paise.' };
+const kApp: DiagramNode = { id: 'app', label: 'Mobile app', sublabel: 'a ₹500 payment', kind: 'mobile', x: 140, y: 300, w: 150, info: 'A ₹500 payment from Ravi’s account through his bank’s mobile app, at the very same moment. It calls the same `withdraw` on the bank.' };
+const kBank: DiagramNode = { id: 'bank', label: 'bank: InMemoryBank', kind: 'object', x: 540, y: 200, w: 200, info: 'One bank object shared by every ATM and app. Each call runs on its own thread.' };
 
 export default defineLesson({
   blocks: [
@@ -208,15 +256,17 @@ export default defineLesson({
       diagram: {
         title: 'The ATM and its collaborators',
         width: 800,
-        height: 520,
-        nodes: [cAtm, cState, cCard, cBank, cMemBank, cNotes, cTx],
+        height: 580,
+        nodes: [cAtm, cState, cCard, cBank, cPin, cMemBank, cNotes, cTx, cTxType],
         edges: [
           { id: 'atm-state', from: 'atm', to: 'state', relation: 'association', hidden: true },
           { id: 'atm-card', from: 'atm', to: 'card', relation: 'association', toLabel: '0..1', hidden: true },
           { id: 'atm-bank', from: 'atm', to: 'bank', relation: 'association', hidden: true },
+          { id: 'bank-pin', from: 'bank', to: 'pin', relation: 'dependency', hidden: true },
           { id: 'mem-bank', from: 'membank', to: 'bank', relation: 'implements', hidden: true },
           { id: 'atm-notes', from: 'atm', to: 'notes', relation: 'association', hidden: true },
           { id: 'atm-tx', from: 'atm', to: 'tx', relation: 'composition', fromLabel: '1', toLabel: '*', hidden: true },
+          { id: 'tx-type', from: 'tx', to: 'txtype', relation: 'association', hidden: true },
         ],
         steps: [
           {
@@ -240,21 +290,28 @@ export default defineLesson({
           },
           {
             title: 'The bank behind an interface',
-            caption: 'The ATM talks to the bank only through `BankService`. It can check a PIN, read a balance in paise, and ask to take money.',
+            caption: 'The ATM talks to the bank only through `BankService`, held in its `bank` field. It can check a PIN, read a balance in paise, and ask to take money.',
             show: ['bank', 'atm-bank'],
             focus: ['atm', 'bank'],
             activeEdges: ['atm-bank'],
           },
           {
+            title: 'The bank’s answer to a PIN',
+            caption: '`verifyPin` returns a `PinResult`: CORRECT, WRONG or BLOCKED. The dashed arrow is a dependency, because the interface only uses the enum as a return type.',
+            show: ['pin', 'bank-pin'],
+            focus: ['bank', 'pin'],
+            activeEdges: ['bank-pin'],
+          },
+          {
             title: 'A bank for tests',
-            caption: '`InMemoryBank` implements the interface with maps. It also counts wrong PINs per card, which is why that rule lives in the bank and not in the ATM.',
+            caption: '`InMemoryBank` implements the interface with three maps: PINs, balances and wrong-PIN counts, each keyed by card number. The limit `MAX_PIN_ATTEMPTS` is underlined because it’s static. Counting lives here, in the bank, and not in the ATM.',
             show: ['membank', 'mem-bank'],
             focus: ['membank', 'bank'],
             activeEdges: ['mem-bank'],
           },
           {
             title: 'The cash dispenser chain',
-            caption: 'The ATM holds the first `NoteDispenser`, for ₹500 notes. Its `next` field points to the ₹200 link, and that one to the ₹100 link. A link to its own class is drawn here as a field.',
+            caption: 'The ATM’s `cash` field holds the first `NoteDispenser`, for ₹500 notes. Its `next` field points to the ₹200 link, and that one to the ₹100 link. A link to its own class is drawn here as a field.',
             show: ['notes', 'atm-notes'],
             focus: ['atm', 'notes'],
             activeEdges: ['atm-notes'],
@@ -265,6 +322,17 @@ export default defineLesson({
             show: ['tx', 'atm-tx'],
             focus: ['atm', 'tx'],
             activeEdges: ['atm-tx'],
+          },
+          {
+            title: 'What kind of request',
+            caption: 'Each record says what was asked, with a `TransactionType`: BALANCE_INQUIRY or WITHDRAWAL. A refused withdrawal is still a record, with `success` set to false.',
+            show: ['txtype', 'tx-type'],
+            focus: ['tx', 'txtype'],
+            activeEdges: ['tx-type'],
+          },
+          {
+            title: 'The whole design',
+            caption: '`Atm` keeps the session and coordinates. The bank owns PINs and money, the chain owns the notes, and the log keeps what happened. Each rule has exactly one home.',
           },
         ],
       },
@@ -307,8 +375,15 @@ export default defineLesson({
             activeEdges: ['i-c'],
           },
           {
+            title: 'A wrong PIN',
+            caption: 'Ravi’s thumb slips and he types 1111. The bank answers WRONG, so the ATM stays in CardInserted and asks again. The bank, not the ATM, counts the miss.',
+            focus: ['CardInserted'],
+            nodeState: { CardInserted: { tone: 'warn', badge: 'WRONG' } },
+            inspect: [{ label: 'Screen', content: 'Wrong PIN, try again', language: 'text' }],
+          },
+          {
             title: 'The right PIN',
-            caption: 'If the bank answers CORRECT, the ATM moves to Authenticated. A wrong PIN, before the limit, keeps it in CardInserted for another try.',
+            caption: 'He types 1234. The bank answers CORRECT and resets the count of misses, and the ATM moves to Authenticated.',
             show: ['c-a'],
             focus: ['CardInserted', 'Authenticated'],
             activeEdges: ['c-a'],
@@ -336,10 +411,17 @@ export default defineLesson({
           },
           {
             title: 'Done',
-            caption: '`ejectCard` ends the session from Authenticated too. Any other action in the wrong state is refused with a message, such as "Insert a card first".',
+            caption: '`ejectCard` ends the session from Authenticated too, and the ATM is back in Idle for the next person in the queue.',
             show: ['a-i'],
             focus: ['Authenticated', 'Idle'],
             activeEdges: ['a-i'],
+          },
+          {
+            title: 'The wrong button, politely refused',
+            caption: 'Press Withdraw with no card in, and the guard at the top of `withdraw` answers "Insert a card first" without changing anything. Cash can only come out in Authenticated, because that’s the only state where `withdraw` gets past its guard.',
+            focus: ['Idle'],
+            nodeState: { Idle: { tone: 'warn', badge: 'refused' } },
+            inspect: [{ label: 'Screen', content: 'Insert a card first', language: 'text' }],
           },
         ],
       },
@@ -388,6 +470,7 @@ export default defineLesson({
             caption: 'At most one ₹500 note fits in 800, and the cassette has two. It tries one note and passes the remaining ₹300 to the next link.',
             focus: ['d500', 'd200'],
             activeEdges: ['5-2'],
+            nodeState: { d500: { tone: 'busy', badge: 'try 1 x ₹500' } },
             packets: [{ path: ['d500', 'd200'], label: 'plan(300)' }],
           },
           {
@@ -395,6 +478,7 @@ export default defineLesson({
             caption: 'One ₹200 note fits in 300. It passes the remaining ₹100 on.',
             focus: ['d200', 'd100'],
             activeEdges: ['2-1'],
+            nodeState: { d200: { tone: 'busy', badge: 'try 1 x ₹200' } },
             packets: [{ path: ['d200', 'd100'], label: 'plan(100)' }],
           },
           {
@@ -402,6 +486,7 @@ export default defineLesson({
             caption: 'One ₹100 note makes exactly 100, with nothing left. The last link answers with its part of the plan.',
             focus: ['d200', 'd100'],
             activeEdges: ['2-1'],
+            nodeState: { d100: { tone: 'ok', badge: '1 x ₹100' } },
             packets: [{ path: ['d100', 'd200'], label: '{100: 1}', tone: 'response' }],
           },
           {
@@ -409,6 +494,7 @@ export default defineLesson({
             caption: 'The ₹200 link adds its note and returns the plan to the ₹500 link.',
             focus: ['d500', 'd200'],
             activeEdges: ['5-2'],
+            nodeState: { d200: { tone: 'ok', badge: '1 x ₹200' } },
             packets: [{ path: ['d200', 'd500'], label: '{200: 1, 100: 1}', tone: 'response' }],
           },
           {
@@ -416,6 +502,7 @@ export default defineLesson({
             caption: 'The ₹500 link adds its note and hands the complete plan to the ATM. Still, no note has moved: the notes are only counted in the hand.',
             focus: ['atm', 'd500'],
             activeEdges: ['a-5'],
+            nodeState: { d500: { tone: 'ok', badge: '1 x ₹500' } },
             packets: [{ path: ['d500', 'atm'], label: '1x500,1x200,1x100', tone: 'response' }],
           },
           {
@@ -434,16 +521,20 @@ export default defineLesson({
             caption: 'Now the ATM commits the plan. `release` travels down the chain, and each link takes its own notes out of its cassette. The ₹100 cassette is now empty.',
             focus: ['atm', 'd500', 'd200', 'd100'],
             activeEdges: ['a-5', '5-2', '2-1'],
+            nodeState: { d100: { tone: 'warn', badge: 'now empty' } },
             packets: [{ path: ['atm', 'd500', 'd200', 'd100'], label: 'release(plan)', tone: 'data' }],
             inspect: [{ label: 'Cassettes', content: '₹500 x 1\n₹200 x 4\n₹100 x 0', language: 'text' }],
           },
           {
             title: 'Cash out',
-            caption: 'The ATM records a successful withdrawal and tells Ravi to take the cash.',
+            caption: 'The ATM records a successful withdrawal and tells Ravi to take the cash. Plan, debit, release: each step ran only after the one before it worked.',
             focus: ['code', 'atm'],
             activeEdges: ['c-a'],
             packets: [{ path: ['atm', 'code'], label: 'Take ₹800', tone: 'response' }],
-            inspect: [{ label: 'Screen', content: 'Take ₹800: 1 x ₹500, 1 x ₹200, 1 x ₹100', language: 'text' }],
+            inspect: [
+              { label: 'Screen', content: 'Take ₹800: 1 x ₹500, 1 x ₹200, 1 x ₹100', language: 'text' },
+              { label: 'Transaction log', content: '#1 4000-0001 BALANCE_INQUIRY 0 OK\n#2 4000-0001 WITHDRAWAL 80000 OK', language: 'text' },
+            ],
           },
         ],
       },
@@ -487,6 +578,7 @@ export default defineLesson({
             caption: 'One ₹500 note fits in 600, and the cassette has one. The ₹500 link tries it first and asks the ₹200 link to pay the remaining ₹100.',
             focus: ['d500', 'd200'],
             activeEdges: ['5-2'],
+            nodeState: { d500: { tone: 'busy', badge: 'try 1 x ₹500' } },
             packets: [{ path: ['d500', 'd200'], label: 'plan(100)' }],
           },
           {
@@ -494,6 +586,7 @@ export default defineLesson({
             caption: 'No ₹200 note fits in ₹100, so the ₹200 link uses zero notes and passes all ₹100 on to the last link.',
             focus: ['d200', 'd100'],
             activeEdges: ['2-1'],
+            nodeState: { d200: { tone: 'busy', badge: 'try 0 x ₹200' } },
             packets: [{ path: ['d200', 'd100'], label: 'plan(100)' }],
           },
           {
@@ -509,6 +602,7 @@ export default defineLesson({
             caption: 'The ₹200 link has already tried its only possible count, zero. With nothing else to try, it passes "no plan" back up.',
             focus: ['d500', 'd200'],
             activeEdges: ['5-2'],
+            nodeState: { d200: { tone: 'error', badge: 'nothing to try' } },
             packets: [{ path: ['d200', 'd500'], label: 'no plan', tone: 'error' }],
           },
           {
@@ -516,6 +610,7 @@ export default defineLesson({
             caption: 'The ₹500 link undoes its choice and tries zero notes. Now it asks the ₹200 link to pay all ₹600.',
             focus: ['d500', 'd200'],
             activeEdges: ['5-2'],
+            nodeState: { d500: { tone: 'warn', badge: 'try 0 x ₹500' } },
             packets: [{ path: ['d500', 'd200'], label: 'plan(600)' }],
           },
           {
@@ -523,14 +618,15 @@ export default defineLesson({
             caption: 'Three ₹200 notes make exactly 600, and the cassette has four. Nothing is left over, so the ₹100 link isn’t even asked. The answer goes back up.',
             focus: ['d500', 'd200'],
             activeEdges: ['5-2'],
-            nodeState: { d200: { tone: 'ok', badge: '3 notes' } },
+            nodeState: { d200: { tone: 'ok', badge: '3 x ₹200' } },
             packets: [{ path: ['d200', 'd500'], label: '{200: 3}', tone: 'response' }],
           },
           {
             title: 'The plan reaches the ATM',
-            caption: 'The ₹500 link adds nothing and passes the plan up. The ATM will pay three ₹200 notes, and so far no note has moved.',
+            caption: 'The ₹500 link adds nothing and passes the plan up. The ATM will pay three ₹200 notes, and so far no note has moved. From here it’s the ₹800 story again: the bank debits ₹600, then `release` takes out the three notes.',
             focus: ['atm', 'd500'],
             activeEdges: ['a-5'],
+            nodeState: { d500: { tone: 'ok', badge: '0 x ₹500' } },
             packets: [{ path: ['d500', 'atm'], label: '{200: 3}', tone: 'response' }],
           },
         ],
@@ -1285,6 +1381,102 @@ for (const t of atm.getTransactions()) {
       text: '**What just happened.** Ravi’s very first request was refused, because no card was in yet. After one wrong PIN and one right one, his ₹800 matched the first flow diagram and took the only ₹100 note. His ₹600 matched the second: the ₹500 link backed off, and three ₹200s came out.\n\nThen the failures, each for a different reason. The ₹250 request was refused at once, since it isn’t a multiple of ₹100. The ₹100 request passed that check, but the machine was down to one ₹500 and one ₹200, so the plan failed. The ₹700 request could be planned as ₹500 + ₹200, but Ravi had only ₹600 left, so the bank said no and no note moved. Finally, the third wrong guess on Imran’s card blocked it, and the ATM kept it.',
     },
     {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two refusals, and no note moves',
+        width: 800,
+        height: 420,
+        nodes: [rCode, rAtm, rBank, fCash],
+        edges: [
+          { id: 'c-a', from: 'code', to: 'atm' },
+          { id: 'a-b', from: 'atm', to: 'bank' },
+          { id: 'a-c', from: 'atm', to: 'cash' },
+        ],
+        steps: [
+          {
+            title: '₹100, with no ₹100 notes',
+            caption: 'After the ₹800 and the ₹600, the machine holds one ₹500 and one ₹200, and Ravi has ₹600 left. He asks for ₹100. The state guard and both amount checks pass.',
+            focus: ['code', 'atm'],
+            activeEdges: ['c-a'],
+            packets: [{ path: ['code', 'atm'], label: 'withdraw(100)' }],
+            inspect: [
+              { label: 'Cassettes', content: '₹500 x 1\n₹200 x 1\n₹100 x 0', language: 'text' },
+              { label: 'Account 4000-0001', content: 'balance = 60000 paise (₹600)', language: 'text' },
+            ],
+          },
+          {
+            title: 'Plan first',
+            caption: 'As always, the ATM asks the chain for a plan before anything else.',
+            focus: ['atm', 'cash'],
+            activeEdges: ['a-c'],
+            packets: [{ path: ['atm', 'cash'], label: 'plan(100)' }],
+          },
+          {
+            title: 'No plan',
+            caption: '₹500 and ₹200 notes are too big for ₹100, and the ₹100 cassette is empty. Every link answers "no plan", just as the ₹100 link did in the ₹600 trace.',
+            focus: ['atm', 'cash'],
+            activeEdges: ['a-c'],
+            nodeState: { cash: { tone: 'error', badge: 'can’t make ₹100' } },
+            packets: [{ path: ['cash', 'atm'], label: 'no plan', tone: 'error' }],
+          },
+          {
+            title: 'The bank is never asked',
+            caption: 'The ATM logs a failed withdrawal and shows "This ATM cannot pay ₹100". Ravi’s account wasn’t touched, because the bank was never asked.',
+            focus: ['code', 'atm'],
+            activeEdges: ['c-a'],
+            nodeState: { bank: { note: 'not asked' } },
+            packets: [{ path: ['atm', 'code'], label: 'cannot pay ₹100', tone: 'error' }],
+            inspect: [{ label: 'Transaction log', content: '#4 4000-0001 WITHDRAWAL 10000 FAILED', language: 'text' }],
+          },
+          {
+            title: '₹700, more than he has',
+            caption: 'Next Ravi asks for ₹700. It’s a multiple of ₹100, so the checks pass again.',
+            focus: ['code', 'atm'],
+            activeEdges: ['c-a'],
+            packets: [{ path: ['code', 'atm'], label: 'withdraw(700)' }],
+          },
+          {
+            title: 'The machine can pay it',
+            caption: 'The chain plans one ₹500 and one ₹200, exactly ₹700. Planning moves no note.',
+            focus: ['atm', 'cash'],
+            activeEdges: ['a-c'],
+            nodeState: { cash: { tone: 'ok', badge: '₹500 + ₹200' } },
+            packets: [
+              { path: ['atm', 'cash'], label: 'plan(700)' },
+              { path: ['cash', 'atm'], label: '{500: 1, 200: 1}', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Ask the bank',
+            caption: 'The plan worked, so the ATM asks the bank to take 70000 paise from Ravi’s account.',
+            focus: ['atm', 'bank'],
+            activeEdges: ['a-b'],
+            packets: [{ path: ['atm', 'bank'], label: 'withdraw(70000)' }],
+          },
+          {
+            title: 'The bank says no',
+            caption: '70000 is more than the 60000 paise in the account, so the bank changes nothing and returns false.',
+            focus: ['atm', 'bank'],
+            activeEdges: ['a-b'],
+            nodeState: { bank: { tone: 'error', badge: 'only ₹600' } },
+            packets: [{ path: ['bank', 'atm'], label: 'false', tone: 'error' }],
+            inspect: [{ label: 'Account 4000-0001', content: 'balance = 60000 paise (₹600), unchanged', language: 'text' }],
+          },
+          {
+            title: 'Insufficient funds, and every note stays',
+            caption: '`release` is never called, so both notes stay in their cassettes, and the log gets a failed record. In both refusals, the machine and the account end exactly as they started.',
+            focus: ['code', 'atm'],
+            activeEdges: ['c-a'],
+            packets: [{ path: ['atm', 'code'], label: 'Insufficient funds', tone: 'error' }],
+            inspect: [
+              { label: 'Cassettes', content: '₹500 x 1\n₹200 x 1\n₹100 x 0', language: 'text' },
+              { label: 'Transaction log', content: '#5 4000-0001 WITHDRAWAL 70000 FAILED', language: 'text' },
+            ],
+          },
+        ],
+      },
+    },
+    {
       kind: 'text',
       text: 'The log holds five records, with amounts in paise. The ₹250 request isn’t there: a mistyped amount is turned away before the ATM tries anything.',
     },
@@ -1315,6 +1507,93 @@ for (const t of atm.getTransactions()) {
     {
       kind: 'text',
       text: 'One ATM serves one customer at a time, so the `Atm` object itself isn’t shared between threads. The bank is a different story. Two ATMs, or an ATM and a mobile app, can withdraw from the same account at the same moment. Without a lock, both could read a balance of ₹600, both decide ₹500 is fine, and both write ₹100. The account would pay out ₹1,000 and lose track of ₹500.\n\nThat’s why `withdraw` in `InMemoryBank` checks and debits inside one `synchronized` method: the check and the change happen as one step. A real bank does the same with database transactions, as in [Transactions and ACID](lesson:system-design/transactions-and-acid). [Locks, semaphores and deadlocks](lesson:locks-and-synchronization) covers the Java tools.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two ₹500 withdrawals at once: without a lock, then with one',
+        width: 800,
+        height: 400,
+        nodes: [kAtm, kApp, kBank],
+        edges: [
+          { id: 'a-b', from: 'atm', to: 'bank' },
+          { id: 'p-b', from: 'app', to: 'bank' },
+        ],
+        steps: [
+          {
+            title: 'Two requests, one account',
+            caption: 'Ravi’s account holds ₹600. At the same moment, the ATM and the mobile app each ask the bank for ₹500. Each call runs on its own thread. First, imagine `withdraw` without `synchronized`.',
+            focus: ['atm', 'app', 'bank'],
+            activeEdges: ['a-b', 'p-b'],
+            packets: [
+              { path: ['atm', 'bank'], label: 'withdraw(50000)' },
+              { path: ['app', 'bank'], label: 'withdraw(50000)' },
+            ],
+            inspect: [{ label: 'Account 4000-0001', content: 'balance = 60000 paise (₹600)', language: 'text' }],
+          },
+          {
+            title: 'Both read ₹600',
+            caption: 'The ATM’s thread reads the balance: 60000 paise. Before it writes anything, the app’s thread reads it too, and also sees 60000.',
+            focus: ['bank'],
+            nodeState: { bank: { tone: 'warn', badge: 'two readers' } },
+            inspect: [{ label: 'Inside withdraw', content: 'ATM thread:  balance = 60000\napp thread:  balance = 60000', language: 'text' }],
+          },
+          {
+            title: 'Both write ₹100',
+            caption: 'Each thread checks 50000 against the 60000 it read, decides there’s enough, and writes 60000 − 50000 = 10000. The second write lands on top of the first.',
+            focus: ['bank'],
+            nodeState: { bank: { tone: 'error', badge: 'balance ₹100' } },
+            inspect: [{ label: 'Inside withdraw', content: 'ATM thread:  writes 10000\napp thread:  writes 10000', language: 'text' }],
+          },
+          {
+            title: 'Both say yes',
+            caption: 'Both calls return true. The ATM releases ₹500 and the app pays ₹500: ₹1,000 has left an account that held ₹600, and the balance still says ₹100. The bank has lost track of ₹500.',
+            focus: ['atm', 'app', 'bank'],
+            activeEdges: ['a-b', 'p-b'],
+            nodeState: { bank: { tone: 'error', badge: '₹500 untracked' } },
+            packets: [
+              { path: ['bank', 'atm'], label: 'true', tone: 'response' },
+              { path: ['bank', 'app'], label: 'true', tone: 'response' },
+            ],
+          },
+          {
+            title: 'Again, with synchronized',
+            caption: 'Now the real `InMemoryBank`, where `withdraw` is `synchronized`. Same ₹600, same two requests at the same moment.',
+            focus: ['atm', 'app', 'bank'],
+            activeEdges: ['a-b', 'p-b'],
+            packets: [
+              { path: ['atm', 'bank'], label: 'withdraw(50000)' },
+              { path: ['app', 'bank'], label: 'withdraw(50000)' },
+            ],
+            inspect: [{ label: 'Account 4000-0001', content: 'balance = 60000 paise (₹600)', language: 'text' }],
+          },
+          {
+            title: 'One thread at a time',
+            caption: 'Say the ATM’s thread gets the bank’s lock first. The app’s thread must wait outside `withdraw` until the lock is free.',
+            focus: ['atm', 'app', 'bank'],
+            nodeState: {
+              bank: { tone: 'busy', badge: 'locked by ATM' },
+              app: { tone: 'warn', badge: 'waiting' },
+            },
+          },
+          {
+            title: 'Check and debit as one step',
+            caption: 'With nobody else inside, the ATM’s thread reads 60000, takes 50000 and writes 10000. It returns true and gives up the lock.',
+            focus: ['atm', 'bank'],
+            activeEdges: ['a-b'],
+            nodeState: { bank: { tone: 'ok', badge: 'balance ₹100' } },
+            packets: [{ path: ['bank', 'atm'], label: 'true', tone: 'response' }],
+          },
+          {
+            title: 'The second request sees the truth',
+            caption: 'Now the app’s thread gets the lock and reads 10000. ₹500 is more than ₹100, so it returns false and the payment is refused. ₹500 left the account once, and every rupee is accounted for.',
+            focus: ['app', 'bank'],
+            activeEdges: ['p-b'],
+            packets: [{ path: ['bank', 'app'], label: 'false', tone: 'error' }],
+            inspect: [{ label: 'Account 4000-0001', content: 'balance = 10000 paise (₹100)', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'list',

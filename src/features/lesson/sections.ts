@@ -22,6 +22,11 @@ export function slugify(text: string): string {
   );
 }
 
+/** Heading text without inline markup (`code`, **bold**), for the outline and the reading bar. */
+export function plainText(text: string): string {
+  return text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+}
+
 /**
  * Anchor ids for a lesson's heading blocks, keyed by block index, plus the
  * ordered outline used by the sidebar. Duplicate titles get a numeric suffix.
@@ -37,7 +42,7 @@ export function lessonOutline(content: LessonContent): { headingIds: Map<number,
     for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
     used.add(id);
     headingIds.set(index, id);
-    sections.push({ id, title: block.text });
+    sections.push({ id, title: plainText(block.text) });
   });
   if (content.explainIt) sections.push({ id: EXPLAIN_SECTION_ID, title: 'Explain it out loud' });
   sections.push({ id: TAKEAWAYS_SECTION_ID, title: 'Remember this' });

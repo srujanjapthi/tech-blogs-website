@@ -1,8 +1,9 @@
 .text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1em;
-  font-size: 1.0625rem;
-  line-height: 1.75;
+  font-size: 1.125rem;
+  line-height: 1.7;
 }
 
 .text code,
@@ -10,17 +11,32 @@
 .table code,
 .callout code,
 .terms code,
-.think code {
+.think code,
+.heading code {
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-size: 0.86em;
+}
+
+/*
+ * Inline code anywhere in the lesson may break mid-word when it has to, so a
+ * long identifier or path never makes the page wider than a phone screen.
+ */
+:global(#lesson-content) :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+
+/* Code inside an uppercase label keeps its real case. */
+.calloutLabel code {
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .heading {
   margin-top: 1.4em;
   font-family: var(--font-serif);
-  font-size: 1.6rem;
+  font-size: 1.75rem;
   font-weight: 600;
   letter-spacing: -0.005em;
 }
@@ -55,7 +71,7 @@
 }
 
 .callout[data-tone='analogy'] .calloutLabel {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .callout[data-tone='tip'] {
@@ -91,8 +107,16 @@
   gap: 0.5em;
   margin: 0;
   padding-left: 1.4em;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   line-height: 1.7;
+}
+
+/* Phones keep the slightly smaller size: 18px makes lines too short on a narrow screen. */
+@media (max-width: 560px) {
+  .text,
+  .list {
+    font-size: 1.0625rem;
+  }
 }
 
 .list li::marker {
@@ -103,7 +127,23 @@
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
+  /* Soft shadows at an edge only while there's more table beyond it. */
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--text) 14%, transparent), transparent) left / 12px 100%
+      no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--text) 14%, transparent), transparent) right / 12px
+      100% no-repeat scroll,
+    var(--surface);
+}
+
+/* Phones: columns keep a readable width and the table scrolls, instead of crushing every column. */
+@media (max-width: 560px) {
+  .table th,
+  .table td {
+    min-width: 9rem;
+  }
 }
 
 .table {
@@ -223,6 +263,13 @@
   background: var(--surface-2);
 }
 
+@media (pointer: coarse) {
+  .thinkButton {
+    height: 40px;
+    padding: 0 16px;
+  }
+}
+
 .thinkReveal {
   display: grid;
   grid-template-rows: 0fr;
@@ -259,7 +306,7 @@
 
 /* Keep anchored headings clear of the sticky header when jumped to. */
 .heading {
-  scroll-margin-top: calc(var(--header-height) + 24px);
+  scroll-margin-top: calc(var(--header-height) + var(--reading-bar-offset, 0px) + 24px);
 }
 
 /* Decorative labels never join a text selection, so highlights stay clean. */

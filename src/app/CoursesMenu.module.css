@@ -170,7 +170,7 @@
   background: var(--signal-soft);
   font-size: 0.6875rem;
   font-weight: 600;
-  color: var(--signal);
+  color: var(--signal-text);
   white-space: nowrap;
 }
 

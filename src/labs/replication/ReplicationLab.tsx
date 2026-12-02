@@ -228,7 +228,6 @@ export default function ReplicationLab() {
         <Stat label="Stale reads" value={String(model.staleReads)} tone={model.staleReads > 0 ? 'warn' : 'neutral'} hint="older than the leader" />
         <Stat label="Lost writes" value={String(model.lostWrites)} tone={model.lostWrites > 0 ? 'error' : 'neutral'} hint="confirmed, then lost" />
       </StatRow>
-      <Narration tone={model.narration.tone as StatTone}>{model.narration.text}</Narration>
       <Missions missions={missions} />
     </>
   );
@@ -239,7 +238,10 @@ export default function ReplicationLab() {
         title="Replication Playground"
         goal="Write to the leader, read from any copy, change the replication mode, and crash the leader to see what a failover keeps and what it loses."
         stage={stage}
+        stageAnchor="center"
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={model.narration.tone as StatTone}>{model.narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

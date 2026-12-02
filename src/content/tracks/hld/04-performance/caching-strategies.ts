@@ -34,11 +34,13 @@ const db: DiagramNode = {
   info: 'The authoritative copy of the data, like the shop’s register. Whatever the strategy, if the cache and the database disagree, the database is right.',
 };
 
-const edges: DiagramEdge[] = [
-  { id: 'a-c', from: 'app', to: 'cache' },
-  { id: 'a-d', from: 'app', to: 'db' },
-  { id: 'c-d', from: 'cache', to: 'db' },
-];
+const appToCache: DiagramEdge = { id: 'a-c', from: 'app', to: 'cache' };
+const appToDb: DiagramEdge = { id: 'a-d', from: 'app', to: 'db' };
+const cacheToDb: DiagramEdge = { id: 'c-d', from: 'cache', to: 'db' };
+
+/* Each diagram draws only the lines its strategy uses, so a missing line shows who never talks to whom. */
+const appTalksToBoth: DiagramEdge[] = [appToCache, appToDb];
+const cacheTalksToDb: DiagramEdge[] = [appToCache, cacheToDb];
 
 const nodes = [app, cache, db];
 
@@ -69,7 +71,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'All five diagrams below use the same three pieces, so you can compare exactly who talks to whom, and in what order. The running example is Meera’s lamp, product 7. Its price is stored in whole rupees, so ₹1,499 is `1499`.',
+      text: 'All five diagrams below use the same three pieces, so you can compare exactly who talks to whom, and in what order. Two pieces are joined by a line only when they talk in that strategy. The running example is Meera’s lamp, product 7. Its price is stored in whole rupees, so ₹1,499 is `1499`.',
     },
     { kind: 'heading', text: 'Cache-aside (lazy loading)' },
     {
@@ -79,11 +81,11 @@ export default defineLesson({
     {
       kind: 'diagram',
       diagram: {
-        title: 'Cache-aside: a read miss, then a write',
+        title: 'Cache-aside: a miss, a write, then a fresh read',
         width: 800,
         height: 340,
         nodes,
-        edges,
+        edges: appTalksToBoth,
         steps: [
           {
             title: 'Read: ask the cache',
@@ -135,17 +137,53 @@ export default defineLesson({
             focus: ['app', 'db'],
             activeEdges: ['a-d'],
             nodeState: { db: { tone: 'ok', badge: '1299' }, cache: { tone: 'warn', note: 'product:7 = 1499 (stale)' } },
-            packets: [{ path: ['app', 'db'], label: 'UPDATE …' }],
+            packets: [
+              { path: ['app', 'db'], label: 'UPDATE …' },
+              { path: ['db', 'app'], label: 'OK', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'SQL', content: 'UPDATE products\nSET price = 1299\nWHERE id = 7;' }],
           },
           {
             title: 'Write: delete the cached copy',
-            caption: 'Then it deletes `product:7` from the cache. The next read misses and loads ₹1,299 from the database. Why delete instead of writing the new value in? It avoids a **race**: two requests running at the same time, where the result depends on which one finishes first. [The next lesson](lesson:cache-invalidation-and-eviction) shows it step by step.',
+            caption: 'Then it deletes `product:7` from the cache. Why delete instead of writing the new value in? It avoids a **race**: two requests running at the same time, where the result depends on which one finishes first. [The next lesson](lesson:cache-invalidation-and-eviction) shows it step by step.',
             focus: ['app', 'cache'],
             activeEdges: ['a-c'],
             nodeState: { db: { badge: '1299' }, cache: { note: 'product:7 removed' } },
             packets: [{ path: ['app', 'cache'], label: 'DEL product:7' }],
             inspect: [{ label: 'Cache command', content: '> DEL product:7\n(integer) 1' }],
+          },
+          {
+            title: 'The next read misses',
+            caption: 'A moment later, the next customer opens the lamp’s page. The key is gone, so the cache misses, just like on the very first read.',
+            focus: ['app', 'cache'],
+            activeEdges: ['a-c'],
+            nodeState: { db: { badge: '1299' }, cache: { tone: 'warn', badge: 'MISS' } },
+            packets: [
+              { path: ['app', 'cache'], label: 'GET product:7' },
+              { path: ['cache', 'app'], label: '(nil)', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Cache reply', content: '> GET product:7\n(nil)' }],
+          },
+          {
+            title: 'The database has the new price',
+            caption: 'The app reads product 7 from the database, and this time the row says ₹1,299.',
+            focus: ['app', 'db'],
+            activeEdges: ['a-d'],
+            nodeState: { db: { tone: 'ok', badge: '1 row' } },
+            packets: [
+              { path: ['app', 'db'], label: 'SELECT …' },
+              { path: ['db', 'app'], label: '1 row', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Row returned', content: 'id | name | price\n---+------+------\n 7 | Lamp | 1299' }],
+          },
+          {
+            title: 'The cache holds the new price',
+            caption: 'The app caches the new row with a fresh 10-minute TTL. The page, the cache and the database all say ₹1,299 a moment after the change, not up to 10 minutes later as in Meera’s story.',
+            focus: ['app', 'cache'],
+            activeEdges: ['a-c'],
+            nodeState: { cache: { tone: 'ok', badge: 'stored', note: 'product:7 = 1299' }, db: { tone: 'ok', badge: '1299' } },
+            packets: [{ path: ['app', 'cache'], label: 'SET product:7', tone: 'data' }],
+            inspect: [{ label: 'Cache command', content: `> SET product:7 '${LAMP_NEW}' EX 600\nOK` }],
           },
         ],
       },
@@ -171,7 +209,7 @@ export default defineLesson({
         width: 800,
         height: 340,
         nodes,
-        edges,
+        edges: cacheTalksToDb,
         steps: [
           {
             title: 'The app asks only the cache',
@@ -243,7 +281,7 @@ export default defineLesson({
         width: 800,
         height: 340,
         nodes,
-        edges,
+        edges: cacheTalksToDb,
         steps: [
           {
             title: 'The app writes to the cache layer',
@@ -309,7 +347,7 @@ export default defineLesson({
         width: 800,
         height: 340,
         nodes,
-        edges,
+        edges: appTalksToBoth,
         steps: [
           {
             title: 'A new order goes to the database',
@@ -390,7 +428,7 @@ export default defineLesson({
         width: 800,
         height: 340,
         nodes,
-        edges,
+        edges: cacheTalksToDb,
         steps: [
           {
             title: 'A view is counted in the cache',
@@ -398,7 +436,10 @@ export default defineLesson({
             focus: ['app', 'cache'],
             activeEdges: ['a-c'],
             nodeState: { cache: { tone: 'ok', badge: '1,041', note: 'views:post:7' }, db: { note: 'views = 1,040' } },
-            packets: [{ path: ['app', 'cache'], label: 'INCR views:post:7' }],
+            packets: [
+              { path: ['app', 'cache'], label: 'INCR views:post:7' },
+              { path: ['cache', 'app'], label: '1041', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'Cache command', content: '> INCR views:post:7\n(integer) 1041' }],
           },
           {

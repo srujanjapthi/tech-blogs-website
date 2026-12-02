@@ -408,7 +408,7 @@ public class GrandCafe implements RestaurantPartner {
     },
     {
       kind: 'text',
-      text: 'You will meet both fakes at work. The first throws `UnsupportedOperationException`, Java’s standard way to say "this object does not support this method" (TypeScript throws a plain `Error`). The second returns 0. It never crashes, but it is a quiet lie: Asha took orders all week.\n\n**A method that exists only to throw is a promise the class cannot keep.**',
+      text: 'You will meet both fakes at work. The first throws `UnsupportedOperationException`, Java’s standard way to say "this object does not support this method" (TypeScript throws a plain `Error`). The second returns 0. It never crashes, but it is a quiet lie: Asha has been taking orders since Friday.\n\n**A method that exists only to throw is a promise the class cannot keep.**',
     },
     { kind: 'heading', text: 'Monday, 9 am' },
     {
@@ -496,7 +496,7 @@ console.log(\`Asha's orders this week: \${asha.getOrdersThisWeek()}\`);
     {
       kind: 'diagram',
       diagram: {
-        title: 'A fake method fails while the program runs',
+        title: 'Two fake methods: a crash and a quiet lie',
         width: 800,
         height: 360,
         nodes: [rCode, rJob, rCafe, rAsha],
@@ -504,11 +504,12 @@ console.log(\`Asha's orders this week: \${asha.getOrdersThisWeek()}\`);
           { id: 'c-j', from: 'code', to: 'job' },
           { id: 'j-cafe', from: 'job', to: 'cafe' },
           { id: 'j-asha', from: 'job', to: 'asha' },
+          { id: 'c-asha', from: 'code', to: 'asha', curve: 60 },
         ],
         steps: [
           {
             title: 'Two partners, one list',
-            caption: 'Grand Cafe has recorded two sales. Asha’s kitchen has no sales data at all. Both are `RestaurantPartner` objects, so both fit in the list.',
+            caption: 'Monday, 9 am. Grand Cafe has recorded two sales. Asha’s kitchen has no sales data at all. Both are `RestaurantPartner` objects, so both fit in the report’s list.',
             focus: ['cafe', 'asha'],
             inspect: [
               { label: 'cafe', content: 'weeklySalesPaise = 90000\nordersThisWeek   = 2', language: 'text' },
@@ -560,6 +561,22 @@ console.log(\`Asha's orders this week: \${asha.getOrdersThisWeek()}\`);
             nodeState: { job: { tone: 'error', badge: 'no result' } },
             packets: [{ path: ['job', 'code'], label: 'exception', tone: 'error' }],
             inspect: [{ label: 'Console', content: 'Report failed: Home kitchens have no sales reports', language: 'text' }],
+          },
+          {
+            title: 'Ask Asha for her order count',
+            caption: 'Your code then asks Asha’s kitchen directly how many orders it took this week. She has been cooking twenty boxes a day since Friday.',
+            focus: ['code', 'asha'],
+            activeEdges: ['c-asha'],
+            packets: [{ path: ['code', 'asha'], label: 'getOrdersThis…()' }],
+          },
+          {
+            title: 'A quiet lie',
+            caption: 'The second fake returns 0, and nothing crashes. One fake broke the whole report. The other slips a wrong number into it, and nobody notices. Neither was caught before the program ran.',
+            focus: ['code', 'asha'],
+            activeEdges: ['c-asha'],
+            nodeState: { asha: { tone: 'warn', badge: 'returns 0' } },
+            packets: [{ path: ['asha', 'code'], label: '0', tone: 'response' }],
+            inspect: [{ label: 'Console', content: "Report failed: Home kitchens have no sales reports\nAsha's orders this week: 0", language: 'text' }],
           },
         ],
       },

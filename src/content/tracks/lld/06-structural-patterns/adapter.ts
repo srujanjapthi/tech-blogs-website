@@ -92,6 +92,44 @@ const rSdk: DiagramNode = {
   info: 'The SDK object that really talks to LegacyPay. Here it only prints a line and applies the test account’s ₹5,000 limit.',
 };
 
+/* ---------- The tempting fix at run time (before the adapter) ---------- */
+
+const tCheckout: DiagramNode = {
+  id: 'checkout',
+  label: 'checkout: CheckoutService',
+  kind: 'object',
+  x: 400,
+  y: 90,
+  w: 240,
+  info: 'The quick version of the checkout. Its field is a `LegacyPayClient`, so it has to do LegacyPay’s conversions itself.',
+};
+
+const tSdk: DiagramNode = { ...rSdk, y: 200 };
+
+const tSubs: DiagramNode = {
+  id: 'subs',
+  label: 'Subscriptions',
+  sublabel: 'also takes payments',
+  kind: 'generic',
+  x: 400,
+  y: 200,
+  w: 180,
+  hidden: true,
+  info: 'Another part of the app that charges cards. With no shared interface, it calls the SDK directly too.',
+};
+
+const tTips: DiagramNode = {
+  id: 'tips',
+  label: 'Tips',
+  sublabel: 'also takes payments',
+  kind: 'generic',
+  x: 400,
+  y: 310,
+  w: 180,
+  hidden: true,
+  info: 'Tipping the rider charges a card as well, so it repeats the same conversion and the same string check.',
+};
+
 /* ---------- Diagram 3: the class adapter ---------- */
 
 const kAdaptee: DiagramNode = {
@@ -237,6 +275,92 @@ export default defineLesson({
 }`,
         },
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The tempting fix: the checkout speaks LegacyPay',
+        width: 800,
+        height: 370,
+        nodes: [rCode, tCheckout, tSdk, tSubs, tTips],
+        edges: [
+          { id: 'c-ch', from: 'code', to: 'checkout' },
+          { id: 'ch-s', from: 'checkout', to: 'sdk' },
+          { id: 'subs-s', from: 'subs', to: 'sdk', hidden: true },
+          { id: 'tips-s', from: 'tips', to: 'sdk', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'The checkout holds the SDK itself',
+            caption: 'In the quick version, your code hands a `LegacyPayClient` straight to the checkout. There is no `PaymentGateway` in between.',
+            focus: ['checkout', 'sdk'],
+            activeEdges: ['ch-s'],
+            inspect: [{ label: 'References', content: 'checkout.legacyPay -> sdk  (type LegacyPayClient)', language: 'text' }],
+          },
+          {
+            title: 'Your code starts a checkout',
+            caption: 'Your code calls `checkout("A-1001", "4242424242424242", 25550)` for Ravi’s ₹255.50 dinner.',
+            focus: ['code', 'checkout'],
+            activeEdges: ['c-ch'],
+            packets: [{ path: ['code', 'checkout'], label: 'checkout(A-1001)' }],
+          },
+          {
+            title: 'The checkout does LegacyPay’s maths',
+            caption: 'Before it can pay, the checkout has to think in LegacyPay’s terms. It divides by 100.0 to get rupees as a `double`.',
+            focus: ['checkout'],
+            nodeState: { checkout: { tone: 'busy', badge: 'vendor maths' } },
+            inspect: [{ label: 'Inside checkout', content: 'totalPaise = 25550\nrupees     = 255.5', language: 'text' }],
+          },
+          {
+            title: 'The checkout calls the SDK',
+            caption: 'The checkout calls `makePayment(cardNumber, 255.5)`, the SDK’s own method, in the SDK’s own terms.',
+            focus: ['checkout', 'sdk'],
+            activeEdges: ['ch-s'],
+            packets: [{ path: ['checkout', 'sdk'], label: 'makePayment(255.5)' }],
+          },
+          {
+            title: 'The SDK answers in its own words',
+            caption: '₹255.50 is under the ₹5,000 limit. The SDK prints its line and returns the string `"APPROVED"`.',
+            focus: ['checkout', 'sdk'],
+            activeEdges: ['ch-s'],
+            nodeState: { sdk: { tone: 'ok', badge: 'approved' } },
+            packets: [{ path: ['sdk', 'checkout'], label: '"APPROVED"', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'LegacyPay: charging 255.5 INR to card ending 4242', language: 'text' }],
+          },
+          {
+            title: 'The checkout reads a vendor’s word',
+            caption: 'The checkout compares the status with `"APPROVED"`, prints its message and returns. It works, but business code now knows rupees, doubles and LegacyPay’s status words.',
+            focus: ['code', 'checkout'],
+            activeEdges: ['c-ch'],
+            nodeState: { checkout: { tone: 'warn', badge: 'knows LegacyPay' } },
+            packets: [{ path: ['checkout', 'code'], label: 'done', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Order A-1001 paid', language: 'text' }],
+          },
+          {
+            title: 'The same lines, again and again',
+            caption: 'Subscriptions and tips take payments too. Each one repeats the division and the string check, and each copy is one more chance to get the conversion wrong.',
+            show: ['subs', 'tips', 'subs-s', 'tips-s'],
+            focus: ['checkout', 'subs', 'tips', 'sdk'],
+            activeEdges: ['ch-s', 'subs-s', 'tips-s'],
+            nodeState: {
+              checkout: { tone: 'warn', badge: 'own conversion' },
+              subs: { tone: 'warn', badge: 'own conversion' },
+              tips: { tone: 'warn', badge: 'own conversion' },
+            },
+          },
+          {
+            title: 'A new provider means editing all of them',
+            caption: 'If the company moves to another provider next year, every one of these business classes changes. None of them can be tested with a fake gateway either, because there is no interface to fake.',
+            focus: ['checkout', 'subs', 'tips', 'sdk'],
+            activeEdges: ['ch-s', 'subs-s', 'tips-s'],
+            nodeState: {
+              checkout: { tone: 'error', badge: 'must change' },
+              subs: { tone: 'error', badge: 'must change' },
+              tips: { tone: 'error', badge: 'must change' },
+            },
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -584,10 +708,85 @@ checkout.checkout('A-1002', '4242424242424242', 649990);
           },
           {
             title: 'The order is paid',
-            caption: 'The checkout sees `true` and prints its message. It worked with LegacyPay without a single line that mentions LegacyPay.',
-            focus: ['checkout'],
+            caption: 'The checkout sees `true`, prints its message and returns to your code. It worked with LegacyPay without a single line that mentions LegacyPay.',
+            focus: ['code', 'checkout'],
+            activeEdges: ['c-ch'],
             nodeState: { checkout: { tone: 'ok', badge: 'paid' } },
+            packets: [{ path: ['checkout', 'code'], label: 'done', tone: 'response' }],
             inspect: [{ label: 'Console', content: 'Order A-1001 paid', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'Priya’s team lunch takes the same path. This time the SDK says no, and its answer changes form on the way back too.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The ₹6,499.90 lunch is declined',
+        width: 800,
+        height: 350,
+        nodes: [rCode, rCheckout, rAdapter, rSdk],
+        edges: [
+          { id: 'c-ch', from: 'code', to: 'checkout' },
+          { id: 'ch-a', from: 'checkout', to: 'adapter' },
+          { id: 'a-s', from: 'adapter', to: 'sdk' },
+        ],
+        steps: [
+          {
+            title: 'A bigger order',
+            caption: 'Your code calls `checkout("A-1002", "4242424242424242", 649990)` for the team lunch. ₹6,499.90 is 649990 paise.',
+            focus: ['code', 'checkout'],
+            activeEdges: ['c-ch'],
+            packets: [{ path: ['code', 'checkout'], label: 'checkout(A-1002)' }],
+          },
+          {
+            title: 'The checkout calls the interface',
+            caption: 'Same code as before: the checkout calls `gateway.charge(cardNumber, 649990)` and has no idea an adapter is behind it.',
+            focus: ['checkout', 'adapter'],
+            activeEdges: ['ch-a'],
+            packets: [{ path: ['checkout', 'adapter'], label: 'charge(…, 649990)' }],
+          },
+          {
+            title: 'The adapter converts the amount',
+            caption: '649990 / 100.0 gives the closest `double` to 6499.9, a tiny fraction below it. It still prints as 6499.9.',
+            focus: ['adapter'],
+            nodeState: { adapter: { tone: 'busy', badge: 'translating' } },
+            inspect: [{ label: 'Inside charge', content: 'amountPaise    = 649990\namountInRupees = 6499.9   (closest double)', language: 'text' }],
+          },
+          {
+            title: 'The adapter calls the SDK',
+            caption: 'The adapter calls `makePayment(cardNumber, 6499.9)`.',
+            focus: ['adapter', 'sdk'],
+            activeEdges: ['a-s'],
+            packets: [{ path: ['adapter', 'sdk'], label: 'makePayment(…)' }],
+          },
+          {
+            title: 'The SDK declines',
+            caption: 'The amount is over the test account’s ₹5,000 limit. The SDK prints its line and returns `"DECLINED"`.',
+            focus: ['adapter', 'sdk'],
+            activeEdges: ['a-s'],
+            nodeState: { sdk: { tone: 'error', badge: 'declined' } },
+            packets: [{ path: ['sdk', 'adapter'], label: '"DECLINED"', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'LegacyPay: charging 6499.9 INR to card ending 4242', language: 'text' }],
+          },
+          {
+            title: 'The adapter translates the refusal',
+            caption: '`"DECLINED"` is not `"APPROVED"`, so the adapter returns `false`. A refusal crosses the adapter in the same shape as an approval: a `boolean`.',
+            focus: ['checkout', 'adapter'],
+            activeEdges: ['ch-a'],
+            packets: [{ path: ['adapter', 'checkout'], label: 'false', tone: 'error' }],
+          },
+          {
+            title: 'The order is declined',
+            caption: 'The checkout takes its `else` branch, prints the decline and returns. It handled LegacyPay’s refusal without ever seeing LegacyPay’s word for it.',
+            focus: ['code', 'checkout'],
+            activeEdges: ['c-ch'],
+            nodeState: { checkout: { tone: 'warn', badge: 'declined' } },
+            packets: [{ path: ['checkout', 'code'], label: 'done', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Order A-1002 declined', language: 'text' }],
           },
         ],
       },

@@ -77,8 +77,11 @@
   color: var(--text-subtle);
 }
 
+/* Room for the five newest events from the start, so new events never make the lab taller. */
 .log {
   display: grid;
+  align-content: start;
+  min-height: calc(5 * 1.5 * 0.78rem + 4 * 4px + 22px);
   gap: 4px;
   margin: 0;
   padding: 10px 12px;
@@ -87,6 +90,13 @@
   border-radius: var(--radius-sm);
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+/* Phones: each event wraps to about two lines. */
+@container lab (max-width: 520px) {
+  .log {
+    min-height: calc(10 * 1.5 * 0.78rem + 4 * 4px + 22px);
+  }
 }
 
 .log li {
@@ -114,6 +124,8 @@
   color: var(--warn);
 }
 
-.empty {
+/* The empty message spans the whole row instead of squeezing into the time column. */
+.log .empty {
+  display: block;
   color: var(--text-subtle);
 }

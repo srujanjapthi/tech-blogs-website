@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { setLessonComplete } from '@/features/progress/progressStore';
 import { readJson, writeJson } from '@/lib/storage';
+import { EXPLAIN_SECTION_ID, REFERENCES_SECTION_ID, TAKEAWAYS_SECTION_ID } from './sections';
 
 /* ---------------------------------------------------------------------------
  * Sidebar: width and collapsed state, remembered in this browser.
@@ -75,6 +77,20 @@ export function readReadingPosition(lessonKey: string): string | null {
   return readJson(POSITION_KEY, isPositions, {})[lessonKey] ?? null;
 }
 
+/** The closing sections every lesson ends with; reaching one means the lesson itself has been read. */
+const END_SECTIONS = new Set([EXPLAIN_SECTION_ID, TAKEAWAYS_SECTION_ID, REFERENCES_SECTION_ID]);
+
+/**
+ * The section to offer "Continue reading" for, or null: nothing is offered for
+ * a lesson already marked complete, or when the reader had reached its closing
+ * sections (there is nothing left to continue).
+ */
+export function resumeCandidate(lessonKey: string, complete: boolean): string | null {
+  if (complete) return null;
+  const id = readReadingPosition(lessonKey);
+  return id && !END_SECTIONS.has(id) ? id : null;
+}
+
 export function saveReadingPosition(lessonKey: string, sectionId: string | null): void {
   const all = readJson(POSITION_KEY, isPositions, {});
   if (sectionId === null) delete all[lessonKey];
@@ -86,6 +102,31 @@ export function saveReadingPosition(lessonKey: string, sectionId: string | null)
   const keys = Object.keys(all);
   for (const old of keys.slice(0, Math.max(0, keys.length - MAX_POSITIONS))) delete all[old];
   writeJson(POSITION_KEY, all);
+}
+
+/* ---------------------------------------------------------------------------
+ * Marking lessons done. "Next lesson" marks the lesson it leaves as done, but
+ * never one the reader deliberately marked as not done.
+ * ------------------------------------------------------------------------- */
+
+const UNMARKED_KEY = 'bp:unmarked:v1';
+const MAX_UNMARKED = 300;
+
+function isKeyList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= MAX_UNMARKED * 2 && value.every((k) => typeof k === 'string' && k.length < 200);
+}
+
+/** Marks a lesson done or not done because the reader asked to, and remembers an "un-mark". */
+export function setLessonCompleteByReader(lessonKey: string, complete: boolean): void {
+  const unmarked = readJson(UNMARKED_KEY, isKeyList, []).filter((k) => k !== lessonKey);
+  if (!complete) unmarked.push(lessonKey);
+  writeJson(UNMARKED_KEY, unmarked.slice(-MAX_UNMARKED));
+  setLessonComplete(lessonKey, complete);
+}
+
+/** True when the reader marked this lesson as not done themselves (so it is never marked done for them). */
+export function wasUnmarkedByReader(lessonKey: string): boolean {
+  return readJson(UNMARKED_KEY, isKeyList, []).includes(lessonKey);
 }
 
 /* ---------------------------------------------------------------------------
@@ -107,16 +148,34 @@ export function jumpToSection(id: string, reducedMotion: boolean): boolean {
   return true;
 }
 
+/** Height covered at the top of the window: the site header, plus the lesson's reading bar where it is shown. */
+export function pageTopInset(): number {
+  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 60;
+  const bar = document.querySelector<HTMLElement>('[data-reading-bar]');
+  return header + (bar && bar.offsetParent !== null ? bar.offsetHeight : 0);
+}
+
+/**
+ * An element's distance from the top of the document, from layout alone: unlike
+ * getBoundingClientRect it ignores transforms, such as the lesson body's short
+ * entrance animation, which would otherwise put the landing spot a few pixels off.
+ */
+export function documentTop(el: HTMLElement): number {
+  let top = 0;
+  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) top += node.offsetTop;
+  return top;
+}
+
 /**
  * Scrolls the page vertically so `target` is at the top (below the header) or in the middle.
  * Unlike scrollIntoView, it never scrolls sideways or moves other scroll areas.
  */
 export function scrollPageTo(target: Element, where: 'start' | 'center', reducedMotion: boolean): void {
-  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 60;
+  const header = pageTopInset();
   const r = target.getBoundingClientRect();
   const top =
     where === 'start'
-      ? window.scrollY + r.top - header - 24
+      ? (target instanceof HTMLElement ? documentTop(target) : window.scrollY + r.top) - header - 24
       : window.scrollY + r.top + r.height / 2 - (header + (window.innerHeight - header) / 2);
   window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? 'auto' : 'smooth' });
 }

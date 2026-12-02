@@ -83,6 +83,98 @@ const worker2: DiagramNode = {
   info: 'The pool’s second thread. Reusing two threads for all tasks avoids the cost of creating a new thread for every task.',
 };
 
+/* ---------- Diagram 3: two calls started together ---------- */
+
+const futureCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  sublabel: 'builds the page',
+  kind: 'generic',
+  x: 120,
+  y: 200,
+  w: 160,
+  info: 'The code that builds the booking page. It starts both calls, then waits once for the combined result.',
+};
+
+const seatingService: DiagramNode = {
+  id: 'seating',
+  label: 'Seating service',
+  sublabel: 'seats left',
+  kind: 'service',
+  x: 640,
+  y: 100,
+  w: 170,
+  info: 'Answers how many seats are left on a train. Each call takes about 200 ms.',
+};
+
+const fareService: DiagramNode = {
+  id: 'fare',
+  label: 'Fare service',
+  sublabel: 'fare in paise',
+  kind: 'service',
+  x: 640,
+  y: 300,
+  w: 170,
+  info: 'Answers the fare for a train, in paise. Each call also takes about 200 ms.',
+};
+
+/* ---------- Diagram 4: a read-write lock on the seat map ---------- */
+
+const reader1: DiagramNode = {
+  id: 'r1',
+  label: 'Page view 1',
+  sublabel: 'a reader',
+  kind: 'object',
+  x: 130,
+  y: 60,
+  w: 150,
+  info: 'A thread showing the seat map to one customer. It only reads, through `getOwner`.',
+};
+
+const reader2: DiagramNode = {
+  id: 'r2',
+  label: 'Page view 2',
+  sublabel: 'a reader',
+  kind: 'object',
+  x: 130,
+  y: 160,
+  w: 150,
+  info: 'Another customer looking at the same seat map at the same time.',
+};
+
+const writerThread: DiagramNode = {
+  id: 'w',
+  label: 'Booking',
+  sublabel: 'the writer',
+  kind: 'object',
+  x: 130,
+  y: 260,
+  w: 150,
+  info: 'The thread booking S4-32 for Asha. It changes the map, so it needs the write lock.',
+};
+
+const reader3: DiagramNode = {
+  id: 'r3',
+  label: 'Page view 3',
+  sublabel: 'a reader',
+  kind: 'object',
+  x: 130,
+  y: 360,
+  w: 150,
+  info: 'A third customer who opens the seat map while the booking is being written.',
+};
+
+const seatMapObj: DiagramNode = {
+  id: 'map',
+  label: 'seatMap: SeatMap',
+  sublabel: 'ReentrantReadWriteLock',
+  kind: 'object',
+  x: 600,
+  y: 210,
+  w: 200,
+  info: 'The `SeatMap` from the code above. Its `rwLock` gives a read lock that many threads can share and a write lock that one thread holds alone.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -202,29 +294,70 @@ export default defineLesson({
             caption: 'The sender finishes B1 and takes B2. That frees a slot, so the waiting `put(B4)` completes and the booking thread carries on.',
             focus: ['prod', 'queue', 'cons'],
             activeEdges: ['p-q', 'q-c'],
-            nodeState: { cons: { tone: 'busy', badge: 'sending B2' } },
+            nodeState: { cons: { tone: 'busy', badge: 'sending B2' }, queue: { tone: 'warn', badge: 'full' } },
             packets: [
               { path: ['queue', 'cons'], label: 'B2', tone: 'data' },
               { path: ['prod', 'queue'], label: 'B4 added', tone: 'event', delay: 1 },
             ],
-            inspect: [{ label: 'queue (capacity 2)', content: '[ B3, B4 ]', language: 'text' }],
+            inspect: [
+              { label: 'queue (capacity 2)', content: '[ B3, B4 ]', language: 'text' },
+              { label: 'Output so far', content: 'sent ticket B1 to 98765 43210', language: 'text' },
+            ],
+          },
+          {
+            title: 'The sender takes B3',
+            caption: 'About 100 ms later, B2’s SMS has gone out. The sender takes B3, and one slot is free again.',
+            focus: ['queue', 'cons'],
+            activeEdges: ['q-c'],
+            nodeState: { cons: { tone: 'busy', badge: 'sending B3' } },
+            packets: [{ path: ['queue', 'cons'], label: 'B3', tone: 'data' }],
+            inspect: [
+              { label: 'queue (capacity 2)', content: '[ B4 ]', language: 'text' },
+              { label: 'Output so far', content: 'sent ticket B1 to 98765 43210\nsent ticket B2 to 98450 12345', language: 'text' },
+            ],
           },
           {
             title: 'Shutting down with a poison pill',
-            caption: 'The app is closing. After its last job, the producer puts the special `STOP` job on the queue. It waits behind the real jobs, so none of them is lost.',
+            caption: 'The app is closing. After its last job, the producer puts the special `STOP` job on the queue, behind the real jobs, so none of them is lost. Then it calls `sender.join()` to wait for the sender to finish.',
             focus: ['prod', 'queue'],
             activeEdges: ['p-q'],
+            nodeState: { prod: { tone: 'warn', badge: 'join(): waiting' }, queue: { tone: 'warn', badge: 'full' }, cons: { tone: 'busy', badge: 'sending B3' } },
             packets: [{ path: ['prod', 'queue'], label: 'put(STOP)', tone: 'event' }],
             inspect: [{ label: 'queue (capacity 2)', content: '[ B4, STOP ]   (B3 is being sent)', language: 'text' }],
           },
           {
-            title: 'The consumer stops',
-            caption: 'The sender sends B3 and B4, then takes `STOP`. It recognizes the poison pill, leaves its loop, and its thread ends.',
+            title: 'The sender takes B4',
+            caption: 'B3’s SMS goes out, and the sender takes B4. Only the poison pill is left in the queue.',
             focus: ['queue', 'cons'],
             activeEdges: ['q-c'],
-            nodeState: { cons: { tone: 'ok', badge: 'stopped' } },
+            nodeState: { prod: { tone: 'warn', badge: 'join(): waiting' }, cons: { tone: 'busy', badge: 'sending B4' } },
+            packets: [{ path: ['queue', 'cons'], label: 'B4', tone: 'data' }],
+            inspect: [
+              { label: 'queue (capacity 2)', content: '[ STOP ]', language: 'text' },
+              { label: 'Output so far', content: 'sent ticket B1 to 98765 43210\nsent ticket B2 to 98450 12345\nsent ticket B3 to 99001 23456', language: 'text' },
+            ],
+          },
+          {
+            title: 'The consumer stops',
+            caption: 'The sender finishes B4, then takes `STOP`. It recognizes the poison pill, leaves its loop, and its thread ends.',
+            focus: ['queue', 'cons'],
+            activeEdges: ['q-c'],
+            nodeState: { prod: { tone: 'warn', badge: 'join(): waiting' }, cons: { tone: 'ok', badge: 'stopped' } },
             packets: [{ path: ['queue', 'cons'], label: 'STOP', tone: 'data' }],
             inspect: [{ label: 'queue (capacity 2)', content: '[ ]', language: 'text' }],
+          },
+          {
+            title: 'The producer’s join() returns',
+            caption: 'The sender’s thread has ended, so `sender.join()` returns and the producer prints “sender stopped”. All four tickets went out in order, and the producer only ever waited for room on the rail.',
+            focus: ['prod', 'queue', 'cons'],
+            nodeState: { prod: { tone: 'ok', badge: 'done' }, cons: { tone: 'ok', badge: 'stopped' } },
+            inspect: [
+              {
+                label: 'Output',
+                content: 'sent ticket B1 to 98765 43210\nsent ticket B2 to 98450 12345\nsent ticket B3 to 99001 23456\nsent ticket B4 to 90080 67890\nsender stopped',
+                language: 'text',
+              },
+            ],
           },
         ],
       },
@@ -342,6 +475,8 @@ System.out.println("sender stopped");
         nodes: [poolCode, taskQueue, worker1, worker2],
         edges: [
           { id: 'c-q', from: 'code', to: 'tq' },
+          { id: 'c-1', from: 'code', to: 'w1', hidden: true },
+          { id: 'c-2', from: 'code', to: 'w2', hidden: true },
           { id: 'q-1', from: 'tq', to: 'w1', hidden: true },
           { id: 'q-2', from: 'tq', to: 'w2', hidden: true },
         ],
@@ -355,8 +490,9 @@ System.out.println("sender stopped");
           {
             title: 'Submit ticket B1',
             caption: 'Your code submits a task that renders the PDF ticket for booking B1. Fewer than two threads are running, so the pool starts worker 1 and hands it B1 as its first task. `submit` returns a `Future` at once.',
-            show: ['w1'],
+            show: ['w1', 'c-1'],
             focus: ['code', 'w1'],
+            activeEdges: ['c-1'],
             nodeState: { w1: { tone: 'busy', badge: 'B1' } },
             packets: [{ path: ['code', 'w1'], label: 'submit(B1)' }],
             inspect: [{ label: 'Pool', content: 'threads    = 1 of 2\ntask queue = [ ]', language: 'text' }],
@@ -364,8 +500,9 @@ System.out.println("sender stopped");
           {
             title: 'Submit ticket B2',
             caption: 'There is still room for a second thread, so the pool starts worker 2 with B2. Both threads are now busy.',
-            show: ['w2'],
+            show: ['w2', 'c-2'],
             focus: ['code', 'w2'],
+            activeEdges: ['c-2'],
             nodeState: { w1: { tone: 'busy', badge: 'B1' }, w2: { tone: 'busy', badge: 'B2' } },
             packets: [{ path: ['code', 'w2'], label: 'submit(B2)' }],
             inspect: [{ label: 'Pool', content: 'threads    = 2 of 2\ntask queue = [ ]', language: 'text' }],
@@ -390,32 +527,57 @@ System.out.println("sender stopped");
             nodeState: { code: { tone: 'warn', badge: 'waiting' }, w1: { tone: 'busy', badge: 'B1' }, w2: { tone: 'busy', badge: 'B2' } },
           },
           {
-            title: 'B1 finishes; worker 1 takes B3',
-            caption: 'Worker 1 finishes B1. Its result is stored in B1’s future, which wakes your code. Worker 1 takes the next task, B3, from the queue.',
-            focus: ['code', 'tq', 'w1'],
+            title: 'B1 finishes',
+            caption: 'Worker 1 finishes B1. Its result is stored in B1’s future, which wakes your code. Your code prints the first line, then calls `get()` on B2’s future.',
+            focus: ['code', 'w1'],
+            activeEdges: ['c-1'],
+            nodeState: { code: { tone: 'warn', badge: 'waiting on B2' }, w2: { tone: 'busy', badge: 'B2' } },
+            packets: [{ path: ['w1', 'code'], label: 'B1 result', tone: 'response' }],
+            inspect: [{ label: 'Output so far', content: 'ticket B1 rendered by pool-1-thread-1', language: 'text' }],
+          },
+          {
+            title: 'Worker 1 takes B3',
+            caption: 'Worker 1 is free, so it takes the next task, B3, from the queue. No new thread was needed.',
+            focus: ['tq', 'w1'],
             activeEdges: ['q-1'],
-            nodeState: { w1: { tone: 'busy', badge: 'B3' }, w2: { tone: 'busy', badge: 'B2' } },
-            packets: [
-              { path: ['w1', 'code'], label: 'B1 result', tone: 'response' },
-              { path: ['tq', 'w1'], label: 'B3', tone: 'data', delay: 1 },
-            ],
+            nodeState: { code: { tone: 'warn', badge: 'waiting on B2' }, w1: { tone: 'busy', badge: 'B3' }, w2: { tone: 'busy', badge: 'B2' } },
+            packets: [{ path: ['tq', 'w1'], label: 'B3', tone: 'data' }],
             inspect: [{ label: 'Pool', content: 'threads    = 2 of 2\ntask queue = [ B4 ]', language: 'text' }],
           },
           {
             title: 'B2 finishes; worker 2 takes B4',
-            caption: 'Worker 2 finishes B2 and takes B4. The same two threads run all four tasks.',
-            focus: ['tq', 'w2'],
-            activeEdges: ['q-2'],
-            nodeState: { w1: { tone: 'busy', badge: 'B3' }, w2: { tone: 'busy', badge: 'B4' } },
-            packets: [{ path: ['tq', 'w2'], label: 'B4', tone: 'data' }],
+            caption: 'Worker 2 finishes B2, so `get()` on B2’s future returns and your code prints the second line. Worker 2 takes the last task, B4.',
+            focus: ['code', 'tq', 'w2'],
+            activeEdges: ['c-2', 'q-2'],
+            nodeState: { code: { tone: 'warn', badge: 'waiting on B3' }, w1: { tone: 'busy', badge: 'B3' }, w2: { tone: 'busy', badge: 'B4' } },
+            packets: [
+              { path: ['w2', 'code'], label: 'B2 result', tone: 'response' },
+              { path: ['tq', 'w2'], label: 'B4', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'Pool', content: 'threads    = 2 of 2\ntask queue = [ ]', language: 'text' }],
           },
           {
-            title: 'Shutting the pool down',
-            caption: 'Your code calls `close()`. The pool refuses new tasks, waits for B3 and B4 to finish, and then its threads end. Without this, the pool’s threads would keep the program running.',
+            title: 'B3 and B4 finish',
+            caption: 'B3 and B4 finish, and your code collects both results, in the order it asks for them. Two reused threads rendered all four tickets.',
             focus: ['code', 'w1', 'w2'],
+            activeEdges: ['c-1', 'c-2'],
+            nodeState: { w1: { tone: 'ok', badge: 'idle' }, w2: { tone: 'ok', badge: 'idle' } },
+            packets: [
+              { path: ['w1', 'code'], label: 'B3 result', tone: 'response' },
+              { path: ['w2', 'code'], label: 'B4 result', tone: 'response', delay: 0.6 },
+            ],
+            inspect: [{ label: 'Output', content: 'ticket B1 rendered by pool-1-thread-1\nticket B2 rendered by pool-1-thread-2\nticket B3 rendered by pool-1-thread-1\nticket B4 rendered by pool-1-thread-2', language: 'text' }],
+          },
+          {
+            title: 'Shutting the pool down',
+            caption: 'The try-with-resources block ends and calls `close()`. The pool refuses new tasks and waits for running ones; none are left, so its two threads end at once. Without this, they would keep the program running.',
+            focus: ['code', 'tq', 'w1', 'w2'],
+            activeEdges: ['c-q'],
             nodeState: { w1: { tone: 'ok', badge: 'ended' }, w2: { tone: 'ok', badge: 'ended' } },
-            packets: [{ path: ['code', 'tq'], label: 'close()' }],
+            packets: [
+              { path: ['code', 'tq'], label: 'close()' },
+              { path: ['tq', 'code'], label: 'closed', tone: 'response', delay: 1 },
+            ],
           },
         ],
       },
@@ -486,7 +648,71 @@ public class Main {
     { kind: 'heading', text: 'Futures: results that arrive later' },
     {
       kind: 'text',
-      text: 'A `Future` from a pool can only be waited on. `CompletableFuture` adds a second option: describe what to do when the result arrives, and combine several results. The booking page needs two numbers from two different services: how many seats are left, and the fare. Asked one after the other, the page takes as long as both calls added together. Started together, it takes about as long as the slower one, like ordering at two food counters at once and collecting both trays.\n\n`supplyAsync` starts a task and returns a `CompletableFuture`. By default it runs on a shared pool, `ForkJoinPool.commonPool()`. For blocking calls like these, many teams pass their own executor as a second argument, so slow calls do not tie up the shared pool. `thenCombine` builds a new future from two others, and `join()` waits for the result.',
+      text: 'A `Future` from a pool can only be waited on. `CompletableFuture` adds a second option: describe what to do when the result arrives, and combine several results. The booking page needs two numbers from two different services: how many seats are left, and the fare. Asked one after the other, the page takes as long as both calls added together. Started together, it takes about as long as the slower one, like ordering at two food counters at once and collecting both trays.\n\n`supplyAsync` starts a task and returns a `CompletableFuture`. By default it runs on a shared pool, `ForkJoinPool.commonPool()`. For blocking calls like these, many teams pass their own executor as a second argument, so slow calls do not tie up the shared pool. `thenCombine` builds a new future from two others, and `join()` waits for the result. Here are the two calls, step by step.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two calls started together',
+        width: 800,
+        height: 400,
+        nodes: [futureCode, seatingService, fareService],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'seating' },
+          { id: 'c-f', from: 'code', to: 'fare' },
+        ],
+        steps: [
+          {
+            title: 'Two numbers for one page',
+            caption: 'The booking page for Saturday’s train needs the seats left and the fare. They come from two services that know nothing about each other.',
+            focus: ['code', 'seating', 'fare'],
+            inspect: [{ label: 'Clock', content: 't = 0 ms', language: 'text' }],
+          },
+          {
+            title: 'Both calls start at once',
+            caption: 'Two `supplyAsync` calls start both requests, each on a thread from the shared pool. Each returns a `CompletableFuture` straight away, so your code is not stuck behind the first call.',
+            focus: ['code', 'seating', 'fare'],
+            activeEdges: ['c-s', 'c-f'],
+            packets: [
+              { path: ['code', 'seating'], label: 'seats left?' },
+              { path: ['code', 'fare'], label: 'fare?' },
+            ],
+            inspect: [{ label: 'Clock', content: 't = 0 ms   both requests sent', language: 'text' }],
+          },
+          {
+            title: 'One wait, not two',
+            caption: 'Both services work at the same time, about 200 ms each. Your code has already called `thenCombine` and `join()`, so it waits once, for both.',
+            focus: ['code', 'seating', 'fare'],
+            nodeState: { code: { tone: 'warn', badge: 'join(): waiting' }, seating: { tone: 'busy', badge: 'working' }, fare: { tone: 'busy', badge: 'working' } },
+            inspect: [{ label: 'Clock', content: 't = 100 ms   both still working', language: 'text' }],
+          },
+          {
+            title: 'The seat count arrives',
+            caption: 'The seating service answers: 42 seats left. That future is complete, but the page also needs the fare.',
+            focus: ['code', 'seating'],
+            activeEdges: ['c-s'],
+            nodeState: { code: { tone: 'warn', badge: 'join(): waiting' }, fare: { tone: 'busy', badge: 'working' } },
+            packets: [{ path: ['seating', 'code'], label: '42', tone: 'response' }],
+            inspect: [{ label: 'Clock', content: 't = 200 ms   seatsLeft = 42', language: 'text' }],
+          },
+          {
+            title: 'The fare arrives',
+            caption: 'A moment later the fare service answers: 48,000 paise. Both futures are now complete.',
+            focus: ['code', 'fare'],
+            activeEdges: ['c-f'],
+            nodeState: { code: { tone: 'warn', badge: 'join(): waiting' } },
+            packets: [{ path: ['fare', 'code'], label: '48000', tone: 'response' }],
+            inspect: [{ label: 'Clock', content: 't = 200 ms   farePaise = 48000', language: 'text' }],
+          },
+          {
+            title: 'Combined, in about 200 ms',
+            caption: '`thenCombine` runs its function on the two results, and `join()` returns the page text. One after the other, the calls would have taken about 400 ms. Together, the page waited only as long as the slower one.',
+            focus: ['code', 'seating', 'fare'],
+            nodeState: { code: { tone: 'ok', badge: 'page ready' } },
+            inspect: [{ label: 'Output', content: '42 seats left, fare ₹480\ntook about 200 ms', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',
@@ -629,6 +855,101 @@ public class SeatMap {
         }
     }
 }`,
+    },
+    {
+      kind: 'text',
+      text: 'Here is the seat map at 10 am: two page views, Asha’s booking, then a third page view.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Readers share, the writer goes alone',
+        width: 800,
+        height: 420,
+        nodes: [reader1, reader2, writerThread, reader3, seatMapObj],
+        edges: [
+          { id: 'r1-m', from: 'r1', to: 'map' },
+          { id: 'r2-m', from: 'r2', to: 'map' },
+          { id: 'w-m', from: 'w', to: 'map' },
+          { id: 'r3-m', from: 'r3', to: 'map' },
+        ],
+        steps: [
+          {
+            title: 'One map, one read-write lock',
+            caption: 'Seat S4-32 has no owner yet, and nobody holds either part of the lock. Four threads are about to use the map.',
+            focus: ['r1', 'r2', 'w', 'r3', 'map'],
+            nodeState: { map: { tone: 'ok', badge: 'lock: free' } },
+            inspect: [{ label: 'rwLock', content: 'read lock holders = none\nwrite lock holder = none\nwaiting           = none', language: 'text' }],
+          },
+          {
+            title: 'Two readers, together',
+            caption: 'Two customers open the seat map at the same moment. Each `getOwner` takes the read lock, and both get it: readers do not block each other.',
+            focus: ['r1', 'r2', 'map'],
+            activeEdges: ['r1-m', 'r2-m'],
+            nodeState: { r1: { tone: 'busy', badge: 'reading' }, r2: { tone: 'busy', badge: 'reading' }, map: { tone: 'busy', badge: 'read: 2' } },
+            packets: [
+              { path: ['r1', 'map'], label: 'getOwner(S4-32)' },
+              { path: ['r2', 'map'], label: 'getOwner(S4-31)' },
+            ],
+            inspect: [{ label: 'rwLock', content: 'read lock holders = page view 1, page view 2\nwrite lock holder = none\nwaiting           = none', language: 'text' }],
+          },
+          {
+            title: 'The booking waits for the readers',
+            caption: 'Asha’s booking calls `writeLock.lock()`. Two readers are inside, so the writer waits until the room is empty.',
+            focus: ['w', 'map'],
+            activeEdges: ['w-m'],
+            nodeState: { r1: { tone: 'busy', badge: 'reading' }, r2: { tone: 'busy', badge: 'reading' }, w: { tone: 'warn', badge: 'waiting' }, map: { tone: 'busy', badge: 'read: 2' } },
+            packets: [{ path: ['w', 'map'], label: 'book(S4-32)' }],
+            inspect: [{ label: 'rwLock', content: 'read lock holders = page view 1, page view 2\nwrite lock holder = none\nwaiting           = booking (write)', language: 'text' }],
+          },
+          {
+            title: 'The readers leave',
+            caption: 'Both reads finish and release the read lock. Both customers see S4-31 and S4-32 as free. Now nobody holds the lock.',
+            focus: ['r1', 'r2', 'map'],
+            activeEdges: ['r1-m', 'r2-m'],
+            nodeState: { r1: { tone: 'ok', badge: 'done' }, r2: { tone: 'ok', badge: 'done' }, w: { tone: 'warn', badge: 'waiting' }, map: { tone: 'ok', badge: 'lock: free' } },
+            packets: [
+              { path: ['map', 'r1'], label: 'free', tone: 'response' },
+              { path: ['map', 'r2'], label: 'free', tone: 'response' },
+            ],
+          },
+          {
+            title: 'The writer goes in alone',
+            caption: 'The booking thread now gets the write lock. While it holds it, no reader and no other writer can get in.',
+            focus: ['w', 'map'],
+            activeEdges: ['w-m'],
+            nodeState: { w: { tone: 'busy', badge: 'writing' }, map: { tone: 'busy', badge: 'write: booking' } },
+            inspect: [{ label: 'rwLock', content: 'read lock holders = none\nwrite lock holder = booking\nwaiting           = none', language: 'text' }],
+          },
+          {
+            title: 'A reader waits for the writer',
+            caption: 'A third customer opens the map. A writer holds the lock, so even this reader waits. It can never see a booking that is half written.',
+            focus: ['r3', 'map'],
+            activeEdges: ['r3-m'],
+            nodeState: { w: { tone: 'busy', badge: 'writing' }, r3: { tone: 'warn', badge: 'waiting' }, map: { tone: 'busy', badge: 'write: booking' } },
+            packets: [{ path: ['r3', 'map'], label: 'getOwner(S4-32)' }],
+            inspect: [{ label: 'rwLock', content: 'read lock holders = none\nwrite lock holder = booking\nwaiting           = page view 3 (read)', language: 'text' }],
+          },
+          {
+            title: 'Check and write, under one lock',
+            caption: 'Inside the write lock, `book` sees that S4-32 has no owner and puts Asha in. It returns `true` and releases the write lock in `finally`.',
+            focus: ['w', 'map'],
+            activeEdges: ['w-m'],
+            nodeState: { w: { tone: 'ok', badge: 'booked' }, r3: { tone: 'warn', badge: 'waiting' }, map: { tone: 'ok', badge: 'lock: free' } },
+            packets: [{ path: ['map', 'w'], label: 'true', tone: 'response' }],
+            inspect: [{ label: 'ownerBySeat', content: 'S4-32 -> Asha', language: 'text' }],
+          },
+          {
+            title: 'The reader sees the new owner',
+            caption: 'The waiting reader takes the read lock and finds Asha’s name. Readers shared the map freely; the one writer had it to itself, and nobody saw anything in between.',
+            focus: ['r3', 'map'],
+            activeEdges: ['r3-m'],
+            nodeState: { r3: { tone: 'busy', badge: 'reading' }, map: { tone: 'busy', badge: 'read: 1' } },
+            packets: [{ path: ['map', 'r3'], label: 'Asha', tone: 'response' }],
+            inspect: [{ label: 'rwLock', content: 'read lock holders = page view 3\nwrite lock holder = none\nwaiting           = none', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

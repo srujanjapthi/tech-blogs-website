@@ -76,6 +76,7 @@ const cPartner: DiagramNode = {
     '+ canCarryHotFood(): boolean',
     '+ switchVehicle(newVehicle: Vehicle): void',
     '+ completeDelivery(): void',
+    '+ describe(): String',
   ],
   info: '**DeliveryPartner**: one class for every partner. Instead of being a kind of vehicle, it *has* a vehicle and a food container, held in fields.',
 };
@@ -166,6 +167,62 @@ const rMoto: DiagramNode = {
   y: 250,
   w: 180,
   info: 'A `Motorbike` object. Ravi switches to it halfway through.',
+};
+
+/* ---------- Diagram 4: forwarding to a plain OrderHistory ---------- */
+
+const hCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  kind: 'generic',
+  x: 85,
+  y: 175,
+  w: 120,
+  info: 'The code that creates a `CountingOrderHistory` and calls `addAll` with three order IDs.',
+};
+
+const hWrapAddAll: DiagramNode = {
+  id: 'w-addall',
+  label: 'addAll(ids)',
+  sublabel: 'counting wrapper',
+  kind: 'generic',
+  x: 340,
+  y: 95,
+  w: 190,
+  info: 'The wrapper’s `addAll`. It adds the number of IDs to its counter, then forwards the list to the `OrderHistory` it holds.',
+};
+
+const hWrapAdd: DiagramNode = {
+  id: 'w-add',
+  label: 'add(id)',
+  sublabel: 'counting wrapper',
+  kind: 'generic',
+  x: 340,
+  y: 255,
+  w: 190,
+  info: 'The wrapper’s `add`. It counts 1 and forwards the ID. It runs only when your code calls `add` on the wrapper directly.',
+};
+
+const hInnerAddAll: DiagramNode = {
+  id: 'i-addall',
+  label: 'addAll(ids)',
+  sublabel: 'inner OrderHistory',
+  kind: 'generic',
+  x: 645,
+  y: 95,
+  w: 190,
+  info: 'The inner object’s `addAll`, unchanged from the Inheritance lesson. It loops and calls `add` for each ID.',
+};
+
+const hInnerAdd: DiagramNode = {
+  id: 'i-add',
+  label: 'add(id)',
+  sublabel: 'inner OrderHistory',
+  kind: 'generic',
+  x: 645,
+  y: 255,
+  w: 190,
+  info: 'The inner object’s own `add`. It stores one ID in the private list.',
 };
 
 export default defineLesson({
@@ -674,8 +731,15 @@ public class DeliveryPartner {
             activeEdges: ['p-c'],
           },
           {
+            title: 'Swappable while running',
+            caption: '`vehicle` is a field, not a parent class, so it can change. `switchVehicle` points it at a different object. The partner keeps its identity and its history.',
+            focus: ['partner', 'vehicle'],
+            activeEdges: ['p-v'],
+            nodeState: { partner: { tone: 'ok', badge: 'same object' } },
+          },
+          {
             title: 'Options now add up',
-            caption: 'Each new option is one new class or one new enum value. Every combination is made while the program runs, by passing different objects to the constructor.',
+            caption: 'Each new option is one new class or one new enum value, and `DeliveryPartner` never changes. Every combination is made while the program runs, by passing different objects to the constructor.',
             focus: ['partner', 'vehicle', 'container', 'bicycle', 'motorbike'],
             activeEdges: ['p-v', 'p-c', 'b-v', 'm-v'],
             inspect: [
@@ -685,13 +749,6 @@ public class DeliveryPartner {
                 language: 'text',
               },
             ],
-          },
-          {
-            title: 'Swappable while running',
-            caption: '`vehicle` is a field, not a parent class, so it can change. `switchVehicle` points it at a different object. The partner keeps its identity and its history.',
-            focus: ['partner', 'vehicle'],
-            activeEdges: ['p-v'],
-            nodeState: { partner: { tone: 'ok', badge: 'same object' } },
           },
         ],
       },
@@ -964,7 +1021,75 @@ console.log(history.getAddedCount()); // 3`,
     },
     {
       kind: 'text',
-      text: '**What just happened.** The count is right, and it stays right whatever `OrderHistory` does inside. The counting class depends only on the public methods it calls. Erich Gamma, one of the *Design Patterns* authors, calls this "black box reuse": an object hands part of its work to another object it holds, and never looks inside it.\n\nThere’s a cost. The class had to write `size` just to forward it, and a `CountingOrderHistory` can no longer be passed where an `OrderHistory` is expected. The usual cure is an interface that both classes implement. A wrapper that implements the same interface as the object it wraps, and adds behavior, is the [Decorator](lesson:decorator) pattern.',
+      text: '**What just happened.** The count is right, and it stays right whatever `OrderHistory` does inside. The counting class depends only on the public methods it calls. Erich Gamma, one of the *Design Patterns* authors, calls this "black box reuse": an object hands part of its work to another object it holds, and never looks inside it. Here is the same call, one hop at a time.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Forwarding to a plain OrderHistory',
+        width: 800,
+        height: 330,
+        groups: [
+          { id: 'g-wrap', label: 'CountingOrderHistory object', x: 235, y: 20, w: 210, h: 290 },
+          { id: 'g-inner', label: 'OrderHistory in its field', x: 540, y: 20, w: 210, h: 290 },
+        ],
+        nodes: [hCode, hWrapAddAll, hWrapAdd, hInnerAddAll, hInnerAdd],
+        edges: [
+          { id: 'c-w', from: 'code', to: 'w-addall' },
+          { id: 'w-i', from: 'w-addall', to: 'i-addall' },
+          { id: 'i-i', from: 'i-addall', to: 'i-add' },
+        ],
+        steps: [
+          {
+            title: 'Two objects this time',
+            caption: 'The counting class no longer extends `OrderHistory`. It is one object, and the plain `OrderHistory` in its field is another. Your code adds three IDs to the counting one.',
+            focus: ['code', 'w-addall'],
+            activeEdges: ['c-w'],
+            packets: [{ path: ['code', 'w-addall'], label: 'addAll(3 IDs)' }],
+            inspect: [{ label: 'Both objects', content: 'addedCount = 0     (wrapper)\norderIds   = []    (inner history)', language: 'text' }],
+          },
+          {
+            title: 'The wrapper counts three',
+            caption: 'The wrapper’s `addAll` adds the size of the list to its counter.',
+            focus: ['w-addall'],
+            nodeState: { 'w-addall': { tone: 'ok', badge: '+3' } },
+            inspect: [{ label: 'Both objects', content: 'addedCount = 3     (wrapper)\norderIds   = []    (inner history)', language: 'text' }],
+          },
+          {
+            title: 'It forwards the list',
+            caption: '`history.addAll(ids)` hands the list to the object in the field. This is a call to another object, not a `super` call to a parent class.',
+            focus: ['w-addall', 'i-addall'],
+            activeEdges: ['w-i'],
+            packets: [{ path: ['w-addall', 'i-addall'], label: 'history.addAll' }],
+          },
+          {
+            title: 'The inner loop calls its own add',
+            caption: 'The inner `addAll` loops and calls `add` three times. That object is a plain `OrderHistory`, so its own `add` runs and stores each ID.',
+            focus: ['i-addall', 'i-add'],
+            activeEdges: ['i-i'],
+            packets: [{ path: ['i-addall', 'i-add'], label: 'add(id) x3' }],
+            inspect: [{ label: 'Both objects', content: 'addedCount = 3     (wrapper)\norderIds   = [A-1001, A-1002, A-1003]', language: 'text' }],
+          },
+          {
+            title: 'The wrapper’s add never hears of it',
+            caption: 'The counting class’s `add` is never reached, because the inner object is not a `CountingOrderHistory`. Nothing is counted twice.',
+            focus: ['w-add', 'i-add'],
+            nodeState: { 'w-add': { badge: 'not called' } },
+          },
+          {
+            title: 'Three stored, three counted',
+            caption: 'The wrapper relies only on the public methods it calls, so no change inside `OrderHistory` can make it count twice.',
+            focus: ['code', 'w-addall', 'i-addall'],
+            activeEdges: ['c-w', 'w-i'],
+            nodeState: { 'w-addall': { tone: 'ok', badge: 'count 3' } },
+            inspect: [{ label: 'history', content: 'size()          = 3\ngetAddedCount() = 3', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'There’s a cost. The class had to write `size` just to forward it, and a `CountingOrderHistory` can no longer be passed where an `OrderHistory` is expected. The usual cure is an interface that both classes implement. A wrapper that implements the same interface as the object it wraps, and adds behavior, is the [Decorator](lesson:decorator) pattern.',
     },
     {
       kind: 'callout',

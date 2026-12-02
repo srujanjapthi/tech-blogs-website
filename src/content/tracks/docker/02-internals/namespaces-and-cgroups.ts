@@ -291,12 +291,14 @@ export default defineLesson({
             caption: 'An **IPC namespace** separates the objects processes use to talk to each other directly: System V shared memory, semaphores and message queues, and POSIX message queues. Two containers can’t reach each other’s shared memory by accident.',
             show: ['ns-ipc'],
             focus: ['proc'],
+            nodeState: { proc: { tone: 'ok', badge: 'own IPC' } },
           },
           {
             title: 'Cgroup namespace: its own cgroup root',
             caption: 'A **cgroup namespace** hides where the process sits in the host’s tree of cgroups. Inside, its own cgroup looks like the top of the tree, `/`. Docker creates one by default on hosts with cgroup v2. We get to cgroups themselves below.',
             show: ['ns-cg'],
             focus: ['proc'],
+            nodeState: { proc: { tone: 'ok', badge: 'cgroup at /' } },
             inspect: [
               { label: '/proc/self/cgroup, inside', content: '0::/', language: 'text' },
               { label: 'Same process, read on the host', content: `$ cat /proc/48211/cgroup\n0::/system.slice/docker-${CID_SHORT}….scope` },

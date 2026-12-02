@@ -6,7 +6,15 @@ import styles from './ConceptArt.module.css';
  * visual language as the lesson diagrams (boxes, arrows, one amber signal).
  * Decorative only: each one sits next to a title that says what it shows.
  */
-export type ConceptArtName = 'load-balancing' | 'caching' | 'image-layers' | 'build-cache' | 'self-healing' | 'rolling-update';
+export type ConceptArtName =
+  | 'load-balancing'
+  | 'caching'
+  | 'image-layers'
+  | 'build-cache'
+  | 'self-healing'
+  | 'rolling-update'
+  | 'strategy'
+  | 'observer';
 
 export function ConceptArt({ name }: { name: ConceptArtName }) {
   return (
@@ -23,6 +31,33 @@ const box = (x: number, y: number, w = 36, h = 20, className = styles.line) => (
 const pod = (x: number, y: number, className = styles.pod) => <rect x={x} y={y} width="18" height="18" rx="3" className={className} />;
 
 const ART: Record<ConceptArtName, ReactNode> = {
+  // One class plugged into whichever of three interchangeable strategies is chosen.
+  strategy: (
+    <>
+      {box(12, 40, 58, 30)}
+      <path d="M24 55h20" className={styles.faint} />
+      {box(134, 10, 52, 22, styles.faint)}
+      {box(134, 44, 52, 22, styles.signalLine)}
+      {box(134, 78, 52, 22, styles.faint)}
+      <path d="M70 55h60" className={styles.line} />
+      <path d="M126 51l4 4-4 4" className={styles.line} />
+      <path d="M104 55l26-34M104 55l26 34" className={styles.dashed} />
+      <circle cx="90" cy="55" r="3" className={styles.signal} />
+    </>
+  ),
+  // One subject telling every subscriber about a change.
+  observer: (
+    <>
+      {box(14, 42, 52, 26, styles.signalLine)}
+      {box(146, 10)}
+      {box(146, 45)}
+      {box(146, 80)}
+      <path d="M66 50l76-30M66 55h76M66 60l76 30" className={styles.dashed} />
+      <circle cx="104" cy="35" r="2.5" className={styles.signal} />
+      <circle cx="104" cy="55" r="2.5" className={styles.signal} />
+      <circle cx="104" cy="75" r="2.5" className={styles.signal} />
+    </>
+  ),
   'load-balancing': (
     <>
       {box(8, 45)}

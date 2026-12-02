@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import { TRACKS, flattenLessons, getTrack, lessonPath, locateLesson, trackPath } from '@/content/registry';
+import { TRACKS, flattenLessons, lessonPath, trackPath } from '@/content/registry';
 import { CourseIcon } from '@/components/CourseIcon';
+import { SectionLink } from '@/lib/sectionLink';
 import { useProgress } from '@/features/progress/progressStore';
+import { overallResume } from '@/features/progress/resume';
 import styles from './CoursesMenu.module.css';
 
 /** Wait this long on hover before opening, so passing over the button doesn't flash the panel. */
@@ -113,9 +115,7 @@ export function CoursesMenu() {
     if (open && !rootRef.current?.contains(e.relatedTarget as Node | null)) close();
   };
 
-  const [lastTrackId, lastSlug] = progress.lastVisited?.split('/') ?? [];
-  const lastTrack = getTrack(lastTrackId);
-  const last = lastTrack && locateLesson(lastTrack, lastSlug);
+  const resume = overallResume(progress);
 
   return (
     <div
@@ -196,20 +196,24 @@ export function CoursesMenu() {
         </ul>
 
         <div className={styles.foot}>
-          {last && lastTrack ? (
-            <Link viewTransition to={lessonPath(lastTrack.id, last.lesson.slug)} className={styles.resume}>
-              <span className={styles.resumeLabel}>Continue</span>
-              <span className={styles.resumeTitle}>{last.lesson.title}</span>
+          {resume ? (
+            <Link viewTransition to={lessonPath(resume.track.id, resume.lesson.slug)} className={styles.resume}>
+              <span className={styles.resumeLabel}>
+                {resume.kind === 'start' ? 'Start' : 'Continue'} · {resume.track.shortTitle}
+              </span>
+              <span className={styles.resumeTitle}>
+                {resume.kind === 'start' ? resume.lesson.title : `${resume.number} ${resume.lesson.title}`}
+              </span>
             </Link>
           ) : (
             <span />
           )}
-          <Link viewTransition to="/#courses" className={styles.all}>
+          <SectionLink to="/#courses" className={styles.all} onJump={close}>
             All courses
             <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-          </Link>
+          </SectionLink>
         </div>
       </div>
     </div>

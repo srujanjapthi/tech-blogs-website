@@ -3,6 +3,16 @@ import type { DiagramNode } from '@/engine/diagram/types';
 
 /* ---------- Diagram 1: the layers as a class diagram ---------- */
 
+const cHandler: DiagramNode = {
+  id: 'handler',
+  label: 'OrderHandler',
+  kind: 'class',
+  x: 400,
+  y: 240,
+  members: ['- prices: Map<String, Long>', '- savedOrders: List<String>', '---', '+ handle(customerId, itemIds): String'],
+  info: '**OrderHandler**, the first version: one class that checks input, prices the order, stores it and builds the HTTP response.',
+};
+
 const cController: DiagramNode = {
   id: 'controller',
   label: 'OrderController',
@@ -298,7 +308,7 @@ public class OrderHandler {
         title: 'Layers of the food delivery app',
         width: 800,
         height: 490,
-        nodes: [cController, cService, cMenuRepo, cOrderRepo, cMenuItem, cOrder],
+        nodes: [cHandler, cController, cService, cMenuRepo, cOrderRepo, cMenuItem, cOrder],
         groups: [
           { id: 'g-pres', label: 'Presentation', x: 10, y: 14, w: 590, h: 120, hidden: true },
           { id: 'g-svc', label: 'Service', x: 10, y: 162, w: 590, h: 142, hidden: true },
@@ -315,9 +325,35 @@ public class OrderHandler {
         ],
         steps: [
           {
+            title: 'Before: one class does every job',
+            caption: 'This is Joseph’s `OrderHandler`. Its one method checks the input, looks up prices, adds them up, invents an ID, stores the order and builds the HTTP response.',
+            focus: ['handler'],
+            inspect: [
+              {
+                label: 'Jobs inside handle',
+                content: '1. check the input\n2. look up prices\n3. add them up\n4. invent an order ID\n5. store the order\n6. build the HTTP response',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'Three tickets, one class',
+            caption: 'A new response format, a new pricing rule and a move to a database all mean editing this one class, often in the same week. Now give each kind of job a layer of its own.',
+            focus: ['handler'],
+            nodeState: { handler: { tone: 'warn', badge: '3 tickets' } },
+            inspect: [
+              {
+                label: 'Thursday’s tickets',
+                content: 'mobile team:   new response format\nbusiness:      new pricing rule\nplatform team: menu prices in the database',
+                language: 'text',
+              },
+            ],
+          },
+          {
             title: 'Presentation: the waiter',
             caption: '`OrderController` sits at the top. It receives a request object and returns a response with a status code. This is the only layer that knows the app is reached over HTTP.',
             show: ['g-pres', 'controller'],
+            hide: ['handler'],
             focus: ['controller'],
           },
           {
@@ -950,6 +986,70 @@ console.log(orders.findById('A-1001')?.totalPaise());
             activeEdges: ['c-ctl'],
             packets: [{ path: ['controller', 'code'], label: '201 + JSON', tone: 'response' }],
             inspect: [{ label: 'Response', content: 'status = 201\nbody   = {"orderId":"A-1001","totalPaise":13000}', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'The second request asks for biryani, which is not on the menu. Here is how a broken rule travels back up.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A broken rule: the kitchen says no, the waiter says it politely',
+        width: 800,
+        height: 390,
+        nodes: [rCode, rController, rService, rMenu, rOrders],
+        edges: [
+          { id: 'c-ctl', from: 'code', to: 'controller' },
+          { id: 'ctl-s', from: 'controller', to: 'service' },
+          { id: 's-m', from: 'service', to: 'menu' },
+          { id: 's-o', from: 'service', to: 'orders' },
+        ],
+        steps: [
+          {
+            title: 'A request for biryani',
+            caption: 'The web server turns Asha’s second request into a `PlaceOrderRequest` and calls the controller, exactly as before.',
+            focus: ['code', 'controller'],
+            activeEdges: ['c-ctl'],
+            packets: [{ path: ['code', 'controller'], label: 'placeOrder(req)' }],
+            inspect: [{ label: 'PlaceOrderRequest', content: 'customerId = "C-1"\nitemIds    = ["biryani"]', language: 'text' }],
+          },
+          {
+            title: 'Down to the service',
+            caption: 'The controller unpacks the request and calls the service with plain values. It does not check the menu itself: that is not the waiter’s job.',
+            focus: ['controller', 'service'],
+            activeEdges: ['ctl-s'],
+            packets: [{ path: ['controller', 'service'], label: 'placeOrder(...)' }],
+          },
+          {
+            title: 'Not on the menu',
+            caption: 'The service asks the menu repository for `biryani`. There is no such dish, so the answer is an empty `Optional`.',
+            focus: ['service', 'menu'],
+            activeEdges: ['s-m'],
+            packets: [
+              { path: ['service', 'menu'], label: 'findById(biryani)' },
+              { path: ['menu', 'service'], label: 'Optional.empty', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The kitchen says no',
+            caption: '`orElseThrow` turns the empty answer into an `IllegalArgumentException`. The service stops before it creates an order, so nothing reaches the order repository.',
+            focus: ['controller', 'service', 'orders'],
+            activeEdges: ['ctl-s'],
+            nodeState: { service: { tone: 'error', badge: 'rule broken' }, orders: { badge: 'untouched' } },
+            packets: [{ path: ['service', 'controller'], label: 'No menu item', tone: 'error' }],
+            inspect: [{ label: 'Exception message', content: 'No menu item: biryani', language: 'text' }],
+          },
+          {
+            title: 'The waiter says it politely',
+            caption: 'The controller catches the exception and returns `400 Bad Request` with the message. The rule lives in the service, and the status code is the controller’s choice.',
+            focus: ['code', 'controller'],
+            activeEdges: ['c-ctl'],
+            nodeState: { controller: { tone: 'warn', badge: '400' } },
+            packets: [{ path: ['controller', 'code'], label: '400 + JSON', tone: 'error' }],
+            inspect: [{ label: 'Response', content: 'status = 400\nbody   = {"error":"No menu item: biryani"}', language: 'text' }],
           },
         ],
       },

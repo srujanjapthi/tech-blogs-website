@@ -209,6 +209,9 @@
 }
 
 .empty {
+  display: block;
+  /* As tall as a row of word chips, so adding the first word doesn't change the height. */
+  min-height: 24px;
   font-size: 0.8rem;
   color: var(--text-subtle);
 }

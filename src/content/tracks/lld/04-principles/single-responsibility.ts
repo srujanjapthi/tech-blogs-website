@@ -74,11 +74,11 @@ const notifierBox: DiagramNode = {
   id: 'notifier',
   label: 'ReceiptNotifier',
   kind: 'class',
-  x: 655,
+  x: 650,
   y: 320,
-  members: ['+ sendReceipt(...): void'],
+  members: ['+ sendReceipt(...): void', '- formatForPeople(paise: long): String'],
   hidden: true,
-  info: '**ReceiptNotifier** owns the receipt: what it says and how it is sent. It takes the customer and the total, and formats the money the way people read it.',
+  info: '**ReceiptNotifier** owns the receipt: what it says and how it is sent. It takes the customer and the total, and formats the money the way people read it with its own private helper.',
 };
 
 const paymentIface: DiagramNode = {
@@ -769,7 +769,7 @@ public class OrderService {
           },
           {
             title: 'Receipts have their own class',
-            caption: '`ReceiptNotifier` writes and sends the receipt. Support’s requests change only this class.',
+            caption: '`ReceiptNotifier` writes and sends the receipt. It formats money with its own private `formatForPeople`, which nothing else can call. Support’s requests change only this class.',
             show: ['notifier', 'svc-notifier'],
             focus: ['svc2', 'notifier'],
             activeEdges: ['svc-notifier'],
@@ -857,7 +857,7 @@ console.log(\`Placed: \${placed}\`);
         steps: [
           {
             title: 'Your code places the order',
-            caption: 'Your code calls `placeOrder` with Asha, her order lines and a card payment.',
+            caption: 'Asha’s dinner goes through the new design. Your code calls `placeOrder` with Asha, her order lines and a card payment, and the coordinator takes it from there.',
             focus: ['code', 'service'],
             activeEdges: ['c-s'],
             packets: [{ path: ['code', 'service'], label: 'placeOrder(...)' }],
@@ -909,8 +909,8 @@ console.log(\`Placed: \${placed}\`);
             inspect: [{ label: 'Console', content: 'Email to asha@example.com: You paid ₹432.00', language: 'text' }],
           },
           {
-            title: 'Done',
-            caption: 'The service returns `true` to your code. Every rule ran inside the class whose actor owns it.',
+            title: 'The order is placed',
+            caption: 'The service returns `true` to your code. Every rule ran inside the class whose actor owns it, so the saved row and the receipt could each use their own format.',
             focus: ['code', 'service'],
             activeEdges: ['c-s'],
             nodeState: { service: { tone: 'ok', badge: 'placed' } },

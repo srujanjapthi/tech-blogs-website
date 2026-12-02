@@ -253,7 +253,7 @@ export default defineLesson({
           {
             title: 'Reply without touching the database',
             caption: 'The server answers straight away. The miss needed three trips: cache, database, cache. The hit needed one. The database did no work at all, so its capacity stays free for requests that really need it.',
-            focus: ['browser', 'app'],
+            focus: ['browser', 'app', 'db'],
             activeEdges: ['b-a'],
             nodeState: { browser: { tone: 'ok', badge: '200 OK' }, db: { note: 'idle: no query ran' } },
             packets: [{ path: ['app', 'browser'], label: '200 OK + JSON', tone: 'response' }],
@@ -380,18 +380,22 @@ export default defineLesson({
         steps: [
           {
             title: 'The browser’s own cache',
-            caption: 'The closest cache is inside the browser. With the `Cache-Control` header, the server can say a response may be reused. The browser then keeps it on the device and skips the network completely next time. `max-age=86400` means "reuse this for 86,400 seconds", which is one day.',
+            caption: 'The closest cache is inside the browser, and the shop’s logo is already there. With the `Cache-Control` header, the server can say a response may be reused. The browser then keeps it on the device and skips the network completely next time. `max-age=86400` means "reuse this for 86,400 seconds", which is one day.',
             focus: ['browser'],
             nodeState: { browser: { tone: 'ok', badge: 'no network' } },
             inspect: [{ label: 'Response header that allows it', content: 'HTTP/1.1 200 OK\nContent-Type: image/png\nCache-Control: max-age=86400' }],
           },
           {
             title: 'A CDN edge near the user',
-            caption: 'A **CDN** keeps copies of files such as images, scripts and stylesheets on servers in many cities. `Age: 3150` says this copy has sat at the edge for about 52 minutes. [Content Delivery Networks](lesson:content-delivery-networks) covers this fully.',
+            caption: 'The product photo comes from a **CDN**, which keeps copies of files such as images, scripts and stylesheets on servers in many cities. `Age: 3150` says this copy has sat at the edge for about 52 minutes. [Content Delivery Networks](lesson:content-delivery-networks) covers this fully.',
             focus: ['browser', 'cdn'],
             activeEdges: ['e-b-c'],
-            packets: [{ path: ['browser', 'cdn'], label: 'GET /logo.png' }],
-            inspect: [{ label: 'Response from the edge', content: 'HTTP/1.1 200 OK\nCache-Control: public, max-age=86400\nAge: 3150' }],
+            nodeState: { cdn: { tone: 'ok', badge: 'HIT' } },
+            packets: [
+              { path: ['browser', 'cdn'], label: 'GET /photo-7.jpg' },
+              { path: ['cdn', 'browser'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Response from the edge', content: 'HTTP/1.1 200 OK\nContent-Type: image/jpeg\nCache-Control: public, max-age=86400\nAge: 3150' }],
           },
           {
             title: 'The reverse proxy',
@@ -416,31 +420,43 @@ export default defineLesson({
           },
           {
             title: 'A shared, distributed cache',
-            caption: 'A distributed cache such as **Redis** or **Memcached** runs on its own servers, shared by all app servers. Memcached is an older, simpler in-memory key-value cache. Each lookup costs a network round trip, well under a millisecond inside a data center. In return, every server sees the same entries, and they survive app restarts.',
+            caption: 'The price comes from a distributed cache such as **Redis** or **Memcached**, which runs on its own servers, shared by all app servers. Memcached is an older, simpler in-memory key-value cache. Each lookup costs a network round trip, well under a millisecond inside a data center. In return, every server sees the same entries, and they survive app restarts.',
             focus: ['app', 'redis'],
             activeEdges: ['e-a-r'],
-            packets: [{ path: ['app', 'redis'], label: 'GET user:42' }],
-            inspect: [{ label: 'Cache command', content: '> GET user:42\n"{\\"id\\":42,\\"name\\":\\"Asha\\",\\"plan\\":\\"pro\\"}"' }],
+            nodeState: { redis: { tone: 'ok', badge: 'HIT' } },
+            packets: [
+              { path: ['app', 'redis'], label: 'GET price:7' },
+              { path: ['redis', 'app'], label: '1499', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'Cache command', content: '> GET price:7\n"1499"' }],
           },
           {
             title: 'The database’s buffer pool',
-            caption: 'Even the database caches. It stores tables and indexes on disk in fixed-size blocks called **pages**, 8 KB each in PostgreSQL by default, and keeps recently used pages in memory. PostgreSQL calls this *shared buffers*; MySQL’s InnoDB engine calls it the *buffer pool*. `shared hit=3` means all 3 pages this query needed were already in memory.',
+            caption: 'Your cart is read from the database, and even the database caches. It stores tables and indexes on disk in fixed-size blocks called **pages**, 8 KB each in PostgreSQL by default, and keeps recently used pages in memory. PostgreSQL calls this *shared buffers*; MySQL’s InnoDB engine calls it the *buffer pool*. `shared hit=3` means all 3 pages this query needed were already in memory.',
             focus: ['app', 'db'],
             activeEdges: ['e-a-d'],
             nodeState: { db: { tone: 'ok', badge: 'from RAM' } },
+            packets: [
+              { path: ['app', 'db'], label: 'SELECT …' },
+              { path: ['db', 'app'], label: 'cart rows', tone: 'data', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'PostgreSQL query plan',
-                content: 'EXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM users WHERE id = 42;\n\nIndex Scan using users_pkey on users ...\n  Buffers: shared hit=3',
+                content: 'EXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM cart_items WHERE user_id = 42;\n\nIndex Scan using cart_items_user_id_idx on cart_items ...\n  Buffers: shared hit=3',
               },
             ],
           },
           {
             title: 'The first fresh copy wins',
-            caption: 'A request travels inward through these layers and stops at the first one holding a fresh copy. The closer to the user the hit happens, the less work everything behind it does. The price: each layer is one more copy that can go stale.',
+            caption: 'A request travels inward and stops at the first layer holding a fresh copy. This product list is in the proxy’s cache, so the app, Redis and the database do no work at all. The closer to the user the hit happens, the less work everything behind it does. The price: each layer is one more copy that can go stale.',
             focus: ['browser', 'cdn', 'proxy', 'app', 'redis', 'db'],
-            activeEdges: ['e-b-c', 'e-c-p', 'e-p-a'],
-            packets: [{ path: ['browser', 'cdn', 'proxy', 'app'], label: 'request' }],
+            activeEdges: ['e-b-c', 'e-c-p'],
+            nodeState: { proxy: { tone: 'ok', badge: 'HIT' }, app: { note: 'not called' } },
+            packets: [
+              { path: ['browser', 'cdn', 'proxy'], label: 'GET /api/products/' },
+              { path: ['proxy', 'cdn', 'browser'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
           },
         ],
       },

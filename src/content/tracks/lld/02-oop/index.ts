@@ -18,7 +18,7 @@ export const oop: Module = {
       title: "Abstraction and Interfaces",
       summary: "Show what an object does and hide how it does it. Interfaces as contracts, and programming to an interface.",
       level: 'beginner',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./abstraction-and-interfaces'),
     },
     {
@@ -26,7 +26,7 @@ export const oop: Module = {
       title: "Inheritance",
       summary: "Build a class on top of another: \"is-a\" relationships, overriding, super calls, and when inheritance hurts.",
       level: 'beginner',
-      minutes: 20,
+      minutes: 22,
       load: () => import('./inheritance'),
     },
     {
@@ -34,7 +34,7 @@ export const oop: Module = {
       title: "Polymorphism",
       summary: "One call, many behaviors: how the right method is picked at run time, overriding versus overloading, and replacing long if-else chains.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./polymorphism'),
     },
     {
@@ -50,7 +50,7 @@ export const oop: Module = {
       title: "Composition Over Inheritance",
       summary: "Build behavior by combining small objects instead of deep class trees, and know when each approach fits.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./composition-over-inheritance'),
     },
     {

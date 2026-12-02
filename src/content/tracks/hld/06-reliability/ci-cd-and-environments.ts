@@ -262,7 +262,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Start a feature branch',
-            caption: 'Priya doesn’t work directly on `main`. She creates a **feature branch**, a separate line of work, and commits her change to it. The `main` branch stays untouched until the change has been reviewed and tested.',
+            caption: 'Priya doesn’t work directly on `main`. She creates a **feature branch**, a separate line of work, and commits her change to it. The `main` branch stays untouched until the change has been reviewed and tested. Let’s follow it all the way to the merge.',
             focus: ['developer'],
             nodeState: { developer: { badge: '1 commit' } },
             inspect: [
@@ -335,10 +335,13 @@ export default defineLesson({
           },
           {
             title: 'Every check passes',
-            caption: 'CI runs again on the new code. This time lint, unit tests and integration tests all pass, and each shows a green tick on the pull request.',
+            caption: 'The new commit sends another webhook, and CI runs again on the new code. This time lint, unit tests and integration tests all pass, and each shows a green tick on the pull request.',
             focus: ['git', 'ci'],
             activeEdges: ['g-ci'],
-            packets: [{ path: ['ci', 'git'], label: 'all checks passed', tone: 'response' }],
+            packets: [
+              { path: ['git', 'ci'], label: 'webhook', tone: 'event' },
+              { path: ['ci', 'git'], label: 'all checks passed', tone: 'response', delay: 1.5 },
+            ],
             nodeState: { ci: { tone: 'ok', badge: 'passed' }, git: { tone: 'ok', badge: 'checks ✓' } },
             inspect: [{ label: 'Checks on PR #482', content: '✓ lint                passed in 41s\n✓ unit-tests          passed in 1m 52s\n✓ integration-tests   passed in 3m 10s' }],
           },
@@ -353,8 +356,10 @@ export default defineLesson({
           },
           {
             title: 'Merge into main',
-            caption: 'With green checks and an approval, the branch is merged. The `main` branch now points to commit `3f9a1c2`. **Branch protection rules** on `main` enforced both requirements, so neither can be skipped by accident. They also block force pushes, which would let someone overwrite the history of `main`. This merge is what starts the delivery pipeline.',
-            focus: ['git'],
+            caption: 'With green checks and an approval, Priya merges the branch. The `main` branch now points to commit `3f9a1c2`. **Branch protection rules** on `main` enforced both requirements, so neither can be skipped by accident. They also block force pushes, which would let someone overwrite the history of `main`. This merge is what starts the delivery pipeline.',
+            focus: ['developer', 'git'],
+            activeEdges: ['d-g'],
+            packets: [{ path: ['developer', 'git'], label: 'merge PR #482' }],
             nodeState: { git: { tone: 'ok', badge: 'main @ 3f9a1c2', note: 'merged into main' } },
             inspect: [
               {
@@ -511,9 +516,12 @@ jobs:
           {
             title: 'Report the result',
             caption: 'The runner reports success. The orchestrator marks commit `3f9a1c2` green on the Git host and tells the deployment side that a new artifact is ready. CI’s work is done.',
-            focus: ['runner', 'orch'],
-            activeEdges: ['o-r'],
-            packets: [{ path: ['runner', 'orch'], label: 'run passed', tone: 'response' }],
+            focus: ['git', 'runner', 'orch'],
+            activeEdges: ['o-r', 'g-o'],
+            packets: [
+              { path: ['runner', 'orch'], label: 'run passed', tone: 'response' },
+              { path: ['orch', 'git'], label: 'status: success', tone: 'response', delay: 1 },
+            ],
             nodeState: { orch: { tone: 'ok', badge: 'run #1187 ✓' }, runner: { tone: 'ok', badge: 'done' } },
           },
         ],
@@ -654,7 +662,7 @@ jobs:
         steps: [
           {
             title: 'The change lands on main',
-            caption: 'Priya’s coupon change is merged, and `main` now points to `3f9a1c2`. From here until the approval gate, nobody has to do anything by hand.',
+            caption: 'Priya’s coupon change is merged, and `main` now points to `3f9a1c2`. From here until the approval gate, nobody has to do anything by hand. Watch the same artifact earn its way into each environment.',
             focus: ['developer', 'git'],
             activeEdges: ['d-g'],
             packets: [{ path: ['developer', 'git'], label: 'merge PR #482' }],
@@ -698,11 +706,14 @@ jobs:
           },
           {
             title: 'Smoke tests pass, promote to QA',
-            caption: 'Smoke tests in Dev pass, so the CD system promotes the **same** artifact to QA. It has the same digest. Only QA’s configuration is different.',
+            caption: 'Dev reports that its smoke tests passed, so the CD system promotes the **same** artifact to QA. It has the same digest. Only QA’s configuration is different.',
             show: ['envQa', 'cd-qa'],
-            focus: ['cd', 'envQa'],
-            activeEdges: ['cd-qa'],
-            packets: [{ path: ['cd', 'envQa'], label: 'deploy 3f9a1c2' }],
+            focus: ['cd', 'envDev', 'envQa'],
+            activeEdges: ['cd-dev', 'cd-qa'],
+            packets: [
+              { path: ['envDev', 'cd'], label: 'smoke ✓', tone: 'response' },
+              { path: ['cd', 'envQa'], label: 'deploy 3f9a1c2', delay: 1 },
+            ],
             nodeState: { envDev: { tone: 'ok', badge: 'smoke ✓' }, envQa: { tone: 'busy', badge: 'deploying' } },
           },
           {
@@ -714,19 +725,24 @@ jobs:
           },
           {
             title: 'Promote to staging',
-            caption: 'QA passed, so the artifact moves to **staging**, the environment built to look most like production. Compare the configuration: the image is identical, only the settings change.',
+            caption: 'QA reports a pass, so the artifact moves to **staging**, the environment built to look most like production. Compare the configuration: the image is identical, only the settings change.',
             show: ['envStaging', 'cd-stg'],
-            focus: ['cd', 'envStaging'],
-            activeEdges: ['cd-stg'],
-            packets: [{ path: ['cd', 'envStaging'], label: 'deploy 3f9a1c2' }],
+            focus: ['cd', 'envQa', 'envStaging'],
+            activeEdges: ['cd-qa', 'cd-stg'],
+            packets: [
+              { path: ['envQa', 'cd'], label: 'e2e ✓', tone: 'response' },
+              { path: ['cd', 'envStaging'], label: 'deploy 3f9a1c2', delay: 1 },
+            ],
             nodeState: { envQa: { tone: 'ok', badge: 'e2e 312/312 ✓' }, envStaging: { tone: 'busy', badge: 'deploying' } },
             inspect: [{ label: 'QA vs staging', content: '  image          app@sha256:9b2c4e71d0a3…  (same)\n- DATABASE_HOST  db.qa.internal\n+ DATABASE_HOST  db.staging.internal\n- INSTANCES      1\n+ INSTANCES      4' }],
           },
           {
             title: 'UAT signs off',
             caption: 'In **user acceptance testing**, the people who asked for the feature try it on staging and confirm it does what they need. A test can pass while the feature is still wrong for the business. UAT catches that.',
-            focus: ['envStaging'],
+            focus: ['envStaging', 'cd'],
+            activeEdges: ['cd-stg'],
             nodeState: { envStaging: { tone: 'ok', badge: 'UAT ✓' } },
+            packets: [{ path: ['envStaging', 'cd'], label: 'UAT signed off', tone: 'response' }],
             inspect: [{ label: 'UAT sign-off', content: 'release 3f9a1c2 (coupon codes)\n✓ apply a valid coupon      signed off: support lead\n✓ expired coupon rejected   signed off: support lead\n✓ coupon on a sale price    signed off: finance' }],
           },
           {
@@ -789,7 +805,7 @@ jobs:
         width: 800,
         height: 420,
         nodes: [dev3, git3, ci3, registry3, cd3, envDev, envQa, envStaging, envProd],
-        edges: flowEdges,
+        edges: flowEdges.map((e) => (e.id === 'cd-stg' || e.id === 'cd-prod' ? { ...e, dashed: true } : e)),
         groups: [envGroup],
         steps: [
           {
@@ -808,18 +824,24 @@ jobs:
           },
           {
             title: 'CI is green',
-            caption: 'CI builds and tests it and pushes `app:7c41e09`. Green does not mean bug-free: it means the tests that exist passed.',
-            focus: ['ci', 'registry'],
-            activeEdges: ['ci-reg'],
-            packets: [{ path: ['ci', 'registry'], label: 'app:7c41e09', tone: 'data' }],
+            caption: 'The webhook starts CI, which builds and tests the change and pushes `app:7c41e09`. Green does not mean bug-free: it means the tests that exist passed.',
+            focus: ['git', 'ci', 'registry'],
+            activeEdges: ['g-ci', 'ci-reg'],
+            packets: [
+              { path: ['git', 'ci'], label: 'webhook', tone: 'event' },
+              { path: ['ci', 'registry'], label: 'app:7c41e09', tone: 'data', delay: 1.5 },
+            ],
             nodeState: { ci: { tone: 'ok', badge: 'run #1203 ✓' }, registry: { tone: 'ok', badge: 'app:7c41e09' } },
           },
           {
             title: 'Deployed to Dev',
-            caption: 'The CD system deploys it to Dev. The smoke tests pass: the app starts and its main pages respond.',
-            focus: ['cd', 'envDev'],
-            activeEdges: ['cd-dev'],
-            packets: [{ path: ['cd', 'envDev'], label: 'deploy 7c41e09' }],
+            caption: 'CI tells the CD system about the new artifact, and the CD system deploys it to Dev. The smoke tests pass: the app starts and its main pages respond.',
+            focus: ['ci', 'cd', 'envDev'],
+            activeEdges: ['ci-cd', 'cd-dev'],
+            packets: [
+              { path: ['ci', 'cd'], label: 'new artifact', tone: 'event' },
+              { path: ['cd', 'envDev'], label: 'deploy 7c41e09', delay: 1 },
+            ],
             nodeState: { envDev: { tone: 'ok', badge: 'app:7c41e09 ✓' } },
           },
           {
@@ -839,7 +861,7 @@ jobs:
           },
           {
             title: 'Promotion stops',
-            caption: 'The CD system marks `app:7c41e09` as failed in QA and will not promote it. Staging and production still run `3f9a1c2`: no user ever saw the bug.',
+            caption: 'QA reports the failure. The CD system marks `app:7c41e09` as failed and will not promote it, so the dashed paths to staging and production stay unused. They still run `3f9a1c2`: no user ever saw the bug.',
             focus: ['envQa', 'cd', 'envStaging', 'envProd'],
             activeEdges: ['cd-qa'],
             packets: [{ path: ['envQa', 'cd'], label: 'e2e failed', tone: 'error' }],
@@ -860,12 +882,26 @@ jobs:
             nodeState: { git: { badge: 'PR #491' }, envProd: { tone: 'ok', badge: 'app:3f9a1c2' } },
           },
           {
-            title: 'A new artifact starts the journey',
-            caption: 'CI produces a **new** artifact, `app:b52d8f1`, with its own tag and digest. It starts again at Dev. The old `app:7c41e09` is never promoted. It stays in the registry, recorded as failed.',
-            focus: ['ci', 'registry'],
-            activeEdges: ['ci-reg'],
-            packets: [{ path: ['ci', 'registry'], label: 'app:b52d8f1', tone: 'data' }],
+            title: 'CI builds a new artifact',
+            caption: 'Once the fix is merged, CI produces a **new** artifact, `app:b52d8f1`, with its own tag and digest. The old `app:7c41e09` stays in the registry, recorded as failed.',
+            focus: ['git', 'ci', 'registry'],
+            activeEdges: ['g-ci', 'ci-reg'],
+            packets: [
+              { path: ['git', 'ci'], label: 'webhook', tone: 'event' },
+              { path: ['ci', 'registry'], label: 'app:b52d8f1', tone: 'data', delay: 1.5 },
+            ],
             nodeState: { ci: { tone: 'ok', badge: 'run #1211 ✓' }, registry: { tone: 'ok', badge: 'app:b52d8f1' }, envProd: { tone: 'ok', badge: 'app:3f9a1c2' } },
+          },
+          {
+            title: 'The fix starts again at Dev',
+            caption: 'The CD system deploys `app:b52d8f1` to Dev, and it climbs the same ladder as every other artifact. The broken `app:7c41e09` is never promoted, and production keeps running the last good build until the fix earns its place.',
+            focus: ['ci', 'cd', 'envDev', 'envProd'],
+            activeEdges: ['ci-cd', 'cd-dev'],
+            packets: [
+              { path: ['ci', 'cd'], label: 'new artifact', tone: 'event' },
+              { path: ['cd', 'envDev'], label: 'deploy b52d8f1', delay: 1 },
+            ],
+            nodeState: { envDev: { tone: 'busy', badge: 'app:b52d8f1' }, envQa: { tone: 'error', badge: 'app:7c41e09 ✗' }, envProd: { tone: 'ok', badge: 'app:3f9a1c2' } },
           },
         ],
       },

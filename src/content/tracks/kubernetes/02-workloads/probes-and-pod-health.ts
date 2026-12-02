@@ -310,11 +310,14 @@ export default defineLesson({
           },
           {
             title: 'Requests arrive',
-            caption: 'Requests sent to the Service can now reach this Pod. A user’s `GET /notes` lands on the container, which is ready for it.',
+            caption: 'Requests sent to the Service can now reach this Pod. A user’s `GET /notes` lands on the container, which is ready for it and answers at once.',
             show: ['eps-app'],
             focus: ['eps', 'app'],
             activeEdges: ['eps-app'],
-            packets: [{ path: ['eps', 'app'], label: 'GET /notes' }],
+            packets: [
+              { path: ['eps', 'app'], label: 'GET /notes' },
+              { path: ['app', 'eps'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The checks keep running',
@@ -416,15 +419,21 @@ export default defineLesson({
             packets: [
               { path: ['eps', 'app'], label: 'GET /notes' },
               { path: ['app', 'db'], label: 'SELECT', tone: 'data', delay: 1 },
+              { path: ['db', 'app'], label: 'rows', tone: 'response', delay: 2 },
+              { path: ['app', 'eps'], label: '200 OK', tone: 'response', delay: 3 },
             ],
           },
           {
             title: 'The connection pool breaks',
-            caption: 'After a brief network problem, this Pod’s database connections hang. Its requests start to fail or time out. The process itself is fine, and `/healthz` still answers.',
-            focus: ['app', 'db'],
-            activeEdges: ['app-db'],
+            caption: 'After a brief network problem, this Pod’s database connections hang. Requests that still reach it wait on the database and then fail. The process itself is fine, and `/healthz` still answers.',
+            focus: ['eps', 'app', 'db'],
+            activeEdges: ['eps-app', 'app-db'],
             nodeState: { app: { tone: 'warn', badge: 'pool broken' } },
-            packets: [{ path: ['app', 'db'], label: 'SELECT', tone: 'error' }],
+            packets: [
+              { path: ['eps', 'app'], label: 'GET /notes' },
+              { path: ['app', 'db'], label: 'SELECT', tone: 'error', delay: 1 },
+              { path: ['app', 'eps'], label: 'timeout', tone: 'error', delay: 2 },
+            ],
           },
           {
             title: 'Readiness probe fails',
@@ -502,6 +511,7 @@ export default defineLesson({
             packets: [
               { path: ['api', 'eps'], label: 'ready', tone: 'data' },
               { path: ['eps', 'app'], label: 'GET /notes', delay: 1 },
+              { path: ['app', 'eps'], label: '200 OK', tone: 'response', delay: 2 },
             ],
           },
         ],
@@ -566,8 +576,11 @@ export default defineLesson({
             caption: 'The kubelet stops the container the normal way: preStop hook, then `SIGTERM`, then the grace period. A frozen Node.js process can’t run its shutdown code, so after 30 seconds it gets `SIGKILL` and exits with code 137.',
             focus: ['kubelet', 'app'],
             activeEdges: ['k-app'],
-            nodeState: { app: { tone: 'error', badge: 'killed' } },
-            packets: [{ path: ['kubelet', 'app'], label: 'SIGTERM', tone: 'error' }],
+            nodeState: { app: { tone: 'error', badge: 'exit 137' } },
+            packets: [
+              { path: ['kubelet', 'app'], label: 'SIGTERM', tone: 'error' },
+              { path: ['kubelet', 'app'], label: 'SIGKILL at 30 s', tone: 'error', delay: 1.5 },
+            ],
             inspect: [{ label: 'kubectl describe pod (event)', language: 'text', content: 'Normal  Killing  kubelet  Container notes-api failed\n  liveness probe, will be restarted' }],
           },
           {
@@ -607,10 +620,10 @@ export default defineLesson({
             inspect: [{ label: 'Restart delays', language: 'text', content: 'failure 1   restart right away\nfailure 2   wait 10 s\nfailure 3   wait 20 s\nfailure 4   wait 40 s\nfailure 5   wait 80 s\nfailure 6   wait 160 s\nfailure 7+  wait 300 s (the cap)' }],
           },
           {
-            title: 'Ten good minutes reset the timer',
+            title: 'Rolling back ends the loop',
             caption: 'Dev rolls back to 1.4.2 with `kubectl rollout undo`, and new Pods start with fresh timers. And if a container ever crashes once after running cleanly for 10 minutes, its timer has already reset, so it restarts right away again.',
-            focus: ['timer'],
-            nodeState: { timer: { tone: 'ok', badge: 'reset' } },
+            focus: ['app', 'timer'],
+            nodeState: { app: { tone: 'ok', badge: 'replaced: 1.4.2' }, timer: { tone: 'ok', badge: 'reset' } },
             inspect: [{ label: 'Terminal', content: '$ kubectl rollout undo deployment/notes-api -n notes\ndeployment.apps/notes-api rolled back' }],
           },
         ],
@@ -690,9 +703,11 @@ Events:
           },
           {
             title: 'The Pod is marked Terminating',
-            caption: 'The API server doesn’t remove the Pod yet. It records a deletion time and the grace period, 30 seconds by default. `kubectl get pods` now shows the status `Terminating`.',
-            focus: ['api'],
+            caption: 'The API server doesn’t remove the Pod yet. It records a deletion time and the grace period, 30 seconds by default, and answers Dev. `kubectl get pods` now shows the status `Terminating`.',
+            focus: ['dev', 'api'],
+            activeEdges: ['dev-api'],
             nodeState: { api: { tone: 'warn', badge: 'Terminating' } },
+            packets: [{ path: ['api', 'dev'], label: '200 OK', tone: 'response' }],
             inspect: [{ label: 'Pod metadata (excerpt)', language: 'yaml', content: `metadata:\n  name: ${POD}\n  deletionTimestamp: "2026-11-30T10:00:00Z"\n  deletionGracePeriodSeconds: 30` }],
           },
           {
@@ -707,10 +722,14 @@ Events:
           {
             title: 'At the same time: preStop runs',
             caption: 'The kubelet sees the deletion and runs the preStop hook: `sleep` for 5 seconds. The app keeps serving any requests that still arrive while routing catches up. The 30-second grace period started before the hook, so the sleep uses up part of it.',
-            focus: ['api', 'kubelet', 'app'],
-            activeEdges: ['api-k', 'k-app'],
+            focus: ['api', 'kubelet', 'app', 'eps'],
+            activeEdges: ['api-k', 'k-app', 'eps-app'],
             nodeState: { app: { tone: 'busy', badge: 'preStop 5 s' } },
-            packets: [{ path: ['api', 'kubelet', 'app'], label: 'preStop: sleep 5' }],
+            packets: [
+              { path: ['api', 'kubelet', 'app'], label: 'preStop: sleep 5' },
+              { path: ['eps', 'app'], label: 'late request', delay: 0.5 },
+              { path: ['app', 'eps'], label: '200 OK', tone: 'response', delay: 1.5 },
+            ],
             inspect: [{ label: 'Hook in the container spec', language: 'yaml', content: 'lifecycle:\n  preStop:\n    sleep:\n      seconds: 5' }],
           },
           {

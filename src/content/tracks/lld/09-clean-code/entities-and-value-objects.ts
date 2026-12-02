@@ -10,8 +10,8 @@ const customerBox: DiagramNode = {
   stereotype: 'entity',
   x: 140,
   y: 100,
-  members: ['- id: String', '- name: String', '---', '+ rename(name: String): void'],
-  info: 'An **entity**. A customer is known by its `id`. Asha can change her name and she is still the same customer.',
+  members: ['- id: String', '- name: String', '---', '+ rename(name: String): void', '+ equals(o: Object): boolean', '+ hashCode(): int'],
+  info: 'An **entity**. A customer is known by its `id`, and its `equals` and `hashCode` use only that id. Asha can change her name and she is still the same customer.',
 };
 
 const orderBox: DiagramNode = {
@@ -57,8 +57,8 @@ const moneyBox: DiagramNode = {
   x: 660,
   y: 330,
   hidden: true,
-  members: ['- amountPaise: long', '- currency: String', '---', '+ plus(other: Money): Money'],
-  info: 'A **value object**. ₹500 is ₹500, whichever object holds it. `plus` returns a new `Money` and never changes this one.',
+  members: ['- amountPaise: long', '- currency: String', '---', '+ plus(other: Money): Money', '+ minus(other: Money): Money'],
+  info: 'A **value object**. ₹500 is ₹500, whichever object holds it. `plus` and `minus` return a new `Money` and never change this one.',
 };
 
 /* ---------- Diagram 2: a shared price, mutable and then immutable ---------- */
@@ -399,16 +399,23 @@ console.log(thali.getPrice().toString()); // 13000 INR, but nobody discounted th
             inspect: [{ label: 'Two money objects, one value', content: 'Money(50000, "INR")\nMoney(50000, "INR")\n-> equal', language: 'text' }],
           },
           {
-            title: 'Entities hold values',
-            caption: 'A menu item refers to its price, and an order uses `Money` for its total. When a price changes, the menu item swaps its reference for a different `Money`. The old value is never edited.',
-            show: ['menu', 'm-m', 'o-m'],
-            focus: ['menu', 'money', 'order'],
-            activeEdges: ['m-m', 'o-m'],
+            title: 'A menu item holds its price',
+            caption: 'A menu item refers to a `Money` for its price. When the price changes, the menu item swaps its reference for a different `Money`. The old value is never edited.',
+            show: ['menu', 'm-m'],
+            focus: ['menu', 'money'],
+            activeEdges: ['m-m'],
+          },
+          {
+            title: 'An order’s total is a Money',
+            caption: 'An order works out its total as a `Money`. The dashed arrow is a dependency: `Order` creates and returns `Money` values without keeping one as a field.',
+            show: ['o-m'],
+            focus: ['order', 'money'],
+            activeEdges: ['o-m'],
           },
           {
             title: 'The rule of thumb',
             caption: 'Ask: if two of these have the same data, are they the same thing? For `Money` and `Address`, yes, so they are values. For `Customer` and `Order`, no, so they are entities with ids.',
-            focus: ['customer', 'order', 'address', 'money'],
+            focus: ['customer', 'order', 'address', 'money', 'menu'],
             nodeState: {
               customer: { tone: 'busy', badge: 'compare by id' },
               order: { tone: 'busy', badge: 'compare by id' },

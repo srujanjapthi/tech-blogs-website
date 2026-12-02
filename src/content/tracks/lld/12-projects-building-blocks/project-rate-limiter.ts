@@ -125,6 +125,27 @@ const rBucket: DiagramNode = {
   info: 'The bucket for Priya’s number. Every other number gets its own bucket, so a flood aimed at Priya never uses up anyone else’s OTPs.',
 };
 
+/* ---------- Diagram 4: three threads, two locks ---------- */
+
+function thread(id: string, label: string, sublabel: string, y: number, info: string): DiagramNode {
+  return { id, label, sublabel, kind: 'object', x: 100, y, w: 140, info };
+}
+
+const lT1 = thread('t1', 't1: Thread', 'allow(priya)', 70, 'A request thread sending an OTP to Priya’s number.');
+const lT2 = thread('t2', 't2: Thread', 'allow(priya)', 190, 'A second request thread for Priya’s number, arriving at the same moment as t1.');
+const lT3 = thread('t3', 't3: Thread', 'allow(rohan)', 310, 'A request thread for Rohan’s number. It shares no state with the other two.');
+const lLimiter: DiagramNode = { ...rLimiter, x: 370, y: 190, info: 'The same rate limiter. Its map hands every thread the limiter for its client, and `synchronized (limiter)` locks only that one object.' };
+const lPriya: DiagramNode = { ...rBucket, x: 650, y: 100, hidden: false, info: 'Priya’s bucket, left at 1.150 tokens by the request at 950 ms. Its lock guards her state only.' };
+const lRohan: DiagramNode = {
+  id: 'rohan',
+  label: 'rohan: TokenBucket',
+  kind: 'object',
+  x: 650,
+  y: 290,
+  w: 190,
+  info: 'Rohan’s bucket. It is full, holding 3 tokens, and it has its own lock.',
+};
+
 /* ---------- Diagram 3: the window boundary ---------- */
 
 const bCode: DiagramNode = {
@@ -278,7 +299,7 @@ public class OtpApi {
       kind: 'text',
       text: 'The token bucket is one of four classic algorithms, and we’ll build all four. The others count requests in windows of time instead of handing out tokens.\n\n**The tray size decides the burst. The drip decides the rate.**',
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'list',
       items: [
@@ -292,11 +313,11 @@ public class OtpApi {
     {
       kind: 'list',
       items: [
-        '**Out of scope** for the core: sharing limits across several servers, different limits per customer plan, and queueing requests instead of rejecting them. Sections 7 and 8 show where they fit.',
+        '**Out of scope** for the core: sharing limits across several servers, different limits per customer plan, and queueing requests instead of rejecting them. The sections on concurrency and extensions show where they fit.',
         '**Clarifying questions** worth asking: What is the client key: a phone number, a user, an API key or an IP address? What limits, over what periods? Are short bursts acceptable? One server or many? If the limiter itself fails, should requests be allowed or rejected? Should the response say when to retry?',
       ],
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'text',
       text: 'The key idea is to separate *one client’s counting* from *keeping track of all clients*. A `Limiter` holds one client’s state for one algorithm, as if each phone number had its own tray, and decides at a given time. It never reads a clock, so it’s a plain object that gives the same answer for the same inputs. The `RateLimiter` keeps a map from client key to `Limiter`, reads the clock, and handles threads.',
@@ -312,7 +333,7 @@ public class OtpApi {
         ['Clock (`LongSupplier` in Java, `() => number` in TypeScript)', 'Returns the current time in milliseconds. Real code passes a real clock; tests pass a fake.'],
       ],
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'diagram',
       diagram: {
@@ -377,10 +398,16 @@ public class OtpApi {
             focus: ['rl', 'factory', 'limiter'],
             activeEdges: ['rl-factory', 'factory-limiter'],
           },
+          {
+            title: 'The whole design',
+            caption: '`RateLimiter` keeps the books for every client, and each `Limiter` counts for just one. A fifth algorithm would be one new class and one new lambda, with no change above the interface.',
+            focus: ['rl', 'factory', 'limiter', 'bucket', 'fixed', 'log', 'counter'],
+            activeEdges: ['rl-limiter', 'rl-factory', 'factory-limiter', 'bucket-limiter', 'fixed-limiter', 'log-limiter', 'counter-limiter'],
+          },
         ],
       },
     },
-    { kind: 'heading', text: '4. Key flows' },
+    { kind: 'heading', text: 'Key flows' },
     {
       kind: 'text',
       text: 'First, Priya’s number through a token bucket whose tray holds 3 tokens and gets 3 new tokens per second. In the code, tokens build up continuously, a fraction at a time. A request needs one whole token, so in effect a new token arrives every 1000 ÷ 3 ≈ 333 ms. The lab below shows it that way, one whole token at a time, and gives the same answers. The first request for her number arrives at 900 ms.',
@@ -449,11 +476,32 @@ public class OtpApi {
             packets: [{ path: ['rl', 'code'], label: 'true', tone: 'response' }],
           },
           {
-            title: 'Two more requests',
-            caption: 'The script sends two more requests for her number, at 950 and 999 ms. Each refills a little, then takes a token. Both are allowed, and the tray is nearly empty.',
-            focus: ['bucket'],
+            title: 'A second request at 950 ms',
+            caption: 'The script sends another request for her number. It takes the same path, minus the factory: 50 ms have added 0.15 of a token, the request takes one whole token, and it’s allowed.',
+            focus: ['code', 'rl', 'bucket'],
+            activeEdges: ['code-rl', 'rl-bucket'],
+            nodeState: { bucket: { tone: 'ok', badge: '1.150 tokens' } },
+            packets: [
+              { path: ['code', 'rl'], label: 'allow(priya)' },
+              { path: ['rl', 'bucket'], label: 'tryAcquire(950)', delay: 1 },
+              { path: ['bucket', 'rl'], label: 'true', tone: 'response', delay: 2 },
+              { path: ['rl', 'code'], label: 'true', tone: 'response', delay: 3 },
+            ],
+            inspect: [{ label: 'priya: TokenBucket', content: '950 ms: 2.0 + 50 x 3/1000 = 2.150 -> take 1 -> 1.150', language: 'text' }],
+          },
+          {
+            title: 'A third request at 999 ms',
+            caption: 'A third request, 49 ms later, refills 0.147 and takes another whole token. It’s allowed too, and the tray is nearly empty.',
+            focus: ['code', 'rl', 'bucket'],
+            activeEdges: ['code-rl', 'rl-bucket'],
             nodeState: { bucket: { tone: 'warn', badge: '0.297 tokens' } },
-            inspect: [{ label: 'priya: TokenBucket', content: ' 950 ms: 2.0 + 50 x 3/1000 = 2.150 -> take 1 -> 1.150\n 999 ms: 1.150 + 0.147   = 1.297 -> take 1 -> 0.297', language: 'text' }],
+            packets: [
+              { path: ['code', 'rl'], label: 'allow(priya)' },
+              { path: ['rl', 'bucket'], label: 'tryAcquire(999)', delay: 1 },
+              { path: ['bucket', 'rl'], label: 'true', tone: 'response', delay: 2 },
+              { path: ['rl', 'code'], label: 'true', tone: 'response', delay: 3 },
+            ],
+            inspect: [{ label: 'priya: TokenBucket', content: '999 ms: 1.150 + 49 x 3/1000 = 1.297 -> take 1 -> 0.297', language: 'text' }],
           },
           {
             title: 'A fourth request',
@@ -480,7 +528,7 @@ public class OtpApi {
           },
           {
             title: 'Rejected with 429',
-            caption: 'The rate limiter returns `false`, and the filter answers `429` without sending an SMS. Priya’s phone stays quiet. `Retry-After` is optional; section 8 shows how to fill it in.',
+            caption: 'The rate limiter returns `false`, and the filter answers `429` without sending an SMS. Priya’s phone stays quiet. `Retry-After` is optional; the Extensions section shows how to fill it in.',
             focus: ['code', 'rl'],
             activeEdges: ['code-rl'],
             packets: [{ path: ['rl', 'code'], label: 'false', tone: 'error' }],
@@ -598,7 +646,7 @@ public class OtpApi {
       kind: 'lab',
       lab: 'rate-limiter',
     },
-    { kind: 'heading', text: '5. Code' },
+    { kind: 'heading', text: 'Code' },
     {
       kind: 'text',
       text: 'The strategy interface comes first. Every algorithm below implements this one method, and the time arrives as a plain number.',
@@ -1174,9 +1222,9 @@ console.log(\`OTP for Priya at 1000 ms: \${status(perClient.allow(priya))}\`);
     },
     {
       kind: 'text',
-      text: 'None of the four is simply right. Each one answers “how many is too many?” in its own way, and section 6 compares them.\n\n**The algorithm is a choice. The design makes it a one-line choice.**',
+      text: 'None of the four is simply right. Each one answers “how many is too many?” in its own way, and the design decisions below compare them.\n\n**The algorithm is a choice. The design makes it a one-line choice.**',
     },
-    { kind: 'heading', text: '6. Design decisions' },
+    { kind: 'heading', text: 'Design decisions' },
     {
       kind: 'table',
       columns: ['Decision', 'Pattern or principle', 'Why'],
@@ -1206,7 +1254,7 @@ console.log(\`OTP for Priya at 1000 ms: \${status(perClient.allow(priya))}\`);
       title: 'In libraries and standards',
       text: 'Google’s Guava library has a `RateLimiter` class. Its documentation says it "distributes permits at a configurable rate". `acquire()` "blocks if necessary until a permit is available", while `tryAcquire()` takes a permit only "if it can be acquired immediately without delay". It is "safe for concurrent use". It throttles one stream of work, such as your own calls to another service, rather than keeping a limit per client. The class is marked `@Beta`.\n\nThe status code comes from [RFC 6585](https://www.rfc-editor.org/rfc/rfc6585), which says 429 "indicates that the user has sent too many requests in a given amount of time". It adds that the response "MAY include a Retry-After header", and that the standard "does not define how the origin server identifies the user, nor how it counts requests". That part is your design.',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'list',
       items: [
@@ -1218,11 +1266,108 @@ console.log(\`OTP for Priya at 1000 ms: \${status(perClient.allow(priya))}\`);
       ],
     },
     {
+      kind: 'text',
+      text: 'Here’s check-then-act with the per-client lock in place, picking up Priya’s bucket from the first key flow.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two requests for Priya and one for Rohan, at the same moment',
+        width: 800,
+        height: 380,
+        nodes: [lT1, lT2, lT3, lLimiter, lPriya, lRohan],
+        edges: [
+          { id: 't1-rl', from: 't1', to: 'rl' },
+          { id: 't2-rl', from: 't2', to: 'rl' },
+          { id: 't3-rl', from: 't3', to: 'rl' },
+          { id: 'rl-priya', from: 'rl', to: 'bucket' },
+          { id: 'rl-rohan', from: 'rl', to: 'rohan' },
+        ],
+        steps: [
+          {
+            title: 'Three requests at the same moment',
+            caption: 'Back to 999 ms, but this time the script fires two requests for Priya’s number at once, on threads t1 and t2. At the same moment, t3 asks for an OTP for Rohan. Priya’s bucket has room for one more OTP, not two.',
+            focus: ['t1', 't2', 't3', 'rl', 'bucket', 'rohan'],
+            nodeState: { bucket: { tone: 'warn', badge: '1.150 tokens' }, rohan: { tone: 'ok', badge: '3 tokens' } },
+          },
+          {
+            title: 'All three call allow',
+            caption: 'All three threads call `allow` together. The map hands t1 and t2 the same object, Priya’s bucket, and hands t3 Rohan’s.',
+            focus: ['t1', 't2', 't3', 'rl'],
+            activeEdges: ['t1-rl', 't2-rl', 't3-rl'],
+            packets: [
+              { path: ['t1', 'rl'], label: 'allow(priya)' },
+              { path: ['t2', 'rl'], label: 'allow(priya)' },
+              { path: ['t3', 'rl'], label: 'allow(rohan)' },
+            ],
+          },
+          {
+            title: 't1 gets Priya’s lock first',
+            caption: 't1 reaches `synchronized (limiter)` first, so it holds the lock on Priya’s bucket and calls `tryAcquire(999)`. t2 asked for the same lock, so it has to wait.',
+            focus: ['t1', 't2', 'rl', 'bucket'],
+            activeEdges: ['rl-priya'],
+            nodeState: { t1: { tone: 'ok', badge: 'holds lock' }, t2: { tone: 'warn', badge: 'waits for lock' } },
+            packets: [{ path: ['rl', 'bucket'], label: 'tryAcquire(999)' }],
+          },
+          {
+            title: 'Rohan doesn’t wait',
+            caption: 't3 locks Rohan’s bucket, a different object, so it goes straight in while t2 is still waiting. His bucket takes a token, and his OTP goes out.',
+            focus: ['t2', 't3', 'rl', 'rohan'],
+            activeEdges: ['rl-rohan', 't3-rl'],
+            nodeState: { t2: { tone: 'warn', badge: 'waits for lock' }, t3: { tone: 'ok', badge: 'own lock' }, rohan: { tone: 'ok', badge: '2 tokens left' } },
+            packets: [
+              { path: ['rl', 'rohan'], label: 'tryAcquire(999)' },
+              { path: ['rohan', 'rl'], label: 'true', tone: 'response', delay: 1 },
+              { path: ['rl', 't3'], label: 'true', tone: 'response', delay: 2 },
+            ],
+          },
+          {
+            title: 't1 takes the last whole token',
+            caption: 'Priya’s bucket refills to 1.297, takes one whole token and says yes. t1 returns `true` and lets go of the lock.',
+            focus: ['t1', 't2', 'rl', 'bucket'],
+            activeEdges: ['rl-priya', 't1-rl'],
+            nodeState: { t1: { tone: 'ok', badge: 'allowed' }, t2: { tone: 'warn', badge: 'waits for lock' }, bucket: { tone: 'warn', badge: '0.297 tokens' } },
+            packets: [
+              { path: ['bucket', 'rl'], label: 'true', tone: 'response' },
+              { path: ['rl', 't1'], label: 'true', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'priya: TokenBucket (t1)', content: '999 ms: 1.150 + 49 x 3/1000 = 1.297 -> take 1 -> 0.297', language: 'text' }],
+          },
+          {
+            title: 't2 goes in',
+            caption: 'Now t2 gets the lock. It reads the clock, still 999 ms, and calls `tryAcquire(999)` on the same bucket.',
+            focus: ['t2', 'rl', 'bucket'],
+            activeEdges: ['rl-priya'],
+            nodeState: { t2: { tone: 'ok', badge: 'holds lock' }, bucket: { tone: 'warn', badge: '0.297 tokens' } },
+            packets: [{ path: ['rl', 'bucket'], label: 'tryAcquire(999)' }],
+          },
+          {
+            title: 'Refused',
+            caption: 'No time has passed since t1’s refill, so nothing is added. 0.297 is less than one whole token, so the bucket says no, and t2’s filter answers `429`.',
+            focus: ['t2', 'rl', 'bucket'],
+            activeEdges: ['rl-priya', 't2-rl'],
+            nodeState: { t2: { tone: 'error', badge: '429' }, bucket: { tone: 'error', badge: 'empty' } },
+            packets: [
+              { path: ['bucket', 'rl'], label: 'false', tone: 'error' },
+              { path: ['rl', 't2'], label: 'false', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'priya: TokenBucket (t2)', content: '999 ms: elapsed 0 -> refill 0\n0.297 < 1 -> refuse, change nothing', language: 'text' }],
+          },
+          {
+            title: 'One OTP, not two',
+            caption: 'The lock made “is there a token? then take it” one step for Priya’s bucket, so exactly one of her two requests got through, and Rohan never waited. Without it, t1 and t2 could both see 1.297 tokens and both send an OTP.',
+            focus: ['t1', 't2', 't3', 'rl', 'bucket', 'rohan'],
+            nodeState: { t1: { tone: 'ok', badge: '200' }, t2: { tone: 'error', badge: '429' }, t3: { tone: 'ok', badge: '200' } },
+          },
+        ],
+      },
+    },
+    {
       kind: 'think',
       question: 'Why lock each client’s limiter separately instead of making `allow` a `synchronized` method?',
       answer: 'A `synchronized` method would lock the whole `RateLimiter`, so every request in the system would wait for every other one, even though different clients share no state. The rate limiter sits in front of every API call, so that single lock would become the bottleneck of the entire service. Locking only the client’s own limiter protects exactly the data that two threads could corrupt, and lets requests from different clients run in parallel. The map itself is a `ConcurrentHashMap`, which is safe for concurrent use without an outer lock.',
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

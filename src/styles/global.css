@@ -40,7 +40,7 @@ p {
 a {
   color: var(--text);
   text-decoration-line: underline;
-  text-decoration-color: var(--border-strong);
+  text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   transition: text-decoration-color var(--dur) var(--ease);
@@ -274,6 +274,36 @@ button:not(:disabled):active {
 
   a {
     text-decoration: underline;
+  }
+
+  /* Answers to "pause and think" questions print open; their buttons don't. */
+  [data-open] {
+    grid-template-rows: 1fr !important;
+    opacity: 1 !important;
+  }
+
+  button {
+    display: none !important;
+  }
+
+  /* Long code lines wrap on paper instead of being cut off. */
+  pre {
+    width: auto !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+  }
+
+  pre,
+  figure,
+  aside,
+  table tr,
+  dl > div {
+    break-inside: avoid;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
   }
 }
 

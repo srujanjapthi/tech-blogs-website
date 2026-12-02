@@ -47,7 +47,6 @@ const rc = replica('rc', 'Replica C', 400, 290);
 const counterEdges: DiagramEdge[] = [
   { id: 'ra-rb', from: 'ra', to: 'rb', both: true, dashed: true },
   { id: 'rb-rc', from: 'rb', to: 'rc', both: true, dashed: true },
-  { id: 'ra-rc', from: 'ra', to: 'rc', both: true, dashed: true },
 ];
 
 export default defineLesson({
@@ -82,7 +81,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Both copies say "cat"',
-            caption: 'Priya and Ravi have the same document. Positions: c = 0, a = 1, t = 2.',
+            caption: 'Priya and Ravi have the same document. Positions: c = 0, a = 1, t = 2. Each is about to make one edit at the same moment.',
             nodeState: { priya: { badge: '"cat"' }, ravi: { badge: '"cat"' } },
           },
           {
@@ -166,16 +165,18 @@ export default defineLesson({
           },
           {
             title: 'Ravi’s operation arrives first',
-            caption: 'The server takes Ravi’s operation first. It was written against revision 0, which is still current, so it applies as is and becomes **revision 1**.',
-            focus: ['server'],
-            nodeState: { server: { tone: 'ok', badge: 'rev 1: "chat"' }, priya: { badge: '"cats"' }, ravi: { badge: '"chat"' } },
+            caption: 'The server takes Ravi’s operation first. It was written against revision 0, which is still current, so it applies as is, becomes **revision 1**, and the server confirms it to Ravi.',
+            focus: ['server', 'ravi'],
+            activeEdges: ['s-r'],
+            nodeState: { server: { tone: 'ok', badge: 'rev 1: "chat"' }, priya: { badge: '"cats"', note: 'waiting for ack' }, ravi: { badge: '"chat"', note: 'at rev 1' } },
+            packets: [{ path: ['server', 'ravi'], label: 'ack: r1', tone: 'response' }],
             inspect: [{ label: 'Server history', content: 'rev 1  ravi   insert("h", 1)    "chat"' }],
           },
           {
             title: 'The server transforms Priya’s operation',
             caption: 'Priya’s operation was written against revision 0, but revision 1 has happened since. Ravi inserted 1 character at position 1, before Priya’s position 3, so her position shifts to 4. Applied, it becomes **revision 2**: "chats".',
             focus: ['server'],
-            nodeState: { server: { tone: 'ok', badge: 'rev 2: "chats"' }, priya: { badge: '"cats"' }, ravi: { badge: '"chat"' } },
+            nodeState: { server: { tone: 'ok', badge: 'rev 2: "chats"' }, priya: { badge: '"cats"', note: 'waiting for ack' }, ravi: { badge: '"chat"', note: 'at rev 1' } },
             inspect: [
               { label: 'Transform', content: 'mine:    insert("s", 3)   based on rev 0\nmissed:  insert("h", 1)   (rev 1)\n1 < 3, so shift right by 1\nresult:  insert("s", 4)' },
               { label: 'Server history', content: 'rev 1  ravi   insert("h", 1)    "chat"\nrev 2  priya  insert("s", 4)    "chats"' },
@@ -186,8 +187,11 @@ export default defineLesson({
             caption: 'The server sends Priya revision 1 and confirms her own operation as revision 2. Her copy already has her "s" at 3. Ravi’s insert at 1 comes before it, so it applies unchanged: "chats".',
             focus: ['server', 'priya'],
             activeEdges: ['s-p'],
-            nodeState: { server: { badge: 'rev 2: "chats"' }, priya: { tone: 'ok', badge: '"chats"', note: 'at rev 2' }, ravi: { badge: '"chat"' } },
-            packets: [{ path: ['server', 'priya'], label: 'r1: ins("h",1)', tone: 'event' }],
+            nodeState: { server: { badge: 'rev 2: "chats"' }, priya: { tone: 'ok', badge: '"chats"', note: 'at rev 2' }, ravi: { badge: '"chat"', note: 'at rev 1' } },
+            packets: [
+              { path: ['server', 'priya'], label: 'r1: ins("h",1)', tone: 'event' },
+              { path: ['server', 'priya'], label: 'ack: r2', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Ravi receives the transformed operation',
@@ -362,8 +366,13 @@ export default defineLesson({
             title: 'Both insert at the same spot',
             caption: 'Now both type at the end at once: Priya adds "!" (5P) after s, and Ravi adds "?" (5R) after s. Each sees only their own character so far.',
             focus: ['priya', 'ravi'],
+            nodeState: { priya: { tone: 'busy', badge: '"chats!"', note: '! (5P) after 4P' }, ravi: { tone: 'busy', badge: '"chats?"', note: '? (5R) after 4P' } },
+          },
+          {
+            title: 'Two inserts after the same character',
+            caption: 'The operations cross again. This time both point at the same character, 4P. Each editor must decide which new character goes first.',
             activeEdges: ['p-r'],
-            nodeState: { priya: { tone: 'busy', badge: '"chats!"' }, ravi: { tone: 'busy', badge: '"chats?"' } },
+            nodeState: { priya: { badge: '"chats!"' }, ravi: { badge: '"chats?"' } },
             packets: [
               { path: ['priya', 'ravi'], label: '! 5P after 4P', tone: 'event' },
               { path: ['ravi', 'priya'], label: '? 5R after 4P', tone: 'event' },

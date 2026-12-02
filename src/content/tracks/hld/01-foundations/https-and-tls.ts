@@ -142,7 +142,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A login over plain HTTP',
-            caption: 'Now imagine her bank used plain HTTP. Asha logs in on the station Wi-Fi, and her request passes through the attacker’s hotspot on its way to the bank, as readable text.',
+            caption: 'Now imagine her bank used plain HTTP. Asha logs in on the station Wi-Fi, and her request passes through the attacker’s hotspot on its way to the bank, as readable text. Three things can go wrong.',
             activeEdges: ['b-a', 'a-k'],
             packets: [{ path: ['browser', 'attacker', 'bank'], label: 'POST /login' }],
             inspect: [
@@ -183,12 +183,37 @@ export default defineLesson({
             packets: [{ path: ['attacker', 'browser'], label: 'fake bank page', tone: 'error' }],
           },
           {
-            title: 'TLS fixes all three',
-            caption: 'Now the same login over HTTPS. The attacker sees only scrambled bytes (confidentiality). Any change breaks the integrity check, and the connection is dropped (integrity). And only the real bank can prove it owns `bank.example` (authentication).',
+            title: 'With TLS: nothing to read',
+            caption: 'Now the same login over HTTPS. The attacker still carries every byte, but sees only scrambled data. Asha’s password stays secret (confidentiality).',
             activeEdges: ['b-a', 'a-k'],
             nodeState: { attacker: { tone: 'ok', badge: 'sees noise' }, browser: { tone: 'ok', badge: 'HTTPS' }, bank: { tone: 'ok', badge: 'HTTPS' } },
             packets: [{ path: ['browser', 'attacker', 'bank'], label: 'encrypted' }],
             inspect: [{ label: 'What the attacker sees now', content: '17 03 03 00 5a 3c 9f 0e d1 7a 44 b8 …\n(unreadable without the keys)' }],
+          },
+          {
+            title: 'With TLS: a change is caught',
+            caption: 'The bank’s encrypted reply comes back, and the attacker flips a few bytes. Every chunk of TLS data carries a tag, and after the edit it no longer matches, so the browser spots the change. It throws the data away and closes the connection instead of showing a wrong page (integrity).',
+            focus: ['browser', 'attacker', 'bank'],
+            activeEdges: ['b-a', 'a-k'],
+            nodeState: {
+              attacker: { tone: 'error', badge: 'edits bytes' },
+              browser: { tone: 'warn', badge: 'change caught', note: 'closes the connection' },
+            },
+            packets: [
+              { path: ['bank', 'attacker'], label: 'encrypted', tone: 'response' },
+              { path: ['attacker', 'browser'], label: 'altered bytes', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'With TLS: a fake bank is spotted',
+            caption: 'The attacker tries answering Asha itself. It can’t show a certificate for `bank.example` backed by the bank’s private key, so the browser refuses to load the page and shows a warning (authentication). TLS fixes all three problems, and the rest of this lesson shows how.',
+            focus: ['browser', 'attacker'],
+            activeEdges: ['b-a'],
+            nodeState: {
+              attacker: { tone: 'error', badge: 'no bank key' },
+              browser: { tone: 'warn', badge: 'not trusted', note: 'shows a security warning' },
+            },
+            packets: [{ path: ['attacker', 'browser'], label: 'fake certificate', tone: 'error' }],
           },
         ],
       },
@@ -242,7 +267,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The server sends its certificates',
-            caption: 'During the handshake, the server sends its own certificate plus the intermediate certificate that signed it. It doesn’t send the root, because your device already has it.',
+            caption: 'During the handshake, the server sends its own certificate plus the intermediate certificate that signed it. It doesn’t send the root, because your device already has it. The browser now checks the chain, link by link.',
             focus: ['leaf', 'inter'],
             inspect: [
               {
@@ -282,6 +307,23 @@ export default defineLesson({
                 content: 'name asked for:  www.example.com      listed: yes\ntoday’s date:    between the two dates  valid:  yes',
               },
             ],
+          },
+          {
+            title: 'What if a check fails?',
+            caption: 'Say the site forgot to renew, and its certificate ran out yesterday. The signatures are still fine, but the date check fails. The browser stops right here and shows a security warning, before it sends a single request.',
+            focus: ['leaf'],
+            nodeState: { leaf: { tone: 'error', badge: 'expired' }, inter: { tone: 'ok', badge: 'signature ok' }, root: { tone: 'ok', badge: 'trusted' } },
+            inspect: [
+              {
+                label: 'Final checks (expired)',
+                content: 'name asked for:  www.example.com      listed: yes\ntoday’s date:    after the end date     valid:  no\n\nresult: connection stopped, warning shown',
+              },
+            ],
+          },
+          {
+            title: 'Trusted, link by link',
+            caption: 'Back to our certificate, where every check passed. The browser now trusts that the public key inside really belongs to `www.example.com`, because each link was vouched for by the one above it. The handshake can carry on.',
+            nodeState: { leaf: { tone: 'ok', badge: 'trusted key' }, inter: { tone: 'ok', badge: 'signature ok' }, root: { tone: 'ok', badge: 'trusted' } },
           },
         ],
       },

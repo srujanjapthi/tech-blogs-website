@@ -315,7 +315,7 @@ export default defineLesson({
             activeEdges: ['hub-bk'],
             packets: [
               { path: ['buildkit', 'hub'], label: 'node:22-slim?' },
-              { path: ['hub', 'buildkit'], label: 'digest', tone: 'data', delay: 1 },
+              { path: ['hub', 'buildkit'], label: 'digest', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'Build output', language: 'text', content: '=> [internal] load metadata for\n     docker.io/library/node:22-slim\n=> [1/5] FROM docker.io/library/node:22-slim\n     @sha256:be979e5523c76fa4d5ca4ebd3099078f…' }],
           },
@@ -325,14 +325,21 @@ export default defineLesson({
             focus: ['buildkit', 'hub'],
             activeEdges: ['hub-bk'],
             nodeState: { buildkit: { tone: 'busy', badge: '[1/5] FROM' } },
-            packets: [{ path: ['hub', 'buildkit'], label: 'base layers', tone: 'data' }],
+            packets: [
+              { path: ['buildkit', 'hub'], label: 'GET layers' },
+              { path: ['hub', 'buildkit'], label: 'base layers', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'BuildKit asks for the files it needs',
             caption: 'The `COPY` lines need files from the project, so BuildKit asks the client for them. The client reads them from the folder and sends them over. Files listed in `.dockerignore` are never sent; the next lesson covers that file.',
             focus: ['context', 'cli', 'buildkit'],
             activeEdges: ['ctx-cli', 'cli-bk'],
-            packets: [{ path: ['context', 'cli', 'buildkit'], label: 'project files', tone: 'data' }],
+            packets: [
+              { path: ['buildkit', 'cli'], label: 'need files' },
+              { path: ['context', 'cli'], label: 'read files', tone: 'data', delay: 1 },
+              { path: ['cli', 'buildkit'], label: 'project files', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'Build output', language: 'text', content: '=> [internal] load build context\n=> => transferring context: 48.31kB' }],
           },
           {
@@ -350,6 +357,15 @@ export default defineLesson({
             nodeState: { store: { tone: 'ok', badge: 'notes-api:1.4.2' } },
             packets: [{ path: ['buildkit', 'store'], label: 'notes-api:1.4.2', tone: 'data' }],
             inspect: [{ label: 'Build output', language: 'text', content: '=> exporting to image\n=> => naming to docker.io/library/notes-api:1.4.2' }],
+          },
+          {
+            title: 'The CLI prints FINISHED',
+            caption: 'BuildKit tells the client the build is done, and the CLI prints `FINISHED` with the total time. Maya’s terminal sent only the Dockerfile and 48 kB of project files. All the work happened in BuildKit.',
+            focus: ['cli', 'buildkit'],
+            activeEdges: ['cli-bk'],
+            nodeState: { store: { tone: 'ok', badge: 'notes-api:1.4.2' } },
+            packets: [{ path: ['buildkit', 'cli'], label: 'FINISHED', tone: 'response' }],
+            inspect: [{ label: 'Build output (header line)', language: 'text', content: '[+] Building 14.6s (10/10) FINISHED          docker:default' }],
           },
         ],
       },

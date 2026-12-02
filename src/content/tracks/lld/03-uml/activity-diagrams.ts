@@ -170,6 +170,7 @@ export default defineLesson({
             focus: ['d2', 'error', 'end2'],
             activeEdges: ['e-declined', 'e-error'],
             nodeState: { error: { tone: 'error', badge: 'other run' } },
+            packets: [{ path: ['d2', 'error', 'end2'], label: 'token', tone: 'error' }],
           },
           {
             title: 'A fork: one flow becomes three',

@@ -251,7 +251,7 @@ Allocated resources:
             caption: 'The Deployment creates a new `notes-api` Pod. It has no node yet, so the scheduler picks it up.',
             focus: ['pod', 'sched'],
             activeEdges: ['p-s'],
-            packets: [{ path: ['pod', 'sched'], label: 'Pending Pod' }],
+            packets: [{ path: ['pod', 'sched'], label: 'Pending Pod', tone: 'event' }],
             inspect: [{ label: 'The Pod’s requests', language: 'yaml', content: 'resources:\n  requests:\n    cpu: 250m\n    memory: 256Mi' }],
           },
           {
@@ -295,7 +295,7 @@ Allocated resources:
               'node-2': { tone: 'error', badge: 'too small' },
               'node-3': { tone: 'error', badge: 'too small' },
             },
-            packets: [{ path: ['pod', 'sched'], label: 'Pending Pod' }],
+            packets: [{ path: ['pod', 'sched'], label: 'Pending Pod', tone: 'event' }],
             inspect: [{ label: 'Pod event (wrapped)', language: 'text', content: 'Warning  FailedScheduling  default-scheduler\n0/3 nodes are available: 3 Insufficient cpu.\npreemption: 0/3 nodes are available: 3 No preemption\nvictims found for incoming pod.' }],
           },
         ],
@@ -345,6 +345,17 @@ Allocated resources:
             activeEdges: ['r-kn'],
             packets: [{ path: ['runtime', 'kernel'], label: 'cgroup config', tone: 'data' }],
             inspect: [{ label: 'The container’s cgroup files', language: 'text', content: 'memory.max   536870912      (512 MiB)\ncpu.max      50000 100000   (500m: 50 ms per 100 ms)\ncpu.weight   (set from the 250m request)' }],
+          },
+          {
+            title: 'The container starts inside its cgroup',
+            caption: 'containerd starts the notes-api process inside that cgroup and tells the kubelet it’s running. From now on, the kernel counts every slice of CPU time and every byte of memory the process uses.',
+            focus: ['kubelet', 'runtime', 'ctr'],
+            activeEdges: ['r-c', 'k-r'],
+            nodeState: { ctr: { tone: 'ok', badge: 'running' } },
+            packets: [
+              { path: ['runtime', 'ctr'], label: 'start process' },
+              { path: ['runtime', 'kubelet'], label: 'started', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Under load, CPU is throttled',

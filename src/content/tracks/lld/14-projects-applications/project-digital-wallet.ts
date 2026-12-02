@@ -12,6 +12,7 @@ const cWalletApi: DiagramNode = {
   members: [
     '+ openAccount(id: String): Account',
     '+ topUp(key, accountId, amount): Transfer',
+    '+ withdraw(key, accountId, amount): Transfer',
     '+ transfer(key, fromId, toId, amount): Transfer',
     '+ history(accountId: String): List<LedgerEntry>',
   ],
@@ -32,6 +33,7 @@ const cWallet: DiagramNode = {
     '---',
     '+ openAccount(id: String): Account',
     '+ topUp(key, accountId, amount): Transfer',
+    '+ withdraw(key, accountId, amount): Transfer',
     '+ transfer(key, fromId, toId, amount): Transfer',
     '+ history(accountId: String): List<LedgerEntry>',
   ],
@@ -65,7 +67,7 @@ const cLedger: DiagramNode = {
   x: 410,
   y: 400,
   hidden: true,
-  members: ['- entries: List<LedgerEntry>', '---', '~ post(id, from, to, amount): void', '+ total(): Money'],
+  members: ['- entries: List<LedgerEntry>', '---', '~ post(id, from, to, amount): void', '+ entriesFor(...): List<LedgerEntry>', '+ balanceOf(...): Money', '+ total(): Money'],
   info: '**Ledger**: the append-only history. Entries are added in pairs and never changed or deleted.',
 };
 
@@ -153,6 +155,14 @@ const fLedger: DiagramNode = {
   w: 170,
   info: 'The ledger. It already holds two entries from the top-up: external −₹500 and asha +₹500.',
 };
+
+/* ---------- Diagram 4: two requests the wallet turns down ---------- */
+
+const nCode: DiagramNode = { ...fCode, info: 'The server code behind Asha’s payment screen. It passes each request, with its key, to the wallet.' };
+const nWallet: DiagramNode = { ...fWallet, info: 'The wallet. A payment Asha can’t afford is a normal answer, stored under its key. A key reused for a different payment is a caller’s mistake, so it throws.' };
+const nKeys: DiagramNode = { ...fKeys, info: 'The map from idempotency key to the result of the first request that used it. `k-101` and `k-102` are already in it.' };
+const nAsha: DiagramNode = { ...fAsha, y: 120, info: 'Asha’s account. After paying Rohan back, it holds ₹319.50.' };
+const nRohan: DiagramNode = { ...fRohan, y: 310, info: 'Rohan’s account. It holds the ₹180.50 Asha sent him.' };
 
 /* ---------- Diagram 3: deadlock, then lock ordering ---------- */
 
@@ -300,7 +310,7 @@ public class NaiveWallet {
         { term: 'Lock ordering', meaning: 'Every thread takes locks in the same global order, such as by account id, so no two threads can wait for each other in a circle.' },
       ],
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'list',
       items: [
@@ -323,7 +333,7 @@ public class NaiveWallet {
       kind: 'text',
       text: 'Answers for this lesson: users never go negative, though one special account, described next, may. An unaffordable payment is refused at once and recorded as refused under its key, so a retry gets the same answer. A key reused with different details is an error. Everything runs in one process.',
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'text',
       text: 'Where does a top-up’s ₹500 come from? In double-entry, every credit needs a matching debit. So the wallet has one extra account for the world outside: the banks and cards money comes from and goes back to. A top-up moves ₹500 from **external** to Asha; a withdrawal moves money from Rohan back to external.\n\nThe external account may go negative. Its balance is minus the total that users hold, so the whole ledger always adds up to zero, a check the wallet can run at any moment.',
@@ -344,7 +354,7 @@ public class NaiveWallet {
       kind: 'text',
       text: 'Keep one line in mind: **a balance is a summary, and the ledger is the truth.**',
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'diagram',
       diagram: {
@@ -374,13 +384,13 @@ public class NaiveWallet {
           },
           {
             title: 'Each account guards its own rule',
-            caption: '`canDebit` is where the overdraft rule lives. `debit` and `credit` are package-private (`~`), so only the wallet can move money, and each account has its own lock.',
+            caption: '`canDebit` is where the overdraft rule lives. The account’s `type` is an `AccountType`, CUSTOMER or EXTERNAL, and decides which rule applies. `debit` and `credit` are package-private (`~`), so only the wallet can move money, and each account has its own lock.',
             focus: ['account'],
             inspect: [{ label: 'The overdraft rule', content: 'CUSTOMER  balance may never go below ₹0\nEXTERNAL  may go negative: it stands for banks\n          and cards outside the wallet', language: 'text' }],
           },
           {
             title: 'One ledger',
-            caption: 'The wallet owns one ledger. `post` adds both entries of a transfer in one call, so no reader ever sees half a transfer.',
+            caption: 'The wallet owns one ledger. `post` adds both entries of a transfer in one call, so no reader ever sees half a transfer. `entriesFor` and `balanceOf` take an account id and answer from the entries alone; `total` adds up everything.',
             show: ['ledger', 'w-l'],
             focus: ['wallet', 'ledger'],
             activeEdges: ['w-l'],
@@ -395,15 +405,21 @@ public class NaiveWallet {
           },
           {
             title: 'Results remembered by key',
-            caption: 'The wallet stores each request’s `Transfer` under its idempotency key. A `CompletableFuture` holds a result that may not exist yet, so a retry that arrives mid-payment can wait for the first one to finish.',
+            caption: 'The wallet stores each request’s `Transfer` under its idempotency key, with a `TransferStatus`: COMPLETED or INSUFFICIENT_FUNDS. A `CompletableFuture` holds a result that may not exist yet, so a retry that arrives mid-payment can wait for the first one to finish.',
             show: ['transfer', 'w-t'],
             focus: ['wallet', 'transfer'],
             activeEdges: ['w-t'],
           },
+          {
+            title: 'The whole wallet',
+            caption: 'One entry point, accounts that guard their own balance, an append-only ledger, and a result kept for every key. Every amount is a `Money`, and every movement, top-ups and withdrawals included, goes through `transfer`.',
+            focus: ['wallet', 'account', 'ledger', 'entry', 'transfer'],
+            activeEdges: ['w-a', 'w-l', 'l-e', 'w-t'],
+          },
         ],
       },
     },
-    { kind: 'heading', text: '4. Key flows' },
+    { kind: 'heading', text: 'Key flows' },
     {
       kind: 'text',
       text: 'Back to lunch. This morning Asha topped up ₹500, and Rohan’s account is empty. Her app generated the key `k-102` when she first tapped Pay, and it sends that same key on every retry of this payment.',
@@ -643,7 +659,111 @@ public class NaiveWallet {
         ],
       },
     },
-    { kind: 'heading', text: '5. Code' },
+    {
+      kind: 'text',
+      text: 'Two more answers matter. What happens when Asha tries to pay more than she has? And what if her app sends a key it already used, but for a different payment? Both come from the demo below.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A payment Asha can’t afford, then a reused key',
+        width: 800,
+        height: 400,
+        nodes: [nCode, nWallet, nKeys, nAsha, nRohan],
+        edges: [
+          { id: 'c-w', from: 'code', to: 'wallet' },
+          { id: 'w-k', from: 'wallet', to: 'keys' },
+          { id: 'w-a', from: 'wallet', to: 'asha' },
+          { id: 'w-r', from: 'wallet', to: 'rohan' },
+        ],
+        steps: [
+          {
+            title: 'Asha tries to pay ₹400',
+            caption: 'Asha now has ₹319.50, and she tries to send Rohan ₹400 with a new key, `k-103`. The request itself is valid: both accounts exist and the amount is positive.',
+            focus: ['code', 'wallet'],
+            activeEdges: ['c-w'],
+            packets: [{ path: ['code', 'wallet'], label: 'transfer(k-103)' }],
+            inspect: [
+              { label: 'Request', content: 'key    = "k-103"\nfrom   = "asha"\nto     = "rohan"\namount = ₹400   (40000 paise)', language: 'text' },
+              { label: 'Balances', content: 'asha  ₹319.50\nrohan ₹180.50', language: 'text' },
+            ],
+          },
+          {
+            title: 'Claim the key',
+            caption: 'Nobody has used `k-103`, so `putIfAbsent` stores an unfinished result under it and returns `null`. This request does the work.',
+            focus: ['wallet', 'keys'],
+            activeEdges: ['w-k'],
+            packets: [
+              { path: ['wallet', 'keys'], label: 'putIfAbsent' },
+              { path: ['keys', 'wallet'], label: 'null', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Lock Asha first',
+            caption: 'The wallet numbers this attempt `t-3`, then takes the locks in id order, as always: `"asha"` first.',
+            focus: ['wallet', 'asha'],
+            activeEdges: ['w-a'],
+            nodeState: { asha: { tone: 'busy', badge: 'locked' } },
+            packets: [{ path: ['wallet', 'asha'], label: 'lock()' }],
+          },
+          {
+            title: 'Then Rohan',
+            caption: 'Now it holds both locks, so the answer to "can Asha afford it?" can’t change before it acts on it.',
+            focus: ['wallet', 'rohan'],
+            activeEdges: ['w-r'],
+            nodeState: { asha: { tone: 'busy', badge: 'locked' }, rohan: { tone: 'busy', badge: 'locked' } },
+            packets: [{ path: ['wallet', 'rohan'], label: 'lock()' }],
+          },
+          {
+            title: 'She can’t afford it',
+            caption: '₹319.50 minus ₹400 would be negative, and a customer account never goes below zero. `canDebit` says no.',
+            focus: ['wallet', 'asha'],
+            activeEdges: ['w-a'],
+            nodeState: { asha: { tone: 'error', badge: '₹319.50' }, rohan: { tone: 'busy', badge: 'locked' } },
+            packets: [
+              { path: ['wallet', 'asha'], label: 'canDebit(₹400)' },
+              { path: ['asha', 'wallet'], label: 'false', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'Refused, and remembered',
+            caption: 'No debit, no credit, no ledger entries. The wallet unlocks both accounts, stores `t-3 INSUFFICIENT_FUNDS` under `k-103`, and returns it. A retry of `k-103` gets this same answer, even if Asha tops up in between.',
+            focus: ['code', 'wallet'],
+            activeEdges: ['c-w'],
+            nodeState: { asha: { tone: 'ok', badge: '₹319.50' }, rohan: { tone: 'ok', badge: '₹180.50' } },
+            packets: [{ path: ['wallet', 'code'], label: 't-3 INSUFFICIENT', tone: 'response' }],
+            inspect: [{ label: 'byKey', content: '"k-101" -> t-1  COMPLETED\n"k-102" -> t-2  COMPLETED\n"k-103" -> t-3  INSUFFICIENT_FUNDS', language: 'text' }],
+          },
+          {
+            title: 'An old key, a new amount',
+            caption: 'Now a buggy client sends `k-102` again, but asks for ₹50 instead of ₹180.50.',
+            focus: ['code', 'wallet'],
+            activeEdges: ['c-w'],
+            packets: [{ path: ['code', 'wallet'], label: 'transfer(k-102)' }],
+            inspect: [{ label: 'Request', content: 'key    = "k-102"\nfrom   = "asha"\nto     = "rohan"\namount = ₹50', language: 'text' }],
+          },
+          {
+            title: 'The key is taken',
+            caption: '`putIfAbsent` returns the stored result of the first `k-102` request: `t-2`, ₹180.50 from Asha to Rohan.',
+            focus: ['wallet', 'keys'],
+            activeEdges: ['w-k'],
+            packets: [
+              { path: ['wallet', 'keys'], label: 'putIfAbsent' },
+              { path: ['keys', 'wallet'], label: 't-2 (done)', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Not the same payment',
+            caption: 'The wallet compares the request with `t-2`. Same people, different amount, so it throws instead of returning `t-2`. No lock is taken and no money moves. A key names one payment, never "whatever comes next".',
+            focus: ['code', 'wallet'],
+            activeEdges: ['c-w'],
+            packets: [{ path: ['wallet', 'code'], label: 'key already used', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'refused: key k-102 was already used for a different transfer', language: 'text' }],
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Code' },
     {
       kind: 'text',
       text: 'We build the wallet from the smallest piece up, starting with `Money` from [Entities, value objects and immutability](lesson:entities-and-value-objects): `Money(long amountPaise, String currency)`, a record that never changes, whose arithmetic returns new objects and throws instead of silently overflowing. ₹180.50 is `Money.of(18050, "INR")`. We keep the methods the wallet needs and add a few: `ofRupees`, `negate` for the outgoing side of a transfer, `isPositive`, and a `toString` that prints rupees.',
@@ -1489,7 +1609,7 @@ public class ConcurrentDemo {
       title: 'TypeScript and async code',
       text: 'The TypeScript wallet needs no locks because `transfer` never `await`s. Real Node.js code would `await` a database or a fraud check mid-payment, and another payment could run in that gap. The fix is the same idea: an async mutex per account ([Locks, semaphores and deadlocks](lesson:locks-and-synchronization)), taken in account-id order.',
     },
-    { kind: 'heading', text: '6. Design decisions' },
+    { kind: 'heading', text: 'Design decisions' },
     {
       kind: 'table',
       columns: ['Decision', 'Pattern or principle', 'Why'],
@@ -1513,7 +1633,7 @@ public class ConcurrentDemo {
       title: 'How payment companies describe this',
       text: 'Stripe’s API accepts an `Idempotency-Key` header. For its v1 API, the documentation says Stripe "saves the status code and body of the first request made with a given idempotency key", and that retries with the same key return that saved response. It "compares incoming parameters to those of the original request and errors if they’re not the same". If incoming parameters fail validation, no result is saved, so the request can be retried. Our wallet follows the same three rules.\n\nIn 2024, Stripe described its internal Ledger system on its engineering blog. It says Ledger "is based on double-entry bookkeeping" and is "an immutable log of events": transactions published into it "cannot be deleted or modified".',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'list',
       items: [
@@ -1535,7 +1655,7 @@ public class ConcurrentDemo {
       question: 'If the ledger total were ever ₹1 instead of ₹0, what would you conclude?',
       answer: 'That some code wrote an entry without its opposite: money was created. Every transfer adds +x and −x, so only a bug can move the total. Double-entry turns that silent bug into a number you can alert on.',
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

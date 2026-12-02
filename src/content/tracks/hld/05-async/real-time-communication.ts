@@ -95,6 +95,26 @@ const redis: DiagramNode = {
   info: 'Used here as a **backplane**, a shared channel between servers. Servers publish to channels, and Redis forwards each message to every server subscribed to that channel. Redis Pub/Sub doesn’t store messages.',
 };
 
+const messagesDb: DiagramNode = {
+  id: 'db',
+  label: 'Database',
+  sublabel: 'messages',
+  kind: 'database',
+  x: 510,
+  y: 170,
+  info: 'Stores every chat message with an increasing id. Redis only passes messages along; the database is what remembers them, so a user who was offline can catch up.',
+};
+
+const scaleEdges: DiagramEdge[] = [
+  { id: 'pr-lb', from: 'priya', to: 'lb' },
+  { id: 'ra-lb', from: 'ravi', to: 'lb' },
+  { id: 'lb-a', from: 'lb', to: 'ws-a' },
+  { id: 'lb-b', from: 'lb', to: 'ws-b' },
+  { id: 'a-r', from: 'ws-a', to: 'redis' },
+  { id: 'b-r', from: 'ws-b', to: 'redis' },
+  { id: 'a-d', from: 'ws-a', to: 'db' },
+];
+
 export default defineLesson({
   blocks: [
     {
@@ -174,7 +194,10 @@ export default defineLesson({
             focus: ['server', 'ravi'],
             activeEdges: ['r-s'],
             nodeState: { server: { tone: 'ok', badge: 'has msg 42' }, priya: { note: 'unaware' } },
-            packets: [{ path: ['ravi', 'server'], label: 'POST /messages' }],
+            packets: [
+              { path: ['ravi', 'server'], label: 'POST /messages' },
+              { path: ['server', 'ravi'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Saved message', content: raviSends }],
           },
           {
@@ -242,7 +265,10 @@ export default defineLesson({
             focus: ['server', 'ravi'],
             activeEdges: ['r-s'],
             nodeState: { server: { tone: 'busy', badge: 'holding' }, priya: { note: 'request open' } },
-            packets: [{ path: ['ravi', 'server'], label: 'POST /messages' }],
+            packets: [
+              { path: ['ravi', 'server'], label: 'POST /messages' },
+              { path: ['server', 'ravi'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The waiting request is answered at once',
@@ -315,7 +341,10 @@ export default defineLesson({
             focus: ['server', 'ravi'],
             activeEdges: ['r-s'],
             nodeState: { priya: { badge: 'stream open' } },
-            packets: [{ path: ['ravi', 'server'], label: 'POST /messages' }],
+            packets: [
+              { path: ['ravi', 'server'], label: 'POST /messages' },
+              { path: ['server', 'ravi'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The server writes an event into the stream',
@@ -333,13 +362,37 @@ export default defineLesson({
             nodeState: { priya: { tone: 'warn', badge: 'disconnected' } },
           },
           {
+            title: 'Ravi sends another message',
+            caption: 'While Priya is cut off, Ravi adds "I’ll book a table". The server saves it as message 43, but there’s no open stream to write it into.',
+            focus: ['server', 'ravi'],
+            activeEdges: ['r-s'],
+            nodeState: { server: { tone: 'ok', badge: 'has msg 43' }, priya: { tone: 'warn', badge: 'disconnected' } },
+            packets: [
+              { path: ['ravi', 'server'], label: 'POST /messages' },
+              { path: ['server', 'ravi'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Saved message', content: '{ "id": 43, "from": "ravi", "text": "I’ll book a table" }' }],
+          },
+          {
             title: 'The browser reconnects by itself',
-            caption: 'Without any code from you, `EventSource` reconnects after a short delay and sends the last id it saw. If the server supports resuming, it sends everything after message 42, so nothing is missed.',
+            caption: 'Without any code from you, `EventSource` reconnects after a short delay. It sends the id of the last event it received, 42, in a `Last-Event-ID` header.',
             focus: ['priya', 'server'],
             activeEdges: ['p-s'],
-            nodeState: { priya: { tone: 'ok', badge: 'stream open' } },
+            nodeState: { priya: { tone: 'busy', badge: 'reconnecting' }, server: { badge: 'has msg 43' } },
             packets: [{ path: ['priya', 'server'], label: 'GET /events' }],
             inspect: [{ label: 'HTTP request', content: 'GET /events HTTP/1.1\nHost: chat.example.com\nAccept: text/event-stream\nLast-Event-ID: 42' }],
+          },
+          {
+            title: 'The server catches her up',
+            caption: 'This server supports resuming, so it opens a new stream and first writes everything after 42: message 43. Priya missed nothing, and nobody wrote any reconnect code.',
+            focus: ['priya', 'server'],
+            activeEdges: ['p-s'],
+            nodeState: { priya: { tone: 'ok', badge: 'msg 43' }, server: { badge: 'stream open' } },
+            packets: [
+              { path: ['server', 'priya'], label: '200 (stream)', tone: 'response' },
+              { path: ['server', 'priya'], label: 'event id 43', tone: 'event', delay: 1 },
+            ],
+            inspect: [{ label: 'Response', content: 'HTTP/1.1 200 OK\nContent-Type: text/event-stream\n\nid: 43\nevent: message\ndata: {"from":"ravi","text":"I’ll book a table"}\n\n' }],
           },
         ],
       },
@@ -416,7 +469,7 @@ export default defineLesson({
           },
           {
             title: 'Closing the connection',
-            caption: 'When Priya closes the tab, the browser sends a **close** frame with a status code. The server replies with its own close frame, and the TCP connection shuts down.',
+            caption: 'When Priya closes the tab, the browser sends a **close** frame with a status code. The server replies with its own close frame, and the TCP connection shuts down. One handshake opened it, and every message after that cost only a few bytes of framing.',
             focus: ['priya', 'server'],
             activeEdges: ['p-s'],
             nodeState: { priya: { badge: 'closed' }, server: { badge: 'closed' } },
@@ -475,15 +528,8 @@ export default defineLesson({
         title: 'Routing a message to the server that holds the connection',
         width: 800,
         height: 330,
-        nodes: [priyaS, raviS, lb, wsA, wsB, redis],
-        edges: [
-          { id: 'pr-lb', from: 'priya', to: 'lb' },
-          { id: 'ra-lb', from: 'ravi', to: 'lb' },
-          { id: 'lb-a', from: 'lb', to: 'ws-a' },
-          { id: 'lb-b', from: 'lb', to: 'ws-b' },
-          { id: 'a-r', from: 'ws-a', to: 'redis' },
-          { id: 'b-r', from: 'ws-b', to: 'redis' },
-        ],
+        nodes: [priyaS, raviS, lb, wsA, wsB, redis, messagesDb],
+        edges: scaleEdges,
         steps: [
           {
             title: 'Priya’s connection lives on server A',
@@ -503,11 +549,23 @@ export default defineLesson({
           },
           {
             title: 'Priya sends Ravi a message',
-            caption: 'Priya’s frame travels over her connection to server A. Server A first saves the message to the database (not shown), so it can never be lost.',
+            caption: 'Priya types "Running late". The frame travels over her connection, through the load balancer, to server A.',
             focus: ['priya', 'lb', 'ws-a'],
             activeEdges: ['pr-lb', 'lb-a'],
             packets: [{ path: ['priya', 'lb', 'ws-a'], label: 'text frame' }],
             inspect: [{ label: 'WebSocket frame', content: '{"type":"send","to":"ravi","text":"Running late"}' }],
+          },
+          {
+            title: 'Server A saves it first',
+            caption: 'Before anything else, server A stores the message. The database gives it id 44. From now on it can’t be lost, whatever happens next.',
+            focus: ['ws-a', 'db'],
+            activeEdges: ['a-d'],
+            nodeState: { db: { tone: 'ok', badge: 'msg 44 saved' } },
+            packets: [
+              { path: ['ws-a', 'db'], label: 'INSERT', tone: 'data' },
+              { path: ['db', 'ws-a'], label: 'id 44', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL', content: "INSERT INTO messages (sender, recipient, text)\nVALUES ('priya', 'ravi', 'Running late')\nRETURNING id;   -- 44" }],
           },
           {
             title: 'Server A publishes to Ravi’s channel',
@@ -526,17 +584,107 @@ export default defineLesson({
           },
           {
             title: 'Server B pushes it to Ravi',
-            caption: 'Server B finds Ravi’s open connection and sends him a frame. Ravi sees the message a few milliseconds after Priya sent it.',
+            caption: 'Server B finds Ravi’s open connection and sends him a frame. Ravi sees the message a few milliseconds after Priya sent it, and server A never had to know where he was connected.',
             focus: ['ws-b', 'lb', 'ravi'],
             activeEdges: ['lb-b', 'ra-lb'],
             nodeState: { ravi: { tone: 'ok', badge: 'msg 44' } },
             packets: [{ path: ['ws-b', 'lb', 'ravi'], label: 'text frame', tone: 'event' }],
           },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'That early save matters most when Ravi isn’t connected at all, because Redis Pub/Sub stores nothing. Here’s that case.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Ravi is offline, then catches up',
+        width: 800,
+        height: 330,
+        nodes: [priyaS, raviS, lb, wsA, wsB, redis, messagesDb],
+        edges: [...scaleEdges, { id: 'b-d', from: 'ws-b', to: 'db' }],
+        steps: [
           {
-            title: 'If Ravi is offline, nobody is listening',
-            caption: 'Redis Pub/Sub doesn’t store messages. If Ravi were offline, no server would be subscribed to `user:ravi`, and the publish would reach no one. That’s why server A saved the message first. When Ravi reconnects, his app asks for everything after the last id it saw.',
+            title: 'Ravi drops offline',
+            caption: 'Ravi’s laptop falls off the Wi-Fi. Server B notices that his heartbeats have stopped, closes his connection and unsubscribes from `user:ravi`.',
+            focus: ['ravi', 'ws-b', 'redis'],
+            activeEdges: ['b-r'],
+            nodeState: { ravi: { tone: 'error', badge: 'offline' }, redis: { badge: '0 subscribers' } },
+            packets: [{ path: ['ws-b', 'redis'], label: 'UNSUBSCRIBE', tone: 'data' }],
+            inspect: [{ label: 'Redis command from server B', content: 'UNSUBSCRIBE user:ravi' }],
+          },
+          {
+            title: 'Priya sends another message',
+            caption: 'Priya, still connected to server A, sends Ravi "Where are you?".',
+            focus: ['priya', 'lb', 'ws-a'],
+            activeEdges: ['pr-lb', 'lb-a'],
+            nodeState: { ravi: { tone: 'error', badge: 'offline' } },
+            packets: [{ path: ['priya', 'lb', 'ws-a'], label: 'text frame' }],
+            inspect: [{ label: 'WebSocket frame', content: '{"type":"send","to":"ravi","text":"Where are you?"}' }],
+          },
+          {
+            title: 'Server A saves it',
+            caption: 'Exactly as before, server A stores the message first. It becomes message 45.',
+            focus: ['ws-a', 'db'],
+            activeEdges: ['a-d'],
+            nodeState: { db: { tone: 'ok', badge: 'msg 45 saved' }, ravi: { tone: 'error', badge: 'offline' } },
+            packets: [
+              { path: ['ws-a', 'db'], label: 'INSERT', tone: 'data' },
+              { path: ['db', 'ws-a'], label: 'id 45', tone: 'data', delay: 1 },
+            ],
+          },
+          {
+            title: 'The publish reaches no one',
+            caption: 'Server A publishes to `user:ravi` as usual. No server is subscribed, so Redis delivers it to nobody and keeps nothing. Its reply, 0, is the number of subscribers that got it.',
             focus: ['ws-a', 'redis'],
-            nodeState: { redis: { tone: 'warn', badge: '0 subscribers' } },
+            activeEdges: ['a-r'],
+            nodeState: { redis: { tone: 'warn', badge: '0 subscribers' }, ravi: { tone: 'error', badge: 'offline' } },
+            packets: [{ path: ['ws-a', 'redis'], label: 'PUBLISH', tone: 'event' }],
+            inspect: [{ label: 'Redis command from server A', content: 'PUBLISH user:ravi\n  \'{"id":45,"from":"priya","text":"Where are you?"}\'\n(integer) 0      <- subscribers that received it' }],
+          },
+          {
+            title: 'Ravi reconnects',
+            caption: 'Ravi is back online. His app opens a new WebSocket, and the load balancer sends it to server B. As soon as he connects, B subscribes to `user:ravi` again.',
+            focus: ['ravi', 'lb', 'ws-b'],
+            activeEdges: ['ra-lb', 'lb-b'],
+            nodeState: { ravi: { tone: 'ok', badge: 'on B' }, redis: { badge: '1 subscriber' } },
+            packets: [
+              { path: ['ravi', 'lb', 'ws-b'], label: 'GET (Upgrade)' },
+              { path: ['ws-b', 'lb', 'ravi'], label: '101 Switching', tone: 'response', delay: 2 },
+            ],
+          },
+          {
+            title: 'His app asks what it missed',
+            caption: 'The app’s first frame names the last message id it saw, 44, and asks for anything newer. It’s the same idea as `Last-Event-ID` in SSE.',
+            focus: ['ravi', 'lb', 'ws-b'],
+            activeEdges: ['ra-lb', 'lb-b'],
+            nodeState: { ravi: { badge: 'last seen: 44' } },
+            packets: [{ path: ['ravi', 'lb', 'ws-b'], label: 'sync after 44' }],
+            inspect: [{ label: 'WebSocket frame', content: '{"type":"sync","after":44}' }],
+          },
+          {
+            title: 'Server B reads the database',
+            caption: 'Server B looks up Ravi’s messages with an id above 44 and finds message 45, saved while he was away.',
+            focus: ['ws-b', 'db'],
+            activeEdges: ['b-d'],
+            nodeState: { db: { badge: '1 newer message' } },
+            packets: [
+              { path: ['ws-b', 'db'], label: 'SELECT', tone: 'data' },
+              { path: ['db', 'ws-b'], label: 'msg 45', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL', content: "SELECT id, sender, text\nFROM messages\nWHERE recipient = 'ravi' AND id > 44\nORDER BY id;\n-- 45 | priya | Where are you?" }],
+          },
+          {
+            title: 'Ravi catches up',
+            caption: 'Server B sends message 45, and Ravi sees "Where are you?". Redis carries messages to whoever is online right now. The database remembers them for whoever isn’t.',
+            focus: ['ws-b', 'lb', 'ravi'],
+            activeEdges: ['lb-b', 'ra-lb'],
+            nodeState: { ravi: { tone: 'ok', badge: 'msg 45' } },
+            packets: [
+              { path: ['ws-b', 'lb', 'ravi'], label: 'text frame', tone: 'response' },
+            ],
           },
         ],
       },

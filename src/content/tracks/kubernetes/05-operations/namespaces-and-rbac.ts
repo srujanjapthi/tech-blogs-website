@@ -321,7 +321,10 @@ Context "acme-prod" modified.`,
         width: 800,
         height: 380,
         nodes: [runner, authn, authz, admit, etcd, rbac],
-        edges: [...pipelineEdges, { id: 'az-et', from: 'authz', to: 'etcd', hidden: true }],
+        edges: [
+          ...pipelineEdges.filter((edge) => edge.id !== 'az-ad' && edge.id !== 'ad-et'),
+          { id: 'az-et', from: 'authz', to: 'etcd', hidden: true },
+        ],
         groups: [apiGroup],
         steps: [
           {
@@ -370,8 +373,9 @@ Context "acme-prod" modified.`,
             title: 'Reads skip admission',
             caption: 'Admission controllers act only on requests that create, change, delete or connect to objects. Looking carries nothing in, so a plain read goes straight to storage, and the API server fetches the Pods in `notes`.',
             show: ['az-et'],
-            focus: ['authz', 'etcd'],
+            focus: ['authz', 'admit', 'etcd'],
             activeEdges: ['az-et'],
+            nodeState: { admit: { badge: 'skipped: read' } },
             packets: [{ path: ['authz', 'etcd'], label: 'read pods', tone: 'data' }],
           },
           {

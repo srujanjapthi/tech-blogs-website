@@ -101,6 +101,19 @@ const runtimeEdges = [
   { id: 'f-note', from: 'facade', to: 'note' },
 ];
 
+/* ---------- Before the facade: a hurried copy of the recipe ---------- */
+
+const lReorder: DiagramNode = {
+  id: 'reorder',
+  label: 'Reorder button',
+  sublabel: 'its own copy of the recipe',
+  kind: 'generic',
+  x: 200,
+  y: 170,
+  w: 220,
+  info: 'The handler behind the new Reorder button. It drives the services by hand, like the first `CheckoutController`, but its copy of the recipe forgets one step.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -406,6 +419,77 @@ public class InventoryService {
         '**Callers are tied to everything.** Rename one method in `PaymentService`, and every caller breaks.',
         '**The controller does two jobs.** Turning a button press into a response is its job. Running the order process is not.',
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The Reorder button’s copy forgets one step',
+        width: 800,
+        height: 340,
+        nodes: [lReorder, rInventory, rPayments, { ...rNotify, y: 280 }],
+        edges: [
+          { id: 'r-inv', from: 'reorder', to: 'inv' },
+          { id: 'r-pay', from: 'reorder', to: 'pay' },
+          { id: 'r-note', from: 'reorder', to: 'note' },
+        ],
+        steps: [
+          {
+            title: 'Ravi taps Reorder',
+            caption: 'Ravi reorders two veg burgers with his card ending in 0000. The Reorder button runs its own copy of the recipe, written in a hurry.',
+            focus: ['reorder'],
+            inspect: [{ label: 'inventory stock', content: 'veg-burger: 5', language: 'text' }],
+          },
+          {
+            title: 'Reserve the stock',
+            caption: 'The copy starts the right way: it reserves two burgers, and the inventory says yes.',
+            focus: ['reorder', 'inv'],
+            activeEdges: ['r-inv'],
+            packets: [
+              { path: ['reorder', 'inv'], label: 'reserve(…, 2)' },
+              { path: ['inv', 'reorder'], label: 'true', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'inventory stock', content: 'veg-burger: 5  ->  3', language: 'text' }],
+          },
+          {
+            title: 'Work out the total',
+            caption: 'It looks up the price, 18000 paise, and multiplies by two.',
+            focus: ['reorder', 'inv'],
+            activeEdges: ['r-inv'],
+            packets: [
+              { path: ['reorder', 'inv'], label: 'getPricePaise(…)' },
+              { path: ['inv', 'reorder'], label: '18000', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Total', content: 'totalPaise = 18000 * 2 = 36000   (₹360)', language: 'text' }],
+          },
+          {
+            title: 'The charge fails',
+            caption: 'The payment service declines the card and returns `false`.',
+            focus: ['reorder', 'pay'],
+            activeEdges: ['r-pay'],
+            nodeState: { pay: { tone: 'error', badge: 'declined' } },
+            packets: [
+              { path: ['reorder', 'pay'], label: 'charge(…, 36000)' },
+              { path: ['pay', 'reorder'], label: 'false', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'Payment: card ending 0000 declined', language: 'text' }],
+          },
+          {
+            title: 'The release is missing',
+            caption: 'A careful copy would call `release` next. This one goes straight to telling Ravi that his payment was declined.',
+            focus: ['reorder', 'note'],
+            activeEdges: ['r-note'],
+            nodeState: { reorder: { tone: 'warn', badge: 'no release' } },
+            packets: [{ path: ['reorder', 'note'], label: 'send(ravi, …)' }],
+          },
+          {
+            title: 'Two burgers vanish',
+            caption: 'Nobody bought them, yet the count says 3. Every declined reorder loses two more, while the controller’s careful copy keeps working. One recipe, two copies, two behaviors.',
+            focus: ['reorder', 'inv'],
+            nodeState: { inv: { tone: 'error', badge: '3, should be 5' } },
+            inspect: [{ label: 'inventory stock', content: 'veg-burger: 3   (nobody bought the other 2)', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',
@@ -787,7 +871,7 @@ console.log(\`Veg burgers left: \${inventory.getStock('veg-burger')}\`);
           },
           {
             title: 'Tell the customer',
-            caption: 'The facade sends Asha a confirmation with both IDs.',
+            caption: 'The facade sends Asha a confirmation with both IDs. `send` returns nothing, so the facade moves on.',
             focus: ['facade', 'note'],
             activeEdges: ['f-note'],
             packets: [{ path: ['facade', 'note'], label: 'send(asha, …)' }],
@@ -864,19 +948,23 @@ console.log(\`Veg burgers left: \${inventory.getStock('veg-burger')}\`);
             focus: ['facade', 'inv'],
             activeEdges: ['f-inv'],
             packets: [{ path: ['facade', 'inv'], label: 'release(…, 2)' }],
-            inspect: [{ label: 'inventory stock', content: 'veg-burger: 1  ->  3', language: 'text' }],
+            inspect: [
+              { label: 'inventory stock', content: 'veg-burger: 1  ->  3', language: 'text' },
+              { label: 'Console', content: 'Inventory: released 2 x veg-burger', language: 'text' },
+            ],
           },
           {
             title: 'Tell the customer',
-            caption: 'Ravi learns that the payment was declined and nothing was charged. No rider was booked.',
-            focus: ['facade', 'note'],
+            caption: 'Ravi learns that the payment was declined and nothing was charged. The facade never calls the delivery service, so no rider is booked.',
+            focus: ['facade', 'note', 'del'],
+            nodeState: { del: { badge: 'not called' } },
             activeEdges: ['f-note'],
             packets: [{ path: ['facade', 'note'], label: 'send(ravi, …)' }],
             inspect: [{ label: 'Console', content: 'Notify ravi: Payment declined, nothing was charged', language: 'text' }],
           },
           {
             title: 'An empty answer',
-            caption: 'The facade returns an empty `Optional`, and the controller reports the failure.',
+            caption: 'The facade returns an empty `Optional`, and the controller reports the failure. Three burgers are left, exactly as many as before Ravi tried.',
             focus: ['checkout', 'facade'],
             activeEdges: ['c-f'],
             nodeState: { checkout: { tone: 'warn', badge: 'failed' } },

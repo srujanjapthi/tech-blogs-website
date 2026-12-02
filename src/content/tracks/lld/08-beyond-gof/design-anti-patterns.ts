@@ -127,6 +127,39 @@ const oSms: DiagramNode = {
   info: 'The SMS sender your code registers with the locator before the second attempt.',
 };
 
+/* ---------- Anemic model versus rich model at run time ---------- */
+
+const aService: DiagramNode = {
+  id: 'service',
+  label: 'service: OrderService',
+  kind: 'object',
+  x: 600,
+  y: 70,
+  w: 214,
+  info: 'The service that handles Neha’s cancel. In the anemic version it holds the cancel rule; after the fix it only coordinates.',
+};
+
+const aOrder: DiagramNode = {
+  id: 'order',
+  label: 'order: Order',
+  kind: 'object',
+  x: 600,
+  y: 270,
+  w: 170,
+  info: 'Order A-1001, Neha’s ₹450 order (45000 paise). Whether it can protect its own status depends on which version of the class it is.',
+};
+
+const aScreen: DiagramNode = {
+  id: 'screen',
+  label: 'A buggy screen',
+  sublabel: 'holds the same order',
+  kind: 'generic',
+  x: 150,
+  y: 270,
+  w: 200,
+  info: 'Some other part of the app that holds the same order and, by mistake, tries to mark it delivered.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -511,6 +544,86 @@ try {
       text: '**What just happened.** Neha cancelled order A-1001, a ₹450 order stored as 45000 paise. The service asked the order to cancel itself, then started the refund. Later, a buggy screen tried to mark the same order delivered. The order refused, because `markDelivered` checks its own rule and there is no setter to sneak around it. **Put each rule inside the object whose data it protects.**',
     },
     {
+      kind: 'diagram',
+      diagram: {
+        title: 'Who guards the order’s rules?',
+        width: 800,
+        height: 340,
+        nodes: [aService, aOrder, aScreen],
+        edges: [
+          { id: 's-o', from: 'service', to: 'order' },
+          { id: 'scr-o', from: 'screen', to: 'order' },
+        ],
+        steps: [
+          {
+            title: 'Before: the rule lives in the service',
+            caption: 'In the anemic version, `Order` only holds data. Anyone can call its public `setStatus`, and the cancel rule lives in `OrderService`.',
+            focus: ['service', 'order'],
+            inspect: [{ label: 'Order’s public methods', content: 'getId(), getTotalPaise(), getStatus()\nsetStatus(status)   anyone can call it', language: 'text' }],
+          },
+          {
+            title: 'The service checks the status',
+            caption: 'Neha cancels order A-1001. The service reads the status first: `PLACED` may be cancelled.',
+            focus: ['service', 'order'],
+            activeEdges: ['s-o'],
+            packets: [
+              { path: ['service', 'order'], label: 'getStatus()' },
+              { path: ['order', 'service'], label: 'PLACED', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The service sets the new status',
+            caption: 'The rule passed, so the service calls `setStatus(CANCELLED)`. The order stores whatever it is given.',
+            focus: ['service', 'order'],
+            activeEdges: ['s-o'],
+            nodeState: { order: { tone: 'warn', badge: 'CANCELLED' } },
+            packets: [{ path: ['service', 'order'], label: 'setStatus(…)' }],
+          },
+          {
+            title: 'A buggy screen skips the rule',
+            caption: 'Later, a screen with a bug calls `setStatus(DELIVERED)` directly. The rule lives in the service, which this call never visits, so the cancelled order becomes delivered.',
+            focus: ['screen', 'order'],
+            activeEdges: ['scr-o'],
+            nodeState: { order: { tone: 'error', badge: 'DELIVERED' } },
+            packets: [{ path: ['screen', 'order'], label: 'setStatus(…)', tone: 'error' }],
+            inspect: [{ label: 'order.status', content: 'CANCELLED  ->  DELIVERED   (nothing checked)', language: 'text' }],
+          },
+          {
+            title: 'After: Order guards itself',
+            caption: 'Now the same story with the fix. `Order` has `cancel()` and `markDelivered()`, each checking its own rule, and no setter. The order starts out `PLACED` again.',
+            focus: ['service', 'order'],
+            nodeState: { order: { badge: 'PLACED' } },
+            inspect: [{ label: 'Order’s public methods', content: 'cancel()          checks its own rule\nmarkDelivered()   checks its own rule\ngetId(), getTotalPaise(), getStatus()\n(no setStatus)', language: 'text' }],
+          },
+          {
+            title: 'The order cancels itself',
+            caption: 'The service calls `order.cancel()`. The order checks its rule and becomes `CANCELLED`, then the service starts the refund.',
+            focus: ['service', 'order'],
+            activeEdges: ['s-o'],
+            nodeState: { order: { tone: 'warn', badge: 'CANCELLED' } },
+            packets: [{ path: ['service', 'order'], label: 'cancel()' }],
+            inspect: [{ label: 'Console', content: 'Refund of 45000 paise started for A-1001', language: 'text' }],
+          },
+          {
+            title: 'The screen tries again',
+            caption: 'The buggy screen has no setter to call. The closest it can get is `markDelivered()`.',
+            focus: ['screen', 'order'],
+            activeEdges: ['scr-o'],
+            packets: [{ path: ['screen', 'order'], label: 'markDelivered()' }],
+          },
+          {
+            title: 'The order refuses',
+            caption: 'A cancelled order is not out for delivery, so `markDelivered` throws and the status stays `CANCELLED`. The rule sits next to the data it protects, and nothing can go around it.',
+            focus: ['screen', 'order'],
+            activeEdges: ['scr-o'],
+            nodeState: { order: { tone: 'ok', badge: 'still CANCELLED' } },
+            packets: [{ path: ['order', 'screen'], label: 'IllegalState…', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'Order A-1001 is not out for delivery', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
       kind: 'think',
       question: 'Is every class with only fields and getters an anemic domain model?',
       answer: 'No. Some objects exist only to carry data: the body of an API request, a row read from a database, a message sent to another service. Being data-only is their job, and that is fine. The anti-pattern is when the core business objects, such as `Order`, have no behavior and their rules are scattered across services. Fowler himself says domain models aren’t always the best tool: a rich model earns its keep when the business logic is complex.',
@@ -751,8 +864,15 @@ checkout.confirm('A-1001', '98765 43210');
             inspect: [{ label: 'ServiceLocator.services', content: '{ NotificationSender -> SmsSender }', language: 'text' }],
           },
           {
+            title: 'Confirm again',
+            caption: 'Your code calls `confirm("A-1001", "98765 43210")` a second time, on the very same `CheckoutService`.',
+            focus: ['code', 'checkout'],
+            activeEdges: ['c-checkout'],
+            packets: [{ path: ['code', 'checkout'], label: 'confirm(...)' }],
+          },
+          {
             title: 'The lookup succeeds',
-            caption: 'On the second `confirm` call, the service asks again, and this time the locator returns the SMS sender.',
+            caption: 'Inside `confirm`, the service asks the locator again. This time it returns the SMS sender.',
             focus: ['checkout', 'locator'],
             activeEdges: ['checkout-locator'],
             packets: [
@@ -762,7 +882,7 @@ checkout.confirm('A-1001', '98765 43210');
           },
           {
             title: 'The message is sent',
-            caption: 'The service sends the confirmation through the sender it found.',
+            caption: 'The service sends the confirmation through the sender it found. The same call now works, but only because of a `register` line elsewhere that nothing in `CheckoutService` mentions.',
             show: ['checkout-sms'],
             focus: ['checkout', 'sms'],
             activeEdges: ['checkout-sms'],

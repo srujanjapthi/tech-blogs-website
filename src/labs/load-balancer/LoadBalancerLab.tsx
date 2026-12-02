@@ -223,7 +223,6 @@ export default function LoadBalancerLab() {
         <Sparkline label={`Latency (ms), dashed line at ${LATENCY_LIMIT_MS} ms`} values={history.latency} threshold={LATENCY_LIMIT_MS} />
         <Sparkline label="Errors (%)" values={history.errors} max={100} />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <Missions missions={missions} />
     </>
   );
@@ -234,7 +233,10 @@ export default function LoadBalancerLab() {
         title="Load Balancer Playground"
         goal="Push traffic up, add servers, crash one, and see how the load balancer keeps users happy, or doesn't. Click a server to crash or restart it."
         stage={stage}
+        stageAnchor="end"
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

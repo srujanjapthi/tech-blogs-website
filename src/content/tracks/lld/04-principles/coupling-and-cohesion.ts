@@ -644,6 +644,7 @@ service.placeOrder(asha, items, '4242424242424242', false); // Friday night
             caption: 'Inside `priceOf`, the service reads `AppSettings.discountPercent`. Nothing in the signature of `placeOrder` tells a caller this happens.',
             focus: ['service', 'settings'],
             activeEdges: ['s-g'],
+            nodeState: { settings: { badge: 'discount = 10' } },
             packets: [{ path: ['settings', 'service'], label: 'discount: 10', tone: 'data' }],
           },
           {
@@ -665,9 +666,10 @@ service.placeOrder(asha, items, '4242424242424242', false); // Friday night
           },
           {
             title: 'Friday night: the same order',
-            caption: 'Your code places exactly the same order. Neither the checkout nor `OrderService` has changed.',
+            caption: 'Your code places exactly the same order. Neither the checkout nor `OrderService` has changed. Only the shared value has.',
             focus: ['code', 'service'],
             activeEdges: ['c-s'],
+            nodeState: { settings: { tone: 'warn', badge: 'discount = 0' } },
             packets: [{ path: ['code', 'service'], label: 'placeOrder(...)' }],
           },
           {
@@ -675,6 +677,7 @@ service.placeOrder(asha, items, '4242424242424242', false); // Friday night
             caption: 'The service reads the shared value again. This time it gets 0.',
             focus: ['service', 'settings'],
             activeEdges: ['s-g'],
+            nodeState: { settings: { tone: 'warn', badge: 'discount = 0' } },
             packets: [{ path: ['settings', 'service'], label: 'discount: 0', tone: 'data' }],
           },
           {
@@ -683,7 +686,7 @@ service.placeOrder(asha, items, '4242424242424242', false); // Friday night
             focus: ['code', 'service'],
             activeEdges: ['c-s'],
             packets: [{ path: ['service', 'code'], label: '48000', tone: 'error' }],
-            nodeState: { service: { tone: 'error', badge: 'wrong total' } },
+            nodeState: { service: { tone: 'error', badge: 'wrong total' }, settings: { tone: 'warn', badge: 'discount = 0' } },
             inspect: [{ label: 'Console', content: 'Charged 48000 paise to card ending 4242\nSaved row: asha@example.com,48000\nEmail to asha@example.com: Order confirmed, 48000 paise', language: 'text' }],
           },
           {

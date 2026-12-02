@@ -12,7 +12,7 @@ const cFake: DiagramNode = {
   kind: 'class',
   x: 135,
   y: 75,
-  members: [PAY],
+  members: ['- approve: boolean', '- lastAmountPaise: long', '---', PAY, '+ getLastAmountPaise(): long'],
   hidden: true,
   info: '**FakePayment**, a payment method for tests. It implements the interface directly and skips the abstract class, because it wants none of the shared code.',
 };
@@ -623,6 +623,16 @@ console.log(\`\${card.getTotalPaidPaise()} \${upi.getTotalPaidPaise()} \${fake.g
             activeEdges: ['c-k'],
             packets: [{ path: ['code', 'card'], label: 'refund(9000)' }],
             inspect: [{ label: 'Console', content: 'Refunded 9000 paise to card ending 4242', language: 'text' }],
+          },
+          {
+            title: 'Payments counted, refunds not',
+            caption: 'The refund left `totalPaidPaise` at 69,000, because only the shared `pay` code adds to it. One object answered through two interface types and ran code from two classes.',
+            focus: ['code', 'card'],
+            nodeState: { card: { tone: 'ok', badge: 'total 69000' } },
+            inspect: [
+              { label: 'card', content: 'cardNumber     = "4242424242424242"\ntotalPaidPaise = 69000   (24000 + 45000)', language: 'text' },
+              { label: 'Who ran what', content: 'pay      AbstractPaymentMethod\ncharge   CardPayment\nrefund   CardPayment', language: 'text' },
+            ],
           },
         ],
       },

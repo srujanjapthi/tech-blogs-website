@@ -305,10 +305,14 @@ export default defineLesson({
           },
           {
             title: 'The Engine merges the two lists',
-            caption: 'The Engine starts from the image’s variables and lays the run-time ones on top. `LOG_LEVEL` is in both, so the run-time value, `debug`, wins, just as the slip beats the house way. New names are simply added.',
-            focus: ['image', 'engine'],
-            activeEdges: ['i-e'],
+            caption: 'The Engine starts from the image’s variables and lays the run-time ones on top. `LOG_LEVEL` is in both, so the run-time value, `debug`, wins, just as the slip beats the house way. New names are simply added. The Engine saves the merged list with the new container and answers the CLI: created.',
+            focus: ['image', 'engine', 'cli'],
+            activeEdges: ['i-e', 'c-e'],
             nodeState: { engine: { tone: 'busy', badge: 'merging' } },
+            packets: [
+              { path: ['image', 'engine'], label: 'ENV defaults', tone: 'data' },
+              { path: ['engine', 'cli'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Container config (trimmed)',
@@ -330,12 +334,37 @@ export default defineLesson({
             ],
           },
           {
-            title: 'Values are fixed at creation',
-            caption: 'Maya sets `LOG_LEVEL` back to `info` in the file and restarts the container. Nothing changes: the environment was saved when the container was created, like a dosa already off the tawa. To apply new values, remove the container and run it again.',
-            focus: ['envfile', 'ctr'],
-            nodeState: { ctr: { tone: 'warn', badge: 'still debug' } },
+            title: 'A restart doesn’t read the file again',
+            caption: 'Maya sets `LOG_LEVEL` back to `info` in the file and runs `docker restart`. Nothing changes. The restart reuses the environment saved when the container was created, and nobody reads the file again: a dosa already off the tawa.',
+            focus: ['envfile', 'cli', 'engine', 'ctr'],
+            activeEdges: ['c-e', 'e-k'],
+            nodeState: { envfile: { tone: 'warn', badge: 'now info' }, ctr: { tone: 'warn', badge: 'still debug' } },
+            packets: [
+              { path: ['cli', 'engine'], label: 'restart' },
+              { path: ['engine', 'ctr'], label: 'restart', tone: 'data', delay: 1 },
+              { path: ['engine', 'cli'], label: 'restarted', tone: 'response', delay: 2 },
+            ],
             inspect: [
               { label: 'Restart is not enough', content: '$ docker restart notes-api\nnotes-api\n$ docker exec notes-api printenv LOG_LEVEL\ndebug' },
+            ],
+          },
+          {
+            title: 'Values are fixed at creation',
+            caption: 'So Maya removes the container and runs the same command again. The CLI reads `notes.env` afresh, the Engine creates a new container, and `LOG_LEVEL` is now `info`. Settings change only when a container is created.',
+            focus: ['envfile', 'cli', 'engine', 'ctr'],
+            activeEdges: ['f-c', 'c-e', 'e-k'],
+            nodeState: { envfile: { tone: 'ok', badge: 'now info' }, ctr: { tone: 'ok', badge: 'LOG_LEVEL=info' } },
+            packets: [
+              { path: ['envfile', 'cli'], label: 'LOG_LEVEL=info', tone: 'data' },
+              { path: ['cli', 'engine'], label: 'create container', delay: 1 },
+              { path: ['engine', 'cli'], label: '201 Created', tone: 'response', delay: 2 },
+              { path: ['engine', 'ctr'], label: 'start', tone: 'data', delay: 2 },
+            ],
+            inspect: [
+              {
+                label: 'Recreate the container',
+                content: `$ docker rm -f notes-api\nnotes-api\n$ docker run -d --name notes-api --network notes-net \\\n    --env-file notes.env -e FEATURE_SHARING=on \\\n    -p 8080:3000 ${IMAGE}\nb4e1c9d27a3f58e60d1b2c7a9e4f3d5b8c6a0e2f1d9b7c3a5e8f0d2b4c6a1e3f\n$ docker exec notes-api printenv LOG_LEVEL\ninfo`,
+              },
             ],
           },
         ],
@@ -381,7 +410,7 @@ export default defineLesson({
             caption: '`--build-arg` sets the value of `ARG NPM_TOKEN` for this build.',
             focus: ['dockerfile', 'builder'],
             activeEdges: ['d-b'],
-            packets: [{ path: ['dockerfile', 'builder'], label: '--build-arg' }],
+            packets: [{ path: ['dockerfile', 'builder'], label: '--build-arg', tone: 'data' }],
             inspect: [
               {
                 label: 'Build',

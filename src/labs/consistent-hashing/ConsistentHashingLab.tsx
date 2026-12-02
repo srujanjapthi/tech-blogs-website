@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import {
   ButtonRow,
   LabButton,
@@ -70,6 +70,11 @@ const MODES = [
 
 const KEY_POSITIONS = KEYS.map((key) => ({ key, position: hashOf(key) }));
 
+/** Below this stage width the ring and the bars no longer fit side by side, so the bars move under the ring. */
+const NARROW_STAGE = 560;
+/** The ring on its own: from the left edge of its labels to the right edge. */
+const RING_WIDTH = CX * 2;
+
 export default function ConsistentHashingLab() {
   const [state, setState] = useState<RingState>(initialState);
   const [last, setLast] = useState<LastAction>(null);
@@ -124,12 +129,15 @@ export default function ConsistentHashingLab() {
   const minShare = Math.min(...shareValues);
   const scaleMax = Math.max(maxShare, 2 * even);
   const labelled = points.length <= LABELLED_POINTS;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const narrow = useNarrowerThan(stageRef, NARROW_STAGE);
 
-  const stage = (
+  const ring = (
     <SimCanvas
-      width={WIDTH}
+      width={narrow ? RING_WIDTH : WIDTH}
       height={HEIGHT}
-      label={`${KEYS.length} keys and ${state.servers.length} servers placed on a hash ring, with each server's share of the keys shown as bars`}
+      className={narrow ? styles.ringOnly : undefined}
+      label={`${KEYS.length} keys and ${state.servers.length} servers placed on a hash ring, with each server's share of the keys shown ${narrow ? 'in the list below' : 'as bars'}`}
     >
       <circle className={state.mode === 'ring' ? styles.ring : styles.ringFaded} cx={CX} cy={CY} r={R} />
       <text className={labStyles.svgMono} x={CX} y={CY - R - 6} textAnchor="middle">
@@ -165,25 +173,47 @@ export default function ConsistentHashingLab() {
         {state.mode === 'ring' ? 'key → next point clockwise' : 'position on the ring is ignored'}
       </text>
 
-      <text className={labStyles.svgTextStrong} x={BARS_X} y={BARS_TOP - 26}>
-        {state.mode === 'ring' ? 'Share of the ring per server' : 'Expected share per server'}
-      </text>
-      <text className={labStyles.svgText} x={BARS_X} y={BARS_TOP - 12}>
-        dashed line = even share ({pct(even)}){canRemove ? ' · click a server to remove it' : ''}
-      </text>
-      {state.servers.map((server, i) => (
-        <LoadRow
-          key={server}
-          server={server}
-          y={BARS_TOP + i * ROW_H}
-          share={shares.get(server) ?? 0}
-          keys={counts.get(server) ?? 0}
+      {!narrow && (
+        <>
+          <text className={labStyles.svgTextStrong} x={BARS_X} y={BARS_TOP - 26}>
+            {state.mode === 'ring' ? 'Share of the ring per server' : 'Expected share per server'}
+          </text>
+          <text className={labStyles.svgText} x={BARS_X} y={BARS_TOP - 12}>
+            dashed line = even share ({pct(even)}){canRemove ? ' · click a server to remove it' : ''}
+          </text>
+          {state.servers.map((server, i) => (
+            <LoadRow
+              key={server}
+              server={server}
+              y={BARS_TOP + i * ROW_H}
+              share={shares.get(server) ?? 0}
+              keys={counts.get(server) ?? 0}
+              even={even}
+              scaleMax={scaleMax}
+              onRemove={canRemove ? () => remove(server) : undefined}
+            />
+          ))}
+        </>
+      )}
+    </SimCanvas>
+  );
+
+  // Phones: the ring fills the width and the shares are a list under it, so nothing hides off to the side.
+  const stage = (
+    <div ref={stageRef}>
+      {ring}
+      {narrow && (
+        <ShareList
+          title={state.mode === 'ring' ? 'Share of the ring per server' : 'Expected share per server'}
+          servers={state.servers}
+          shares={shares}
+          counts={counts}
           even={even}
           scaleMax={scaleMax}
-          onRemove={canRemove ? () => remove(server) : undefined}
+          onRemove={canRemove ? remove : undefined}
         />
-      ))}
-    </SimCanvas>
+      )}
+    </div>
   );
 
   const vnodeIndex = Math.max(0, VNODE_OPTIONS.indexOf(state.vnodes as (typeof VNODE_OPTIONS)[number]));
@@ -201,13 +231,16 @@ export default function ConsistentHashingLab() {
       </div>
       <div>
         <span className={labStyles.controlLabel}>Remove a server</span>
-        <ButtonRow>
-          {state.servers.map((server) => (
-            <LabButton key={server} onClick={() => remove(server)} disabled={!canRemove} ariaLabel={`Remove server ${server}`}>
-              − {server}
-            </LabButton>
-          ))}
-        </ButtonRow>
+        {/* Room for two rows of buttons from the start, so adding a server never pushes the controls down. */}
+        <div className={styles.removeRow}>
+          <ButtonRow>
+            {state.servers.map((server) => (
+              <LabButton key={server} onClick={() => remove(server)} disabled={!canRemove} ariaLabel={`Remove server ${server}`}>
+                − {server}
+              </LabButton>
+            ))}
+          </ButtonRow>
+        </div>
       </div>
       <Slider
         label="Virtual nodes per server"
@@ -245,7 +278,6 @@ export default function ConsistentHashingLab() {
           tone={Math.abs(maxShare - even) <= BALANCE_TOLERANCE * even && Math.abs(minShare - even) <= BALANCE_TOLERANCE * even ? 'ok' : 'warn'}
         />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <Missions missions={(Object.keys(MISSION_TEXT) as MissionId[]).map<Mission>((id) => ({ id, text: MISSION_TEXT[id], done: done.has(id) }))} />
     </>
   );
@@ -256,6 +288,8 @@ export default function ConsistentHashingLab() {
       goal="Add and remove servers and count how many keys have to move. Compare the hash ring with plain hash mod N, then use virtual nodes to even out the load."
       stage={stage}
       controls={controls}
+      narrationLines={3}
+      narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
       readout={readout}
       onReset={reset}
     />
@@ -334,6 +368,83 @@ function LoadRow({ server, y, share, keys, even, scaleMax, onRemove }: LoadRowPr
       <rect className={styles.barFill} x={BARS_X} y={y + 21} width={Math.max(2, Math.min(1, share / scaleMax) * BAR_W)} height={8} rx={4} />
       <line className={styles.evenLine} x1={evenX} x2={evenX} y1={y + 17} y2={y + 33} />
     </g>
+  );
+}
+
+/** True while the element is narrower than `max` px. Measured before the first paint, so the layout never switches visibly on load. */
+function useNarrowerThan(ref: RefObject<HTMLElement | null>, max: number): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setNarrow(el.clientWidth > 0 && el.clientWidth < max);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, max]);
+  return narrow;
+}
+
+interface ShareListProps {
+  title: string;
+  servers: readonly ServerName[];
+  shares: ReadonlyMap<ServerName, number>;
+  counts: ReadonlyMap<ServerName, number>;
+  even: number;
+  scaleMax: number;
+  onRemove?: (server: ServerName) => void;
+}
+
+/**
+ * The share bars as an HTML list, for narrow screens. It always keeps a row
+ * for every possible server (unused rows are invisible), so adding or
+ * removing a server never changes the lab's height.
+ */
+function ShareList({ title, servers, shares, counts, even, scaleMax, onRemove }: ShareListProps) {
+  const evenLeft = `${Math.min(100, (even / scaleMax) * 100)}%`;
+  return (
+    <div className={styles.shares}>
+      <p className={styles.sharesTitle}>{title}</p>
+      <p className={styles.sharesHint}>
+        Dashed line: an even share ({pct(even)}).
+        <span data-hidden={!onRemove || undefined}> Tap a server to remove it.</span>
+      </p>
+      <ul className={styles.shareRows}>
+        {SERVER_NAMES.slice(0, MAX_SERVERS).map((slot, i) => {
+          const name = servers[i];
+          if (!name) return <li key={`empty-${slot}`} className={styles.shareRow} data-empty aria-hidden="true" />;
+          const share = shares.get(name) ?? 0;
+          const keys = counts.get(name) ?? 0;
+          const off = Math.abs(share - even) > BALANCE_TOLERANCE * even;
+          const label = `Server ${name}: ${pct(share)} of the ring, ${keys} keys.`;
+          return (
+            <li key={name} className={styles.shareRow} data-color={colorOf(name)}>
+              <button
+                type="button"
+                className={styles.shareButton}
+                onClick={onRemove ? () => onRemove(name) : undefined}
+                aria-disabled={!onRemove || undefined}
+                aria-label={onRemove ? `${label} Remove this server.` : label}
+              >
+                <span className={styles.shareHead}>
+                  <span className={styles.shareSwatch} aria-hidden="true" />
+                  <span className={styles.shareName}>Server {name}</span>
+                  {off && <span className={styles.shareOff}>{share > even ? 'overloaded' : 'underused'}</span>}
+                  <span className={styles.shareValue}>
+                    {pct(share)} · {keys} {keys === 1 ? 'key' : 'keys'}
+                  </span>
+                </span>
+                <span className={styles.shareTrack} aria-hidden="true">
+                  <span className={styles.shareFill} style={{ width: `${Math.max(1, Math.min(1, share / scaleMax) * 100)}%` }} />
+                  <span className={styles.shareEven} style={{ left: evenLeft }} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

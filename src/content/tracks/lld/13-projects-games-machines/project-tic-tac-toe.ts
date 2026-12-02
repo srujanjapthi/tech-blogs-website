@@ -8,8 +8,8 @@ const cMark: DiagramNode = {
   label: 'Mark',
   kind: 'class',
   stereotype: 'enum',
-  x: 400,
-  y: 60,
+  x: 710,
+  y: 250,
   members: ['X', 'O'],
   info: '**Mark**: the symbol a player draws in a box. An enum, because there are exactly two and there will never be a third.',
 };
@@ -32,7 +32,7 @@ const cBoard: DiagramNode = {
   x: 190,
   y: 440,
   hidden: true,
-  members: ['- size: int', '- cells: Mark[][]', '- filled: int', '---', '+ place(row: int, col: int, mark: Mark)', '+ isFull(): boolean'],
+  members: ['- size: int', '- cells: Mark[][]', '- filled: int', '---', '+ place(row: int, col: int, mark: Mark)', '+ isFull(): boolean', '+ render(): String'],
   info: '**Board**: the N x N grid. It knows which boxes are taken and refuses a move off the grid or onto a taken box. It knows nothing about players or winning.',
 };
 
@@ -43,7 +43,7 @@ const cTracker: DiagramNode = {
   x: 595,
   y: 440,
   hidden: true,
-  members: ['- rows: int[]', '- cols: int[]', '- diagonal: int', '- antiDiagonal: int', '---', '+ record(row: int, col: int, mark: Mark): boolean'],
+  members: ['- size: int', '- rows: int[]', '- cols: int[]', '- diagonal: int', '- antiDiagonal: int', '---', '+ record(row: int, col: int, mark: Mark): boolean'],
   info: '**WinTracker**: the margin numbers. One counter per row, per column and per diagonal. `record` updates the counters a move touches and says whether that move finished a line.',
 };
 
@@ -52,16 +52,19 @@ const cGame: DiagramNode = {
   label: 'Game',
   kind: 'class',
   x: 420,
-  y: 230,
+  y: 198,
   hidden: true,
   members: [
     '- board: Board',
     '- tracker: WinTracker',
     '- players: List<Player>',
     '- moves: List<Move>',
+    '- current: int',
     '- status: GameStatus',
+    '- winner: Player',
     '---',
     '+ play(row: int, col: int): GameStatus',
+    '+ getCurrentPlayer(): Player',
     '+ getWinner(): Optional<Player>',
   ],
   info: '**Game**: the only class your code talks to. It knows whose turn it is, asks the board and the tracker to do their parts, and keeps the status.',
@@ -155,7 +158,7 @@ export default defineLesson({
         { term: 'O(1)', meaning: 'Constant time: the work stays the same however big the board grows. O(N) means the work grows in step with N.' },
       ],
     },
-    { kind: 'heading', text: 'Step 1: ask before you build' },
+    { kind: 'heading', text: 'Ask before you build' },
     {
       kind: 'text',
       text: 'Imagine an interviewer says just one line: “Design tic-tac-toe.” The shortness is on purpose. They want to see whether you pin the problem down before you write a class. Even a game this small hides a few choices. Here are the questions worth asking, with the answers we’ll design for.',
@@ -182,7 +185,7 @@ export default defineLesson({
       kind: 'text',
       text: 'That out-of-scope list isn’t laziness. It tells the interviewer you saw those features and chose to park them, and it gives you a ready agenda for the end. **Five minutes of questions saves thirty minutes of building the wrong game.**',
     },
-    { kind: 'heading', text: 'Steps 2 and 3: find the pieces, give each a job' },
+    { kind: 'heading', text: 'Find the pieces, give each a job' },
     {
       kind: 'text',
       text: 'Read the answers again and underline the nouns: game, board, cell, player, mark, move, win, draw. Not every noun deserves a class. A cell is just a row and a column, so two numbers do the job. “Win” and “draw” aren’t things at all. They describe how the game stands, so they become values of a status. [From Requirements to Classes](lesson:from-requirements-to-classes) explains this filtering.\n\nNow give each job a home with one simple rule: the class that holds the data does the job. The board holds the boxes, so the board decides whether a box is free. The notebook already shows the split.',
@@ -209,7 +212,7 @@ export default defineLesson({
       kind: 'text',
       text: '**Put each job where its data lives, and the classes almost draw themselves.**',
     },
-    { kind: 'heading', text: 'Step 4: draw the class diagram' },
+    { kind: 'heading', text: 'Draw the class diagram' },
     {
       kind: 'text',
       text: 'Now we turn that table into a picture, from the smallest pieces up to `Game`. Two kinds of lines matter here. A filled diamond means composition: the game creates its board and tracker, and they live and die with it. A plain arrow means association: one class keeps a reference to another that it didn’t create. [Relationships Between Classes](lesson:class-relationships) covers every line.',
@@ -281,12 +284,16 @@ export default defineLesson({
             focus: ['game', 'status'],
             activeEdges: ['game-status'],
           },
+          {
+            title: 'The whole game',
+            caption: 'All seven pieces. `Game` holds the turn (`current`), the status and the winner. The board only knows boxes, and the tracker only knows margin numbers.',
+          },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'Look at the arrows once more. They all start at `Game`, and none comes back to it. **The board and the tracker don’t even know a game exists, so each can be tested on its own.**',
+      text: 'Look at the arrows once more. None of them points back at `Game`. **The board and the tracker don’t even know a game exists, so each can be tested on its own.**',
     },
     { kind: 'heading', text: 'The margin trick: spotting a win in O(1)' },
     {
@@ -315,7 +322,7 @@ export default defineLesson({
       kind: 'text',
       text: '**Don’t search for the answer after every move. Keep it up to date as the moves happen.**',
     },
-    { kind: 'heading', text: 'Step 5: follow one move through the objects' },
+    { kind: 'heading', text: 'Follow one move through the objects' },
     {
       kind: 'text',
       text: 'Let’s watch the classes work together. Asha (X) plays Kabir (O), and Asha goes first. She takes the middle box, just as she did in the notebook. Watch the order of the calls: the game changes nothing until the board has accepted the move.',
@@ -412,6 +419,66 @@ export default defineLesson({
     },
     {
       kind: 'text',
+      text: 'Three moves later, Kabir has taken (2, 2). Asha isn’t looking carefully and asks for the same box. Watch where the refusal happens, and what it leaves behind.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A box that’s already taken: play(2, 2)',
+        width: 800,
+        height: 390,
+        nodes: [rCode, rGame, rBoard, rTracker],
+        edges: runEdges.filter((e) => e.id !== 'g-t'),
+        steps: [
+          {
+            title: 'Four moves in',
+            caption: 'Asha has X on (1, 1) and (0, 0). Kabir has O on (0, 1) and has just played (2, 2). It’s Asha’s turn.',
+            focus: ['game', 'board'],
+            inspect: [
+              { label: 'board', content: 'X O .\n. X .\n. . O\nfilled = 4', language: 'text' },
+              { label: 'game', content: 'current = Asha (X)\nmoves   = 4 moves', language: 'text' },
+            ],
+          },
+          {
+            title: 'Asha asks for (2, 2)',
+            caption: 'Your code calls `game.play(2, 2)`. The game is in progress and it’s Asha’s turn, so the mark is `X`.',
+            focus: ['code', 'game'],
+            activeEdges: ['c-g'],
+            packets: [{ path: ['code', 'game'], label: 'play(2, 2)' }],
+          },
+          {
+            title: 'Ask the board',
+            caption: 'The game calls `board.place(2, 2, X)`. It hasn’t changed anything yet.',
+            focus: ['game', 'board'],
+            activeEdges: ['g-b'],
+            packets: [{ path: ['game', 'board'], label: 'place(2, 2, X)' }],
+          },
+          {
+            title: 'The board refuses',
+            caption: 'The box already holds an O, so the board throws `IllegalArgumentException` with "cell (2, 2) is already taken". It stores nothing, and its filled count stays at 4.',
+            focus: ['game', 'board'],
+            activeEdges: ['g-b'],
+            nodeState: { board: { tone: 'error', badge: 'taken' } },
+            packets: [{ path: ['board', 'game'], label: 'already taken', tone: 'error' }],
+            inspect: [{ label: 'board', content: 'X O .\n. X .\n. . O\nfilled = 4', language: 'text' }],
+          },
+          {
+            title: 'No trace left',
+            caption: 'The exception goes straight out of `play`. The history, the tracker and the turn change all come after `place`, so none of them ran. It’s still Asha’s turn, and she simply tries again.',
+            focus: ['code', 'game', 'tracker'],
+            activeEdges: ['c-g'],
+            nodeState: { game: { tone: 'warn', badge: 'still Asha' }, tracker: { badge: 'untouched' } },
+            packets: [{ path: ['game', 'code'], label: 'exception', tone: 'error' }],
+            inspect: [
+              { label: 'game', content: 'current = Asha (X)\nmoves   = 4 moves', language: 'text' },
+              { label: 'Console', content: 'Asha (X) tries (2, 2): rejected, cell (2, 2) is already taken', language: 'text' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
       text: 'Now skip ahead. Asha has X on (0, 0), (1, 1) and (0, 2). Kabir has just played (1, 0) and missed the danger. Asha plays (2, 0), which finishes the anti-diagonal. Watch its margin number reach 3, and then watch a move that comes too late get turned away at the door.',
     },
     {
@@ -452,7 +519,7 @@ export default defineLesson({
           },
           {
             title: 'Record the move',
-            caption: 'The game calls `tracker.record(2, 0, X)`.',
+            caption: 'The game adds the move to its history, then calls `tracker.record(2, 0, X)`.',
             focus: ['game', 'tracker'],
             activeEdges: ['g-t'],
             packets: [{ path: ['game', 'tracker'], label: 'record(2, 0, X)' }],
@@ -503,7 +570,7 @@ export default defineLesson({
       kind: 'text',
       text: '**Check first, change second: a refused move should leave no trace.**',
     },
-    { kind: 'heading', text: 'Step 5, in code: one class at a time' },
+    { kind: 'heading', text: 'The code, one class at a time' },
     {
       kind: 'text',
       text: 'Each class gets its own block, in the order the compiler needs them, so every type appears before the code that uses it. We start with the smallest piece, `Mark`. In TypeScript, a union of two string literals does the same job as the Java enum.',
@@ -1057,10 +1124,10 @@ X . O`,
       kind: 'text',
       text: '**What just happened.** Look at the fifth line. Asha tried (2, 2), a box Kabir already had. The board refused, and the next line is still Asha’s turn: the refusal came before `Game` changed anything, so the turn never passed. Later, Asha’s (2, 0) finished the anti-diagonal and `play` returned `WON`. The extra move after it was turned away at the door, and only the seven accepted moves were counted.\n\n**Nine attempts, two mistakes, and the rules held every time.**',
     },
-    { kind: 'heading', text: 'Step 6: the decisions behind the design' },
+    { kind: 'heading', text: 'The decisions behind the design' },
     {
       kind: 'text',
-      text: 'The last step is talking about the design: why it’s shaped this way, what could go wrong, and how it grows. Start with the decisions, each with the idea behind it.',
+      text: 'The last step of the method is talking about the design: why it’s shaped this way, what could go wrong, and how it grows. Start with the decisions, each with the idea behind it.',
     },
     {
       kind: 'table',

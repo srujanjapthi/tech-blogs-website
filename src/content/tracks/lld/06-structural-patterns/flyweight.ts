@@ -113,6 +113,42 @@ const rVehicles: DiagramNode[] = [
   vehicleNode('a3', 'Auto 3', 720, [60, 37], 0, 'auto'),
 ];
 
+/* ---------- Before Flyweight: one icon object per vehicle ---------- */
+
+const bMap: DiagramNode = {
+  id: 'map',
+  label: 'map: CityMap',
+  kind: 'object',
+  x: 400,
+  y: 70,
+  w: 180,
+  info: 'The first `CityMap`. Its `addVehicle` builds a brand-new `VehicleIcon` for every vehicle it adds.',
+};
+
+const bCar = (n: number, x: number): DiagramNode => ({
+  id: `c${n}`,
+  label: `Car ${n}`,
+  sublabel: `(${n - 1}, 0)`,
+  kind: 'object',
+  x,
+  y: 190,
+  w: 120,
+  hidden: true,
+  info: `Car ${n} from the rush-hour loop, at (${n - 1}, 0) facing east. It points at an icon object of its own.`,
+});
+
+const bIcon = (n: number, x: number): DiagramNode => ({
+  id: `i${n}`,
+  label: 'VehicleIcon',
+  sublabel: 'car.png, 9,216 bytes',
+  kind: 'object',
+  x,
+  y: 320,
+  w: 190,
+  hidden: true,
+  info: `The icon object made for car ${n}: the same picture and the same 9,216 bytes of pixels as every other car icon.`,
+});
+
 export default defineLesson({
   blocks: [
     {
@@ -359,6 +395,81 @@ console.log(\`Same icon object? \${map.getVehicle(0).getIcon() === map.getVehicl
 // Same icon object? false`,
         },
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A new icon object for every vehicle',
+        width: 800,
+        height: 370,
+        nodes: [bMap, bCar(1, 160), bCar(2, 400), bCar(3, 640), bIcon(1, 160), bIcon(2, 400), bIcon(3, 640)],
+        edges: [
+          { id: 'm-c1', from: 'map', to: 'c1', hidden: true },
+          { id: 'm-c2', from: 'map', to: 'c2', hidden: true },
+          { id: 'm-c3', from: 'map', to: 'c3', hidden: true },
+          { id: 'c1-i1', from: 'c1', to: 'i1', hidden: true },
+          { id: 'c2-i2', from: 'c2', to: 'i2', hidden: true },
+          { id: 'c3-i3', from: 'c3', to: 'i3', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'The first car gets its own icon',
+            caption: 'A driver comes online. `addVehicle` creates a new `VehicleIcon` for `car.png` at 48 px, with 9,216 bytes of pixels, and a `Vehicle` that points at it.',
+            show: ['c1', 'i1', 'm-c1', 'c1-i1'],
+            focus: ['map', 'c1', 'i1'],
+            activeEdges: ['m-c1', 'c1-i1'],
+            nodeState: { i1: { tone: 'busy', badge: 'new: 9,216 B' } },
+            inspect: [
+              {
+                label: 'Inside addVehicle',
+                content: 'vehicles.add(new Vehicle(\n        new VehicleIcon(imageFile, sizePx),\n        x, y, heading));',
+                language: 'java',
+              },
+            ],
+          },
+          {
+            title: 'The second car gets another',
+            caption: 'The next car asks for the very same picture. `addVehicle` creates a second icon anyway, with its own 9,216 bytes.',
+            show: ['c2', 'i2', 'm-c2', 'c2-i2'],
+            focus: ['map', 'c2', 'i2'],
+            activeEdges: ['m-c2', 'c2-i2'],
+            nodeState: { i2: { tone: 'warn', badge: 'copy' } },
+          },
+          {
+            title: 'And the third',
+            caption: 'A third car, a third copy. Every icon object holds exactly the same pixels.',
+            show: ['c3', 'i3', 'm-c3', 'c3-i3'],
+            focus: ['map', 'c3', 'i3'],
+            activeEdges: ['m-c3', 'c3-i3'],
+            nodeState: { i3: { tone: 'warn', badge: 'copy' } },
+          },
+          {
+            title: 'Same picture, different objects',
+            caption: 'Ask whether car 1 and car 2 share an icon object, and `==` says no. They hold two separate copies of one picture.',
+            focus: ['c1', 'c2', 'i1', 'i2'],
+            activeEdges: ['c1-i1', 'c2-i2'],
+            inspect: [{ label: 'Console', content: 'Same icon object? false', language: 'text' }],
+          },
+          {
+            title: 'Rush hour',
+            caption: '3,000 cars and 2,000 autos make 5,000 icon objects for just two pictures. That is about 40 MB of pixels, and all but two of the icons are copies.',
+            focus: ['map', 'c1', 'c2', 'c3', 'i1', 'i2', 'i3'],
+            activeEdges: ['m-c1', 'm-c2', 'm-c3', 'c1-i1', 'c2-i2', 'c3-i3'],
+            nodeState: {
+              i1: { tone: 'warn', badge: '1 of 3,000' },
+              i2: { tone: 'warn', badge: '2 of 3,000' },
+              i3: { tone: 'warn', badge: '3 of 3,000' },
+            },
+            inspect: [
+              {
+                label: 'Pixels in memory',
+                content: 'car icons:  3,000 x 9,216 B = about 27.6 MB\nauto icons: 2,000 x 6,400 B = 12.8 MB\ntotal:      about 40 MB, for 2 pictures',
+                language: 'text',
+              },
+            ],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

@@ -112,13 +112,13 @@ const layBase: DiagramNode = {
 
 const fsProc: DiagramNode = {
   id: 'proc',
-  label: 'node server.js',
-  sublabel: 'container process',
+  label: 'Processes inside',
+  sublabel: 'node server.js, sh',
   kind: 'container',
   x: 105,
   y: 200,
   w: 180,
-  info: 'The notes API. It opens, writes and deletes files with ordinary system calls. It has no idea that its files come from several layers.',
+  info: 'The processes in the container: the notes API, plus a shell Maya opened with `docker exec`. They open, write and delete files with ordinary system calls, and none of them knows that its files come from several layers.',
 };
 
 const fsMerged: DiagramNode = {
@@ -438,7 +438,10 @@ export default defineLesson({
             caption: 'The app opens `/app/server.js`. OverlayFS looks in the upper layer first, finds nothing, then looks down the lower layers and finds it in the app layer. The file is read in place. Nothing is copied.',
             focus: ['proc', 'merged', 'lapp'],
             activeEdges: ['p-m', 'm-a'],
-            packets: [{ path: ['proc', 'merged', 'lapp'], label: 'read server.js' }],
+            packets: [
+              { path: ['proc', 'merged', 'lapp'], label: 'read server.js' },
+              { path: ['lapp', 'merged', 'proc'], label: 'file data', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'Lookup for /app/server.js', content: 'upperdir      not here\napp layers    found  -> read from here', language: 'text' }],
           },
           {
@@ -452,12 +455,15 @@ export default defineLesson({
           },
           {
             title: 'Changing a file from the image: copy-up',
-            caption: 'Maya edits `/app/config/default.json`, which lives in an image layer. Before the first write, OverlayFS copies the **whole file** up to the upper layer, then changes the copy. Docker’s documentation warns that copy-up copies the entire file, "even if the file is large and only a small part of it’s being modified".',
+            caption: 'In a shell inside the container, Maya edits `/app/config/default.json`, which lives in an image layer. Before the first write, OverlayFS copies the **whole file** up to the upper layer, then changes the copy. Docker’s documentation warns that copy-up copies the entire file, "even if the file is large and only a small part of it’s being modified".',
             show: ['a-u'],
-            focus: ['lapp', 'upper'],
-            activeEdges: ['a-u'],
+            focus: ['proc', 'merged', 'lapp', 'upper'],
+            activeEdges: ['p-m', 'a-u'],
             nodeState: { upper: { tone: 'ok', badge: '2 files' } },
-            packets: [{ path: ['lapp', 'upper'], label: 'copy up', tone: 'data' }],
+            packets: [
+              { path: ['proc', 'merged'], label: 'edit config', tone: 'data' },
+              { path: ['lapp', 'upper'], label: 'copy up', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'upperdir now', content: 'app/config/default.json     full copy, then edited\ntmp/notes-cache.json        new file', language: 'text' }],
           },
           {
@@ -465,7 +471,10 @@ export default defineLesson({
             caption: 'Every later read of `default.json` finds the copy in the upper layer first. The original in the image layer is hidden from this container, but unchanged. Container B, from the same image, still sees the original.',
             focus: ['proc', 'merged', 'upper'],
             activeEdges: ['p-m', 'm-u'],
-            packets: [{ path: ['proc', 'merged', 'upper'], label: 'read config' }],
+            packets: [
+              { path: ['proc', 'merged', 'upper'], label: 'read config' },
+              { path: ['upper', 'merged', 'proc'], label: 'edited copy', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'Lookup for default.json', content: 'upperdir      found  -> read from here\napp layers    (original, hidden)', language: 'text' }],
           },
           {

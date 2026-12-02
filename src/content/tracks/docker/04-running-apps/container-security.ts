@@ -380,7 +380,10 @@ export default defineLesson({
             focus: ['attacker', 'api'],
             activeEdges: ['at-api'],
             nodeState: { api: { tone: 'warn', badge: 'compromised' } },
-            packets: [{ path: ['attacker', 'api'], label: 'exploit', tone: 'error' }],
+            packets: [
+              { path: ['attacker', 'api'], label: 'exploit', tone: 'error' },
+              { path: ['api', 'attacker'], label: 'uid=0(root)', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Inside the container', content: lines('$ id', 'uid=0(root) gid=0(root) groups=0(root)') }],
           },
           {
@@ -409,10 +412,13 @@ export default defineLesson({
             title: 'The daemon obeys',
             caption: 'The daemon can’t tell this request from Maya’s own `docker run`. It runs as root, so it creates the container exactly as asked. A second request starts it.',
             show: ['evil', 'd-evil'],
-            focus: ['dockerd', 'evil'],
-            activeEdges: ['d-evil'],
+            focus: ['api', 'sock', 'dockerd', 'evil'],
+            activeEdges: ['d-evil', 'sock-d', 'api-sock'],
             nodeState: { dockerd: { tone: 'warn', badge: 'did as told' }, evil: { tone: 'error', badge: 'privileged' } },
-            packets: [{ path: ['dockerd', 'evil'], label: 'create + start', tone: 'error' }],
+            packets: [
+              { path: ['dockerd', 'evil'], label: 'create + start', tone: 'error' },
+              { path: ['dockerd', 'sock', 'api'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'API response', content: lines('HTTP/1.1 201 Created', 'Content-Type: application/json', '', '{"Id":"4f7a9c2e81b3…","Warnings":[]}') }],
           },
           {
@@ -473,7 +479,10 @@ export default defineLesson({
             focus: ['attacker', 'api'],
             activeEdges: ['at-api'],
             nodeState: { api: { tone: 'warn', badge: 'compromised' } },
-            packets: [{ path: ['attacker', 'api'], label: 'exploit', tone: 'error' }],
+            packets: [
+              { path: ['attacker', 'api'], label: 'exploit', tone: 'error' },
+              { path: ['api', 'attacker'], label: 'uid=1000(node)', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Inside the container', content: lines('$ id', 'uid=1000(node) gid=1000(node) groups=1000(node)') }],
           },
           {
@@ -516,11 +525,14 @@ export default defineLesson({
           },
           {
             title: 'What is still at risk',
-            caption: 'Be honest about the limits. The attacker can do whatever the app itself can: read its password file and query the database. Hardening keeps one bug from becoming the whole host. You still need to patch the bug and limit what the app’s database user may do.',
+            caption: 'Be honest about the limits. The attacker can do whatever the app itself can: read its password file and query the database, which answers as it would answer the app. Hardening keeps one bug from becoming the whole host. You still need to patch the bug and limit what the app’s database user may do.',
             focus: ['api', 'db'],
             activeEdges: ['api-db'],
             nodeState: { api: { tone: 'warn', badge: 'contained' }, db: { tone: 'warn', badge: 'app access' }, dockerd: { tone: 'ok' } },
-            packets: [{ path: ['api', 'db'], label: 'SELECT …', tone: 'error' }],
+            packets: [
+              { path: ['api', 'db'], label: 'SELECT …', tone: 'error' },
+              { path: ['db', 'api'], label: 'notes rows', tone: 'response', delay: 1 },
+            ],
           },
         ],
       },

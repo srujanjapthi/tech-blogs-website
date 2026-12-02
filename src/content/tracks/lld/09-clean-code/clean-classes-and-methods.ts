@@ -409,13 +409,40 @@ public class Checkout {
           },
           {
             title: 'The public method reads like a summary',
-            caption: 'Here is Fatima’s order traced through `totalPaise`: two masala dosas and a filter coffee, with `SAVE10` and express delivery. Each step has a name, so the trace reads like the business rule.',
+            caption: 'Here is one order traced through `totalPaise`: two masala dosas and a filter coffee, with `SAVE10` and express delivery. Each step has a name, so the trace reads like the business rule.',
             focus: ['v4'],
             nodeState: { v4: { tone: 'ok', badge: 'reads clearly' } },
             inspect: [
               {
                 label: 'One call, step by step',
                 content: 'requireItems      2 order lines, OK\nsubtotalPaise     2 x 9000 + 1 x 4000 = 22000\napplyPromo        22000 - 10% = 19800\ndeliveryFeePaise  EXPRESS = 4900\nresult            19800 + 4900 = 24700',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'No code, standard delivery',
+            caption: 'Now Fatima’s choice: standard delivery, here with no promo code. `applyPromo` returns early, and the call says `DeliverySpeed.STANDARD`, so nobody can mistake it for express. She pays the ₹29 fee, not ₹49.',
+            focus: ['v4', 'speed'],
+            activeEdges: ['v4-speed'],
+            nodeState: { v4: { tone: 'ok', badge: 'reads clearly' } },
+            inspect: [
+              {
+                label: 'A second call',
+                content: 'requireItems      2 order lines, OK\nsubtotalPaise     22000\napplyPromo        no SAVE10: early return, 22000\ndeliveryFeePaise  STANDARD = 2900\nresult            22000 + 2900 = 24900',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'An empty order stops at the guard',
+            caption: 'An empty list never reaches the arithmetic: the guard clause in `requireItems` throws at once, with a message that says what went wrong. Same three answers as the old `proc`, and each one now takes seconds to read.',
+            focus: ['v4'],
+            nodeState: { v4: { tone: 'warn', badge: 'guard throws' } },
+            inspect: [
+              {
+                label: 'A third call',
+                content: 'requireItems      0 order lines\n  -> IllegalArgumentException:\n     "An order needs at least one item"\n(nothing else runs)',
                 language: 'text',
               },
             ],
@@ -847,6 +874,18 @@ console.log(\`After payment: \${coupon.canRedeem()}\`);
             activeEdges: ['c-new'],
             nodeState: { new: { tone: 'ok', badge: 'redeemed' } },
             packets: [{ path: ['code', 'new'], label: 'redeem()' }],
+            inspect: [{ label: 'coupon', content: 'code     = "SAVE10"\nusesLeft = 0', language: 'text' }],
+          },
+          {
+            title: 'After payment, an honest no',
+            caption: 'Asked again after payment, `canRedeem()` returns `false`. The answer changed once, because of one deliberate command, never because someone asked.',
+            focus: ['code', 'new'],
+            activeEdges: ['c-new'],
+            nodeState: { new: { tone: 'ok', badge: 'used once' } },
+            packets: [
+              { path: ['code', 'new'], label: 'canRedeem()' },
+              { path: ['new', 'code'], label: 'false', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'coupon', content: 'code     = "SAVE10"\nusesLeft = 0', language: 'text' }],
           },
         ],

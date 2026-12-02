@@ -141,7 +141,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Document 1 arrives',
-            caption: 'The shop adds product 1, and its description is sent to be indexed.',
+            caption: 'First we index two products, then run Neha’s search. The shop adds product 1, and its title is sent to be indexed.',
             focus: ['doc1', 'analyzer'],
             activeEdges: ['d1-a'],
             packets: [{ path: ['doc1', 'analyzer'], label: 'doc 1', tone: 'data' }],
@@ -196,7 +196,7 @@ export default defineLesson({
             focus: ['analyzer', 'index'],
             activeEdges: ['a-i'],
             nodeState: { index: { tone: 'busy', badge: '2 lookups' } },
-            packets: [{ path: ['analyzer', 'index'], label: '2 lookups' }],
+            packets: [{ path: ['analyzer', 'index'], label: '2 lookups', tone: 'data' }],
             inspect: [{ label: 'Posting lists fetched', content: 'wireless   -> [1]\nheadphone  -> [1, 2]' }],
           },
           {
@@ -208,7 +208,7 @@ export default defineLesson({
           },
           {
             title: 'Return the results',
-            caption: 'Doc 1 is scored and returned. The stored positions also allow **phrase** queries: "noise canceling" matches doc 1 because `noise` is at position 1 and `canceling` at position 2, right next to each other.',
+            caption: 'Doc 1 is scored and returned. Two lookups and one intersection found it, without reading a single document. The stored positions also allow **phrase** queries: "noise canceling" matches doc 1 because `noise` is at position 1 and `canceling` at position 2.',
             focus: ['index', 'user'],
             activeEdges: ['i-u'],
             nodeState: { user: { tone: 'ok', badge: '1 result' } },
@@ -310,18 +310,22 @@ export default defineLesson({
           },
           {
             title: 'Fetch the winning documents',
-            caption: 'Now the coordinator asks the right shards for the full documents, but only for those 10 ids.',
+            caption: 'Now the coordinator asks the right shards for the full documents, but only for those 10 ids. Shard 1 holds 5 of them, shard 3 holds 3 and shard 2 holds 2. Each shard sends its documents back.',
             focus: ['coord', 'sh1', 'sh2', 'sh3'],
             activeEdges: allShards,
             packets: [
-              { path: ['coord', 'sh1'], label: 'fetch 5 docs', tone: 'data' },
-              { path: ['coord', 'sh2'], label: 'fetch 2 docs', tone: 'data' },
-              { path: ['coord', 'sh3'], label: 'fetch 3 docs', tone: 'data' },
+              { path: ['coord', 'sh1'], label: 'fetch 5 docs', tone: 'request' },
+              { path: ['coord', 'sh2'], label: 'fetch 2 docs', tone: 'request' },
+              { path: ['coord', 'sh3'], label: 'fetch 3 docs', tone: 'request' },
+              { path: ['sh1', 'coord'], label: '5 docs', tone: 'response', delay: 1 },
+              { path: ['sh2', 'coord'], label: '2 docs', tone: 'response', delay: 1 },
+              { path: ['sh3', 'coord'], label: '3 docs', tone: 'response', delay: 1 },
             ],
+            inspect: [{ label: 'Fetch to shard 1', content: 'ids: B17, A03, G88, M21, T05\nreturns: the full product JSON for each' }],
           },
           {
             title: 'One ranked page goes back',
-            caption: 'The coordinator returns a single ranked page. The app never sees the shards.',
+            caption: 'The coordinator returns a single ranked page. The app never sees the shards. Two rounds did it: a cheap one for ids and scores from every shard, then a small one for just 10 documents.',
             focus: ['client', 'coord'],
             activeEdges: ['c-co'],
             nodeState: { client: { tone: 'ok', badge: '10 results' } },

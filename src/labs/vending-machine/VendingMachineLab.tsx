@@ -235,7 +235,6 @@ export default function VendingMachineLab() {
 
   const readout = (
     <>
-      <Narration tone={latest ? narrationTone(latest) : 'neutral'}>{latest ? latest.narration : INTRO_NARRATION}</Narration>
       <Missions missions={missions} />
     </>
   );
@@ -246,6 +245,7 @@ export default function VendingMachineLab() {
       goal="Press the machine's buttons in any order. Each press goes to the current state object, which decides what happens and which state comes next."
       stage={stage}
       controls={controls}
+      narration={<Narration tone={latest ? narrationTone(latest) : 'neutral'}>{latest ? latest.narration : INTRO_NARRATION}</Narration>}
       readout={readout}
       onReset={reset}
     />
@@ -392,42 +392,43 @@ function HandlerPanel({ history, state }: { history: readonly Step[]; state: Sta
   return (
     <div className={styles.handler}>
       <span className={styles.handlerTitle}>Last call</span>
-      {latest ? (
-        <>
-          <p className={styles.handlerCall}>
-            <code>machine.{latest.call}</code> <span className={styles.handlerArrow}>is passed to</span> <code className={styles.handlerClass}>{latest.handler}</code>
-          </p>
+      <div className={styles.latest}>
+        {latest ? (
+          <>
+            <p className={styles.handlerCall}>
+              <code>machine.{latest.call}</code> <span className={styles.handlerArrow}>is passed to</span> <code className={styles.handlerClass}>{latest.handler}</code>
+            </p>
+            <p className={styles.handlerDetail}>
+              <code>{latest.handler}</code>: {latest.detail}
+            </p>
+            <p className={styles.handlerResult} data-kind={latest.outcome === 'refused' ? 'refused' : latest.from !== latest.to ? 'moved' : 'stayed'}>
+              {latest.from !== latest.to
+                ? `Transition: ${latest.from} → ${latest.to}`
+                : latest.outcome === 'refused'
+                  ? `Refused. No transition: stayed in ${latest.from}.`
+                  : `No transition: stayed in ${latest.from}.`}
+            </p>
+          </>
+        ) : (
           <p className={styles.handlerDetail}>
-            <code>{latest.handler}</code>: {latest.detail}
+            No button pressed yet. The machine is in {state}, so the first press goes to <code>{STATES[state].className}</code>.
           </p>
-          <p className={styles.handlerResult} data-kind={latest.outcome === 'refused' ? 'refused' : latest.from !== latest.to ? 'moved' : 'stayed'}>
-            {latest.from !== latest.to
-              ? `Transition: ${latest.from} → ${latest.to}`
-              : latest.outcome === 'refused'
-                ? `Refused. No transition: stayed in ${latest.from}.`
-                : `No transition: stayed in ${latest.from}.`}
-          </p>
-        </>
-      ) : (
-        <p className={styles.handlerDetail}>
-          No button pressed yet. The machine is in {state}, so the first press goes to <code>{STATES[state].className}</code>.
-        </p>
-      )}
-      {history.length > 1 && (
-        <div className={styles.recent}>
-          <span className={styles.handlerTitle}>Earlier calls</span>
-          <ol>
-            {history.slice(1).map((s, i) => (
-              <li key={i}>
-                <code>
-                  {s.handler}.{s.call}
-                </code>{' '}
-                <span>{s.from !== s.to ? `→ ${s.to}` : s.outcome === 'refused' ? 'refused' : `stayed in ${s.from}`}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+        )}
+      </div>
+      {/* Always laid out (empty at first), with room for every earlier call, so pressing buttons never grows the panel. */}
+      <div className={styles.recent} data-empty={history.length <= 1 || undefined}>
+        <span className={styles.handlerTitle}>Earlier calls</span>
+        <ol>
+          {history.slice(1).map((s, i) => (
+            <li key={i}>
+              <code>
+                {s.handler}.{s.call}
+              </code>{' '}
+              <span>{s.from !== s.to ? `→ ${s.to}` : s.outcome === 'refused' ? 'refused' : `stayed in ${s.from}`}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }

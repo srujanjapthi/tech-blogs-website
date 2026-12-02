@@ -34,7 +34,7 @@ export const makingItFast: Module = {
       title: "Content Delivery Networks",
       summary: "Serving files from servers near each user, and caching at the edge.",
       level: 'beginner',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./content-delivery-networks'),
     },
   ],

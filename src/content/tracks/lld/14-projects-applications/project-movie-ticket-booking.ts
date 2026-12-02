@@ -74,9 +74,17 @@ const bService: DiagramNode = {
   id: 'service',
   label: 'BookingService',
   kind: 'class',
-  x: 200,
-  y: 80,
-  members: ['- shows: Map<String, Show>', '- holds: Map<String, SeatHold>', '---', '+ holdSeats(...): SeatHold', '+ confirm(holdId, payment): Booking'],
+  x: 360,
+  y: 100,
+  members: [
+    '- shows: Map<String, Show>',
+    '- holds: Map<String, SeatHold>',
+    '---',
+    '+ holdSeats(...): SeatHold',
+    '+ confirm(holdId, payment): Booking',
+    '+ cancelHold(holdId): void',
+    '+ freeSeats(showId): List<String>',
+  ],
   info: '**BookingService** is the entry point the app calls. It finds the show, creates hold and booking IDs, reads the clock and charges the payment. In `holdSeats(...)`, the dots stand for the customer ID, the show ID and the seat IDs.',
 };
 
@@ -84,10 +92,18 @@ const bShow: DiagramNode = {
   id: 'show',
   label: 'Show',
   kind: 'class',
-  x: 600,
-  y: 80,
+  x: 685,
+  y: 100,
   hidden: true,
-  members: ['- seats: Map<String, ShowSeat>', '---', '+ hold(...): SeatHold', '+ startPayment(...): void', '+ completeBooking(...): Booking'],
+  members: [
+    '- seats: Map<String, ShowSeat>',
+    '---',
+    '+ hold(...): SeatHold',
+    '+ startPayment(...): void',
+    '+ paymentFailed(hold): void',
+    '+ completeBooking(...): Booking',
+    '+ release(hold): void',
+  ],
   info: '**Show**, showing only its booking side. Its methods are the only code that changes seat state, and in Java each one is `synchronized`, so one thread at a time runs them for this show.',
 };
 
@@ -95,21 +111,34 @@ const bShowSeat: DiagramNode = {
   id: 'showseat',
   label: 'ShowSeat',
   kind: 'class',
-  x: 400,
-  y: 360,
+  x: 420,
+  y: 400,
   hidden: true,
-  members: ['- seat: Seat', '- hold: SeatHold', '- booking: Booking', '---', '+ isFree(now): boolean'],
-  info: '**ShowSeat** is one seat in one show. It points to the hold or booking that has it, if any, and answers whether it is free at a given moment.',
+  members: ['- seat: Seat', '- hold: SeatHold', '- booking: Booking', '---', '+ isFree(now): boolean', '+ placeHold(...): void', '+ book(...): void', '+ clearHold(...): void'],
+  info: '**ShowSeat** is one seat in one show. It points to the hold or booking that has it, if any, answers whether it is free at a given moment, and refuses a change that would make that answer wrong.',
 };
 
 const bHold: DiagramNode = {
   id: 'hold',
   label: 'SeatHold',
   kind: 'class',
-  x: 115,
-  y: 360,
+  x: 150,
+  y: 396,
   hidden: true,
-  members: ['- id: String', '- seatIds: List<String>', '- expiresAt: Instant', '- status: HoldStatus', '---', '+ blocks(now): boolean'],
+  members: [
+    '- id: String',
+    '- seatIds: List<String>',
+    '- amountPaise: long',
+    '- expiresAt: Instant',
+    '- status: HoldStatus',
+    '---',
+    '+ blocks(now): boolean',
+    '+ isExpired(now): boolean',
+    '+ startPaying(): void',
+    '+ paymentFailed(): void',
+    '+ confirm(): void',
+    '+ release(): void',
+  ],
   info: '**SeatHold** reserves some seats for one customer for a few minutes while they pay. Its status is ACTIVE, PAYING, CONFIRMED or RELEASED.',
 };
 
@@ -117,11 +146,35 @@ const bBooking: DiagramNode = {
   id: 'booking',
   label: 'Booking',
   kind: 'class',
-  x: 685,
-  y: 360,
+  x: 690,
+  y: 400,
   hidden: true,
-  members: ['- id: String', '- customerId: String', '- seatIds: List<String>', '- amountPaise: long'],
+  members: ['- id: String', '- showId: String', '- customerId: String', '- seatIds: List<String>', '- amountPaise: long'],
   info: '**Booking** is the paid, final result. It never changes, so in Java it’s a record.',
+};
+
+const bClock: DiagramNode = {
+  id: 'clock',
+  label: 'Clock',
+  kind: 'class',
+  stereotype: 'interface',
+  x: 72,
+  y: 60,
+  hidden: true,
+  members: ['+ now(): Instant'],
+  info: '**Clock** tells the service the time. Every hold’s expiry is measured against it, and the demo moves it by hand.',
+};
+
+const bPayment: DiagramNode = {
+  id: 'payment',
+  label: 'PaymentMethod',
+  kind: 'class',
+  stereotype: 'interface',
+  x: 104,
+  y: 230,
+  hidden: true,
+  members: ['+ pay(amountPaise): boolean'],
+  info: '**PaymentMethod** takes money: an amount in paise in, `true` or `false` out. The service receives one in each `confirm` call and doesn’t keep it.',
 };
 
 /* ---------- Diagram 3: the life of a hold ---------- */
@@ -220,6 +273,16 @@ const pShow: DiagramNode = {
   info: 'The show that owns seats C2 and C3. Each of its methods takes the show’s lock briefly.',
 };
 
+const pClock: DiagramNode = {
+  id: 'clock',
+  label: 'clock: ManualClock',
+  kind: 'object',
+  x: 345,
+  y: 70,
+  w: 190,
+  info: 'The service’s clock. In the demo it’s a `ManualClock`, moved by hand to the minute each part of the story needs.',
+};
+
 const pCard: DiagramNode = {
   id: 'card',
   label: 'card: PaymentMethod',
@@ -230,7 +293,23 @@ const pCard: DiagramNode = {
   info: 'Asha’s card, passed in for this one payment. The service doesn’t keep it.',
 };
 
-/* ---------- Diagrams 6 and 7: the race at the database ---------- */
+/* ---------- Diagram 6: a late payment and a declined card ---------- */
+
+const fCode: DiagramNode = { ...pCode, info: 'The code behind the checkout page. At 18:12 Ravi presses "Pay" for his hold, and then Meera does for hers.' };
+const fService: DiagramNode = { ...pService, info: 'The booking service. It runs the same three steps as before, and undoes the first one when the payment fails.' };
+const fClock: DiagramNode = { ...pClock, info: 'The service’s clock. It now says 18:12.' };
+const fShow: DiagramNode = { ...pShow, info: 'The 7:30 pm show. Seat C4 is held by Ravi’s hold H-3, which ran out at 18:10.' };
+const fCard: DiagramNode = {
+  id: 'card',
+  label: 'declinedCard: PaymentMethod',
+  kind: 'object',
+  x: 625,
+  y: 310,
+  w: 260,
+  info: 'Meera’s first card. Her bank declines it, so `pay` returns `false`.',
+};
+
+/* ---------- Diagrams 7 and 8: the race at the database ---------- */
 
 const dA: DiagramNode = {
   id: 'a',
@@ -379,6 +458,12 @@ export default defineLesson({
             focus: ['show', 'movie', 'screen'],
             activeEdges: ['show-movie', 'show-screen'],
           },
+          {
+            title: 'The building and the film',
+            caption: 'Everything here describes the building and the film, and none of it changes while tickets sell. Who has which seat is a different question, asked once per show.',
+            focus: ['cinema', 'screen', 'seat', 'stype', 'movie', 'show'],
+            activeEdges: ['cinema-screen', 'screen-seat', 'seat-type', 'show-movie', 'show-screen'],
+          },
         ],
       },
     },
@@ -391,9 +476,11 @@ export default defineLesson({
       diagram: {
         title: 'Holds, bookings and the state of each seat',
         width: 800,
-        height: 450,
-        nodes: [bService, bShow, bShowSeat, bHold, bBooking],
+        height: 520,
+        nodes: [bService, bShow, bShowSeat, bHold, bBooking, bClock, bPayment],
         edges: [
+          { id: 'service-clock', from: 'service', to: 'clock', relation: 'association', hidden: true },
+          { id: 'service-payment', from: 'service', to: 'payment', relation: 'dependency', hidden: true },
           { id: 'service-show', from: 'service', to: 'show', relation: 'association', toLabel: '*', hidden: true },
           { id: 'show-showseat', from: 'show', to: 'showseat', relation: 'composition', fromLabel: '1', toLabel: '1..*', hidden: true },
           { id: 'service-hold', from: 'service', to: 'hold', relation: 'association', toLabel: '*', hidden: true },
@@ -403,8 +490,15 @@ export default defineLesson({
         steps: [
           {
             title: 'The service is the entry point',
-            caption: '`BookingService` has the two calls the app makes: hold some seats, then confirm the hold with a payment. It also asks a `Clock` for the time and receives a `PaymentMethod` when the customer pays; both appear in the code.',
+            caption: '`BookingService` has the calls the app makes: hold some seats, confirm the hold with a payment, cancel it, and list the free seats.',
             focus: ['service'],
+          },
+          {
+            title: 'Time and money come from outside',
+            caption: 'The service keeps a `Clock` and asks it for the time on every call. A `PaymentMethod` arrives as a parameter of `confirm` and is used once, so that line is a dashed dependency.',
+            show: ['clock', 'payment', 'service-clock', 'service-payment'],
+            focus: ['service', 'clock', 'payment'],
+            activeEdges: ['service-clock', 'service-payment'],
           },
           {
             title: 'It knows every show',
@@ -415,14 +509,14 @@ export default defineLesson({
           },
           {
             title: 'A show owns the state of its seats',
-            caption: 'When a show is created, it makes one `ShowSeat` for every seat of its screen. They are its parts, so the line is a composition.',
+            caption: 'When a show is created, it makes one `ShowSeat` for every seat of its screen. They are its parts, so the line is a composition. Each method of `Show` is one short, locked step: hold, start paying, undo a failed payment, book, or release.',
             show: ['showseat', 'show-showseat'],
             focus: ['show', 'showseat'],
             activeEdges: ['show-showseat'],
           },
           {
             title: 'Holds',
-            caption: 'A `SeatHold` lists the seats it reserves, when it expires, and its status. The service keeps open holds by ID so `confirm` can find them.',
+            caption: 'A `SeatHold` lists the seats it reserves, the price, when it expires, and its status. Its four transition methods are the arrows of the state diagram below. The service keeps open holds by ID so `confirm` can find them.',
             show: ['hold', 'service-hold'],
             focus: ['service', 'hold'],
             activeEdges: ['service-hold'],
@@ -440,6 +534,12 @@ export default defineLesson({
             show: ['booking', 'showseat-booking'],
             focus: ['showseat', 'booking'],
             activeEdges: ['showseat-booking'],
+          },
+          {
+            title: 'The whole booking side',
+            caption: 'The service finds things and talks to the outside world. Every change to a seat goes through `Show`, so one lock per show is enough to stop double booking.',
+            focus: ['service', 'show', 'showseat', 'hold', 'booking', 'clock', 'payment'],
+            activeEdges: ['service-show', 'show-showseat', 'service-hold', 'showseat-hold', 'showseat-booking', 'service-clock', 'service-payment'],
           },
         ],
       },
@@ -598,9 +698,10 @@ export default defineLesson({
         title: 'Asha confirms hold H-1',
         width: 800,
         height: 390,
-        nodes: [pCode, pService, pShow, pCard],
+        nodes: [pCode, pService, pClock, pShow, pCard],
         edges: [
           { id: 'c-s', from: 'code', to: 'service' },
+          { id: 's-cl', from: 'service', to: 'clock' },
           { id: 's-sh', from: 'service', to: 'show' },
           { id: 's-ca', from: 'service', to: 'card' },
         ],
@@ -613,6 +714,16 @@ export default defineLesson({
             packets: [{ path: ['code', 'service'], label: 'confirm(H-1)' }],
           },
           {
+            title: 'What time is it?',
+            caption: 'Whether H-1 has expired depends on the time, so the service asks its clock. It’s 18:04, and the hold runs until 18:10.',
+            focus: ['service', 'clock'],
+            activeEdges: ['s-cl'],
+            packets: [
+              { path: ['service', 'clock'], label: 'now()' },
+              { path: ['clock', 'service'], label: '18:04', tone: 'response', delay: 1 },
+            ],
+          },
+          {
             title: 'Start the payment',
             caption: 'Under the show’s lock, the hold is checked: still ACTIVE, and 18:04 is before 18:10. It moves to PAYING and can no longer expire.',
             focus: ['service', 'show'],
@@ -622,7 +733,7 @@ export default defineLesson({
           },
           {
             title: 'Charge the card',
-            caption: 'The service calls the payment method with no lock held, so other customers can hold other seats of this show meanwhile. The card returns `true`. Had it returned `false`, the service would move the hold back to ACTIVE and report the decline.',
+            caption: 'The service calls the payment method with no lock held, so other customers can hold other seats of this show meanwhile. The card returns `true`. The next flow shows what happens when it returns `false`.',
             focus: ['service', 'card'],
             activeEdges: ['s-ca'],
             packets: [
@@ -647,11 +758,126 @@ export default defineLesson({
           },
           {
             title: 'Asha sees her tickets',
-            caption: 'The service returns the booking to the page, which shows the confirmation.',
+            caption: 'The service forgets the open hold and returns the booking to the page. Two short locked steps and one unlocked payment, and C2 and C3 can never be sold to anyone else.',
             focus: ['code', 'service'],
             activeEdges: ['c-s'],
             packets: [{ path: ['service', 'code'], label: 'Booking BK-1', tone: 'response' }],
             inspect: [{ label: 'Console', content: 'BK-1: C2, C3 booked for Asha', language: 'text' }],
+          },
+        ],
+      },
+    },
+    { kind: 'heading', text: 'Key flow: a late payment and a declined card' },
+    {
+      kind: 'text',
+      text: 'Payments go wrong in two everyday ways. At 18:12 Ravi finally pays for his hold H-3 on seat C4, two minutes after it ran out. Then Meera holds C4 and pays with a card her bank declines. Watch where each one stops, and what gets undone.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Ravi pays too late, and Meera’s card is declined',
+        width: 800,
+        height: 390,
+        nodes: [fCode, fService, fClock, fShow, fCard],
+        edges: [
+          { id: 'c-s', from: 'code', to: 'service' },
+          { id: 's-cl', from: 'service', to: 'clock' },
+          { id: 's-sh', from: 'service', to: 'show' },
+          { id: 's-ca', from: 'service', to: 'card' },
+        ],
+        steps: [
+          {
+            title: 'Ravi presses Pay',
+            caption: 'The checkout page calls `service.confirm("H-3", card)`. Ravi’s hold on C4 ran until 18:10.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'service'], label: 'confirm(H-3)' }],
+          },
+          {
+            title: 'It’s 18:12',
+            caption: 'The service asks its clock for the time, as it does on every call.',
+            focus: ['service', 'clock'],
+            activeEdges: ['s-cl'],
+            packets: [
+              { path: ['service', 'clock'], label: 'now()' },
+              { path: ['clock', 'service'], label: '18:12', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'The hold has run out',
+            caption: 'Under the show’s lock, `startPayment` finds H-3 still ACTIVE but past its expiry. It releases the hold, clears C4 because nobody else has taken it, and throws.',
+            focus: ['service', 'show'],
+            activeEdges: ['s-sh'],
+            nodeState: { show: { tone: 'warn', badge: 'H-3 released' } },
+            packets: [
+              { path: ['service', 'show'], label: 'startPayment(H-3)' },
+              { path: ['show', 'service'], label: 'expired', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'After startPayment', content: 'H-3 status = RELEASED\nC4 hold    = none (free again)', language: 'text' }],
+          },
+          {
+            title: 'Ravi is refused before paying',
+            caption: 'The exception reaches the page. The card was never called, so no money moved and there is nothing to refund.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            nodeState: { code: { tone: 'error', badge: 'refused' } },
+            packets: [{ path: ['service', 'code'], label: 'H-3 has expired', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'Ravi refused: Hold H-3 has expired', language: 'text' }],
+          },
+          {
+            title: 'Meera holds C4',
+            caption: 'C4 is free again, so Meera’s request to hold it succeeds: hold H-4, until 18:22, for ₹400.',
+            focus: ['code', 'service', 'show'],
+            activeEdges: ['c-s', 's-sh'],
+            nodeState: { show: { tone: 'ok', badge: 'C4 held: H-4' } },
+            packets: [
+              { path: ['code', 'service', 'show'], label: 'hold C4' },
+              { path: ['show', 'service', 'code'], label: 'H-4', tone: 'response', delay: 2 },
+            ],
+          },
+          {
+            title: 'Meera pays',
+            caption: 'She enters her card and presses Pay. The page calls `confirm("H-4", declinedCard)`.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            packets: [{ path: ['code', 'service'], label: 'confirm(H-4)' }],
+          },
+          {
+            title: 'Payment starts',
+            caption: 'It’s still 18:12, well before 18:22, so the show moves H-4 to PAYING. From here it can’t expire while the bank thinks.',
+            focus: ['service', 'show'],
+            activeEdges: ['s-sh'],
+            nodeState: { show: { tone: 'busy', badge: 'H-4 PAYING' } },
+            packets: [{ path: ['service', 'show'], label: 'startPayment(H-4)' }],
+          },
+          {
+            title: 'The bank says no',
+            caption: 'The service charges ₹400 with no lock held. The card returns `false`.',
+            focus: ['service', 'card'],
+            activeEdges: ['s-ca'],
+            nodeState: { show: { tone: 'busy', badge: 'H-4 PAYING' }, card: { tone: 'error', badge: 'declined' } },
+            packets: [
+              { path: ['service', 'card'], label: 'pay(40000)' },
+              { path: ['card', 'service'], label: 'false', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'Back to ACTIVE',
+            caption: 'Under the lock, `paymentFailed` moves H-4 back to ACTIVE with its original expiry. C4 still points at H-4, so nobody else can take it.',
+            focus: ['service', 'show'],
+            activeEdges: ['s-sh'],
+            nodeState: { show: { tone: 'ok', badge: 'H-4 ACTIVE' } },
+            packets: [{ path: ['service', 'show'], label: 'paymentFailed(H-4)' }],
+            inspect: [{ label: 'H-4', content: 'status    = ACTIVE\nseats     = C4\nexpiresAt = 18:22 (unchanged)', language: 'text' }],
+          },
+          {
+            title: 'Meera can try another card',
+            caption: 'The page shows the decline. Meera pays with her other card, and the same three steps as Asha’s payment book C4 as BK-2. No money moved for either failure, and C4 stayed Meera’s while she paid.',
+            focus: ['code', 'service'],
+            activeEdges: ['c-s'],
+            nodeState: { show: { tone: 'ok', badge: 'H-4 ACTIVE' } },
+            packets: [{ path: ['service', 'code'], label: 'declined', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'Meera refused: Payment declined for H-4\nCard charged ₹400\nBK-2: C4 booked for Meera', language: 'text' }],
           },
         ],
       },
@@ -1943,7 +2169,10 @@ void Promise.all(attempts).then((results) => {
             focus: ['a', 'db'],
             activeEdges: ['a-db'],
             nodeState: { db: { tone: 'busy', badge: 'C3 locked by A' } },
-            packets: [{ path: ['a', 'db'], label: 'FOR UPDATE' }],
+            packets: [
+              { path: ['a', 'db'], label: 'FOR UPDATE' },
+              { path: ['db', 'a'], label: 'AVAILABLE', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Server A', content: "BEGIN;\nSELECT status, held_until FROM show_seat\nWHERE show_id = 7 AND seat_id = 'C3'\nFOR UPDATE;\n-- AVAILABLE (row now locked by A)" }],
           },
           {
@@ -1961,7 +2190,10 @@ void Promise.all(attempts).then((results) => {
             focus: ['a', 'db'],
             activeEdges: ['a-db'],
             nodeState: { b: { tone: 'warn', badge: 'waiting' } },
-            packets: [{ path: ['a', 'db'], label: 'UPDATE, COMMIT' }],
+            packets: [
+              { path: ['a', 'db'], label: 'UPDATE, COMMIT' },
+              { path: ['db', 'a'], label: 'COMMIT', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Server A', content: "UPDATE show_seat\nSET status = 'HELD', hold_id = 'H-1',\n    held_until = '2026-03-06 18:10:00+00'\nWHERE show_id = 7 AND seat_id = 'C3';\nCOMMIT; -- lock released" }],
           },
           {

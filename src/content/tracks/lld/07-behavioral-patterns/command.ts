@@ -1,6 +1,30 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: the first version, one level of undo ---------- */
+
+const bCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  sublabel: 'keys and buttons',
+  kind: 'generic',
+  x: 170,
+  y: 140,
+  w: 150,
+  info: 'The code behind the keyboard and the Undo button. It calls the editor’s methods directly.',
+};
+
+const bEditor: DiagramNode = {
+  id: 'editor',
+  label: 'editor: NoteEditor',
+  sublabel: 'first version',
+  kind: 'object',
+  x: 540,
+  y: 140,
+  w: 200,
+  info: 'The first-version editor. It holds the text plus three fields about the last action only: `lastAction`, `lastPosition` and `lastText`.',
+};
+
 /* ---------- Diagram 1: the structure, built up ---------- */
 
 const cNote: DiagramNode = {
@@ -204,6 +228,64 @@ export default defineLesson({
     {
       kind: 'text',
       text: 'Follow Priya’s slip. `erase(0, 6)` saves “Milk, ” in `lastText`, and `undo` sees `"erase"` and inserts it back. That works once. Now replay the rest of her morning.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The first version: one level of undo',
+        width: 800,
+        height: 280,
+        nodes: [bCode, bEditor],
+        edges: [{ id: 'b-c-e', from: 'code', to: 'editor' }],
+        steps: [
+          {
+            title: 'Two inserts so far',
+            caption: 'Priya has typed “Milk”, then “, eggs”. The editor holds the text and three fields that describe the last action only.',
+            focus: ['code', 'editor'],
+            inspect: [
+              { label: 'editor', content: 'text         = "Milk, eggs"\nlastAction   = "type"\nlastPosition = 4\nlastText     = ", eggs"', language: 'text' },
+            ],
+          },
+          {
+            title: 'Her thumb slips',
+            caption: '`erase(0, 6)` saves “Milk, ” in `lastText`, then deletes it. The three fields now describe the erase, so the “, eggs” insert is forgotten.',
+            focus: ['code', 'editor'],
+            activeEdges: ['b-c-e'],
+            packets: [{ path: ['code', 'editor'], label: 'erase(0, 6)' }],
+            inspect: [
+              { label: 'editor', content: 'text         = "eggs"\nlastAction   = "erase"\nlastPosition = 0\nlastText     = "Milk, "', language: 'text' },
+            ],
+          },
+          {
+            title: 'Undo works once',
+            caption: 'The switch sees `"erase"` and inserts `lastText` back at position 0. Then `undo` clears `lastAction`.',
+            focus: ['code', 'editor'],
+            activeEdges: ['b-c-e'],
+            nodeState: { editor: { tone: 'ok', badge: 'undone' } },
+            packets: [{ path: ['code', 'editor'], label: 'undo()' }],
+            inspect: [
+              { label: 'editor', content: 'text         = "Milk, eggs"\nlastAction   = ""\nlastPosition = 0\nlastText     = "Milk, "', language: 'text' },
+            ],
+          },
+          {
+            title: 'The second Undo does nothing',
+            caption: 'Priya taps Undo again. `lastAction` is empty, so the switch falls to `default` and the text stays the same. The “, eggs” insert was never kept anywhere.',
+            focus: ['code', 'editor'],
+            activeEdges: ['b-c-e'],
+            nodeState: { editor: { tone: 'warn', badge: 'nothing to undo' } },
+            packets: [{ path: ['code', 'editor'], label: 'undo()' }],
+            inspect: [
+              { label: 'editor', content: 'text         = "Milk, eggs"\nlastAction   = ""\nlastPosition = 0\nlastText     = "Milk, "', language: 'text' },
+            ],
+          },
+          {
+            title: 'One slot, one level',
+            caption: 'There is no Redo to tap either: nothing remembers what was undone. Three fields can hold one action, and each new action overwrites them.',
+            focus: ['editor'],
+            nodeState: { editor: { tone: 'error', badge: 'one level only' } },
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -682,12 +764,12 @@ console.log(editor.redo()); // false`,
     },
     {
       kind: 'text',
-      text: '**What just happened.** The slip left only “eggs”. The first undo popped the delete, which put “Milk, ” back from its `deletedText`. The second undo popped the “, eggs” insert, and redo ran it again. Then Priya typed “, bread”, and `run` cleared the redo stack, which still held the delete. So the last line prints `false`.\n\nHere is the slip and its undo, call by call.',
+      text: '**What just happened.** The slip left only “eggs”. The first undo popped the delete, which put “Milk, ” back from its `deletedText`. The second undo popped the “, eggs” insert, and redo ran it again. Then Priya typed “, bread”, and `run` cleared the redo stack, which still held the delete. So the last line prints `false`.\n\nHere is the slip and its undo, call by call, then the new change that empties the redo stack.',
     },
     {
       kind: 'diagram',
       diagram: {
-        title: 'Running a delete command, then undoing it',
+        title: 'A delete, its undo, and a new change',
         width: 800,
         height: 400,
         nodes: [rCode, rEditor, rCmd, rNote],
@@ -781,6 +863,33 @@ console.log(editor.redo()); // false`,
             activeEdges: ['c-e'],
             packets: [{ path: ['editor', 'code'], label: 'true', tone: 'response' }],
             inspect: [{ label: 'editor', content: 'undoStack = [insert \', eggs\' at 4,\n             insert \'Milk\' at 0]\nredoStack = [delete 6 chars at 0]', language: 'text' }],
+          },
+          {
+            title: 'A new change',
+            caption: 'Her extra Undo and Redo of “, eggs” cancel out and leave the stacks as they are now. Then Priya types “, bread” at the end. The editor runs the new insert as before, then clears the redo stack: the old delete is dropped.',
+            focus: ['code', 'editor', 'cmd'],
+            activeEdges: ['c-e'],
+            nodeState: { cmd: { tone: 'warn', badge: 'dropped' } },
+            packets: [{ path: ['code', 'editor'], label: 'run(new insert)' }],
+            inspect: [
+              { label: 'editor', content: 'undoStack = [insert \', bread\' at 10,\n             insert \', eggs\' at 4,\n             insert \'Milk\' at 0]\nredoStack = []', language: 'text' },
+              { label: 'note', content: 'text = "Milk, eggs, bread"', language: 'text' },
+            ],
+          },
+          {
+            title: 'Redo has nothing to do',
+            caption: 'Priya taps Redo. `poll` finds the redo stack empty and returns `null`, so `redo` returns `false` and nothing changes. Undo on an empty undo stack does the same. Two stacks hold the whole history, and a new change empties the redo one.',
+            focus: ['code', 'editor'],
+            activeEdges: ['c-e'],
+            nodeState: { editor: { tone: 'warn', badge: 'nothing to redo' } },
+            packets: [
+              { path: ['code', 'editor'], label: 'redo()' },
+              { path: ['editor', 'code'], label: 'false', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              { label: 'editor', content: 'redoStack = []   // poll() returns null', language: 'text' },
+              { label: 'Console', content: 'false', language: 'text' },
+            ],
           },
         ],
       },

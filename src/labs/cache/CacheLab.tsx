@@ -178,7 +178,9 @@ export default function CacheLab() {
     </>
   );
 
-  const narration = describe(session.last, policy);
+  // While a clicked request is on screen, describe that request, not the previous one. (Under
+  // realistic traffic requests follow each other quickly, so the last finished one is described.)
+  const narration = flight && !session.auto ? describeFlight(flight, model.has(flight.key)) : describe(session.last, policy);
 
   const readout = (
     <>
@@ -188,7 +190,6 @@ export default function CacheLab() {
         <Stat label="Avg latency" value={avgLatency === null ? '—' : `${avgLatency.toFixed(1)} ms`} hint={`last ${WINDOW} requests`} />
         <Stat label="Database reads" value={String(session.dbReads)} hint={`${session.requests - session.dbReads} answered by the cache`} />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <Missions missions={MISSION_IDS.map<Mission>((id) => ({ id, text: MISSION_TEXT[id], done: session.missions.has(id) }))} />
     </>
   );
@@ -199,7 +200,9 @@ export default function CacheLab() {
         title="Cache Simulator"
         goal="Request users and watch the cache decide: serve from memory (hit) or fetch from the database (miss). When it fills up, something has to go."
         stage={stage}
+        stageAnchor="center"
         controls={controls}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />
@@ -303,6 +306,19 @@ function slotMeta(entry: CacheEntry, policy: EvictionPolicy, now: number): strin
 function rateTone(rate: number | null): StatTone {
   if (rate === null) return 'neutral';
   return rate >= 0.6 ? 'ok' : rate >= 0.35 ? 'warn' : 'error';
+}
+
+/** The request that is on its way, in the present tense, so it stays true for its whole trip. */
+function describeFlight(f: Flight, cached: boolean): { text: string; tone: StatTone } {
+  // `cached` is checked before the cache answers; once the answer is on its way back, the phase says it.
+  const hit = f.phase === 'to-app-hit' || (f.phase === 'to-cache' && cached);
+  if (hit) {
+    return { text: `The app asks the cache for ${f.key}. It is there (a hit), so the value comes back from memory in about ${HIT_MS} ms.`, tone: 'ok' };
+  }
+  return {
+    text: `The app asks the cache for ${f.key}. It is not there (a miss), so the app reads it from the database (~${MISS_MS} ms) and then stores a copy in the cache.`,
+    tone: 'warn',
+  };
 }
 
 function describe(last: CacheEvent | null, policy: EvictionPolicy): { text: string; tone: StatTone } {

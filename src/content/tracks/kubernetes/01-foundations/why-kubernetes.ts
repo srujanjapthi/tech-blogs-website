@@ -188,6 +188,9 @@ export default defineLesson({
               { path: ['users', 'lb', 'vm1'], label: 'GET /notes' },
               { path: ['users', 'lb', 'vm2'], label: 'GET /notes', delay: 0.4 },
               { path: ['users', 'lb', 'vm3'], label: 'GET /notes', delay: 0.8 },
+              { path: ['vm1', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['vm2', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2.4 },
+              { path: ['vm3', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 2.8 },
             ],
             inspect: [
               {
@@ -200,10 +203,14 @@ export default defineLesson({
           {
             title: '03:00: the process on vm-2 crashes',
             caption: 'A bug makes `notes-api` exit with an error. The container stops, and plain `docker run` doesn’t restart it. nginx’s connections to vm-2 are refused, so it retries those requests on the other two copies. vm-2 stays dead until someone notices.',
-            focus: ['users', 'lb', 'vm2'],
-            activeEdges: ['u-lb', 'lb-vm2'],
+            focus: ['users', 'lb', 'vm1', 'vm2'],
+            activeEdges: ['u-lb', 'lb-vm2', 'lb-vm1'],
             nodeState: { vm2: { tone: 'error', badge: 'exited (1)' }, lb: { tone: 'warn', badge: 'retrying' } },
-            packets: [{ path: ['users', 'lb', 'vm2'], label: 'GET /notes', tone: 'error' }],
+            packets: [
+              { path: ['users', 'lb', 'vm2'], label: 'refused', tone: 'error' },
+              { path: ['lb', 'vm1'], label: 'retry', delay: 2 },
+              { path: ['vm1', 'lb', 'users'], label: '200 OK', tone: 'response', delay: 3 },
+            ],
             inspect: [
               {
                 label: 'On vm-2',
@@ -234,7 +241,9 @@ export default defineLesson({
             packets: [
               { path: ['lb', 'vm1'], label: 'request' },
               { path: ['lb', 'vm2'], label: 'request', delay: 0.3 },
-              { path: ['lb', 'vm3'], label: 'request', tone: 'error', delay: 0.6 },
+              { path: ['lb', 'vm3'], label: 'no answer', tone: 'error', delay: 0.6 },
+              { path: ['vm1', 'lb'], label: 'slow 200 OK', tone: 'response', delay: 1.5 },
+              { path: ['vm2', 'lb'], label: 'slow 200 OK', tone: 'response', delay: 1.8 },
             ],
           },
           {
@@ -345,7 +354,10 @@ export default defineLesson({
             caption: 'Dev sends a **desired state** to the control plane: which image, how many copies, and how much CPU and memory each copy needs. Notice what’s missing: which machine. [kubectl and Your First Pod](lesson:kubectl-and-your-first-pod) shows the real file format.',
             focus: ['dev', 'cp'],
             activeEdges: ['dev-cp'],
-            packets: [{ path: ['dev', 'cp'], label: 'desired state' }],
+            packets: [
+              { path: ['dev', 'cp'], label: 'desired state' },
+              { path: ['cp', 'dev'], label: 'stored', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Desired state, in plain words', language: 'text', content: desiredState }],
           },
           {
@@ -377,11 +389,20 @@ export default defineLesson({
               { path: ['users', 'svc', 'n1'], label: 'GET /notes' },
               { path: ['users', 'svc', 'n2'], label: 'GET /notes', delay: 0.4 },
               { path: ['users', 'svc', 'n3'], label: 'GET /notes', delay: 0.8 },
+              { path: ['n1', 'svc', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['n2', 'svc', 'users'], label: '200 OK', tone: 'response', delay: 2.4 },
+              { path: ['n3', 'svc', 'users'], label: '200 OK', tone: 'response', delay: 2.8 },
             ],
           },
           {
+            title: '03:00: the copy on node-2 crashes',
+            caption: 'The same bug strikes at 03:00, and the process on node-2 exits with an error, just as it did on vm-2. This time nobody has to notice.',
+            focus: ['n2'],
+            nodeState: { n2: { tone: 'error', badge: 'exited (1)' } },
+          },
+          {
             title: 'A crash is restarted within seconds',
-            caption: 'At 03:00 the same bug crashes the copy on node-2. An agent on node-2 sees the process exit and starts it again. Nobody’s phone buzzes. The restart count is the only sign it happened.',
+            caption: 'An agent on node-2 sees the process exit and starts it again. Nobody’s phone buzzes. The restart count is the only sign it happened.',
             focus: ['n2'],
             nodeState: { n2: { tone: 'warn', badge: 'restarted' } },
             inspect: [
@@ -395,9 +416,13 @@ export default defineLesson({
             title: 'node-3 dies: traffic stops going there',
             caption: 'Every node keeps telling the control plane "I’m alive". node-3 goes silent, so the control plane marks it unreachable, and the stable address stops sending requests to its copy.',
             hide: ['svc-n3'],
-            focus: ['cp', 'n3', 'svc'],
-            activeEdges: ['cp-n3'],
+            focus: ['cp', 'n1', 'n2', 'n3', 'svc'],
+            activeEdges: ['cp-n1', 'cp-n2', 'cp-n3'],
             nodeState: { n3: { tone: 'error', badge: 'NotReady' }, cp: { tone: 'warn', badge: 'no heartbeat' } },
+            packets: [
+              { path: ['n1', 'cp'], label: 'I’m alive', tone: 'event' },
+              { path: ['n2', 'cp'], label: 'I’m alive', tone: 'event', delay: 0.3 },
+            ],
           },
           {
             title: 'Self-healing: a replacement copy',
@@ -409,11 +434,14 @@ export default defineLesson({
           },
           {
             title: 'A new version: change one line',
-            caption: 'To release 1.4.2, Dev changes the image in the desired state and sends it again. Kubernetes replaces the copies a few at a time, and waits for each new one to be ready. That’s a **rolling update**.',
-            focus: ['dev', 'cp', 'n1', 'n2'],
-            activeEdges: ['dev-cp', 'cp-n1', 'cp-n2'],
-            nodeState: { n1: { tone: 'busy', badge: 'updating' }, n2: { tone: 'ok', badge: '1.4.2' }, n3: { tone: 'error', badge: 'NotReady' } },
-            packets: [{ path: ['dev', 'cp'], label: 'image: 1.4.2' }],
+            caption: 'To release 1.4.2, Dev changes the image in the desired state and sends it again. That one line is the whole deploy.',
+            focus: ['dev', 'cp'],
+            activeEdges: ['dev-cp'],
+            nodeState: { n1: { tone: 'ok', badge: '2 copies' }, n3: { tone: 'error', badge: 'NotReady' } },
+            packets: [
+              { path: ['dev', 'cp'], label: 'image: 1.4.2' },
+              { path: ['cp', 'dev'], label: 'stored', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'The only change Dev makes',
@@ -423,15 +451,28 @@ export default defineLesson({
             ],
           },
           {
+            title: 'Copies are replaced a few at a time',
+            caption: 'Kubernetes starts a 1.4.2 copy, waits until it’s ready, and only then stops a 1.4.1 copy. Then the next one. Users are served the whole time. That’s a **rolling update**.',
+            focus: ['cp', 'n1', 'n2'],
+            activeEdges: ['cp-n1', 'cp-n2'],
+            nodeState: { n1: { tone: 'busy', badge: 'updating' }, n2: { tone: 'ok', badge: '1.4.2' }, n3: { tone: 'error', badge: 'NotReady' } },
+            packets: [
+              { path: ['cp', 'n2'], label: 'run 1.4.2', tone: 'data' },
+              { path: ['cp', 'n1'], label: 'run 1.4.2', tone: 'data', delay: 1 },
+            ],
+          },
+          {
             title: 'Reality matches the description again',
             caption: 'Three copies of 1.4.2 run on healthy nodes, and Dev never logged in to a machine. When node-3 is repaired, it rejoins the cluster as spare room.',
             focus: ['users', 'svc', 'n1', 'n2'],
             activeEdges: ['u-svc', 'svc-n1', 'svc-n2'],
             loop: true,
-            nodeState: { n1: { tone: 'ok', badge: '2 copies' }, n2: { tone: 'ok', badge: '1 copy' }, n3: { tone: 'error', badge: 'NotReady' } },
+            nodeState: { n1: { tone: 'ok', badge: '2 x 1.4.2' }, n2: { tone: 'ok', badge: '1 x 1.4.2' }, n3: { tone: 'error', badge: 'NotReady' } },
             packets: [
               { path: ['users', 'svc', 'n1'], label: 'GET /notes' },
               { path: ['users', 'svc', 'n2'], label: 'GET /notes', delay: 0.5 },
+              { path: ['n1', 'svc', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['n2', 'svc', 'users'], label: '200 OK', tone: 'response', delay: 2.5 },
             ],
             inspect: [
               {

@@ -85,6 +85,16 @@ const rDb: DiagramNode = {
 const poolState = (idle: string, inUse: number, waiting: string) =>
   [{ label: 'pool', content: `idle:    [${idle}]\nin use:  ${inUse} of 2\nwaiting: [${waiting}]`, language: 'text' }];
 
+/* ---------- Before the pool: a new connection for every check ---------- */
+
+const nA = reqNode('a', 'Request A', 50, false, 'A status check running the first `OrderLookup`: it opens a connection, runs one query and closes it.');
+const nB = reqNode('b', 'Request B', 150, false, 'A second status check. It opens a connection of its own.');
+const nC = reqNode('c', 'Request C', 250, false, 'A third status check, arriving at the same moment as B.');
+const n101 = reqNode('r101', 'Request 101', 350, true, 'One of the hundreds of checks at the innings break, arriving after about 100 connections are already open.');
+
+const dbState = (open: string, extra = '') =>
+  [{ label: 'Database', content: `open connections: ${open}\nmax_connections:  typically 100${extra}`, language: 'text' }];
+
 export default defineLesson({
   blocks: [
     {
@@ -252,6 +262,87 @@ console.log(lookup.findStatus('A-1002'));
     {
       kind: 'text',
       text: '**What just happened.** Two lookups opened two connections and threw both away. Each “Closing” line prints before its result, because the `finally` block runs before `findStatus` hands the result back to `println`. Now picture this at thousands of checks a minute.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'No pool: every check opens its own connection',
+        width: 800,
+        height: 410,
+        nodes: [nA, nB, nC, n101, rDb],
+        edges: [
+          { id: 'a-db', from: 'a', to: 'db' },
+          { id: 'b-db', from: 'b', to: 'db' },
+          { id: 'c-db', from: 'c', to: 'db' },
+          { id: 'r-db', from: 'r101', to: 'db', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Three checks, no pool',
+            caption: 'Each status check runs the first `OrderLookup`: open a connection, run one query, close it. Three checks arrive close together.',
+            focus: ['a', 'b', 'c', 'db'],
+            inspect: dbState('0'),
+          },
+          {
+            title: 'A opens a connection',
+            caption: 'Request A runs `new DbConnection()`. Setting up the network link and logging in take several round trips, often longer than the query itself.',
+            focus: ['a', 'db'],
+            activeEdges: ['a-db'],
+            nodeState: { a: { tone: 'busy', badge: 'opening #1' } },
+            packets: [
+              { path: ['a', 'db'], label: 'connect + login' },
+              { path: ['db', 'a'], label: 'connected', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'Opening connection #1', language: 'text' }],
+          },
+          {
+            title: 'One tiny query',
+            caption: 'A runs its one query and gets the order’s status back. This is the only part of the work anyone wanted.',
+            focus: ['a', 'db'],
+            activeEdges: ['a-db'],
+            packets: [
+              { path: ['a', 'db'], label: 'SELECT status…' },
+              { path: ['db', 'a'], label: 'status', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'And closes it',
+            caption: 'The `finally` block closes the connection. The next check will pay the whole opening cost again.',
+            focus: ['a', 'db'],
+            activeEdges: ['a-db'],
+            nodeState: { a: { tone: 'ok', badge: 'done' } },
+            packets: [{ path: ['a', 'db'], label: 'close', tone: 'data' }],
+            inspect: [{ label: 'Console', content: 'Closing connection #1', language: 'text' }],
+          },
+          {
+            title: 'B and C pay again',
+            caption: 'B and C each open a fresh connection of their own, at the same moment, for one query each. Nothing is reused, and nothing limits how many are open at once.',
+            focus: ['b', 'c', 'db'],
+            activeEdges: ['b-db', 'c-db'],
+            nodeState: { b: { tone: 'busy', badge: 'opening #2' }, c: { tone: 'busy', badge: 'opening #3' } },
+            packets: [
+              { path: ['b', 'db'], label: 'connect + login' },
+              { path: ['c', 'db'], label: 'connect + login' },
+              { path: ['db', 'b'], label: 'connected', tone: 'response', delay: 1 },
+              { path: ['db', 'c'], label: 'connected', tone: 'response', delay: 1 },
+            ],
+            inspect: dbState('2'),
+          },
+          {
+            title: 'The innings break',
+            caption: 'At the innings break, hundreds of checks arrive at once and each opens its own connection. Once about 100 are open, the database refuses new ones, and orders fail when the app is busiest.',
+            show: ['r101', 'r-db'],
+            focus: ['r101', 'db'],
+            activeEdges: ['r-db'],
+            nodeState: { db: { tone: 'error', badge: 'limit reached' }, r101: { tone: 'error', badge: 'refused' } },
+            packets: [
+              { path: ['r101', 'db'], label: 'connect + login' },
+              { path: ['db', 'r101'], label: 'refused', tone: 'error', delay: 1 },
+            ],
+            inspect: dbState('about 100, the limit', '\nnew connection:   refused'),
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -737,8 +828,19 @@ await worker;
             packets: [{ path: ['b', 'pool'], label: 'acquire()' }],
           },
           {
-            title: 'B gets a new connection, #2',
-            caption: 'The pool opens connection #2 the same way and lends it to B. Both desks are staffed: the pool is at its maximum.',
+            title: 'The pool opens connection #2',
+            caption: 'The pool connects to the database a second time: another slow setup, again paid once, not once per query.',
+            focus: ['pool', 'db'],
+            activeEdges: ['p-db'],
+            nodeState: { pool: { tone: 'busy', badge: 'opening #2' } },
+            packets: [
+              { path: ['pool', 'db'], label: 'connect + login' },
+              { path: ['db', 'pool'], label: 'connected', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'B gets #2',
+            caption: 'The pool lends connection #2 to B. Both desks are staffed: the pool is at its maximum.',
             focus: ['b', 'pool'],
             activeEdges: ['b-p'],
             nodeState: { pool: { tone: 'warn', badge: 'full' } },
@@ -803,6 +905,63 @@ await worker;
     {
       kind: 'text',
       text: 'Two numbers define a pool’s behavior under load: its **maximum size** and its **acquire timeout**. A pool that is too small makes requests queue and time out while the database sits half idle. A pool that is too large can overload the database, and it multiplies across servers.\n\nThe timeout decides what happens when the pool is exhausted. Waiting forever would let a slow database freeze every request thread. A timeout turns that into a clear error that the caller can report or retry, as [Timeouts, retries and backoff](lesson:system-design/timeouts-retries-and-backoff) explains.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'When nobody releases in time',
+        width: 800,
+        height: 320,
+        nodes: [rA, rB, rC, rPool, rDb],
+        edges: [
+          { id: 'a-p', from: 'a', to: 'pool' },
+          { id: 'b-p', from: 'b', to: 'pool' },
+          { id: 'c-p', from: 'c', to: 'pool' },
+          { id: 'p-db', from: 'pool', to: 'db' },
+        ],
+        steps: [
+          {
+            title: 'Both connections are busy',
+            caption: 'The pool of two is full. A holds #1 and B holds #2, and both are running slow queries.',
+            focus: ['a', 'b', 'pool', 'db'],
+            activeEdges: ['a-p', 'b-p', 'p-db'],
+            nodeState: {
+              a: { tone: 'busy', badge: 'holds #1' },
+              b: { tone: 'busy', badge: 'holds #2' },
+              pool: { tone: 'warn', badge: 'full' },
+            },
+            inspect: poolState('', 2, ''),
+          },
+          {
+            title: 'C asks, and waits',
+            caption: 'C calls `acquire(100)`: wait at most 100 ms. No permit is free, so C waits in line, holding its token.',
+            focus: ['c', 'pool'],
+            activeEdges: ['c-p'],
+            nodeState: { c: { tone: 'warn', badge: 'waiting' }, pool: { tone: 'warn', badge: 'full' } },
+            packets: [{ path: ['c', 'pool'], label: 'acquire(100)' }],
+            inspect: poolState('', 2, 'C'),
+          },
+          {
+            title: 'Nobody releases in time',
+            caption: 'A and B are still busy when C’s 100 ms run out. The pool does not open a third connection: the limit protects the database.',
+            focus: ['a', 'b', 'c', 'pool'],
+            nodeState: {
+              a: { tone: 'busy', badge: 'still busy' },
+              b: { tone: 'busy', badge: 'still busy' },
+              c: { tone: 'warn', badge: '100 ms gone' },
+            },
+          },
+          {
+            title: 'C gets a clear error',
+            caption: 'C gets a `TimeoutException` instead of waiting forever. It can report the error or retry later, and the database never saw more than two connections.',
+            focus: ['c', 'pool'],
+            activeEdges: ['c-p'],
+            nodeState: { c: { tone: 'error', badge: 'timed out' } },
+            packets: [{ path: ['pool', 'c'], label: 'TimeoutException', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'No connection available within 100 ms', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'think',

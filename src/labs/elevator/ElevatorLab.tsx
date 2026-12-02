@@ -291,11 +291,11 @@ export default function ElevatorLab() {
     <>
       <div className={labStyles.control}>
         <Segmented label="Strategy" value={strategy} options={STRATEGY_OPTIONS} onChange={chooseStrategy} />
-        <p className={styles.hint}>{info.hint}</p>
+        <p className={`${styles.hint} ${styles.choiceHint}`}>{info.hint}</p>
       </div>
       <div className={labStyles.control}>
         <Segmented label="Mode" value={mode} options={MODE_OPTIONS} onChange={chooseMode} />
-        <p className={styles.hint}>
+        <p className={`${styles.hint} ${styles.choiceHint}`}>
           {mode === 'free'
             ? 'Add requests yourself. Switching strategy keeps the car and its requests.'
             : `${PRESET.length} fixed requests, starting at floor ${PRESET_START_FLOOR}. Switching strategy replays them from the start.`}
@@ -355,7 +355,6 @@ export default function ElevatorLab() {
           hint={longestPending > 0 ? `${longestPending} s for one still waiting` : 'of served requests'}
         />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       {(mode === 'preset' || Object.keys(results).length > 0) && <CompareTable results={results} current={mode === 'preset' ? strategy : null} />}
       <Missions missions={missions} />
     </>
@@ -368,6 +367,8 @@ export default function ElevatorLab() {
         goal="Give one elevator a list of requests and swap its scheduling strategy. Watch how FCFS, SSTF and LOOK pick the next floor."
         stage={stage}
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

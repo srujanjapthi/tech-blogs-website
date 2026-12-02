@@ -210,7 +210,7 @@ CREATE TABLE comments (
         steps: [
           {
             title: 'Normalized read: join three tables',
-            caption: 'Someone opens post 7. The app asks the relational database for the post, its author, its comments and each commenter. The names live only in `users`, so the query joins `users` twice: once for the author, once for the commenters.',
+            caption: 'Let’s run two jobs against both designs: the page everyone opens, then a rare rename. Someone opens post 7. The app asks the relational database for the post, its author, its comments and each commenter. The names live only in `users`, so the query joins `users` twice: once for the author, once for the commenters.',
             focus: ['app', 'sql'],
             activeEdges: ['a-s'],
             packets: [{ path: ['app', 'sql'], label: 'SELECT … JOIN' }],
@@ -263,20 +263,60 @@ CREATE TABLE comments (
             focus: ['app', 'sql'],
             activeEdges: ['a-s'],
             nodeState: { sql: { tone: 'ok', badge: '1 row changed' } },
-            packets: [{ path: ['app', 'sql'], label: 'UPDATE users' }],
-            inspect: [{ label: 'SQL', content: "UPDATE users\nSET name = 'Asha K.'\nWHERE id = 42;" }],
+            packets: [
+              { path: ['app', 'sql'], label: 'UPDATE users' },
+              { path: ['sql', 'app'], label: 'UPDATE 1', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL', content: "UPDATE users\nSET name = 'Asha K.'\nWHERE id = 42;\n-- UPDATE 1" }],
           },
           {
             title: 'Asha renames herself: denormalized',
-            caption: 'In the document model her name is copied into every post she wrote and every comment she left, across many documents. All of them must be updated. Until that finishes, some pages still show the old name: friends dialing the old number.',
+            caption: 'In the document model her name is copied into every post she wrote and every comment she left. One update can’t reach both places, so the app starts with the author name on her 12 posts.',
             focus: ['app', 'doc'],
             activeEdges: ['a-d'],
-            nodeState: { doc: { tone: 'warn', badge: 'many documents' } },
-            packets: [{ path: ['app', 'doc'], label: 'updateMany ×2' }],
+            nodeState: { doc: { tone: 'warn', badge: '12 documents' } },
+            packets: [
+              { path: ['app', 'doc'], label: 'author names' },
+              { path: ['doc', 'app'], label: 'modified: 12', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
-                label: 'MongoDB updates',
-                content: 'db.posts.updateMany(\n  { "author.id": 42 },\n  { $set: { "author.name": "Asha K." } }\n)\ndb.posts.updateMany(\n  { "comments.author.id": 42 },\n  { $set: { "comments.$[c].author.name": "Asha K." } },\n  { arrayFilters: [ { "c.author.id": 42 } ] }\n)',
+                label: 'MongoDB update 1 of 2',
+                content: 'db.posts.updateMany(\n  { "author.id": 42 },\n  { $set: { "author.name": "Asha K." } }\n)\n// { acknowledged: true, matchedCount: 12, modifiedCount: 12 }',
+              },
+            ],
+          },
+          {
+            title: 'Someone opens post 7 in between',
+            caption: 'Before the second update runs, Rohan opens post 7. The author line already says "Asha K.", but her reply below still says "Asha". One page, two names for the same person: a friend still dialing the old number.',
+            focus: ['app', 'doc'],
+            activeEdges: ['a-d'],
+            nodeState: { doc: { tone: 'warn', badge: 'half updated' } },
+            packets: [
+              { path: ['app', 'doc'], label: 'findOne _id: 7' },
+              { path: ['doc', 'app'], label: '1 document', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'Document returned',
+                content: '{ "_id": 7, "title": "Choosing a database",\n  "author": { "id": 42, "name": "Asha K." },\n  "comments": [\n    { "author": { "id": 9,  "name": "Rohan" }, ... },\n    { "author": { "id": 42, "name": "Asha" },  ... }\n  ] }',
+              },
+            ],
+          },
+          {
+            title: 'The second update fixes the comments',
+            caption: 'Now the app updates every post where Asha left a comment, 30 of them, and changes her name inside each `comments` list. Only after this does every page agree. Each new place you copy the name into is one more update to remember.',
+            focus: ['app', 'doc'],
+            activeEdges: ['a-d'],
+            nodeState: { doc: { tone: 'ok', badge: 'all copies fixed' } },
+            packets: [
+              { path: ['app', 'doc'], label: 'comment names' },
+              { path: ['doc', 'app'], label: 'modified: 30', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'MongoDB update 2 of 2',
+                content: 'db.posts.updateMany(\n  { "comments.author.id": 42 },\n  { $set: { "comments.$[c].author.name": "Asha K." } },\n  { arrayFilters: [ { "c.author.id": 42 } ] }\n)\n// { acknowledged: true, matchedCount: 30, modifiedCount: 30 }',
               },
             ],
           },
@@ -372,7 +412,10 @@ CREATE TABLE comments (
             show: ['pg', 's-pg'],
             focus: ['shop', 'pg'],
             activeEdges: ['s-pg'],
-            packets: [{ path: ['shop', 'pg'], label: 'BEGIN … COMMIT' }],
+            packets: [
+              { path: ['shop', 'pg'], label: 'BEGIN … COMMIT' },
+              { path: ['pg', 'shop'], label: 'COMMIT', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Checkout transaction (sketch)',
@@ -392,8 +435,11 @@ CREATE TABLE comments (
             show: ['redis', 's-redis'],
             focus: ['shop', 'redis'],
             activeEdges: ['s-redis'],
-            packets: [{ path: ['shop', 'redis'], label: 'GET session:9f2c' }],
-            inspect: [{ label: 'Redis commands', content: 'SET session:9f2c "user:42" EX 3600\nGET session:9f2c\n\n(EX 3600: the key expires after one hour)' }],
+            packets: [
+              { path: ['shop', 'redis'], label: 'GET session:9f2c' },
+              { path: ['redis', 'shop'], label: '"user:42"', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Redis commands', content: 'SET session:9f2c "user:42" EX 3600\nGET session:9f2c\n"user:42"\n\n(EX 3600: the key expires after one hour)' }],
           },
           {
             title: 'Search needs relevance, not equality',
@@ -401,15 +447,22 @@ CREATE TABLE comments (
             show: ['search', 's-search'],
             focus: ['shop', 'search'],
             activeEdges: ['s-search'],
-            packets: [{ path: ['shop', 'search'], label: 'red running shoes' }],
+            packets: [
+              { path: ['shop', 'search'], label: 'red running shoes' },
+              { path: ['search', 'shop'], label: 'best matches', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Search request (Elasticsearch)', language: 'text', content: 'GET /products/_search\n{ "query": { "match": { "name": "red running shoes" } } }' }],
           },
           {
             title: 'Images are files, not rows',
-            caption: 'Product photos are large binary files. They go to object storage, and the database keeps only each image’s key. See [Object Storage](lesson:object-storage).',
+            caption: 'Product photos are large binary files. The shop uploads each one to object storage once and keeps only its key in the orders DB. Pages link to the photo, so browsers fetch it from storage directly, not through the shop. See [Object Storage](lesson:object-storage).',
             show: ['blob', 's-blob'],
             focus: ['shop', 'blob'],
             activeEdges: ['s-blob'],
-            packets: [{ path: ['shop', 'blob'], label: 'GET shoe-5.jpg' }],
+            packets: [
+              { path: ['shop', 'blob'], label: 'PUT shoe-5.jpg' },
+              { path: ['blob', 'shop'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'The result, and its cost',

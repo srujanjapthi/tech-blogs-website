@@ -59,6 +59,23 @@ const readDb: DiagramNode = {
 const queryApi: DiagramNode = { id: 'api', label: 'Query API', sublabel: 'read side', kind: 'server', x: 410, y: 300, w: 140, info: 'Answers reads straight from the read model. No replaying and no business rules, just a simple lookup.' };
 const client3: DiagramNode = { ...client, x: 120, y: 300 };
 
+// ---------- Race diagram (two withdrawals at once) ----------
+
+const atm: DiagramNode = { id: 'atm', label: 'ATM', kind: 'generic', x: 100, y: 80, info: 'A cash machine. Asha uses it to withdraw ₹500, and it sends a `Withdraw 500` command for account 42.' };
+const app2: DiagramNode = { ...client, x: 100, y: 300, info: 'Asha’s banking app. At the same moment as the ATM, it sends another `Withdraw 500` command for the same account.' };
+const svcA: DiagramNode = {
+  id: 'svca',
+  label: 'Account svc A',
+  sublabel: 'write model',
+  kind: 'service',
+  x: 400,
+  y: 80,
+  w: 160,
+  info: 'One copy of the account service. Busy services run several identical copies, so two commands for the same account can be handled at the same moment.',
+};
+const svcB: DiagramNode = { ...svcA, id: 'svcb', label: 'Account svc B', y: 300, info: 'A second copy of the same account service. It knows nothing about what copy A is doing. Only the event store sees both writes.' };
+const store4: DiagramNode = { ...store, x: 690, y: 190 };
+
 export default defineLesson({
   blocks: [
     {
@@ -115,8 +132,10 @@ export default defineLesson({
         steps: [
           {
             title: 'Load the stream',
-            caption: 'The service asks the event store for every event in stream `account-42`, oldest first. In memory, it starts with a blank account.',
+            caption: 'The service asks the event store for every event in stream `account-42`, oldest first. In memory, it starts with a blank account. Then it applies the events one at a time.',
             focus: ['store', 'agg'],
+            activeEdges: ['s-a'],
+            packets: [{ path: ['agg', 'store'], label: 'read account-42', tone: 'request' }],
             nodeState: { store: { badge: '4 events' }, agg: { badge: 'empty' } },
             inspect: [{ label: 'Stream account-42', content: 'v1  AccountOpened   { owner: "Asha" }\nv2  MoneyDeposited  { amount: 1000 }\nv3  MoneyWithdrawn  { amount: 300 }\nv4  MoneyDeposited  { amount: 100 }' }],
           },
@@ -207,7 +226,10 @@ export default defineLesson({
             focus: ['handler', 'store'],
             activeEdges: ['h-s'],
             nodeState: { client: { note: 'waiting…' }, store: { badge: 'v4' } },
-            packets: [{ path: ['store', 'handler'], label: 'v1…v4', tone: 'data' }],
+            packets: [
+              { path: ['handler', 'store'], label: 'read account-42', tone: 'request' },
+              { path: ['store', 'handler'], label: 'v1…v4', tone: 'data', delay: 1 },
+            ],
           },
           {
             title: 'Replay and check the rules',
@@ -221,13 +243,15 @@ export default defineLesson({
             focus: ['handler', 'store'],
             activeEdges: ['h-s'],
             nodeState: { client: { note: 'waiting…' } },
-            packets: [{ path: ['handler', 'store'], label: 'append v5', tone: 'data' }],
+            packets: [{ path: ['handler', 'store'], label: 'append v5', tone: 'request' }],
             inspect: [{ label: 'Append request', content: 'stream:          account-42\nexpectedVersion: 4\nevent: {\n  "type": "MoneyWithdrawn",\n  "amount": 500,\n  "at": "2026-03-14T10:02:11Z",\n  "requestId": "r-7781"\n}' }],
           },
           {
             title: 'The event is stored',
-            caption: 'The store saves it as version 5. This is the moment the withdrawal becomes a fact, like a line printed in the passbook. It will never change.',
-            focus: ['store'],
+            caption: 'The store saves it as version 5 and confirms. This is the moment the withdrawal becomes a fact, like a line printed in the passbook. It will never change.',
+            focus: ['store', 'handler'],
+            activeEdges: ['h-s'],
+            packets: [{ path: ['store', 'handler'], label: 'ok, v5', tone: 'response' }],
             nodeState: { client: { note: 'waiting…' }, store: { tone: 'ok', badge: 'v5 stored' } },
             inspect: [{ label: 'Stream account-42', content: 'v1  AccountOpened   { owner: "Asha" }\nv2  MoneyDeposited  { amount: 1000 }\nv3  MoneyWithdrawn  { amount: 300 }\nv4  MoneyDeposited  { amount: 100 }\nv5  MoneyWithdrawn  { amount: 500 }   <- new' }],
           },
@@ -262,6 +286,109 @@ export default defineLesson({
       question: 'Two withdrawals of ₹500 arrive at the same moment. Both load version 4, both see a balance of ₹800, both pass the rule. What stops the account going to −₹200?',
       answer:
         'Both try to append version 5. The first succeeds. The second breaks the `(stream_id, version)` key, so the store refuses it. That request reloads the stream (now version 5, balance ₹300), checks the rule again, and refuses the withdrawal: ₹500 is more than ₹300. Without the expected-version check, both events would be stored.',
+    },
+    {
+      kind: 'text',
+      text: 'Here’s that race, step by step. One withdrawal comes from an ATM and one from the app, and two copies of the account service handle them.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two withdrawals race for version 5',
+        width: 800,
+        height: 380,
+        nodes: [atm, app2, svcA, svcB, store4],
+        edges: [
+          { id: 'atm-a', from: 'atm', to: 'svca' },
+          { id: 'app-b', from: 'client', to: 'svcb' },
+          { id: 'a-s', from: 'svca', to: 'store' },
+          { id: 'b-s', from: 'svcb', to: 'store' },
+        ],
+        steps: [
+          {
+            title: 'Two withdrawals at once',
+            caption: 'Account 42 holds ₹800, at version 4. Asha’s ATM withdrawal and a withdrawal from her app arrive at the same moment, each asking for ₹500. Copy A takes one, copy B the other.',
+            focus: ['atm', 'client', 'svca', 'svcb'],
+            activeEdges: ['atm-a', 'app-b'],
+            nodeState: { store: { badge: 'at v4' } },
+            packets: [
+              { path: ['atm', 'svca'], label: 'Withdraw 500', tone: 'request' },
+              { path: ['client', 'svcb'], label: 'Withdraw 500', tone: 'request' },
+            ],
+          },
+          {
+            title: 'Both load version 4',
+            caption: 'Each copy reads stream `account-42` and replays it. Both get the same four events and the same balance: ₹800.',
+            focus: ['svca', 'svcb', 'store'],
+            activeEdges: ['a-s', 'b-s'],
+            nodeState: { store: { badge: 'at v4' }, svca: { badge: 'balance 800' }, svcb: { badge: 'balance 800' } },
+            packets: [
+              { path: ['svca', 'store'], label: 'read', tone: 'request' },
+              { path: ['svcb', 'store'], label: 'read', tone: 'request' },
+              { path: ['store', 'svca'], label: 'v1…v4', tone: 'data', delay: 1 },
+              { path: ['store', 'svcb'], label: 'v1…v4', tone: 'data', delay: 1 },
+            ],
+          },
+          {
+            title: 'Both pass the rule',
+            caption: '₹500 is less than ₹800, so each copy decides the withdrawal is allowed. Neither knows about the other. If both events were stored, the balance would end at −₹200.',
+            focus: ['svca', 'svcb'],
+            nodeState: { store: { badge: 'at v4' }, svca: { tone: 'busy', badge: '500 ≤ 800' }, svcb: { tone: 'busy', badge: '500 ≤ 800' } },
+          },
+          {
+            title: 'A appends version 5 first',
+            caption: 'Copy A appends `MoneyWithdrawn 500`, expecting the stream to be at version 4. It is, so the store saves the event as version 5.',
+            focus: ['svca', 'store'],
+            activeEdges: ['a-s'],
+            nodeState: { store: { tone: 'ok', badge: 'at v5' }, svca: { tone: 'ok', badge: 'v5 stored' }, svcb: { tone: 'busy', badge: '500 ≤ 800' } },
+            packets: [
+              { path: ['svca', 'store'], label: 'append v5', tone: 'request' },
+              { path: ['store', 'svca'], label: 'ok, v5', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Append from copy A', content: "INSERT INTO events (stream_id, version, type, data)\nVALUES ('account-42', 5, 'MoneyWithdrawn',\n        '{\"amount\": 500}');\n-- INSERT 0 1" }],
+          },
+          {
+            title: 'The ATM pays out',
+            caption: 'Copy A tells the ATM the withdrawal worked. Asha takes her ₹500, and the account now holds ₹300.',
+            focus: ['svca', 'atm'],
+            activeEdges: ['atm-a'],
+            nodeState: { store: { badge: 'at v5' }, atm: { tone: 'ok', badge: 'paid ₹500' }, svcb: { tone: 'busy', badge: '500 ≤ 800' } },
+            packets: [{ path: ['svca', 'atm'], label: 'ok, balance 300', tone: 'response' }],
+          },
+          {
+            title: 'B’s append is refused',
+            caption: 'Copy B also tries to append version 5, still expecting version 4. That key already exists, so the store refuses. Nothing is written.',
+            focus: ['svcb', 'store'],
+            activeEdges: ['b-s'],
+            nodeState: { store: { badge: 'at v5' }, svcb: { tone: 'error', badge: 'conflict' } },
+            packets: [
+              { path: ['svcb', 'store'], label: 'append v5', tone: 'request' },
+              { path: ['store', 'svcb'], label: 'already at v5', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Append from copy B', content: "INSERT INTO events (stream_id, version, type, data)\nVALUES ('account-42', 5, 'MoneyWithdrawn',\n        '{\"amount\": 500}');\nERROR: duplicate key value violates unique\n       constraint \"events_pkey\"" }],
+          },
+          {
+            title: 'B reloads and checks again',
+            caption: 'Copy B reads the stream again. Now it gets five events, and replaying them gives ₹300. ₹500 is more than ₹300, so the rule fails this time.',
+            focus: ['svcb', 'store'],
+            activeEdges: ['b-s'],
+            nodeState: { store: { badge: 'at v5' }, svcb: { tone: 'warn', badge: 'balance 300', note: 'rule check: 500 > 300' } },
+            packets: [
+              { path: ['svcb', 'store'], label: 'read', tone: 'request' },
+              { path: ['store', 'svcb'], label: 'v1…v5', tone: 'data', delay: 1 },
+            ],
+          },
+          {
+            title: 'The second withdrawal is refused',
+            caption: 'Copy B tells the app no. One withdrawal went through and one was refused, and the balance never dropped below zero. A version number did the work, with no locks held while the rules ran.',
+            focus: ['svcb', 'client'],
+            activeEdges: ['app-b'],
+            nodeState: { store: { tone: 'ok', badge: 'at v5' }, client: { tone: 'error', badge: 'refused' }, atm: { tone: 'ok', badge: 'paid ₹500' } },
+            packets: [{ path: ['svcb', 'client'], label: 'not enough funds', tone: 'error' }],
+            inspect: [{ label: 'Response to the app', content: 'HTTP/1.1 422 Unprocessable Content\n\n{ "error": "insufficient_funds",\n  "balance": 300 }' }],
+          },
+        ],
+      },
     },
     { kind: 'heading', text: 'Snapshots: not replaying everything' },
     {
@@ -308,7 +435,10 @@ export default defineLesson({
             focus: ['api', 'readdb'],
             activeEdges: ['a-r'],
             nodeState: { store: { badge: 'at v5' }, readdb: { tone: 'warn', badge: 'at v4', note: 'balance 800' } },
-            packets: [{ path: ['readdb', 'api'], label: 'balance 800', tone: 'data' }],
+            packets: [
+              { path: ['api', 'readdb'], label: 'SELECT balance', tone: 'request' },
+              { path: ['readdb', 'api'], label: 'balance 800', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'SQL on the read model', content: 'SELECT balance, version FROM balances\nWHERE account_id = 42;\n\n balance | version\n---------+--------\n     800 |       4' }],
           },
           {

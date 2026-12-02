@@ -595,6 +595,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
             packets: [
               { path: ['sched', 'api'], label: 'binding' },
               { path: ['api', 'etcd'], label: 'nodeName', tone: 'data', delay: 1 },
+              { path: ['api', 'sched'], label: '201 Created', tone: 'response', delay: 2 },
             ],
             inspect: [
               {
@@ -618,7 +619,10 @@ node-3   Ready    <none>          41d   v1.37.2`,
             focus: ['kubelet', 'runtime'],
             activeEdges: ['kubelet-rt'],
             nodeState: { runtime: { tone: 'busy', badge: 'sandbox' } },
-            packets: [{ path: ['kubelet', 'runtime'], label: 'RunPodSandbox' }],
+            packets: [
+              { path: ['kubelet', 'runtime'], label: 'RunPodSandbox' },
+              { path: ['runtime', 'kubelet'], label: 'sandbox ready', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'CRI call (simplified)',
@@ -636,7 +640,8 @@ node-3   Ready    <none>          41d   v1.37.2`,
             packets: [
               { path: ['kubelet', 'runtime'], label: 'PullImage' },
               { path: ['runtime', 'registry'], label: 'GET manifest', delay: 1 },
-              { path: ['registry', 'runtime'], label: 'layers', tone: 'data', delay: 2 },
+              { path: ['registry', 'runtime'], label: 'layers', tone: 'response', delay: 2 },
+              { path: ['runtime', 'kubelet'], label: 'image pulled', tone: 'response', delay: 3 },
             ],
             inspect: [
               {
@@ -656,6 +661,7 @@ node-3   Ready    <none>          41d   v1.37.2`,
             packets: [
               { path: ['kubelet', 'runtime'], label: 'Create + Start' },
               { path: ['runtime', 'ctr'], label: 'start', delay: 1 },
+              { path: ['runtime', 'kubelet'], label: 'started', tone: 'response', delay: 2 },
             ],
             inspect: [{ label: 'Events', language: 'text', content: 'Created  kubelet  Container created\nStarted  kubelet  Container started' }],
           },

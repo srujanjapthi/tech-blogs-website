@@ -1,4 +1,50 @@
 import { defineLesson } from '@/content/types';
+import type { DiagramNode } from '@/engine/diagram/types';
+
+/* Diagram 2: shipping a fix to app.js */
+const nehaBrowser: DiagramNode = {
+  id: 'browser',
+  label: 'Neha’s browser',
+  sublabel: 'its own cache',
+  kind: 'browser',
+  x: 120,
+  y: 230,
+  w: 160,
+  info: 'Neha’s browser in Chennai. It keeps its own private cache on her laptop, which no CDN purge can reach.',
+};
+
+const chennaiEdge: DiagramNode = {
+  id: 'edge',
+  label: 'Chennai edge',
+  sublabel: 'shared cache',
+  kind: 'cdn',
+  x: 390,
+  y: 230,
+  w: 150,
+  info: 'The CDN edge near Neha. It’s a shared cache: one copy serves everyone nearby until it expires or is purged.',
+};
+
+const originServer: DiagramNode = {
+  id: 'origin',
+  label: 'Origin',
+  sublabel: 'Virginia, US',
+  kind: 'server',
+  x: 670,
+  y: 230,
+  w: 150,
+  info: 'The shop’s own server, which holds the real files. Each deploy puts new files here.',
+};
+
+const deployScript: DiagramNode = {
+  id: 'deploy',
+  label: 'Deploy script',
+  sublabel: 'run by your CI',
+  kind: 'worker',
+  x: 670,
+  y: 80,
+  w: 150,
+  info: 'The automated step that ships a new version: it uploads the built files to the origin and, if needed, calls the CDN’s purge API.',
+};
 
 const ORIGIN_HEADERS =
   'HTTP/1.1 200 OK\nContent-Type: image/jpeg\nContent-Length: 284133\nCache-Control: public, max-age=86400\nETag: "a1b2c3"';
@@ -162,7 +208,10 @@ export default defineLesson({
             focus: ['neha', 'dns'],
             activeEdges: ['neha-dns'],
             nodeState: { dns: { tone: 'ok', note: 'answer: Chennai edge' } },
-            packets: [{ path: ['neha', 'dns'], label: 'static.example.com' }],
+            packets: [
+              { path: ['neha', 'dns'], label: 'static.example.com' },
+              { path: ['dns', 'neha'], label: '198.51.100.20', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'DNS answer (simplified)',
@@ -356,6 +405,91 @@ export default defineLesson({
       question: 'You fix a bug in `app.js`, deploy it under the same file name, and purge it from the CDN. Most users get the fix, but some still run the old code for days. Why?',
       answer:
         'Their **browsers** cached the old `app.js`, probably with a long `max-age`. A CDN purge only clears the CDN’s copies. It has no way to reach a file already stored on someone’s laptop, and the browser won’t ask again until its copy expires. A versioned file name avoids the problem completely: the new HTML references a new URL, which no browser has cached.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Shipping a fix: purge versus a new name',
+        width: 800,
+        height: 340,
+        nodes: [nehaBrowser, chennaiEdge, originServer, deployScript],
+        edges: [
+          { id: 'b-e', from: 'browser', to: 'edge' },
+          { id: 'e-o', from: 'edge', to: 'origin' },
+          { id: 'd-o', from: 'deploy', to: 'origin' },
+          { id: 'd-e', from: 'deploy', to: 'edge' },
+        ],
+        steps: [
+          {
+            title: 'Yesterday: two cached copies',
+            caption: 'Yesterday, Neha opened the shop. The old `app.js` was served with `max-age=604800`, one week, so her browser kept a copy, and so did the Chennai edge. Today a bug fix in that file has to reach her.',
+            focus: ['browser', 'edge'],
+            nodeState: {
+              browser: { badge: 'old app.js', note: 'fresh for 6 more days' },
+              edge: { badge: 'old app.js' },
+            },
+            inspect: [{ label: 'The response both caches stored', content: 'HTTP/1.1 200 OK\nContent-Type: text/javascript\nCache-Control: public, max-age=604800\n\n(604,800 seconds is one week)' }],
+          },
+          {
+            title: 'A fix ships under the same name',
+            caption: 'Today the team fixes a bug in `app.js`. The deploy script uploads the fixed file to the origin under the same name.',
+            focus: ['deploy', 'origin'],
+            activeEdges: ['d-o'],
+            nodeState: { origin: { tone: 'ok', badge: 'fixed app.js' }, browser: { badge: 'old app.js' }, edge: { badge: 'old app.js' } },
+            packets: [{ path: ['deploy', 'origin'], label: 'upload app.js', tone: 'data' }],
+          },
+          {
+            title: 'Purge the CDN',
+            caption: 'Then it asks the CDN to purge `app.js`. The Chennai edge drops its copy, so the next request there will fetch the fixed file from the origin.',
+            focus: ['deploy', 'edge'],
+            activeEdges: ['d-e'],
+            nodeState: { edge: { tone: 'ok', badge: 'purged', note: 'no copy now' }, browser: { badge: 'old app.js' } },
+            packets: [
+              { path: ['deploy', 'edge'], label: 'purge app.js' },
+              { path: ['edge', 'deploy'], label: 'done', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Purge request (example API)', content: 'POST /purge HTTP/1.1\nHost: api.cdnprovider.net\nContent-Type: application/json\n\n{ "urls": ["https://static.example.com/assets/app.js"] }' }],
+          },
+          {
+            title: 'Neha’s browser never asks',
+            caption: 'Neha opens the shop again. Her browser’s copy of `app.js` is still fresh for days, so it uses that copy without sending any request. The purge never reached her laptop, and she keeps running the buggy code.',
+            focus: ['browser'],
+            nodeState: { browser: { tone: 'error', badge: 'old code', note: 'copy still fresh' }, edge: { note: 'no copy now' } },
+          },
+          {
+            title: 'The better way: a new name',
+            caption: 'Now ship the same fix with a versioned name. The build names the script after a hash of its content, `app.d41e07.js`, and writes a new `index.html` that points to it. The deploy uploads both, and nothing is purged.',
+            focus: ['deploy', 'origin'],
+            activeEdges: ['d-o'],
+            nodeState: { origin: { tone: 'ok', badge: 'app.d41e07.js' }, browser: { badge: 'old app.js' } },
+            packets: [{ path: ['deploy', 'origin'], label: 'upload new files', tone: 'data' }],
+            inspect: [{ label: 'The new index.html', content: '<script src="/assets/app.d41e07.js"></script>' }],
+          },
+          {
+            title: 'The HTML is always checked',
+            caption: 'The HTML is served with `no-cache`, so Neha’s browser checks it on every visit. It has changed, so she gets the new version, which asks for `app.d41e07.js`.',
+            focus: ['browser', 'edge', 'origin'],
+            activeEdges: ['b-e', 'e-o'],
+            packets: [
+              { path: ['browser', 'edge', 'origin'], label: 'GET /index.html' },
+              { path: ['origin', 'edge', 'browser'], label: '200 + new HTML', tone: 'response', delay: 2 },
+            ],
+            inspect: [{ label: 'Response', content: 'HTTP/1.1 200 OK\nContent-Type: text/html\nCache-Control: no-cache\nETag: "b7e4"' }],
+          },
+          {
+            title: 'A name no cache has seen',
+            caption: 'Neither her browser nor the edge has ever seen this URL, so both miss and the file comes from the origin. Both can keep it for a year, because a versioned name never changes its content. Neha runs the fixed code, with no purge at all.',
+            focus: ['browser', 'edge', 'origin'],
+            activeEdges: ['b-e', 'e-o'],
+            nodeState: { browser: { tone: 'ok', badge: 'fixed code' }, edge: { tone: 'ok', badge: 'cached 1 year' } },
+            packets: [
+              { path: ['browser', 'edge', 'origin'], label: 'GET app.d41e07.js' },
+              { path: ['origin', 'edge', 'browser'], label: '200 + script', tone: 'response', delay: 2 },
+            ],
+            inspect: [{ label: 'Response', content: 'HTTP/1.1 200 OK\nContent-Type: text/javascript\nCache-Control: public, max-age=31536000, immutable' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

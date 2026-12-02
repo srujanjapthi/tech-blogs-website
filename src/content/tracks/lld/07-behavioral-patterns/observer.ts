@@ -1,6 +1,56 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: the first version, wired to every screen ---------- */
+
+const fOrder: DiagramNode = {
+  id: 'order',
+  label: 'Order',
+  kind: 'class',
+  x: 400,
+  y: 100,
+  members: [
+    '- id: String',
+    '- customerApp: CustomerApp',
+    '- dashboard: RestaurantDashboard',
+    '- tracker: DeliveryTracker',
+    '- status: OrderStatus',
+    '---',
+    '+ changeStatus(s: OrderStatus): void',
+  ],
+  info: '**Order**, first version. One field per screen, each typed by its concrete class and filled in by the constructor.',
+};
+
+const fApp: DiagramNode = {
+  id: 'app',
+  label: 'CustomerApp',
+  kind: 'class',
+  x: 135,
+  y: 360,
+  members: ['+ showStatus(orderId, status)'],
+  info: '**CustomerApp**, first version: Ravi’s phone, with a method of its own that only `Order` calls.',
+};
+
+const fDash: DiagramNode = {
+  id: 'dash',
+  label: 'RestaurantDashboard',
+  kind: 'class',
+  x: 400,
+  y: 360,
+  members: ['+ refresh(orderId, status)'],
+  info: '**RestaurantDashboard**, first version: the kitchen screen, called through `refresh`.',
+};
+
+const fTracker: DiagramNode = {
+  id: 'tracker',
+  label: 'DeliveryTracker',
+  kind: 'class',
+  x: 665,
+  y: 360,
+  members: ['+ startTracking(orderId)'],
+  info: '**DeliveryTracker**, first version: the rider map. `Order` decides when to call it.',
+};
+
 /* ---------- Diagram 1: the structure, built up ---------- */
 
 const ON_CHANGED_SHORT = '+ onStatusChanged(orderId, status)';
@@ -119,6 +169,58 @@ const rTracker: DiagramNode = {
   y: 330,
   w: 240,
   info: 'The live map that shows the rider moving towards Ravi’s gate.',
+};
+
+/* ---------- Diagram 4: one observer throws ---------- */
+
+const tCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  kind: 'generic',
+  x: 95,
+  y: 200,
+  w: 150,
+  info: 'The code that changes the order’s status when the rider marks it delivered.',
+};
+
+const tOrder: DiagramNode = {
+  id: 'order',
+  label: 'order: Order',
+  kind: 'object',
+  x: 330,
+  y: 200,
+  w: 150,
+  info: 'Ravi’s order, A-1002, with three observers on its list.',
+};
+
+const tApp: DiagramNode = {
+  id: 'app',
+  label: 'app: CustomerApp',
+  kind: 'object',
+  x: 640,
+  y: 70,
+  w: 200,
+  info: 'Ravi’s phone app. First on the list.',
+};
+
+const tCash: DiagramNode = {
+  id: 'cash',
+  label: 'cashback: CashbackService',
+  kind: 'object',
+  x: 640,
+  y: 200,
+  w: 250,
+  info: 'Imagine a real cashback observer that credits ₹25 to a wallet service. Tonight that service is down.',
+};
+
+const tTracker: DiagramNode = {
+  id: 'tracker',
+  label: 'tracker: DeliveryTracker',
+  kind: 'object',
+  x: 640,
+  y: 330,
+  w: 240,
+  info: 'The rider map. Last on the list, so it hears only if every observer before it returns normally.',
 };
 
 /* ---------- Diagram 3: a forgotten unsubscribe ---------- */
@@ -301,6 +403,62 @@ class Order {
         '**Wednesday: Ravi closes the app.** The order keeps calling `customerApp.showStatus(...)` anyway. There’s no way to say “stop telling me”, because the listeners were fixed the moment the order was created.',
         '**Friday: a test.** A teammate wants to test one small rule in `Order`. First they must build a customer app, a kitchen screen and a rider map.',
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The first version: Order knows every screen',
+        width: 800,
+        height: 440,
+        nodes: [fOrder, fApp, fDash, fTracker],
+        edges: [
+          { id: 'f-order-app', from: 'order', to: 'app', relation: 'association', toLabel: '1', hidden: true },
+          { id: 'f-order-dash', from: 'order', to: 'dash', relation: 'association', toLabel: '1', hidden: true },
+          { id: 'f-order-tracker', from: 'order', to: 'tracker', relation: 'association', toLabel: '1', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'One field per screen',
+            caption: 'The first-version `Order` holds each screen in a field typed by its concrete class. The constructor fills all three in, once.',
+            focus: ['order'],
+          },
+          {
+            title: 'Three hard-wired lines',
+            caption: 'Each field is an association to one screen class, called through that screen’s own method: `showStatus`, `refresh`, `startTracking`.',
+            show: ['f-order-app', 'f-order-dash', 'f-order-tracker'],
+            focus: ['order', 'app', 'dash', 'tracker'],
+            activeEdges: ['f-order-app', 'f-order-dash', 'f-order-tracker'],
+          },
+          {
+            title: 'Order decides for the map',
+            caption: '`changeStatus` even decides when the rider map starts: only on `OUT_FOR_DELIVERY`. That rule is about the map, yet it lives in `Order`.',
+            focus: ['order', 'tracker'],
+            activeEdges: ['f-order-tracker'],
+            inspect: [{ label: 'Inside changeStatus', content: 'if (newStatus == OrderStatus.OUT_FOR_DELIVERY) {\n    tracker.startTracking(id);\n}', language: 'java' }],
+          },
+          {
+            title: 'Monday: cashback',
+            caption: 'A fourth listener means opening `Order.java` again: a new field, a fifth constructor parameter and one more `if`. Every `new Order(...)` in the codebase stops compiling.',
+            focus: ['order'],
+            nodeState: { order: { tone: 'warn', badge: 'edited again' } },
+            inspect: [{ label: 'Order.java, Monday', content: '+ private final CashbackService cashback;\n+ a fifth constructor parameter\n+ if (newStatus == DELIVERED) { ... }', language: 'text' }],
+          },
+          {
+            title: 'Wednesday: Ravi closes the app',
+            caption: 'The `customerApp` field was set in the constructor, so the order keeps calling `showStatus` on a screen nobody is looking at. There is no way to say “stop telling me”.',
+            focus: ['order', 'app'],
+            activeEdges: ['f-order-app'],
+            nodeState: { app: { tone: 'error', note: 'closed, still called' } },
+          },
+          {
+            title: 'Every line is a reason to edit',
+            caption: 'Each line from `Order` to a screen is one more reason to open `Order.java`, and one more object a test must build first.',
+            focus: ['order', 'app', 'dash', 'tracker'],
+            activeEdges: ['f-order-app', 'f-order-dash', 'f-order-tracker'],
+            nodeState: { order: { tone: 'warn', badge: 'knows everyone' } },
+          },
+        ],
+      },
     },
     {
       kind: 'text',
@@ -1165,6 +1323,74 @@ order.changeStatus('DELIVERED');
         '**Chains of updates.** An observer that changes the order starts another round of notifications, which can loop forever. Never change the subject from inside its own notification.',
         '**Threads.** An `ArrayList` isn’t safe when several threads subscribe and notify at once. Java’s `CopyOnWriteArrayList` copies its array on every change, which suits lists read far more often than changed, like observer lists. See [Designing Thread-Safe Classes](lesson:thread-safe-design).',
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Here’s the second one, call by call.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'One observer throws',
+        width: 800,
+        height: 400,
+        nodes: [tCode, tOrder, tApp, tCash, tTracker],
+        edges: [
+          { id: 't-c-o', from: 'code', to: 'order' },
+          { id: 't-o-a', from: 'order', to: 'app' },
+          { id: 't-o-c', from: 'order', to: 'cash' },
+          { id: 't-o-t', from: 'order', to: 'tracker' },
+        ],
+        steps: [
+          {
+            title: 'Three observers, one bad night',
+            caption: 'Order A-1002 is out for delivery, and the map shows the rider. Imagine `CashbackService` really credits a wallet, and tonight the wallet service is down.',
+            focus: ['order', 'app', 'cash', 'tracker'],
+            activeEdges: ['t-o-a', 't-o-c', 't-o-t'],
+            inspect: [{ label: 'order (private fields)', content: 'id        = "A-1002"\nstatus    = OUT_FOR_DELIVERY\nobservers = [app, cashback, tracker]', language: 'text' }],
+          },
+          {
+            title: 'The food arrives',
+            caption: 'Your code calls `order.changeStatus(DELIVERED)`. The order stores the new status, then starts its loop.',
+            focus: ['code', 'order'],
+            activeEdges: ['t-c-o'],
+            packets: [{ path: ['code', 'order'], label: 'changeStatus(…)' }],
+          },
+          {
+            title: 'The app hears it',
+            caption: 'First on the list, Ravi’s app shows Delivered.',
+            focus: ['order', 'app'],
+            activeEdges: ['t-o-a'],
+            packets: [{ path: ['order', 'app'], label: 'onStatusChanged', tone: 'event' }],
+            inspect: [{ label: 'Console', content: 'Ravi\'s app: order A-1002 is DELIVERED', language: 'text' }],
+          },
+          {
+            title: 'Cashback throws',
+            caption: 'Next is the cashback observer. It tries to credit ₹25, the wallet call fails, and `onStatusChanged` throws an exception instead of returning.',
+            focus: ['order', 'cash'],
+            activeEdges: ['t-o-c'],
+            nodeState: { cash: { tone: 'error', badge: 'wallet down' } },
+            packets: [{ path: ['order', 'cash'], label: 'onStatusChanged', tone: 'event' }],
+          },
+          {
+            title: 'The loop stops',
+            caption: 'The exception leaves `notifyObservers` in the middle of the loop, then `changeStatus`, and lands in your code. The tracker is never called, so the order says Delivered while the map still shows the rider.',
+            focus: ['code', 'order', 'cash', 'tracker'],
+            activeEdges: ['t-o-c', 't-c-o'],
+            nodeState: { cash: { tone: 'error', badge: 'wallet down' }, tracker: { tone: 'warn', badge: 'never called' } },
+            packets: [{ path: ['cash', 'order', 'code'], label: 'exception', tone: 'error' }],
+          },
+          {
+            title: 'Or catch, log and carry on',
+            caption: 'The other choice: `notifyObservers` wraps each call in its own try and catch, logs the cashback failure, and moves on. Now the tracker hears Delivered too. Either way, decide on purpose.',
+            focus: ['order', 'tracker'],
+            activeEdges: ['t-o-t'],
+            nodeState: { cash: { tone: 'warn', badge: 'logged' }, tracker: { tone: 'ok', badge: 'done' } },
+            packets: [{ path: ['order', 'tracker'], label: 'onStatusChanged', tone: 'event' }],
+            inspect: [{ label: 'Console', content: 'Ravi\'s app: order A-1002 is DELIVERED\nTracker: stopped tracking A-1002', language: 'text' }],
+          },
+        ],
+      },
     },
     { kind: 'heading', text: 'When to use it, and when not' },
     {

@@ -4,7 +4,7 @@ import type { DiagramNode } from '@/engine/diagram/types';
 /* ---------- Diagram 1: the class diagram, refactoring by refactoring ---------- */
 
 const SUMMARY_X = 400;
-const SUMMARY_Y = 75;
+const SUMMARY_Y = 92;
 
 const summaryBefore: DiagramNode = {
   id: 'sum-before',
@@ -34,8 +34,16 @@ const summaryExtracted: DiagramNode = {
   x: SUMMARY_X,
   y: SUMMARY_Y,
   hidden: true,
-  members: ['+ summarize(lines, paymentType, address): String', '- subtotalPaise(lines): long', '- deliveryFeePaise(subtotal: long): long', '- paymentLabel(paymentType: String): String'],
-  info: 'After Extract Function: each step of the long method has its own small, named method.',
+  members: [
+    '+ static FREE_DELIVERY_FROM_PAISE: long',
+    '+ static DELIVERY_FEE_PAISE: long',
+    '---',
+    '+ summarize(lines, paymentType, address): String',
+    '- subtotalPaise(lines): long',
+    '- deliveryFeePaise(subtotal: long): long',
+    '- paymentLabel(paymentType: String): String',
+  ],
+  info: 'After Extract Function: each step of the long method has its own small, named method, and the two magic numbers have names.',
 };
 
 const summaryAfter: DiagramNode = {
@@ -45,7 +53,14 @@ const summaryAfter: DiagramNode = {
   x: SUMMARY_X,
   y: SUMMARY_Y,
   hidden: true,
-  members: ['+ summarize(lines, payment, address): String', '- subtotalPaise(lines): long', '- deliveryFeePaise(subtotal: long): long'],
+  members: [
+    '+ static FREE_DELIVERY_FROM_PAISE: long',
+    '+ static DELIVERY_FEE_PAISE: long',
+    '---',
+    '+ summarize(lines, payment, address): String',
+    '- subtotalPaise(lines): long',
+    '- deliveryFeePaise(subtotal: long): long',
+  ],
   info: 'The end result. `summarize` reads like a list of steps, and the payment-specific code has moved into the payment classes.',
 };
 
@@ -54,7 +69,7 @@ const lineBefore: DiagramNode = {
   label: 'OrderLine',
   kind: 'class',
   x: 115,
-  y: 275,
+  y: 287,
   members: ['- unitPricePaise: long', '- quantity: int', '---', '+ getUnitPricePaise(): long', '+ getQuantity(): int'],
   info: 'One line of an order: a dish, its price and a quantity. At first it only hands out its data.',
 };
@@ -64,7 +79,7 @@ const lineAfter: DiagramNode = {
   label: 'OrderLine',
   kind: 'class',
   x: 115,
-  y: 275,
+  y: 287,
   hidden: true,
   members: ['- unitPricePaise: long', '- quantity: int', '---', '+ subtotalPaise(): long'],
   info: 'After Move Function: the line computes its own subtotal from its own fields. Its getters still exist; they are just not needed here.',
@@ -75,7 +90,7 @@ const addressBox: DiagramNode = {
   label: 'DeliveryAddress',
   kind: 'class',
   x: 310,
-  y: 275,
+  y: 287,
   hidden: true,
   members: ['- street: String', '- city: String', '- postalCode: String', '---', '+ format(): String'],
   info: 'A value object for the three strings that always traveled together. It also knows how to format itself.',
@@ -87,15 +102,16 @@ const paymentBox: DiagramNode = {
   kind: 'class',
   stereotype: 'interface',
   x: 610,
-  y: 275,
+  y: 287,
   hidden: true,
   members: ['+ feePaise(subtotalPaise: long): long', '+ label(): String'],
   info: 'Replaces the payment-type string. Each payment option knows its own fee and label, so no switch is needed.',
 };
 
-const cardBox: DiagramNode = { id: 'card', label: 'CardOption', kind: 'class', x: 470, y: 410, hidden: true, members: [], info: 'Card payments: a 2% fee.' };
-const upiBox: DiagramNode = { id: 'upi', label: 'UpiOption', kind: 'class', x: 602, y: 410, hidden: true, members: [], info: 'UPI payments: no fee.' };
-const walletBox: DiagramNode = { id: 'wallet', label: 'WalletOption', kind: 'class', x: 737, y: 410, hidden: true, members: [], info: 'Wallet payments: a flat fee of ₹5.' };
+const cardBox: DiagramNode = { id: 'card', label: 'CardOption', kind: 'class', x: 335, y: 410, hidden: true, members: [], info: 'Card payments: a 2% fee.' };
+const upiBox: DiagramNode = { id: 'upi', label: 'UpiOption', kind: 'class', x: 465, y: 410, hidden: true, members: [], info: 'UPI payments: no fee.' };
+const walletBox: DiagramNode = { id: 'wallet', label: 'WalletOption', kind: 'class', x: 595, y: 410, hidden: true, members: [], info: 'Wallet payments: a flat fee of ₹5.' };
+const payLaterBox: DiagramNode = { id: 'paylater', label: 'PayLaterOption', kind: 'class', x: 730, y: 410, hidden: true, members: [], info: 'Priya’s new payment option: one more class that implements `PaymentOption`, with its own fee and label.' };
 
 /* ---------- Diagram 2: the refactoring loop ---------- */
 
@@ -479,11 +495,19 @@ console.log(summary);
           },
           {
             title: 'The next step',
-            caption: 'Next: Introduce Parameter Object for the address. This time she misses one call site, and the tests fail.',
-            focus: ['commit', 'step', 'test'],
-            activeEdges: ['c-s', 's-t'],
+            caption: 'Next: Introduce Parameter Object for the address. She changes the method and its callers in one go.',
+            focus: ['commit', 'step'],
+            activeEdges: ['c-s'],
+            nodeState: { commit: { tone: 'ok', badge: 'safe point' } },
+            packets: [{ path: ['commit', 'step'], label: 'parameter object' }],
+          },
+          {
+            title: 'The tests fail',
+            caption: 'She runs the tests. One call site still passes three strings, so the code no longer compiles. The tests are red.',
+            focus: ['step', 'test'],
+            activeEdges: ['s-t'],
             nodeState: { test: { tone: 'error', badge: 'red' } },
-            packets: [{ path: ['commit', 'step', 'test'], label: 'parameter object' }],
+            packets: [{ path: ['step', 'test'], label: 'run' }],
           },
           {
             title: 'Undo instead of debugging',
@@ -495,10 +519,29 @@ console.log(summary);
           },
           {
             title: 'Try again, smaller',
-            caption: 'She redoes the change in smaller pieces: add the new method first, then move each caller over, running the tests after each. Then the loop goes on until the smells are gone.',
+            caption: 'She redoes the change in smaller pieces: first add a version of `summarize` that takes a `DeliveryAddress`, then move the callers over one at a time.',
             focus: ['undo', 'step'],
             activeEdges: ['u-s'],
             packets: [{ path: ['undo', 'step'], label: 'smaller step' }],
+          },
+          {
+            title: 'Green again',
+            caption: 'After each small piece she runs the tests, and they pass. The bill text is still identical, character for character.',
+            focus: ['step', 'test'],
+            activeEdges: ['s-t'],
+            nodeState: { test: { tone: 'ok', badge: 'green' } },
+            packets: [{ path: ['step', 'test'], label: 'run' }],
+          },
+          {
+            title: 'Commit, and go round again',
+            caption: 'She commits the new safe point and picks the next smell. Every commit is a working program, so she could stop and ship after any of them.',
+            focus: ['test', 'commit', 'step'],
+            activeEdges: ['t-c', 'c-s'],
+            nodeState: { commit: { tone: 'ok', badge: 'safe point' } },
+            packets: [
+              { path: ['test', 'commit'], label: 'pass', tone: 'response' },
+              { path: ['commit', 'step'], label: 'next', delay: 1 },
+            ],
           },
         ],
       },
@@ -518,7 +561,7 @@ console.log(summary);
         title: 'OrderSummary, refactoring by refactoring',
         width: 800,
         height: 460,
-        nodes: [summaryBefore, summaryAddress, summaryExtracted, summaryAfter, lineBefore, lineAfter, addressBox, paymentBox, cardBox, upiBox, walletBox],
+        nodes: [summaryBefore, summaryAddress, summaryExtracted, summaryAfter, lineBefore, lineAfter, addressBox, paymentBox, cardBox, upiBox, walletBox, payLaterBox],
         edges: [
           { id: 'sb-l', from: 'sum-before', to: 'line-before', relation: 'dependency' },
           { id: 'sb-l2', from: 'sum-before', to: 'line-after', relation: 'dependency', hidden: true },
@@ -532,6 +575,7 @@ console.log(summary);
           { id: 'c-p', from: 'card', to: 'payment', relation: 'implements', hidden: true },
           { id: 'u-p', from: 'upi', to: 'payment', relation: 'implements', hidden: true },
           { id: 'w-p', from: 'wallet', to: 'payment', relation: 'implements', hidden: true },
+          { id: 'pl-p', from: 'paylater', to: 'payment', relation: 'implements', hidden: true },
         ],
         steps: [
           {
@@ -569,7 +613,7 @@ console.log(summary);
           },
           {
             title: 'Extract Function',
-            caption: 'Each commented block becomes a private method named after its comment: `subtotalPaise` and `deliveryFeePaise`. The comments are no longer needed, because the names say it. Tests: same output.',
+            caption: 'Each commented block becomes a private method named after its comment: `subtotalPaise` and `deliveryFeePaise`. The two magic numbers become named constants. The comments are no longer needed, because the names say it. Tests: same output.',
             hide: ['sum-address', 'sa-l', 'sa-a'],
             show: ['sum-extracted', 'se-l', 'se-a'],
             focus: ['sum-extracted'],
@@ -596,6 +640,14 @@ console.log(summary);
             focus: ['sum-after', 'line-after', 'address', 'payment', 'card', 'upi', 'wallet'],
             activeEdges: ['sf-l', 'sf-a', 'sf-p', 'c-p', 'u-p', 'w-p'],
             nodeState: { 'sum-after': { tone: 'ok', badge: 'tests green' } },
+          },
+          {
+            title: 'Priya’s ticket: one new class',
+            caption: 'Now the feature. Pay Later is one new class that implements `PaymentOption`. Priya never opens `OrderSummary`, and every test from before still passes. Refactoring first made the change small.',
+            show: ['paylater', 'pl-p'],
+            focus: ['payment', 'paylater', 'sum-after'],
+            activeEdges: ['pl-p', 'sf-p'],
+            nodeState: { paylater: { tone: 'ok', badge: 'new' }, 'sum-after': { tone: 'ok', badge: 'unchanged' } },
           },
         ],
       },

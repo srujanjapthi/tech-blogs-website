@@ -86,8 +86,11 @@
   color: var(--text);
 }
 
+/* Room for the five newest lines from the start. */
 .log {
   display: grid;
+  align-content: start;
+  min-height: calc(5 * 1.5 * 0.8rem + 4 * 4px + 22px);
   gap: 4px;
   margin: 0;
   padding: 10px 12px;
@@ -96,6 +99,13 @@
   border-radius: var(--radius-sm);
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+/* Phones: each line wraps to about two. */
+@container lab (max-width: 520px) {
+  .log {
+    min-height: calc(10 * 1.5 * 0.8rem + 4 * 4px + 22px);
+  }
 }
 
 .logTitle {

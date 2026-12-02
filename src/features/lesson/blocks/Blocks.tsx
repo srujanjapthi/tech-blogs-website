@@ -4,6 +4,7 @@ import type { Block, CalloutTone } from '@/content/types';
 import { Inline, paragraphs } from '@/lib/inline';
 import { CodeBlock } from './CodeBlock';
 import { LabBlock } from './LabBlock';
+import { useOverflowX } from './useOverflowX';
 import styles from './Blocks.module.css';
 
 /** Renders one content block. Each kind maps to a small focused component. */
@@ -14,7 +15,7 @@ export function BlockView({ block, anchorId }: { block: Block; anchorId?: string
     case 'heading':
       return (
         <h2 id={anchorId} className={styles.heading}>
-          {block.text}
+          <Inline text={block.text} />
         </h2>
       );
     case 'diagram':
@@ -75,7 +76,7 @@ const CALLOUT_LABEL: Record<CalloutTone, string> = {
 function Callout({ tone, title, text }: { tone: CalloutTone; title?: string; text: string }) {
   return (
     <aside className={styles.callout} data-tone={tone}>
-      <span className={styles.calloutLabel}>{title ?? CALLOUT_LABEL[tone]}</span>
+      <span className={styles.calloutLabel}>{title ? <Inline text={title} /> : CALLOUT_LABEL[tone]}</span>
       {paragraphs(text).map((p, i) => (
         <p key={i}>
           <Inline text={p} />
@@ -99,8 +100,16 @@ function ListBlock({ items, ordered }: { items: string[]; ordered?: boolean }) {
 }
 
 function TableBlock({ columns, rows, caption }: { columns: string[]; rows: string[][]; caption?: string }) {
+  // A table wider than the column scrolls sideways; then it also takes a Tab stop so the keyboard can scroll it.
+  const [wrapRef, overflows] = useOverflowX<HTMLDivElement>();
   return (
-    <div className={styles.tableWrap}>
+    <div
+      ref={wrapRef}
+      className={styles.tableWrap}
+      tabIndex={overflows ? 0 : undefined}
+      role={overflows ? 'region' : undefined}
+      aria-label={overflows ? `Table${caption ? `: ${caption.replace(/[`*]/g, '')}` : ''} (scrolls sideways)` : undefined}
+    >
       <table className={styles.table}>
         {caption && (
           <caption>
@@ -111,7 +120,7 @@ function TableBlock({ columns, rows, caption }: { columns: string[]; rows: strin
           <tr>
             {columns.map((c) => (
               <th key={c} scope="col">
-                {c}
+                <Inline text={c} />
               </th>
             ))}
           </tr>

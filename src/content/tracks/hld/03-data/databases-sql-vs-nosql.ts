@@ -191,7 +191,72 @@ CREATE TABLE orders (
     },
     {
       kind: 'text',
-      text: 'Let’s read it line by line. `PRIMARY KEY` makes `id` the roll number: every user gets a different one, and it can’t be empty. `NOT NULL` means the field must be filled in, and `UNIQUE` means no two users can share an email. `NUMERIC(10, 2)` stores an exact amount with two digits after the point, so ₹249.50 stays exactly 249.50.\n\nThe line that links the tables is `REFERENCES users (id)`. It makes `user_id` a foreign key, so the database refuses any order whose `user_id` doesn’t match a real user. To show Asha her orders with her name on top, you combine rows from both tables with a **join**.',
+      text: 'Let’s read it line by line. `PRIMARY KEY` makes `id` the roll number: every user gets a different one, and it can’t be empty. `NOT NULL` means the field must be filled in, and `UNIQUE` means no two users can share an email. `NUMERIC(10, 2)` stores an exact amount with two digits after the point, so ₹249.50 stays exactly 249.50.\n\nThe line that links the tables is `REFERENCES users (id)`. It makes `user_id` a foreign key, so the database refuses any order whose `user_id` doesn’t match a real user. Here’s that rule at work, when a bug in the app tries to save an order for user 999.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'An order for a user who doesn’t exist',
+        width: 800,
+        height: 340,
+        nodes: [app, engine, usersTable, ordersTable],
+        edges: [
+          { id: 'a-e', from: 'app', to: 'engine' },
+          { id: 'e-u', from: 'engine', to: 'users' },
+        ],
+        groups: [{ id: 'dbserver', label: 'Database server', x: 280, y: 20, w: 500, h: 300 }],
+        steps: [
+          {
+            title: 'The app tries to save an order',
+            caption: 'A bug in the app tries to save a ₹350 order for user 999. There is no user 999, but the app doesn’t know that. It sends an ordinary `INSERT`.',
+            focus: ['app', 'engine'],
+            activeEdges: ['a-e'],
+            packets: [{ path: ['app', 'engine'], label: 'INSERT orders' }],
+            inspect: [{ label: 'SQL', content: 'INSERT INTO orders (id, user_id, total, created_at)\nVALUES (1004, 999, 350.00, now());' }],
+          },
+          {
+            title: 'The database checks the foreign key',
+            caption: 'Before writing anything, the database checks the rule you declared: `user_id` must match an `id` in `users`. It looks for user 999 and finds nothing.',
+            focus: ['engine', 'users'],
+            activeEdges: ['e-u'],
+            nodeState: { users: { tone: 'warn', badge: '0 rows' } },
+            packets: [
+              { path: ['engine', 'users'], label: 'id = 999', tone: 'data' },
+              { path: ['users', 'engine'], label: '0 rows', tone: 'data', delay: 1 },
+            ],
+          },
+          {
+            title: 'The insert is refused',
+            caption: 'The rule is broken, so the database refuses the whole `INSERT` and sends back an error that names the rule and the missing key.',
+            focus: ['app', 'engine'],
+            activeEdges: ['a-e'],
+            nodeState: { engine: { tone: 'error', badge: 'rejected' } },
+            packets: [{ path: ['engine', 'app'], label: 'ERROR', tone: 'error' }],
+            inspect: [
+              {
+                label: 'PostgreSQL error',
+                content: 'ERROR:  insert or update on table "orders"\n        violates foreign key constraint\n        "orders_user_id_fkey"\nDETAIL:  Key (user_id)=(999) is not present in table "users".',
+              },
+            ],
+          },
+          {
+            title: 'No order points at nobody',
+            caption: 'The write never reached `orders`. It still has its three rows, and every one of them belongs to a real user. The app gets a clear error to log and fix, instead of a broken order that turns up weeks later.',
+            focus: ['app', 'orders'],
+            nodeState: { orders: { tone: 'ok', badge: 'unchanged' }, app: { tone: 'warn', note: 'logs the error' } },
+            inspect: [
+              {
+                label: 'All rows in orders',
+                content: 'id   | user_id | total\n-----+---------+--------\n1001 | 42      | 1499.00\n1002 | 7       |  799.00\n1003 | 42      |  249.50',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'Rules keep bad rows out. Now the reading side: to show Asha her orders with her name on top, you combine rows from both tables with a **join**.',
     },
     {
       kind: 'diagram',
@@ -312,7 +377,7 @@ CREATE TABLE orders (
         steps: [
           {
             title: 'Relational: tables and keys',
-            caption: 'The register, as you just saw: two tables linked by a foreign key. Queries and joins can combine them in any way, and the database enforces the schema you declared up front.',
+            caption: 'Here are Asha and her two orders, stored five different ways. First the register, as you just saw: two tables linked by a foreign key. Queries and joins can combine them in any way, and the database enforces the schema you declared up front.',
             focus: ['data', 'rel'],
             activeEdges: ['d-rel'],
             packets: [{ path: ['data', 'rel'], label: '2 tables', tone: 'data' }],
@@ -376,6 +441,19 @@ CREATE TABLE orders (
                 content: '(:User {id: 42, name: "Asha"})-[:PLACED]->(:Order {id: 1001})\n(:User {id: 42})-[:FOLLOWS]->(:User {id: 7})\n\nMATCH (a:User {id: 42})-[:FOLLOWS]->()-[:FOLLOWS]->(f)\nRETURN DISTINCT f.name',
               },
             ],
+          },
+          {
+            title: 'Same facts, different fast questions',
+            caption: 'All five hold the same facts: Asha and her two orders. What changes is which question comes cheap: any SQL query, one key, one whole record, one partition, or a chain of connections. That’s the thing to match to your app.',
+            focus: ['data', 'rel', 'kv', 'doc', 'wide', 'graph'],
+            activeEdges: ['d-rel', 'd-kv', 'd-doc', 'd-wide', 'd-graph'],
+            nodeState: {
+              rel: { badge: 'any SQL query' },
+              kv: { badge: 'by key' },
+              doc: { badge: 'whole record' },
+              wide: { badge: 'by partition' },
+              graph: { badge: 'by connection' },
+            },
           },
         ],
       },

@@ -441,7 +441,7 @@ console.log(checkout.totalPaise(35000, 6));
         steps: [
           {
             title: 'Checkout starts with a flat fee',
-            caption: 'The checkout object holds a `FlatFee` in its `feePolicy` field.',
+            caption: 'The checkout object holds a `FlatFee` in its `feePolicy` field. We will price the same order twice and swap the fee rule in between.',
             focus: ['checkout', 'flat'],
             inspect: [{ label: 'checkout', content: 'feePolicy -> flat (FlatFee, 3500)', language: 'text' }],
           },
@@ -475,8 +475,9 @@ console.log(checkout.totalPaise(35000, 6));
           },
           {
             title: 'It starts raining: swap the strategy',
-            caption: 'Your code creates a `DistanceFee` and passes it to `setFeePolicy`. Only the field changes. No method in `Checkout` changes.',
+            caption: 'Your code passes a new `DistanceFee` to `setFeePolicy`. Only the field changes: it now points at the distance policy, and the flat fee is no longer used. No method in `Checkout` changes.',
             show: ['distance', 'ch-dist'],
+            hide: ['ch-flat'],
             focus: ['code', 'checkout', 'distance'],
             activeEdges: ['c-ch'],
             packets: [{ path: ['code', 'checkout'], label: 'setFeePolicy(…)' }],

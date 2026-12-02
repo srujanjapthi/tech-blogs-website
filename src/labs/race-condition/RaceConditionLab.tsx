@@ -6,6 +6,7 @@ import {
   LabFrame,
   Missions,
   Narration,
+  StableHeight,
   Segmented,
   SimCanvas,
   SimLine,
@@ -247,8 +248,7 @@ export default function RaceConditionLab() {
         )}
         <Stat label="Result" value={outcomeLabel(outcome)} tone={outcome === 'double-booking' || outcome === 'lost-update' ? 'error' : finished ? 'ok' : 'neutral'} />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
-      {run.log.length > 0 && <History run={run} />}
+      <StableHeight>{run.log.length > 0 && <History run={run} />}</StableHeight>
       <Missions missions={missions} />
     </>
   );
@@ -260,6 +260,7 @@ export default function RaceConditionLab() {
         goal="Two threads run the same code against shared memory. Choose the order of their operations, find an order that books the last seat twice, then add a lock."
         stage={stage}
         controls={controls}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

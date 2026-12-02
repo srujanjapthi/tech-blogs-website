@@ -100,6 +100,27 @@ const rRequest: DiagramNode = {
   info: 'The finished request. It was checked before it was created, and it never changes afterward.',
 };
 
+/* ---------- Diagram 3: mistakes the builder refuses ---------- */
+
+const mCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  kind: 'generic',
+  x: 90,
+  y: 160,
+  info: 'Code that builds requests, including some with mistakes in them.',
+};
+
+const mBuilder: DiagramNode = {
+  id: 'builder',
+  label: 'b: HttpRequest.Builder',
+  kind: 'object',
+  x: 670,
+  y: 160,
+  w: 230,
+  info: 'A builder object. Its step methods check single values, and `build()` checks how the values fit together before any request exists.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -738,6 +759,94 @@ try {
     {
       kind: 'text',
       text: '**What just happened.** The menu request set only the URL, so it got GET and 10 seconds for free. The third request never existed: `build()` saw a body on a GET and refused it.\n\nAnd Friday’s bug? `newBuilder("POST")` still compiles, but `build()` refuses it the first time the line runs: "url must start with http:// or https://: POST". **A builder turns a silent mistake into a loud one, long before 9:40 pm on a Friday.**',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Mistakes the builder refuses',
+        width: 800,
+        height: 320,
+        nodes: [mCode, mBuilder],
+        edges: [{ id: 'c-b', from: 'code', to: 'builder' }],
+        steps: [
+          {
+            title: 'A menu request with a body',
+            caption: 'Three mistakes, three refusals. First, your code starts a builder for the menu URL. The method stays at its default, GET.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            packets: [{ path: ['code', 'builder'], label: 'newBuilder(url)' }],
+            inspect: [{ label: 'builder', content: 'url           = https://api.foodapp.example/menu\nmethod        = GET      (default)\nbody          = null', language: 'text' }],
+          },
+          {
+            title: 'Add a body',
+            caption: '`body("{}")` stores the body and returns the builder. Nothing checks it yet: the method could still change on the next line.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            packets: [
+              { path: ['code', 'builder'], label: 'body("{}")' },
+              { path: ['builder', 'code'], label: 'this', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'builder (changed)', content: 'body          = {}', language: 'text' }],
+          },
+          {
+            title: 'build() reads the whole order',
+            caption: 'Your code calls `build()`. Now every value is final, so the builder checks how they fit together. A GET with a body breaks a rule.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            nodeState: { builder: { tone: 'busy', badge: 'checking' } },
+            packets: [{ path: ['code', 'builder'], label: 'build()' }],
+            inspect: [{ label: 'Checks', content: 'url starts with https://      ok\nno body on GET or DELETE      fails: GET has a body', language: 'text' }],
+          },
+          {
+            title: 'Refused before it exists',
+            caption: '`build()` throws `IllegalStateException` instead of calling the constructor. No request object was created, so none can be sent.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            nodeState: { builder: { tone: 'error', badge: 'refused' } },
+            packets: [{ path: ['builder', 'code'], label: 'exception', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'Refused: GET request cannot have a body', language: 'text' }],
+          },
+          {
+            title: 'A bad value fails at its own step',
+            caption: 'A rule about one value does not wait for `build()`. `timeoutMillis(0)` throws `IllegalArgumentException` at once, so the error points at the exact call that caused it.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            nodeState: { builder: { tone: 'error', badge: 'refused' } },
+            packets: [
+              { path: ['code', 'builder'], label: 'timeoutMillis(0)' },
+              { path: ['builder', 'code'], label: 'exception', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Exception message', content: 'timeout must be positive: 0', language: 'text' }],
+          },
+          {
+            title: 'Friday’s line, with a builder',
+            caption: 'Now Friday’s mistake: the method passed where the URL belongs. It still compiles, because both are strings. With the old constructor, this line ran silently and sent orders to `POST`.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            packets: [{ path: ['code', 'builder'], label: 'newBuilder("POST")' }],
+            inspect: [{ label: 'builder', content: 'url           = POST\nmethod        = GET      (default)', language: 'text' }],
+          },
+          {
+            title: 'Caught the first time it runs',
+            caption: 'The first check in `build()` is the URL. "POST" does not start with http:// or https://, so `build()` throws.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            nodeState: { builder: { tone: 'error', badge: 'refused' } },
+            packets: [
+              { path: ['code', 'builder'], label: 'build()' },
+              { path: ['builder', 'code'], label: 'exception', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Exception message', content: 'url must start with http:// or https://: POST', language: 'text' }],
+          },
+          {
+            title: 'Loud, not silent',
+            caption: 'None of these requests exists. Each mistake stopped at the builder with a clear message, the first time the line ran, long before 9:40 pm on a Friday.',
+            focus: ['code', 'builder'],
+            activeEdges: ['c-b'],
+            nodeState: { builder: { tone: 'ok', badge: 'nothing built' } },
+          },
+        ],
+      },
     },
     {
       kind: 'think',

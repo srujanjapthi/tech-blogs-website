@@ -114,6 +114,17 @@ const stats: DiagramNode = {
   info: 'A store built for counters and time-series queries. It answers "how many clicks did my link get?" and stays off the redirect path.',
 };
 
+const scanner: DiagramNode = {
+  id: 'scanner',
+  label: 'Link scanner',
+  sublabel: 're-checks links',
+  kind: 'worker',
+  x: 565,
+  y: 370,
+  w: 146,
+  info: 'A background job that re-checks popular links against threat-intelligence lists, because a page that was harmless when the link was created can turn malicious later.',
+};
+
 const privateNet = { id: 'private', label: 'Private network', x: 310, y: 30, w: 488, h: 400 };
 
 const edges: DiagramEdge[] = [
@@ -157,6 +168,17 @@ export default defineLesson({
     {
       kind: 'text',
       text: '**The code is the token, the database is the register, and a redirect is calling out the number.**',
+    },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Short code', meaning: 'The few characters at the end of a short link, like `13uxSUa`. The service looks it up to find the long URL.' },
+        { term: 'Redirect', meaning: 'A reply that tells the browser to go to a different address, given in the `Location` header.' },
+        { term: '301 and 302', meaning: 'Two redirect status codes. A `301` says the move is permanent, so browsers may cache it and skip the service next time. A `302` sends every tap back to the service, which keeps click counts right and lets a link be disabled.' },
+        { term: 'Base62', meaning: 'Writing a number with 62 characters: the digits and the lowercase and uppercase letters. It turns a large ID into a short code.' },
+        { term: 'ID block', meaning: 'A range of IDs a server reserves from a shared counter in one go, so it can hand out unique IDs without asking for each one.' },
+        { term: 'Custom alias', meaning: 'A short code the user chooses instead of a generated one, like `short.example/diwali-sale`.' },
+      ],
     },
     { kind: 'heading', text: 'Requirements' },
     {
@@ -467,7 +489,7 @@ CREATE TABLE click_counts (
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 1: creating a short link' },
+    { kind: 'heading', text: 'Key flow: creating a short link' },
     {
       kind: 'text',
       text: 'Let’s follow Rohan’s sale link from his browser into the database.',
@@ -619,7 +641,7 @@ CREATE TABLE click_counts (
       answer:
         'With one database, that works, and it’s the simplest choice. The trouble starts when you [shard](lesson:sharding) or run several databases: each one hands out the same numbers, and a single global sequence becomes a dependency on every write ([Unique ID Generation](lesson:unique-id-generation)). ID blocks keep IDs unique across any number of servers and shards, while touching the allocator only once per million links.',
     },
-    { kind: 'heading', text: 'Key flow 2: following a short link' },
+    { kind: 'heading', text: 'Key flow: following a short link' },
     {
       kind: 'text',
       text: 'This path runs 4,000 to 12,000 times a second, so it has to be short. Here’s a first tap (a cache miss), the click counting that follows, and then a second tap (a cache hit).',
@@ -791,8 +813,15 @@ CREATE TABLE click_counts (
             ],
           },
           {
-            title: 'A second tap: cache hit',
-            caption: 'Another person taps the same link. The request reaches an app server as before, and this time the cache has the entry.',
+            title: 'A second tap',
+            caption: 'A few minutes later, another person taps the same link. Their request reaches an app server the same way, possibly a different server this time.',
+            focus: ['client', 'lb', 'app'],
+            activeEdges: ['c-lb', 'lb-app'],
+            packets: [{ path: ['client', 'lb', 'app'], label: 'GET /13uxSUa' }],
+          },
+          {
+            title: 'Cache hit',
+            caption: 'The server checks the cache first, as always. This time the entry is there, filled by the first tap, so the answer comes back from memory.',
             focus: ['app', 'cache'],
             activeEdges: ['app-cache'],
             nodeState: { cache: { tone: 'ok', badge: 'hit' } },
@@ -849,6 +878,131 @@ CREATE TABLE click_counts (
         '**Disable quickly.** Set `disabled = true`, delete the cache entry, and serve a warning page instead of the redirect. This is the operational reason for preferring `302`.',
         '**Prevent enumeration.** With sequential codes, someone who sees `13uxSUa` can try `13uxSUb` and find other people’s links. To stop that, scramble each ID with a secret key before encoding. The scramble maps every 7-character number to a different one, and only the key holder can undo it. Format-preserving encryption does exactly this. IDs 42 and 43 then give unrelated-looking codes.',
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Disabling a link that turned malicious',
+        width: 800,
+        height: 440,
+        nodes: [client, lb, app, cache, db, scanner],
+        edges: [
+          ...edges.filter((e) => ['c-lb', 'lb-app', 'app-cache', 'app-db'].includes(e.id)),
+          { id: 'scan-db', from: 'scanner', to: 'db' },
+          { id: 'scan-cache', from: 'scanner', to: 'cache' },
+        ],
+        groups: [privateNet],
+        steps: [
+          {
+            title: 'A popular link turns bad',
+            caption:
+              'A background scanner re-checks popular links against threat-intelligence lists. Last week the page behind `4kPq2Zr` was a harmless form. Today it imitates a bank’s login page, so the link must stop working now.',
+            focus: ['scanner'],
+            nodeState: { scanner: { tone: 'warn', badge: 'phishing' } },
+            inspect: [
+              {
+                label: 'Re-scan result',
+                content: lines(
+                  'code       4kPq2Zr',
+                  'long_url   https://login-verify.example/bank',
+                  'clicks     about 900 in the last hour',
+                  'verdict    phishing (threat list match)',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Mark it disabled',
+            caption: 'The scanner sets `disabled = true` on the row. The database is the source of truth, so from now on every lookup that reaches it sees the link as disabled.',
+            focus: ['scanner', 'db'],
+            activeEdges: ['scan-db'],
+            packets: [
+              { path: ['scanner', 'db'], label: 'UPDATE …' },
+              { path: ['db', 'scanner'], label: 'UPDATE 1', tone: 'data', delay: 1 },
+            ],
+            nodeState: { db: { tone: 'ok', badge: 'disabled' } },
+            inspect: [
+              {
+                label: 'SQL',
+                content: lines(
+                  'UPDATE urls',
+                  'SET disabled = true',
+                  "WHERE code = '4kPq2Zr';",
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Delete the cache entry',
+            caption:
+              'The link is popular, so its mapping sits in the cache with hours of its TTL left. Waiting for it to expire would send hundreds more people to the fake page. Deleting it sends the next click to the database.',
+            focus: ['scanner', 'cache'],
+            activeEdges: ['scan-cache'],
+            packets: [{ path: ['scanner', 'cache'], label: 'DEL url:4kPq2Zr', tone: 'data' }],
+            nodeState: { cache: { tone: 'ok', badge: 'entry deleted' } },
+            inspect: [{ label: 'Cache command', content: 'DEL url:4kPq2Zr' }],
+          },
+          {
+            title: 'Someone taps the link',
+            caption: 'A minute later, someone taps `short.example/4kPq2Zr` in an old WhatsApp forward. The request arrives like any other.',
+            focus: ['client', 'lb', 'app'],
+            activeEdges: ['c-lb', 'lb-app'],
+            packets: [{ path: ['client', 'lb', 'app'], label: 'GET /4kPq2Zr' }],
+          },
+          {
+            title: 'Cache miss',
+            caption: 'The entry was deleted, so the cache has nothing for this code.',
+            focus: ['app', 'cache'],
+            activeEdges: ['app-cache'],
+            packets: [
+              { path: ['app', 'cache'], label: 'GET url:4kPq2Zr' },
+              { path: ['cache', 'app'], label: '(nil)', tone: 'data', delay: 1 },
+            ],
+            nodeState: { cache: { tone: 'warn', badge: 'miss' } },
+          },
+          {
+            title: 'The row says disabled',
+            caption: 'The same primary-key lookup as any redirect. The row exists, but `disabled` is true, so there will be no redirect.',
+            focus: ['app', 'db'],
+            activeEdges: ['app-db'],
+            packets: [
+              { path: ['app', 'db'], label: 'SELECT …' },
+              { path: ['db', 'app'], label: 'disabled: true', tone: 'data', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'Row returned',
+                content: lines(
+                  'long_url   | https://login-verify.example/bank',
+                  'expires_at | null',
+                  'disabled   | true',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'A warning instead of a redirect',
+            caption:
+              'The server answers `410 Gone` with a short warning page, and the visitor never reaches the fake login. The change worked on the very next click, because with a `302` every click comes back to us. A `301` cached in browsers would have kept sending people to the phishing page.',
+            focus: ['client', 'lb', 'app'],
+            activeEdges: ['c-lb', 'lb-app'],
+            packets: [{ path: ['app', 'lb', 'client'], label: '410 + warning', tone: 'error' }],
+            nodeState: { client: { tone: 'warn', badge: '410 Gone' } },
+            inspect: [
+              {
+                label: 'HTTP response',
+                content: lines(
+                  'HTTP/1.1 410 Gone',
+                  'Content-Type: text/html; charset=utf-8',
+                  '',
+                  '<h1>This link has been disabled</h1>',
+                  '<p>It was reported as unsafe.</p>',
+                ),
+              },
+            ],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

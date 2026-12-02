@@ -107,6 +107,29 @@ const rIdli: DiagramNode = {
   info: 'Idli vada, the second leaf inside the Breakfast section. Price: ₹60, stored as 6000 paise.',
 };
 
+/* ---------- Before Composite: two lists, and print loses the order ---------- */
+
+const tMenu: DiagramNode = {
+  ...rMenu,
+  info: 'The first-version menu, "Lakshmi Bhavan". It keeps dishes in `items` and sections in `subMenus`: two lists.',
+};
+
+const tBreakfast: DiagramNode = {
+  ...rBreakfast,
+  x: 520,
+  y: 90,
+  info: 'The Breakfast section. Lakshmi added it to the menu first, so it sits in the menu’s `subMenus` list.',
+};
+
+const tCoffee: DiagramNode = {
+  ...rCoffee,
+  x: 520,
+  y: 290,
+  info: 'Filter coffee. Lakshmi added it second, but as a dish it goes into the separate `items` list.',
+};
+
+const tDosa: DiagramNode = { ...rDosa, x: 715, y: 210, w: 160 };
+
 export default defineLesson({
   blocks: [
     {
@@ -339,6 +362,85 @@ menu.print('');
 //     Masala dosa: ₹90`,
         },
       ],
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two lists, so print loses Lakshmi’s order',
+        width: 800,
+        height: 350,
+        nodes: [rCode, tMenu, tBreakfast, tCoffee, tDosa],
+        edges: [
+          { id: 'c-m', from: 'code', to: 'menu' },
+          { id: 'm-subs', from: 'menu', to: 'breakfast', label: 'subMenus' },
+          { id: 'm-items', from: 'menu', to: 'coffee', label: 'items' },
+          { id: 'b-items', from: 'breakfast', to: 'dosa', label: 'items' },
+        ],
+        steps: [
+          {
+            title: 'Two lists inside one menu',
+            caption: 'Lakshmi added Breakfast first, then filter coffee. The menu filed the section in `subMenus` and the dish in `items`. Nothing records which came first.',
+            focus: ['menu', 'breakfast', 'coffee'],
+            activeEdges: ['m-subs', 'm-items'],
+            inspect: [{ label: 'menu', content: 'items    = [coffee]\nsubMenus = [breakfast]', language: 'text' }],
+          },
+          {
+            title: 'Your code asks for a printout',
+            caption: 'Your code calls `menu.print("")` to show the whole menu.',
+            focus: ['code', 'menu'],
+            activeEdges: ['c-m'],
+            packets: [{ path: ['code', 'menu'], label: 'print("")' }],
+          },
+          {
+            title: 'The menu prints its own line',
+            caption: 'The menu adds up its total, ₹120, and prints its name with it.',
+            focus: ['menu'],
+            nodeState: { menu: { tone: 'busy', badge: 'printing' } },
+            inspect: [{ label: 'Console', content: 'Lakshmi Bhavan [₹120]', language: 'text' }],
+          },
+          {
+            title: 'Dishes first, always',
+            caption: 'The first loop walks `items`. Filter coffee is the only dish, so it prints next, one level in.',
+            focus: ['menu', 'coffee'],
+            activeEdges: ['m-items'],
+            packets: [{ path: ['menu', 'coffee'], label: 'print("  ")' }],
+            inspect: [{ label: 'Console', content: 'Lakshmi Bhavan [₹120]\n  Filter coffee: ₹30', language: 'text' }],
+          },
+          {
+            title: 'Then the sections',
+            caption: 'Only after every dish does the second loop walk `subMenus`. Breakfast prints its line.',
+            focus: ['menu', 'breakfast'],
+            activeEdges: ['m-subs'],
+            packets: [{ path: ['menu', 'breakfast'], label: 'print("  ")' }],
+            inspect: [{ label: 'Console', content: 'Lakshmi Bhavan [₹120]\n  Filter coffee: ₹30\n  Breakfast [₹90]', language: 'text' }],
+          },
+          {
+            title: 'Breakfast prints its dish',
+            caption: 'Breakfast runs the same two loops one level down. Its only entry, the masala dosa, prints two levels in.',
+            focus: ['breakfast', 'dosa'],
+            activeEdges: ['b-items'],
+            packets: [{ path: ['breakfast', 'dosa'], label: 'print("    ")' }],
+            inspect: [
+              {
+                label: 'Console',
+                content: 'Lakshmi Bhavan [₹120]\n  Filter coffee: ₹30\n  Breakfast [₹90]\n    Masala dosa: ₹90',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'The order is gone',
+            caption: 'Coffee printed before Breakfast, though Lakshmi added it second. Two separate lists cannot remember an order across them, and every new kind of entry would need a third list and a third loop.',
+            focus: ['menu', 'breakfast', 'coffee'],
+            activeEdges: ['m-subs', 'm-items'],
+            nodeState: {
+              coffee: { tone: 'warn', badge: 'added 2nd' },
+              breakfast: { tone: 'warn', badge: 'added 1st' },
+            },
+            inspect: [{ label: 'Added, then printed', content: 'added:   Breakfast, Filter coffee\nprinted: Filter coffee, Breakfast', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

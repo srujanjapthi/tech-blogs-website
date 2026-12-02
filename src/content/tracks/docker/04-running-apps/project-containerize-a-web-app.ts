@@ -411,6 +411,17 @@ export default defineLesson({
       kind: 'text',
       text: 'It’s Monday, just after lunch, and Acme’s team lead has two requests for Maya. Neha joins the team tomorrow, and she should be able to run the notes app with one command. And the next release must be the exact image that was tested, not something rebuilt on a server.\n\nSo this afternoon, Maya takes notes-api from a folder of source code to a running, healthy, three-container app: the API, PostgreSQL 17 and Redis 7. Then she ships the API image to a registry. Nearly every step uses something from an earlier lesson, linked where it first matters. The goal isn’t only a setup that works. It’s one she can explain line by line.\n\nOne thing has changed since the earlier lessons. notes-api has moved from plain JavaScript (`server.js` and `src/*.js`) to TypeScript, a typed form of JavaScript. Node.js runs JavaScript, so `npm run build` compiles `src/*.ts` into plain JavaScript in `dist/`, and the app starts with `node dist/server.js`. That adds a compile step, and the Dockerfile gets a separate build stage for the compiler.',
     },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Multi-stage build', meaning: 'A Dockerfile with several `FROM` stages. Build in one, then copy only what the app needs into a small final image.' },
+        { term: 'Healthcheck', meaning: 'A command Docker runs inside a container every few seconds to see whether the app is really working, not just running.' },
+        { term: '`depends_on` with `service_healthy`', meaning: 'A Compose setting that starts a service only after the services it needs pass their healthchecks.' },
+        { term: 'Named volume', meaning: 'Storage that Docker manages and keeps when containers are removed. Here it holds the database files.' },
+        { term: 'Secret file', meaning: 'A password mounted into the container as a file under `/run/secrets/`, so it never sits in the image or in environment variables.' },
+        { term: 'Image digest', meaning: 'A `sha256:` fingerprint of an image’s exact contents. Pulling by digest gets exactly the image that was tested.' },
+      ],
+    },
     { kind: 'heading', text: 'What “done” means' },
     {
       kind: 'text',
@@ -473,7 +484,7 @@ export default defineLesson({
       kind: 'text',
       text: '**A container-friendly app takes its settings from outside, listens on every interface and leaves when asked.**',
     },
-    { kind: 'heading', text: 'Step 1: .dockerignore' },
+    { kind: 'heading', text: 'The .dockerignore file' },
     {
       kind: 'text',
       text: 'Around two, Maya starts on the Docker files. The build context is everything in the folder that Docker sends to the builder, and a [.dockerignore](lesson:build-cache-and-layer-order) file keeps it small and safe. Excluding `node_modules` and `dist` means the image always gets dependencies and compiled code built inside it, for Linux, never copied from a laptop. Excluding `secrets` and `.env` means a careless `COPY . .` can never put a password in a layer.',
@@ -484,7 +495,7 @@ export default defineLesson({
       caption: '.dockerignore',
       code: dockerignore,
     },
-    { kind: 'heading', text: 'Step 2: the Dockerfile' },
+    { kind: 'heading', text: 'The Dockerfile' },
     {
       kind: 'text',
       text: 'Now the image itself. Read it once from top to bottom; the notes after it explain each choice.',
@@ -510,7 +521,7 @@ export default defineLesson({
       kind: 'text',
       text: '**Build with everything, ship with almost nothing.**',
     },
-    { kind: 'heading', text: 'Step 3: compose.yaml' },
+    { kind: 'heading', text: 'The compose.yaml file' },
     {
       kind: 'text',
       text: 'Next, one file that starts all three services in the right order.',
@@ -536,7 +547,7 @@ export default defineLesson({
         'Redis gets `--save 60 1`: write a snapshot to `/data` every 60 seconds if at least one key changed. The cache can be rebuilt from Postgres, so losing a minute of it is fine.',
       ],
     },
-    { kind: 'heading', text: 'Step 4: first run' },
+    { kind: 'heading', text: 'The first run' },
     {
       kind: 'text',
       text: 'A little after three, Maya runs everything for the first time, exactly the way Neha will tomorrow.',
@@ -589,7 +600,10 @@ export default defineLesson({
             focus: ['compose', 'build'],
             activeEdges: ['c-b'],
             nodeState: { build: { tone: 'busy', badge: 'building' } },
-            packets: [{ path: ['compose', 'build'], label: 'build api' }],
+            packets: [
+              { path: ['compose', 'build'], label: 'build api' },
+              { path: ['build', 'compose'], label: 'image tagged', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Build stages (simplified)',
@@ -664,11 +678,16 @@ export default defineLesson({
           },
           {
             title: 'Start api, as a non-root user',
-            caption: 'Compose creates the `api` container from the image it just built, with the secret mounted, a read-only root filesystem and no capabilities.',
+            caption: 'Compose creates the `api` container from the image it just built, with the secret mounted, a read-only root filesystem and no capabilities. Everything is started, so `up -d` returns and Maya gets her terminal back.',
             show: ['api', 'b-a', 's-a'],
-            focus: ['build', 'api', 'secret'],
-            activeEdges: ['b-a', 's-a'],
+            focus: ['maya', 'compose', 'build', 'api', 'secret'],
+            activeEdges: ['b-a', 's-a', 'm-c'],
             nodeState: { db: { tone: 'ok', badge: 'healthy' }, cache: { tone: 'ok', badge: 'healthy' }, api: { tone: 'busy', badge: 'starting' } },
+            packets: [
+              { path: ['build', 'api'], label: 'image', tone: 'data' },
+              { path: ['secret', 'api'], label: 'mounted', tone: 'data' },
+              { path: ['compose', 'maya'], label: 'started', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Inside the api container', content: lines('$ docker compose exec api id', 'uid=1000(node) gid=1000(node) groups=1000(node)') }],
           },
           {
@@ -681,6 +700,8 @@ export default defineLesson({
             packets: [
               { path: ['api', 'db'], label: 'connect', tone: 'data' },
               { path: ['api', 'cache'], label: 'connect', tone: 'data' },
+              { path: ['db', 'api'], label: 'connected', tone: 'response', delay: 1 },
+              { path: ['cache', 'api'], label: 'connected', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'docker compose logs api', content: 'api-1  | notes-api listening on 0.0.0.0:3000' }],
           },
@@ -693,10 +714,14 @@ export default defineLesson({
           },
           {
             title: 'The app is ready',
-            caption: 'Three healthy containers, one private network, two volumes and one secret. Only the API is published, on `127.0.0.1:8080`.',
-            focus: ['api', 'db', 'cache', 'vol', 'secret'],
-            activeEdges: ['a-d', 'a-r', 'd-v'],
+            caption: 'Maya checks with `docker compose ps`: three healthy containers, one private network, two volumes and one secret. Only the API is published, on `127.0.0.1:8080`.',
+            focus: ['maya', 'compose', 'api', 'db', 'cache', 'vol', 'secret'],
+            activeEdges: ['m-c', 'a-d', 'a-r', 'd-v'],
             nodeState: { db: { tone: 'ok', badge: 'healthy' }, cache: { tone: 'ok', badge: 'healthy' }, api: { tone: 'ok', badge: 'healthy' } },
+            packets: [
+              { path: ['maya', 'compose'], label: 'ps' },
+              { path: ['compose', 'maya'], label: 'all healthy', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'docker compose ps (trimmed)',
@@ -779,7 +804,7 @@ export default defineLesson({
             focus: ['api', 'cache'],
             activeEdges: ['a-r'],
             nodeState: { cache: { tone: 'warn', badge: 'miss' } },
-            packets: [{ path: ['cache', 'api'], label: '(nil)', tone: 'data' }],
+            packets: [{ path: ['cache', 'api'], label: '(nil)', tone: 'response' }],
           },
           {
             title: 'Query the database',
@@ -795,7 +820,7 @@ export default defineLesson({
             focus: ['api', 'db'],
             activeEdges: ['a-d'],
             nodeState: { db: { tone: 'ok', badge: '3 rows' } },
-            packets: [{ path: ['db', 'api'], label: '3 rows', tone: 'data' }],
+            packets: [{ path: ['db', 'api'], label: '3 rows', tone: 'response' }],
             inspect: [
               {
                 label: 'Rows returned',
@@ -839,13 +864,14 @@ export default defineLesson({
           },
           {
             title: 'The next request is a cache hit',
-            caption: 'A second `GET /notes` within 30 seconds finds `notes:all` in Redis. The database isn’t touched at all.',
-            focus: ['api', 'cache'],
-            activeEdges: ['a-r'],
-            nodeState: { cache: { tone: 'ok', badge: 'hit' }, db: { note: 'not involved' } },
+            caption: 'A second `GET /notes` within 30 seconds finds `notes:all` in Redis, and the API answers `curl` straight away. The database isn’t touched at all.',
+            focus: ['curl', 'port', 'api', 'cache'],
+            activeEdges: ['a-r', 'p-a', 'c-p'],
+            nodeState: { cache: { tone: 'ok', badge: 'hit' }, db: { note: 'not involved' }, curl: { tone: 'ok', badge: '200 OK' } },
             packets: [
               { path: ['api', 'cache'], label: 'GET notes:all' },
-              { path: ['cache', 'api'], label: 'cached list', tone: 'data', delay: 1 },
+              { path: ['cache', 'api'], label: 'cached list', tone: 'response', delay: 1 },
+              { path: ['api', 'port', 'curl'], label: '200 OK', tone: 'response', delay: 2 },
             ],
           },
         ],
@@ -971,7 +997,10 @@ export default defineLesson({
             focus: ['ci', 'scan'],
             activeEdges: ['ci-scan'],
             nodeState: { scan: { tone: 'ok', badge: 'clean' }, ci: { tone: 'ok', badge: 'passed' } },
-            packets: [{ path: ['scan', 'ci'], label: 'exit code 0', tone: 'response' }],
+            packets: [
+              { path: ['ci', 'scan'], label: 'new image' },
+              { path: ['scan', 'ci'], label: 'exit code 0', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Scan result (trimmed)', content: 'Total: 0 (HIGH: 0, CRITICAL: 0)' }],
           },
           {
@@ -979,7 +1008,10 @@ export default defineLesson({
             caption: 'Only layers the registry doesn’t have yet are uploaded. The registry answers with the image’s **digest**, a SHA-256 hash of its manifest that identifies these exact bytes: the batch number.',
             focus: ['ci', 'reg'],
             activeEdges: ['ci-reg'],
-            packets: [{ path: ['ci', 'reg'], label: 'push 1.4.2', tone: 'data' }],
+            packets: [
+              { path: ['ci', 'reg'], label: 'push 1.4.2', tone: 'data' },
+              { path: ['reg', 'ci'], label: 'digest', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'docker push (trimmed)',
@@ -999,7 +1031,10 @@ export default defineLesson({
             caption: 'The server’s Compose file names the image by digest, not just by tag. A tag can be moved later; a digest can’t. A signing step with Cosign or Notation would sit between push and deploy.',
             focus: ['reg', 'server'],
             activeEdges: ['reg-srv'],
-            packets: [{ path: ['reg', 'server'], label: 'layers', tone: 'data' }],
+            packets: [
+              { path: ['server', 'reg'], label: 'pull @sha256:7c1e' },
+              { path: ['reg', 'server'], label: 'layers', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'compose.yaml on the server',

@@ -21,8 +21,13 @@ export function Stat({ label, value, tone = 'neutral', hint }: StatProps) {
   );
 }
 
-export function StatRow({ children }: { children: ReactNode }) {
-  return <div className={styles.statRow}>{children}</div>;
+/** A row of stats. `columns={3}` keeps six tiles in two even rows instead of five and one. */
+export function StatRow({ children, columns }: { children: ReactNode; columns?: 3 }) {
+  return (
+    <div className={styles.statRow} data-columns={columns}>
+      {children}
+    </div>
+  );
 }
 
 interface MeterProps {

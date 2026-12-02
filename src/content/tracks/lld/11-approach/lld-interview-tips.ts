@@ -103,6 +103,28 @@ const gFine: DiagramNode = {
   info: '**FinePolicy**: the fine rules behind an interface. A library that charges differently gets a new class, and `Library` does not change.',
 };
 
+const gPerDay: DiagramNode = {
+  id: 'per-day',
+  label: 'PerDayFinePolicy',
+  kind: 'class',
+  x: 585,
+  y: 410,
+  members: ['- paisePerDay: long', '- maxPaise: long'],
+  hidden: true,
+  info: '**PerDayFinePolicy**: a fine per day late, up to a cap. Built with 500 and 20000 paise, it charges ₹5 a day and at most ₹200.',
+};
+
+const gNoFine: DiagramNode = {
+  id: 'no-fine',
+  label: 'NoFinePolicy',
+  kind: 'class',
+  x: 735,
+  y: 410,
+  members: [],
+  hidden: true,
+  info: '**NoFinePolicy**: never charges, for a library such as a children’s reading room.',
+};
+
 /* ---------- Code ---------- */
 
 const FINE_JAVA = `public interface FinePolicy {
@@ -377,7 +399,7 @@ export default defineLesson({
           },
           {
             title: 'Walk the interviewer through it',
-            caption: 'Explain the classes and why each exists, run the demo, and name your trade-offs. Then say what you would do next: holds, fines, and making checkout safe when two requests arrive at once.',
+            caption: 'Explain the classes and why each exists, run the demo, and name your trade-offs. Then say what you would do next: holds, fines, and making checkout safe when two requests arrive at once. At minute 90 the interviewer has seen it run, refusals included.',
             focus: ['p5', 'p6'],
             activeEdges: ['e56'],
             packets: [{ path: ['p5', 'p6'], label: 'working code', tone: 'data' }],
@@ -434,8 +456,10 @@ export default defineLesson({
         title: 'Splitting a God class',
         width: 800,
         height: 480,
-        nodes: [gGod, gLibrary, gMember, gLoan, gItem, gFine],
+        nodes: [gGod, gLibrary, gMember, gLoan, gItem, gFine, gPerDay, gNoFine],
         edges: [
+          { id: 'pd-fine', from: 'per-day', to: 'fine', relation: 'implements', hidden: true },
+          { id: 'nf-fine', from: 'no-fine', to: 'fine', relation: 'implements', hidden: true },
           { id: 'lib-member', from: 'library', to: 'member', relation: 'aggregation', hidden: true },
           { id: 'lib-loan', from: 'library', to: 'loan', relation: 'association', hidden: true },
           { id: 'member-loan', from: 'member', to: 'loan', relation: 'association', hidden: true },
@@ -478,10 +502,17 @@ export default defineLesson({
           },
           {
             title: 'The dates move to Loan',
-            caption: 'The due date and the lateness calculation move into `Loan`, the class for one borrowing. The library keeps the active loans, and each member points to its own.',
-            show: ['loan', 'lib-loan', 'member-loan'],
-            focus: ['library', 'member', 'loan'],
-            activeEdges: ['lib-loan', 'member-loan'],
+            caption: 'The due date and the lateness calculation move into `Loan`, the class for one borrowing. The `dueDates` map is gone, and the library keeps the active loans instead.',
+            show: ['loan', 'lib-loan'],
+            focus: ['library', 'loan'],
+            activeEdges: ['lib-loan'],
+          },
+          {
+            title: 'Each member points to its loans',
+            caption: 'Each `Member` holds its own loans, which is how `canBorrow()` counts them. Nothing about a member is spread across maps any more.',
+            show: ['member-loan'],
+            focus: ['member', 'loan'],
+            activeEdges: ['member-loan'],
           },
           {
             title: 'The shelf status moves to BookItem',
@@ -496,6 +527,20 @@ export default defineLesson({
             show: ['fine', 'lib-fine'],
             focus: ['library', 'fine'],
             activeEdges: ['lib-fine'],
+          },
+          {
+            title: 'A first fine rule',
+            caption: 'The fine follow-up later in this lesson lands here. `PerDayFinePolicy`, built with ₹5 a day and a ₹200 cap, implements `FinePolicy`.',
+            show: ['per-day', 'pd-fine'],
+            focus: ['fine', 'per-day'],
+            activeEdges: ['pd-fine'],
+          },
+          {
+            title: 'A second rule, nothing else touched',
+            caption: '`NoFinePolicy` charges nothing. Adding it changed no other class: not `PerDayFinePolicy`, and not `Library`.',
+            show: ['no-fine', 'nf-fine'],
+            focus: ['fine', 'no-fine', 'library'],
+            activeEdges: ['nf-fine', 'lib-fine'],
           },
           {
             title: 'Each follow-up now has one home',

@@ -73,6 +73,12 @@ const monitor: DiagramNode = {
   info: 'A process that checks the leader’s health and runs the failover. Depending on the setup, it’s a separate tool, the followers themselves, or a managed cloud service.',
 };
 
+const sbApp1: DiagramNode = { id: 'app1', label: 'App server 1', sublabel: 'on side 1', kind: 'server', x: 120, y: 100, w: 150, info: 'One of two app servers. When the network splits, it ends up on the same side as db-1.' };
+const sbApp2: DiagramNode = { id: 'app2', label: 'App server 2', sublabel: 'on side 2', kind: 'server', x: 120, y: 290, w: 150, info: 'The other app server. After the split it can’t reach db-1, so it gets repointed to whichever server the monitor promotes.' };
+const sbDb1: DiagramNode = { id: 'db1', label: 'db-1', sublabel: 'leader', kind: 'database', x: 400, y: 100, w: 150, info: 'The leader. In this story it never crashes: it’s only cut off from the other side by a network fault.' };
+const sbDb2: DiagramNode = { id: 'db2', label: 'db-2', sublabel: 'follower', kind: 'database', x: 400, y: 290, w: 150, info: 'A follower, fully caught up when the network splits.' };
+const sbMon: DiagramNode = { ...monitor, x: 660, y: 290, info: 'The failover manager. It can only judge db-1 by whether its health checks get answers.' };
+
 const client: DiagramNode = { id: 'client', label: 'Client', sublabel: 'N=3, W=2, R=2', kind: 'server', x: 120, y: 190, w: 150, info: 'Sends each write to all three replicas and reads from two of them. In some systems a coordinator node does this for the client.' };
 const r1: DiagramNode = { id: 'r1', label: 'Replica 1', kind: 'database', x: 580, y: 70, w: 150, info: 'One of three equal replicas. Any of them accepts reads and writes. There is no leader.' };
 const r2: DiagramNode = { id: 'r2', label: 'Replica 2', kind: 'database', x: 580, y: 190, w: 150, info: 'One of three equal replicas.' };
@@ -137,7 +143,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The write goes to the leader',
-            caption: 'Asha taps Save on her new name. The app sends the update to the leader, because only the leader accepts writes. Followers are typically read-only.',
+            caption: 'One leader and two followers, all at log position 1042. Asha taps Save on her new name. The app sends the update to the leader, because only the leader accepts writes. Followers are typically read-only.',
             focus: ['app', 'leader'],
             activeEdges: ['a-l'],
             nodeState: { leader: { badge: 'log at #1042' }, f1: { badge: 'at #1042' }, f2: { badge: 'at #1042' } },
@@ -178,7 +184,7 @@ export default defineLesson({
           },
           {
             title: 'Reads can go to a follower',
-            caption: 'The next time someone opens Asha’s profile, the app can read from a follower and spare the leader. Follower 1 has applied 1043, so it returns the new name.',
+            caption: 'The next time someone opens Asha’s profile, the app can read from a follower and spare the leader. Follower 1 has applied 1043, so it returns the new name. One place took the write, and the copies now share the reading.',
             focus: ['app', 'f1'],
             activeEdges: ['a-f1'],
             nodeState: { f1: { tone: 'ok', badge: 'at #1043' } },
@@ -214,7 +220,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A write arrives',
-            caption: 'The app sends a write to the leader and waits for the answer.',
+            caption: 'This time the leader is set up to wait for follower 1 before it says yes, and not to wait for follower 2. The app sends a write to the leader and waits for the answer.',
             focus: ['app', 'leader'],
             activeEdges: ['a-l'],
             nodeState: { app: { note: 'waiting…' } },
@@ -252,6 +258,12 @@ export default defineLesson({
             activeEdges: ['a-l'],
             nodeState: { leader: { tone: 'ok', badge: 'log at #1044' }, f1: { tone: 'ok', badge: 'has #1044' }, f2: { tone: 'busy', badge: 'applying' } },
             packets: [{ path: ['leader', 'app'], label: 'COMMIT OK', tone: 'response' }],
+          },
+          {
+            title: 'Follower 2 catches up on its own',
+            caption: 'A moment later follower 2 finishes too, and nobody waited for it. Had the leader died in between, follower 1 would still have held the write. That safety is what the extra round trip bought.',
+            focus: ['leader', 'f1', 'f2'],
+            nodeState: { leader: { tone: 'ok', badge: 'log at #1044' }, f1: { tone: 'ok', badge: 'has #1044' }, f2: { tone: 'ok', badge: 'has #1044' } },
           },
         ],
       },
@@ -307,11 +319,14 @@ export default defineLesson({
             focus: ['app', 'leader'],
             activeEdges: ['a-l'],
             nodeState: { leader: { tone: 'ok', badge: 'Asha K. #1045' }, f1: { badge: 'Asha #1044' } },
-            packets: [{ path: ['app', 'leader'], label: 'UPDATE users' }],
+            packets: [
+              { path: ['app', 'leader'], label: 'UPDATE users' },
+              { path: ['leader', 'app'], label: 'COMMIT OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: '"Saved"',
-            caption: 'The leader confirms, and the app tells Asha her change was saved. The leader has started sending 1045 to the follower, but it hasn’t arrived yet.',
+            caption: 'The app tells Asha her change was saved. The leader has started sending 1045 to the follower, but it hasn’t arrived yet.',
             focus: ['user', 'app'],
             activeEdges: ['u-a'],
             nodeState: { leader: { badge: 'Asha K. #1045' }, f1: { tone: 'warn', badge: 'Asha #1044' } },
@@ -345,8 +360,28 @@ export default defineLesson({
             packets: [{ path: ['app', 'user'], label: 'name: Asha', tone: 'response' }],
           },
           {
+            title: 'The fix: check the log position',
+            caption: 'Now the same reload with one of the fixes described below. The app remembers that Asha’s last write was at position 1045. The follower has only reached 1044, so this read goes to the leader instead.',
+            focus: ['app', 'leader', 'f1'],
+            activeEdges: ['a-l'],
+            nodeState: { app: { tone: 'busy', badge: 'needs #1045' }, leader: { tone: 'ok', badge: 'Asha K. #1045' }, f1: { tone: 'warn', badge: 'Asha #1044' } },
+            packets: [
+              { path: ['app', 'leader'], label: 'SELECT name' },
+              { path: ['leader', 'app'], label: '"Asha K."', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Routing check (sketch)', content: 'last write by Asha    at #1045\nfollower has applied  up to #1044\n1044 < 1045  ->  read from the leader' }],
+          },
+          {
+            title: 'Asha sees her new name',
+            caption: 'The page shows "Asha K.", exactly what she saved. Only Asha’s reads needed this care, and only for a moment. Everyone else kept reading from the follower.',
+            focus: ['user', 'app'],
+            activeEdges: ['u-a'],
+            nodeState: { user: { tone: 'ok', badge: 'new name' }, f1: { tone: 'warn', badge: 'Asha #1044' } },
+            packets: [{ path: ['app', 'user'], label: 'name: Asha K.', tone: 'response' }],
+          },
+          {
             title: 'A moment later, the follower catches up',
-            caption: 'Record 1045 reaches the follower and is applied. A reload now would show the new name. Nothing was lost. The read simply came too early.',
+            caption: 'Record 1045 reaches the follower and is applied, so it can serve Asha’s reads again. Nothing was ever lost. Without the fix, her first read simply came too early.',
             focus: ['leader', 'f1'],
             activeEdges: ['l-f'],
             nodeState: { leader: { badge: 'Asha K. #1045' }, f1: { tone: 'ok', badge: 'Asha K. #1045' } },
@@ -451,12 +486,15 @@ export default defineLesson({
             focus: ['app', 'db2'],
             activeEdges: ['a-2'],
             nodeState: { db1: { tone: 'error', badge: 'down' }, db2: { tone: 'ok', badge: 'LEADER #1051' }, app: { tone: 'ok', note: 'writes work again' } },
-            packets: [{ path: ['app', 'db2'], label: 'UPDATE …' }],
+            packets: [
+              { path: ['app', 'db2'], label: 'UPDATE …' },
+              { path: ['db2', 'app'], label: 'COMMIT OK', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'New leader’s log', content: '#1050  (last entry from db-1)\n#1051  new write, accepted by db-2\n\nNote: db-1 also had a #1051, with different data.' }],
           },
           {
             title: 'The old leader comes back',
-            caption: 'When db-1 restarts, it must rejoin as a **follower** of db-2, not carry on as leader. Its own entry 1051 clashes with db-2’s, so db-1 throws it away and copies db-2’s log instead.',
+            caption: 'When db-1 restarts, it must rejoin as a **follower** of db-2, not carry on as leader. Its own entry 1051 clashes with db-2’s, so db-1 throws it away and copies db-2’s log instead. The cluster has three copies again, minus one write that was confirmed and then lost.',
             focus: ['db1', 'db2'],
             activeEdges: ['1-2'],
             nodeState: { db1: { tone: 'warn', badge: 'follower now' }, db2: { tone: 'ok', badge: 'LEADER #1051' } },
@@ -476,6 +514,99 @@ export default defineLesson({
         '**Split brain.** What if the old leader wasn’t dead, only cut off by a network problem? It may keep accepting writes while the new leader does too. Two leaders means two versions of the data drifting apart. Systems guard against this by **fencing** the old leader (cutting its power or blocking its access). They also elect leaders with a **consensus protocol**, a set of rules that lets servers agree on one leader by majority vote ([Consensus and Leader Election](lesson:consensus-and-leader-election)).',
         '**Choosing the timeout.** Detecting a failure always means waiting long enough to be fairly sure. A false alarm triggers a failover nobody needed, with all the risks above.',
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Split brain is the scariest of the three, so here it is step by step. Nothing crashes in this story. A network fault simply cuts db-1 and one app server off from everything else.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Split brain: the old leader was only cut off',
+        width: 800,
+        height: 390,
+        nodes: [sbApp1, sbApp2, sbDb1, sbDb2, sbMon],
+        edges: [
+          { id: 'a1-1', from: 'app1', to: 'db1' },
+          { id: 'a2-1', from: 'app2', to: 'db1' },
+          { id: 'a2-2', from: 'app2', to: 'db2', hidden: true },
+          { id: '1-2', from: 'db1', to: 'db2' },
+          { id: 'x12', from: 'db1', to: 'db2', dashed: true, hidden: true },
+          { id: 'm-1', from: 'mon', to: 'db1', dashed: true },
+          { id: 'm-2', from: 'mon', to: 'db2', dashed: true },
+        ],
+        groups: [
+          { id: 'side1', label: 'Side 1: db-1 and app server 1', x: 20, y: 30, w: 760, h: 140, hidden: true },
+          { id: 'side2', label: 'Side 2: everything else', x: 20, y: 200, w: 760, h: 175, hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Before the split',
+            caption: 'db-1 is the leader, and both app servers send their writes to it. db-2 follows, caught up at log position 1050. The monitor checks db-1’s health every few seconds.',
+            focus: ['app1', 'app2', 'db1', 'db2', 'mon'],
+            activeEdges: ['a1-1', 'a2-1', '1-2', 'm-1'],
+            nodeState: { db1: { tone: 'ok', badge: 'LEADER #1050' }, db2: { badge: 'at #1050' } },
+          },
+          {
+            title: 'The network splits, but nothing crashes',
+            caption: 'A network fault cuts side 1 off from side 2. Every machine keeps running. db-1 still believes it’s the leader, because nothing has told it otherwise.',
+            show: ['side1', 'side2', 'x12'],
+            hide: ['1-2', 'a2-1'],
+            focus: ['app1', 'db1', 'db2'],
+            activeEdges: ['x12'],
+            nodeState: { db1: { tone: 'warn', badge: 'still leader' }, db2: { badge: 'at #1050' } },
+          },
+          {
+            title: 'The monitor can’t reach db-1',
+            caption: 'From side 2, a server that’s cut off looks exactly like a dead one. The health checks get no answer, and after the timeout the monitor declares db-1 dead.',
+            focus: ['mon', 'db1'],
+            activeEdges: ['m-1'],
+            nodeState: { mon: { tone: 'warn', badge: 'db-1 down?' }, db1: { tone: 'warn', badge: 'still leader' } },
+            packets: [{ path: ['mon', 'db1'], label: 'health check', tone: 'error' }],
+          },
+          {
+            title: 'db-2 is promoted',
+            caption: 'The monitor promotes db-2, exactly as in a normal failover. Now two servers each believe they’re the leader.',
+            focus: ['mon', 'db2', 'db1'],
+            activeEdges: ['m-2'],
+            nodeState: { db1: { tone: 'warn', badge: 'still leader' }, db2: { tone: 'ok', badge: 'LEADER #1050' } },
+            packets: [{ path: ['mon', 'db2'], label: 'promote', tone: 'event' }],
+          },
+          {
+            title: 'Side 2 takes a write',
+            caption: 'App server 2 is repointed to db-2. Rohan places an order, and db-2 gives it the next number in its log: 1051.',
+            show: ['a2-2'],
+            focus: ['app2', 'db2'],
+            activeEdges: ['a2-2'],
+            nodeState: { db1: { tone: 'warn', badge: 'still leader' }, db2: { tone: 'ok', badge: '#1051 Rohan' } },
+            packets: [
+              { path: ['app2', 'db2'], label: 'INSERT order' },
+              { path: ['db2', 'app2'], label: 'COMMIT OK', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Side 1 takes a write too',
+            caption: 'App server 1 can still reach db-1, and db-1 still accepts writes. Asha places an order, and db-1 also numbers it 1051.',
+            focus: ['app1', 'db1'],
+            activeEdges: ['a1-1'],
+            nodeState: { db1: { tone: 'warn', badge: '#1051 Asha' }, db2: { badge: '#1051 Rohan' } },
+            packets: [
+              { path: ['app1', 'db1'], label: 'INSERT order' },
+              { path: ['db1', 'app1'], label: 'COMMIT OK', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Two leaders, two histories',
+            caption: 'Both orders were confirmed, and both are number 1051. When the network heals, nothing can merge the two logs on its own. That’s **split brain**. Systems prevent it by fencing the old leader, or by letting a server lead only while a majority agrees.',
+            focus: ['db1', 'db2'],
+            nodeState: { db1: { tone: 'error', badge: '#1051 Asha' }, db2: { tone: 'error', badge: '#1051 Rohan' } },
+            inspect: [
+              { label: 'db-1’s log', content: '#1050  (shared history)\n#1051  order 1051 for Asha' },
+              { label: 'db-2’s log', content: '#1050  (shared history)\n#1051  order 1051 for Rohan' },
+            ],
+          },
+        ],
+      },
     },
     {
       kind: 'callout',
@@ -515,7 +646,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Write to all three replicas',
-            caption: 'The client sends the new value, tagged version 7, to all three replicas at once. Replica 3 is unreachable right now.',
+            caption: 'Three equal replicas and no leader, each holding version 6 of Asha’s profile. The client sends the new value, tagged version 7, to all three at once. Replica 3 is unreachable right now.',
             focus: ['client', 'r1', 'r2', 'r3'],
             activeEdges: ['c-1', 'c-2', 'c-3'],
             nodeState: { r1: { badge: 'v6' }, r2: { badge: 'v6' }, r3: { tone: 'error', badge: 'unreachable' } },
@@ -566,11 +697,14 @@ export default defineLesson({
           },
           {
             title: 'Repair the stale replica',
-            caption: 'The client noticed replica 3 is behind, so it writes version 7 back to it. This is called **read repair**. Leaderless systems also run background processes that compare replicas and fix differences.',
+            caption: 'The client noticed replica 3 is behind, so it writes version 7 back to it. This is called **read repair**. All three copies agree again. Leaderless systems also run background processes that compare replicas and fix differences.',
             focus: ['client', 'r3'],
             activeEdges: ['c-3'],
             nodeState: { r1: { badge: 'v7' }, r2: { badge: 'v7' }, r3: { tone: 'ok', badge: 'v7' } },
-            packets: [{ path: ['client', 'r3'], label: 'v7: Asha K.', tone: 'data' }],
+            packets: [
+              { path: ['client', 'r3'], label: 'v7: Asha K.', tone: 'data' },
+              { path: ['r3', 'client'], label: 'ack', tone: 'response', delay: 1 },
+            ],
           },
         ],
       },

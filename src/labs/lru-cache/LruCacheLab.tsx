@@ -6,6 +6,7 @@ import {
   LabFrame,
   Missions,
   Narration,
+  StableHeight,
   Segmented,
   SimCanvas,
   Slider,
@@ -243,8 +244,9 @@ export default function LruCacheLab() {
         <Stat label="Evictions" value={String(cache.evictions)} />
         <Stat label="Pointer writes" value={result ? String(result.pointerWrites) : '—'} hint="this operation" />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
-      <StepList play={play} />
+      <StableHeight>
+        <StepList play={play} />
+      </StableHeight>
       <Missions missions={missions} />
     </>
   );
@@ -256,6 +258,7 @@ export default function LruCacheLab() {
         goal="Run get and put on a small LRU cache and watch the hash map and the doubly linked list work together, one pointer change at a time."
         stage={stage}
         controls={controls}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

@@ -7,9 +7,12 @@
 .fileHead {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 4px 12px;
+}
+
+.fileHead > button {
+  margin-left: auto;
 }
 
 .fileName {
@@ -34,12 +37,17 @@
   overflow: hidden;
 }
 
+/* Two lines per step (the instruction, then why it ran or was cached), the result and the move buttons beside them. */
 .line {
+  position: relative;
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto 28px;
-  gap: 4px 10px;
-  align-items: start;
-  padding: 9px 10px 9px 8px;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'no code result moves'
+    'no note result moves';
+  gap: 1px 10px;
+  align-items: center;
+  padding: 5px 8px;
   border-top: 1px solid var(--border);
   transition:
     background var(--dur) var(--ease),
@@ -63,6 +71,8 @@
 }
 
 .lineNo {
+  grid-area: no;
+  align-self: start;
   padding-top: 1px;
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -70,13 +80,9 @@
   text-align: right;
 }
 
-.lineMain {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
 .code {
+  grid-area: code;
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -90,6 +96,9 @@
 }
 
 .note {
+  grid-area: note;
+  min-width: 0;
+  min-height: 1.4em;
   font-size: 0.75rem;
   line-height: 1.4;
   color: var(--text-muted);
@@ -99,9 +108,14 @@
   color: var(--danger);
 }
 
+/* Build time as a thin line along the bottom of the step, drawn over the row so it never adds height. */
 .bar {
+  position: absolute;
+  left: 36px;
+  right: 8px;
+  bottom: 3px;
   display: block;
-  height: 4px;
+  height: 3px;
   border-radius: 2px;
   background: var(--surface-3);
   overflow: hidden;
@@ -118,17 +132,20 @@
   background: var(--danger);
 }
 
+/* Badge and time on one line, so a result never makes its row taller than the two text lines. */
 .result {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  min-width: 64px;
+  grid-area: result;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 120px;
 }
 
 .badge {
   padding: 1px 6px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -147,7 +164,7 @@
 .badge[data-state='working'] {
   border-color: var(--signal);
   background: var(--signal-soft);
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .badge[data-state='failed'] {
@@ -163,16 +180,19 @@
   color: var(--text-muted);
 }
 
+/* Up and down side by side, so they never make a row taller than its two lines of text. */
 .moves {
-  display: grid;
-  gap: 2px;
+  grid-area: moves;
+  display: flex;
+  gap: 4px;
+  min-width: 60px;
 }
 
 .moveButton {
   display: grid;
   place-items: center;
   width: 28px;
-  height: 22px;
+  height: 28px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -259,7 +279,10 @@
 
 .panelText {
   margin: 0;
+  /* Room for three lines: the text changes with the choice above it, and the controls must not move. */
+  min-height: calc(3 * 1.5em);
   font-size: 0.8rem;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 
@@ -268,20 +291,26 @@
     padding: 12px 10px 14px;
   }
   .line {
-    grid-template-columns: 14px minmax(0, 1fr) 28px;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'no code moves'
+      'no result moves'
+      'no note moves';
   }
   .result {
-    grid-column: 2;
-    grid-row: 2;
     display: flex;
-    justify-items: start;
     align-items: center;
+    justify-content: flex-start;
     gap: 8px;
     min-width: 0;
+    min-height: 20px;
   }
-  .moves {
-    grid-column: 3;
-    grid-row: 1 / span 2;
+  /* Notes wrap to two lines on phones; reserve both so a build never makes the rows taller. */
+  .note {
+    min-height: 2.8em;
+  }
+  .bar {
+    left: 30px;
   }
 }
 
@@ -293,4 +322,14 @@
 
 .stage[data-reduced='true'] .line {
   transition: none;
+}
+
+@media (pointer: coarse) {
+  .moves {
+    min-width: 92px;
+  }
+  .moveButton {
+    width: 44px;
+    height: 44px;
+  }
 }

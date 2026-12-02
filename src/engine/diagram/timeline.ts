@@ -50,3 +50,37 @@ export function stepDurationInHops(step: DiagramStep): number {
   }
   return max;
 }
+
+const OUTCOME_TONES = new Set(['ok', 'warn', 'error']);
+
+/**
+ * Nodes whose state in this step is caused by a packet, and when (in hops
+ * from the start of the step) that packet lands. Until then the node keeps
+ * the previous step's look, so a badge like "write OK" never appears before
+ * the acknowledgements that cause it arrive.
+ *
+ * - A node that a packet travels to changes when the last such packet lands,
+ *   unless it is also the node starting the step's first exchange and its
+ *   state is not an outcome (a client showing "waiting" or "attempt 2/4").
+ * - A node that only sends a failing (error) packet and shows an outcome
+ *   (a monitor marking "db-1 down") changes when that packet lands.
+ */
+export function deferredStates(step: DiagramStep): Map<string, number> {
+  const deferred = new Map<string, number>();
+  const packets = step.packets ?? [];
+  if (packets.length === 0) return deferred;
+  const arrival = (p: Packet) => (p.delay ?? 0) + packetHops(p);
+  for (const [id, state] of Object.entries(step.nodeState ?? {})) {
+    const outcome = OUTCOME_TONES.has(state.tone ?? 'neutral');
+    const incoming = packets.filter((p) => p.path.length > 1 && p.path[p.path.length - 1] === id);
+    if (incoming.length > 0) {
+      const initiator = packets.some((p) => p.path[0] === id && (p.delay ?? 0) === 0);
+      if (initiator && !outcome) continue;
+      deferred.set(id, Math.max(...incoming.map(arrival)));
+      continue;
+    }
+    const failing = packets.filter((p) => p.path.length > 1 && p.path[0] === id && p.tone === 'error');
+    if (failing.length > 0 && outcome) deferred.set(id, Math.max(...failing.map(arrival)));
+  }
+  return deferred;
+}

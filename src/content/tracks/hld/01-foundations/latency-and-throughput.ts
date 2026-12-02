@@ -150,7 +150,7 @@ export default defineLesson({
         steps: [
           {
             title: 'A page request arrives',
-            caption: 'A user loads a page. To build it, the front end needs data from five backend services.',
+            caption: 'A user loads a page. To build it, the front end needs data from five backend services. Each one is fast 99 times out of 100.',
             focus: ['user', 'front'],
             activeEdges: ['u-f'],
             packets: [{ path: ['user', 'front'], label: 'GET /home' }],
@@ -195,7 +195,7 @@ export default defineLesson({
             activeEdges: ['f-c'],
             nodeState: {
               front: { tone: 'busy', badge: 'waiting on C' },
-              c: { tone: 'warn', badge: '200 ms' },
+              c: { tone: 'warn', badge: 'still working' },
               a: { tone: 'ok', badge: 'done' },
               b: { tone: 'ok', badge: 'done' },
               d: { tone: 'ok', badge: 'done' },
@@ -203,15 +203,27 @@ export default defineLesson({
             },
           },
           {
+            title: 'C finally answers',
+            caption: 'About 200 ms after the fan-out, C’s answer arrives. Only now does the front end have all five pieces of the page.',
+            focus: ['front', 'c'],
+            activeEdges: ['f-c'],
+            nodeState: {
+              front: { tone: 'ok', badge: 'all 5 in' },
+              c: { tone: 'warn', badge: '200 ms' },
+              a: { tone: 'ok', badge: 'done' },
+              b: { tone: 'ok', badge: 'done' },
+              d: { tone: 'ok', badge: 'done' },
+              e: { tone: 'ok', badge: 'done' },
+            },
+            packets: [{ path: ['c', 'front'], tone: 'response' }],
+          },
+          {
             title: 'The user waits for the slowest call',
-            caption: 'Only when C answers can the front end respond. The page took about 200 ms, even though 4 of the 5 services were fast. The more services a request touches, the more likely it is that at least one of them is slow.',
-            focus: ['user', 'front', 'c'],
-            activeEdges: ['f-c', 'u-f'],
+            caption: 'The front end builds the page and responds. The page took about 200 ms, even though 4 of the 5 services were fast. The more services a request touches, the more likely it is that at least one of them is slow.',
+            focus: ['user', 'front'],
+            activeEdges: ['u-f'],
             nodeState: { user: { tone: 'warn', badge: '~200 ms' } },
-            packets: [
-              { path: ['c', 'front'], tone: 'response' },
-              { path: ['front', 'user'], label: '200 OK', tone: 'response', delay: 1 },
-            ],
+            packets: [{ path: ['front', 'user'], label: '200 OK', tone: 'response' }],
             inspect: [
               {
                 label: 'Odds of a slow page',
@@ -268,12 +280,23 @@ export default defineLesson({
           },
           {
             title: 'Random arrivals bunch up',
-            caption: 'Arrivals are random, so sometimes two come almost together. The second must wait for the first to finish before its own 100 ms of work can start, so it takes up to twice as long.',
+            caption: 'Arrivals are random, so sometimes two come almost together. Request 1 finds the server free and goes straight in. Request 2 arrives a moment later, finds it busy, and joins the line.',
             activeEdges: ['u-l', 'l-s'],
-            nodeState: { server: { tone: 'busy', badge: 'busy' }, line: { badge: '1 waiting' } },
+            nodeState: { server: { tone: 'busy', badge: 'on req 1' }, line: { badge: '1 waiting' } },
             packets: [
               { path: ['users', 'line', 'server'], label: 'req 1' },
               { path: ['users', 'line'], label: 'req 2', delay: 0.3 },
+            ],
+          },
+          {
+            title: 'The second request waits its turn',
+            caption: 'Request 1 finishes after about 100 ms, and its answer goes back. Only then can request 2 start its own 100 ms of work. It spends up to about 200 ms in the system, and up to half of that is pure waiting.',
+            activeEdges: ['l-s', 's-u'],
+            nodeState: { server: { tone: 'busy', badge: 'on req 2' }, line: { badge: '0 waiting' } },
+            packets: [
+              { path: ['server', 'users'], label: 'reply 1', tone: 'response' },
+              { path: ['line', 'server'], label: 'req 2' },
+              { path: ['server', 'users'], label: 'reply 2', tone: 'response', delay: 1 },
             ],
           },
           {
@@ -320,7 +343,7 @@ export default defineLesson({
           {
             title: '9.9 requests per second: 99% busy',
             caption: 'At 99% utilization, the average request spends about **10 seconds** in the system, almost all of it waiting. Many clients will time out and give up long before that.',
-            activeEdges: ['u-l', 'l-s'],
+            activeEdges: ['u-l', 'l-s', 's-u'],
             nodeState: {
               server: { tone: 'error', badge: '99% busy' },
               line: { tone: 'error', badge: 'avg 98 waiting', note: 'mostly waiting, not working' },
@@ -331,14 +354,15 @@ export default defineLesson({
               { path: ['users', 'line'], delay: 0.4 },
               { path: ['users', 'line'], delay: 0.6 },
               { path: ['line', 'server'], delay: 1 },
+              { path: ['server', 'users'], tone: 'response', delay: 2 },
             ],
             loop: true,
             inspect: [{ label: 'Queue model at 99%', content: 'time in system:   100 ÷ (1 − 0.99) = 10,000 ms\naverage waiting:  about 98 requests' }],
           },
           {
             title: 'More arrivals than capacity',
-            caption: 'At 12 requests per second, 2 more requests arrive every second than the server can finish. The line grows without limit until memory runs out or clients time out. No amount of waiting fixes this. Only more capacity or less traffic does.',
-            activeEdges: ['u-l'],
+            caption: 'At 12 requests per second, the server still finishes its 10 per second, flat out. But 2 more arrive every second than it can finish. The line grows without limit until memory runs out or clients time out. No amount of waiting fixes this. Only more capacity or less traffic does.',
+            activeEdges: ['u-l', 'l-s', 's-u'],
             nodeState: {
               server: { tone: 'error', badge: 'over capacity' },
               line: { tone: 'error', badge: '+2 every second', note: 'grows until something gives' },
@@ -349,6 +373,8 @@ export default defineLesson({
               { path: ['users', 'line'], tone: 'error', delay: 0.3 },
               { path: ['users', 'line'], tone: 'error', delay: 0.45 },
               { path: ['users', 'line'], tone: 'error', delay: 0.6 },
+              { path: ['line', 'server'], delay: 1 },
+              { path: ['server', 'users'], tone: 'response', delay: 2 },
             ],
             loop: true,
           },

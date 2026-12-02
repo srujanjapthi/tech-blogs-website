@@ -252,7 +252,7 @@ placeOrder('98765 43210', '4242424242424242', new Map([['Masala Dosa', 2], ['Fil
             caption: 'Asha taps Place order. The mobile app sends a request to the app server, with the dishes and quantities in the body.',
             focus: ['app', 'server'],
             activeEdges: ['app-server'],
-            packets: [{ path: ['app', 'server'], label: 'POST /orders' }],
+            packets: [{ path: ['app', 'server'], label: 'POST /orders', tone: 'request' }],
             inspect: [
               {
                 label: 'HTTP request',
@@ -292,9 +292,49 @@ placeOrder('98765 43210', '4242424242424242', new Map([['Masala Dosa', 2], ['Fil
             ],
           },
           {
+            title: 'The classes handle the order',
+            caption: 'Back to Asha’s request. Inside the server, `Order` adds up her two lines with help from `OrderItem` and `MenuItem`, `CardPayment` charges the total, and `SmsSender` sends the text. Each class does its one job.',
+            focus: ['z-order', 'z-item', 'z-menu', 'z-card', 'z-sms'],
+            nodeState: {
+              'z-order': { tone: 'ok', badge: 'total 22000' },
+              'z-card': { tone: 'ok', badge: 'charged ₹220' },
+              'z-sms': { tone: 'ok', badge: 'SMS sent' },
+            },
+            inspect: [
+              {
+                label: 'Calls inside the server',
+                content: 'order.addItem(dosa, 2)\norder.addItem(coffee, 1)\norder.totalPaise()       -> 22000\ncard.pay(22000)\nsms.send("98765 43210", "Your order is placed.")',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'The order is saved',
+            caption: 'The server stores the new order in the database, so it survives a restart. At the system design zoom level, this is just one arrow.',
+            focus: ['server', 'db'],
+            activeEdges: ['server-db'],
+            nodeState: { db: { tone: 'ok', badge: 'order saved' } },
+            packets: [{ path: ['server', 'db'], label: 'save order', tone: 'data' }],
+          },
+          {
+            title: 'The reply goes back',
+            caption: 'The server answers the app with `201 Created` and the new order’s details. Asha’s screen shows "Order placed", and her SMS is already on its way.',
+            focus: ['app', 'server'],
+            activeEdges: ['app-server'],
+            nodeState: { app: { tone: 'ok', badge: 'order placed' } },
+            packets: [{ path: ['server', 'app'], label: '201 Created', tone: 'response' }],
+            inspect: [
+              {
+                label: 'HTTP response',
+                content: 'HTTP/1.1 201 Created\nLocation: /orders/1042\nContent-Type: application/json\n\n{ "orderId": 1042, "totalPaise": 22000 }',
+              },
+            ],
+          },
+          {
             title: 'Same feature, two zoom levels',
             caption: 'Both views describe the same "place an order" feature. A real project needs both: a good system with messy code is slow to change, and clean code on a weak system falls over under load.',
             focus: ['app', 'server', 'db', 'z-order', 'z-item', 'z-menu', 'z-card', 'z-sms'],
+            activeEdges: ['app-server', 'server-db'],
           },
         ],
       },
@@ -411,9 +451,23 @@ placeOrder('98765 43210', '4242424242424242', new Map([['Masala Dosa', 2], ['Fil
             focus: ['sms'],
           },
           {
+            title: 'Every word found a home',
+            caption: 'Back to the first-pass list. Each noun became a class or stayed out for a reason: for now the customer is only a phone number, and the menu is just the `MenuItem` objects. Each verb became a method.',
+            focus: ['request', 'order', 'item', 'menu', 'card', 'sms'],
+            activeEdges: ['order-item', 'item-menu'],
+            inspect: [
+              {
+                label: 'Where each word went',
+                content: 'nouns\n  dish      -> MenuItem\n  order     -> Order, plus one OrderItem per line\n  card      -> CardPayment\n  SMS       -> SmsSender\n  customer  -> only a phone number, for now\n  menu      -> just the MenuItem objects\nverbs\n  order     -> addItem(menuItem, quantity)\n  pay       -> pay(amountPaise)\n  send      -> send(phone, text)',
+                language: 'text',
+              },
+            ],
+          },
+          {
             title: 'The key flow',
             caption: 'Last, write down the calls for the main action, in order. The result is the same as the one-function version, but every job now has its own home.',
             focus: ['order', 'item', 'menu', 'card', 'sms'],
+            activeEdges: ['order-item', 'item-menu'],
             inspect: [
               {
                 label: 'Placing an order, call by call',

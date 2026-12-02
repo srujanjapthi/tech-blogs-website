@@ -118,6 +118,51 @@ const pCode: DiagramNode = {
   info: 'The cart code that prints the bill line. It holds only the outermost object, typed `Dish`.',
 };
 
+/* ---------- Before: a subclass per combination ---------- */
+
+const xDosa: DiagramNode = {
+  id: 'dosa',
+  label: 'MasalaDosa',
+  kind: 'class',
+  x: 400,
+  y: 75,
+  members: [DESC, PRICE],
+  info: '**MasalaDosa**, the plain dish: “Masala dosa”, 9000 paise. Every subclass below starts from it.',
+};
+
+const xButter: DiagramNode = {
+  id: 'butter',
+  label: 'MasalaDosaWithButter',
+  kind: 'class',
+  x: 125,
+  y: 300,
+  members: ['- static BUTTER_PAISE: long', '---', DESC, PRICE],
+  hidden: true,
+  info: 'A dosa that is also buttered. It adds “, extra butter” and ₹20 to what `super` returns.',
+};
+
+const xCheese: DiagramNode = {
+  id: 'cheese',
+  label: 'MasalaDosaWithCheese',
+  kind: 'class',
+  x: 400,
+  y: 300,
+  members: ['- static CHEESE_PAISE: long', '---', DESC, PRICE],
+  hidden: true,
+  info: 'A dosa with cheese: “, cheese” and ₹30 on top of the plain dosa.',
+};
+
+const xBoth: DiagramNode = {
+  id: 'both',
+  label: 'MasalaDosaWithButterAndCheese',
+  kind: 'class',
+  x: 665,
+  y: 300,
+  members: ['- static BUTTER_PAISE: long', '- static CHEESE_PAISE: long', '---', DESC, PRICE],
+  hidden: true,
+  info: 'Both add-ons at once. It can extend only one parent, so it repeats the butter code and the cheese code.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -233,6 +278,85 @@ export default defineLesson({
     {
       kind: 'text',
       text: '`super.getDescription()` asks the parent, `MasalaDosa`, for its answer, and the subclass adds its own part. For one add-on, that works.\n\nNow add cheese. You need `MasalaDosaWithCheese`, and also `MasalaDosaWithButterAndCheese`, because a class can extend only one parent. Every new add-on doubles the count, since each existing class needs a version with it and one without.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'One subclass for every combination of add-ons',
+        width: 800,
+        height: 400,
+        nodes: [xDosa, xButter, xCheese, xBoth],
+        edges: [
+          { id: 'butter-dosa', from: 'butter', to: 'dosa', relation: 'inherits', hidden: true },
+          { id: 'cheese-dosa', from: 'cheese', to: 'dosa', relation: 'inherits', hidden: true },
+          { id: 'both-dosa', from: 'both', to: 'dosa', relation: 'inherits', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'One dish, one class',
+            caption: 'The plain dosa knows its own answers: “Masala dosa” and 9000 paise. Now watch what each new add-on costs in classes.',
+            focus: ['dosa'],
+          },
+          {
+            title: 'Butter: a subclass',
+            caption: '`MasalaDosaWithButter` extends `MasalaDosa` (solid line, hollow triangle). It asks `super` for the dosa’s answers and adds “, extra butter” and ₹20.',
+            show: ['butter', 'butter-dosa'],
+            focus: ['butter', 'dosa'],
+            activeEdges: ['butter-dosa'],
+          },
+          {
+            title: 'Cheese: another subclass',
+            caption: '`MasalaDosaWithCheese` does the same with “, cheese” and ₹30. So far, one class per add-on.',
+            show: ['cheese', 'cheese-dosa'],
+            focus: ['cheese', 'dosa'],
+            activeEdges: ['cheese-dosa'],
+          },
+          {
+            title: 'Both: a third class',
+            caption: 'Priya wants butter and cheese. A class can extend only one parent, so `MasalaDosaWithButterAndCheese` extends the dosa and copies the code of both add-ons.',
+            show: ['both', 'both-dosa'],
+            focus: ['both', 'dosa', 'butter', 'cheese'],
+            activeEdges: ['both-dosa'],
+            nodeState: { both: { tone: 'warn', badge: 'copied code' } },
+            inspect: [
+              {
+                label: 'Its getPricePaise',
+                content: 'return super.getPricePaise()\n        + BUTTER_PAISE + CHEESE_PAISE;',
+                language: 'java',
+              },
+            ],
+          },
+          {
+            title: 'Butter goes up to ₹25',
+            caption: 'The restaurant raises the price of butter. Two classes keep their own copy of `BUTTER_PAISE`, and both must be edited. Miss one, and the same add-on has two prices.',
+            focus: ['butter', 'both'],
+            nodeState: {
+              butter: { tone: 'error', badge: 'edit ₹20 → ₹25' },
+              both: { tone: 'error', badge: 'edit ₹20 → ₹25' },
+            },
+          },
+          {
+            title: 'Following Priya’s taps',
+            caption: 'The app learns the add-ons only when Priya taps, so it needs code that picks one of the four classes. Every new add-on makes this picker longer.',
+            focus: ['dosa', 'butter', 'cheese', 'both'],
+            activeEdges: ['butter-dosa', 'cheese-dosa', 'both-dosa'],
+            inspect: [
+              {
+                label: 'Picking a class from the taps',
+                content: 'Dish dish;\nif (butter && cheese) {\n    dish = new MasalaDosaWithButterAndCheese();\n} else if (butter) {\n    dish = new MasalaDosaWithButter();\n} else if (cheese) {\n    dish = new MasalaDosaWithCheese();\n} else {\n    dish = new MasalaDosa();\n}',
+                language: 'java',
+              },
+            ],
+          },
+          {
+            title: 'Paneer doubles it again',
+            caption: 'A third add-on means every class here needs a version with paneer: eight classes for one dosa, and 80 for a menu of ten dosas. The count doubles with every add-on.',
+            focus: ['dosa', 'butter', 'cheese', 'both'],
+            activeEdges: ['butter-dosa', 'cheese-dosa', 'both-dosa'],
+            nodeState: { dosa: { tone: 'warn', badge: '×2 per add-on' } },
+          },
+        ],
+      },
     },
     {
       kind: 'table',

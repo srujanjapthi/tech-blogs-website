@@ -191,6 +191,10 @@ export default defineLesson({
             focus: ['docker', 'store'],
             activeEdges: ['d-s'],
             nodeState: { store: { tone: 'warn', badge: 'not found' } },
+            packets: [
+              { path: ['docker', 'store'], label: 'redis:7?' },
+              { path: ['store', 'docker'], label: 'not found', tone: 'error', delay: 1 },
+            ],
           },
           {
             title: 'Docker asks for the image’s layer list',
@@ -224,17 +228,20 @@ export default defineLesson({
             focus: ['docker', 'hub'],
             activeEdges: ['d-h'],
             nodeState: { docker: { tone: 'busy', badge: 'downloading' } },
-            packets: [{ path: ['hub', 'docker'], label: 'layers', tone: 'data' }],
+            packets: [
+              { path: ['docker', 'hub'], label: 'GET layers' },
+              { path: ['hub', 'docker'], label: 'layers', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
-                label: 'docker pull output (trimmed)',
-                content: '$ docker pull redis:7\n7: Pulling from library/redis\na2318d6c47ec: Pull complete\n5e2a5e6f4c32: Pull complete\n9d4c8a1b7f03: Pull complete\n…\nDigest: sha256:3f7c0b2d…\nStatus: Downloaded newer image for redis:7\ndocker.io/library/redis:7',
+                label: 'docker pull output so far',
+                content: '$ docker pull redis:7\n7: Pulling from library/redis\na2318d6c47ec: Pull complete\n5e2a5e6f4c32: Pull complete\n9d4c8a1b7f03: Pull complete\n…',
               },
             ],
           },
           {
-            title: 'The image is stored and ready',
-            caption: 'Docker unpacks the layers onto your disk. The image is now local, so running it won’t download anything. Nothing is running yet, though: an image on disk is just files. A cutter in the drawer, no cookies.',
+            title: 'The image is stored',
+            caption: 'Docker unpacks the layers onto your disk. The image is now local, so running it won’t download anything.',
             focus: ['docker', 'store'],
             activeEdges: ['d-s'],
             nodeState: { store: { tone: 'ok', badge: 'redis:7' } },
@@ -243,6 +250,21 @@ export default defineLesson({
               {
                 label: 'Local images (trimmed)',
                 content: '$ docker images\nIMAGE     ID\nredis:7   3c1a8f9d2b7e',
+              },
+            ],
+          },
+          {
+            title: 'The pull finishes',
+            caption: 'Docker tells the terminal it’s done, and the CLI prints the image’s digest and full name. Nothing is running yet, though: an image on disk is just files. A cutter in the drawer, no cookies.',
+            focus: ['term', 'docker', 'store'],
+            activeEdges: ['t-d'],
+            nodeState: { store: { tone: 'ok', badge: 'redis:7' } },
+            packets: [{ path: ['docker', 'term'], label: 'Downloaded', tone: 'response' }],
+            inspect: [
+              {
+                label: 'End of docker pull output',
+                content: 'Digest: sha256:3f7c0b2d…\nStatus: Downloaded newer image for redis:7\ndocker.io/library/redis:7',
+                language: 'text',
               },
             ],
           },

@@ -48,12 +48,31 @@ const sPublished: DiagramNode = {
 
 /* ---------- Diagram 2: the structure ---------- */
 
+const cDocument0: DiagramNode = {
+  id: 'doc0',
+  label: 'Document',
+  kind: 'class',
+  x: 165,
+  y: 115,
+  members: [
+    '- status: DocumentStatus',
+    '---',
+    '+ edit(newContent: String): void',
+    '+ submit(): void',
+    '+ approve(): void',
+    '+ reject(): void',
+    '+ isPublic(): boolean',
+  ],
+  info: '**Document**, first version: one `status` field, and a check on it inside every public method.',
+};
+
 const cDocument: DiagramNode = {
   id: 'doc',
   label: 'Document',
   kind: 'class',
   x: 165,
   y: 115,
+  hidden: true,
   members: [
     '- title: String',
     '- content: String',
@@ -402,7 +421,7 @@ export default defineLesson({
             caption: 'Arjun saves his story at midnight, and it starts in the Draft state. He can edit it as often as he likes, and it stays a draft. Readers cannot see it.',
             focus: ['start', 'draft'],
             activeEdges: ['start-draft'],
-            nodeState: { draft: { tone: 'ok', badge: 'current' } },
+            nodeState: { draft: { tone: 'ok', badge: 'current', note: 'edit: stays a draft' } },
           },
           {
             title: 'Submit, if there is something to review',
@@ -434,8 +453,13 @@ export default defineLesson({
           },
           {
             title: 'Everything else is refused',
-            caption: 'Any event without an arrow from the current state is an error: approving a draft, editing an article in review, submitting a published one.',
+            caption: 'Editing a draft keeps it a draft, so it has no arrow of its own; the table lists it. Any event that is not in the table for the current state is refused: approving a draft, editing an article in review, submitting a published one.',
             focus: ['draft', 'review', 'published'],
+            nodeState: {
+              draft: { tone: 'error', badge: 'approve refused' },
+              review: { tone: 'error', badge: 'edit refused' },
+              published: { tone: 'error', badge: 'submit refused' },
+            },
             inspect: [
               {
                 label: 'Allowed events per state',
@@ -449,7 +473,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Five arrows and one small table hold every rule of the site. **If an event has no arrow from where you are, the answer is no.**',
+      text: 'Five arrows and one small table hold every rule of the site. **If an event is not in the table for where you are, the answer is no.**',
     },
     { kind: 'heading', text: 'The structure' },
     {
@@ -462,7 +486,7 @@ export default defineLesson({
         title: 'Document hands every request to its current state',
         width: 800,
         height: 480,
-        nodes: [cDocument, cState, cDraft, cReview, cPublished],
+        nodes: [cDocument0, cDocument, cState, cDraft, cReview, cPublished],
         edges: [
           { id: 'doc-state', from: 'doc', to: 'state', relation: 'association', toLabel: '1', hidden: true },
           { id: 'draft-state', from: 'draft', to: 'state', relation: 'inherits', hidden: true },
@@ -471,8 +495,16 @@ export default defineLesson({
         ],
         steps: [
           {
+            title: 'Before: a switch in every method',
+            caption: 'The first `Document` keeps the stage in one enum field. Each of its five methods checks that field, so the rules for one stage are spread across all five.',
+            focus: ['doc0'],
+            nodeState: { doc0: { tone: 'warn', badge: '5 checks', note: 'every method asks: which stage am I in?' } },
+          },
+          {
             title: 'The context',
-            caption: '`Document` is the article. It keeps its title and content, and one more field: `state`, of type `DocumentState`. Its public methods are the same buttons callers used before.',
+            caption: 'After the change, `Document` is still the article. It keeps its title and content, and one more field: `state`, of type `DocumentState`. Its public methods are the same buttons callers used before.',
+            hide: ['doc0'],
+            show: ['doc'],
             focus: ['doc'],
           },
           {
@@ -998,7 +1030,7 @@ console.log(doc.isPublic());
           },
           {
             title: 'Refused',
-            caption: '`InReviewState` does not override `edit`, so the inherited default throws. The exception passes through the article before the content is assigned, so the content is unchanged.',
+            caption: '`InReviewState` does not override `edit`, so the inherited default throws. The exception passes through the article before the content is assigned, so the content is unchanged. Same method, a different state object, a different answer.',
             focus: ['code', 'doc', 'review'],
             activeEdges: ['d-review', 'c-d'],
             nodeState: { review: { tone: 'error', badge: 'not allowed' } },

@@ -121,7 +121,7 @@ const api1: DiagramNode = {
   sublabel: 'port 8080',
   kind: 'container',
   x: 590,
-  y: 270,
+  y: 230,
   w: 120,
   hidden: true,
   info: 'The first container made from the image. Server port 8080 is forwarded to port 3000 inside it, where the app listens.',
@@ -133,7 +133,7 @@ const api2: DiagramNode = {
   sublabel: 'port 8081',
   kind: 'container',
   x: 720,
-  y: 270,
+  y: 300,
   w: 120,
   hidden: true,
   info: 'A second container from the same image. It shares the read-only image layers with api-1 and has its own small writable layer.',
@@ -541,6 +541,7 @@ export default defineLesson({
           { id: 'e-c1', from: 'engine', to: 'c1', hidden: true },
           { id: 'e-c2', from: 'engine', to: 'c2', hidden: true },
           { id: 'lb-c1', from: 'lb', to: 'c1', hidden: true },
+          { id: 'lb-c2', from: 'lb', to: 'c2', hidden: true },
         ],
         groups: [{ id: 'server', label: 'Server 10.0.1.11', x: 510, y: 30, w: 280, h: 310 }],
         steps: [
@@ -633,7 +634,10 @@ export default defineLesson({
             focus: ['lb', 'c1'],
             activeEdges: ['lb-c1'],
             nodeState: { c1: { tone: 'busy', badge: 'serving' } },
-            packets: [{ path: ['lb', 'c1'], label: 'GET /products' }],
+            packets: [
+              { path: ['lb', 'c1'], label: 'GET /products' },
+              { path: ['c1', 'lb'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Request path',
@@ -643,7 +647,7 @@ export default defineLesson({
           },
           {
             title: 'A second copy starts without a download',
-            caption: 'Running another copy needs no pull: the layers are already on disk, and both containers share them read-only. The new one gets only its own writable layer. Add port 8081 to the pool, and you’ve scaled out on this server.',
+            caption: 'Running another copy needs no pull: the layers are already on disk, and both containers share them read-only. The new one gets only its own writable layer, and it’s up in about a second.',
             show: ['c2', 'e-c2'],
             focus: ['engine', 'c1', 'c2'],
             activeEdges: ['e-c2'],
@@ -654,6 +658,22 @@ export default defineLesson({
                 content: `$ docker run -d --name api-2 -p 8081:3000 \\\n    --memory 512m --cpus 1 ${IMAGE}\n$ docker ps --format "{{.Names}}  {{.Status}}"\napi-2  Up 1 second\napi-1  Up 3 minutes`,
               },
             ],
+          },
+          {
+            title: 'Both copies take traffic',
+            caption: 'Add `10.0.1.11:8081` to the load balancer’s pool as well, and requests now alternate between the two containers. Same image, same server, twice the copies, and no new machine had to boot. That’s scaling out in seconds.',
+            show: ['lb-c2'],
+            focus: ['lb', 'c1', 'c2'],
+            activeEdges: ['lb-c1', 'lb-c2'],
+            loop: true,
+            nodeState: { c1: { tone: 'busy', badge: 'serving' }, c2: { tone: 'busy', badge: 'serving' } },
+            packets: [
+              { path: ['lb', 'c1'], label: 'GET /products' },
+              { path: ['lb', 'c2'], label: 'GET /products', delay: 0.5 },
+              { path: ['c1', 'lb'], label: '200 OK', tone: 'response', delay: 1 },
+              { path: ['c2', 'lb'], label: '200 OK', tone: 'response', delay: 1.5 },
+            ],
+            inspect: [{ label: 'Load balancer pool', content: 'pool "api"\n  10.0.1.11:8080   api-1\n  10.0.1.11:8081   api-2' }],
           },
         ],
       },
@@ -1097,6 +1117,23 @@ export default defineLesson({
             packets: [
               { path: ['client', 'platform', 'env1'], label: 'request 1' },
               { path: ['client', 'platform', 'env2'], label: 'request 2', delay: 0.3 },
+            ],
+          },
+          {
+            title: 'Both are answered, one later',
+            caption: 'Request 1 ran on the warm environment and comes back in milliseconds. Request 2 had to wait for environment 2’s cold start, so it comes back noticeably later. There are now two warm environments ready for the next burst.',
+            focus: ['client', 'platform', 'env1', 'env2'],
+            activeEdges: ['c-p', 'p-e1', 'p-e2'],
+            nodeState: { env1: { tone: 'ok', badge: 'warm' }, env2: { tone: 'ok', badge: 'warm' } },
+            packets: [
+              { path: ['env1', 'platform', 'client'], label: '200 OK', tone: 'response' },
+              { path: ['env2', 'platform', 'client'], label: '200 OK', tone: 'response', delay: 1.5 },
+            ],
+            inspect: [
+              {
+                label: 'Log lines (simplified)',
+                content: 'request 1   Duration: 10.12 ms\nrequest 2   Duration: 17.80 ms\n            Init Duration: 305.66 ms',
+              },
             ],
           },
           {

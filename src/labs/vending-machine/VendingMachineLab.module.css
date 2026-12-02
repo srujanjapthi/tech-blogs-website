@@ -206,6 +206,34 @@
   margin-top: 4px;
 }
 
+/* Room for the three lines of a call, so the first press doesn't make the panel taller. */
+.latest {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-height: calc(3 * 1.5em + 16px);
+}
+
+/* Room for four earlier calls from the start. */
+.recent ol {
+  min-height: calc(4 * 1.5em + 16px);
+  align-content: start;
+}
+
+.recent[data-empty] {
+  visibility: hidden;
+}
+
+/* Phones: the call lines wrap, so reserve more. */
+@container lab (max-width: 520px) {
+  .latest {
+    min-height: calc(5 * 1.5em + 16px);
+  }
+  .recent ol {
+    min-height: calc(7 * 1.5em + 16px);
+  }
+}
+
 .recent ol {
   display: grid;
   gap: 2px;

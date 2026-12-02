@@ -208,6 +208,17 @@ const rJson: DiagramNode = {
   info: 'Produces one JSON object per record.',
 };
 
+/* ---------- Diagram 4: the disk is full ---------- */
+
+const fCode: DiagramNode = { ...rCode, y: 200 };
+const fLogger: DiagramNode = { ...rLogger, y: 200 };
+const fConsole: DiagramNode = { ...rConsole, y: 90 };
+const fFile: DiagramNode = {
+  ...rFile,
+  y: 310,
+  info: 'Appends to `app.log`, using a `JsonFormatter`. In this flow, the disk that holds the file has no space left.',
+};
+
 const RECORD = 'timestamp  = 2026-12-01T02:03:41Z\nlevel      = INFO\nloggerName = "checkout"\nmessage    = "Order A-1042 placed, total\n              22000 paise"';
 const PLAIN_LINE = '02:03:41 INFO  checkout - Order A-1042 placed,\n  total 22000 paise';
 const JSON_LINE = '{"timestamp":"2026-12-01T02:03:41.000Z",\n "level":"INFO","logger":"checkout",\n "message":"Order A-1042 placed, total 22000 paise"}';
@@ -304,7 +315,7 @@ export default defineLesson({
         { term: 'Formatter', meaning: 'Turns a log record into text. Logback calls it a *layout*.' },
       ],
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'list',
       items: [
@@ -319,11 +330,11 @@ export default defineLesson({
     {
       kind: 'list',
       items: [
-        '**Out of scope:** reading configuration files, rotating log files by size or date, and sending logs over the network. They plug into the same design, as section 8 shows.',
+        '**Out of scope:** reading configuration files, rotating log files by size or date, and sending logs over the network. They plug into the same design, as the Extensions section shows.',
         '**Clarifying questions** worth asking: Which levels are needed? Can different parts of the program have different levels? Must logging ever slow the application down, or may it drop messages under heavy load? What happens if the disk is full? Is a global logger acceptable, or must everything be injected?',
       ],
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'table',
       columns: ['Entity', 'Responsibility'],
@@ -336,7 +347,7 @@ export default defineLesson({
         ['`LoggerFactory`', 'Holds the configuration and returns one logger per name.'],
       ],
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'text',
       text: 'The design splits into two halves. The core is what application code touches: levels, records, loggers and the factory. That’s the reporter and the desk. The plug-ins are the destinations and formats, the outlets, which can change without the core noticing. First the core.',
@@ -396,6 +407,12 @@ export default defineLesson({
             focus: ['factory', 'logger'],
             activeEdges: ['factory-logger'],
           },
+          {
+            title: 'The whole core',
+            caption: 'Your code only ever touches the left side: it asks the factory for a logger and calls it. The logger turns each call it keeps into one record for its appenders.',
+            focus: ['factory', 'logger', 'level', 'record', 'appender'],
+            activeEdges: ['factory-logger', 'logger-level', 'logger-record', 'logger-appender', 'appender-record'],
+          },
         ],
       },
     },
@@ -454,15 +471,21 @@ export default defineLesson({
           },
           {
             title: 'JSON for machines',
-            caption: '`JsonFormatter` writes one JSON object per line. Any appender can use either formatter: two appenders and two formatters give four combinations from four classes.',
+            caption: '`JsonFormatter` writes one JSON object per line, easy for a log search tool to read.',
             show: ['json', 'json-formatter'],
             focus: ['json', 'formatter'],
             activeEdges: ['json-formatter'],
           },
+          {
+            title: 'Any appender, any format',
+            caption: 'Any appender can use either formatter, so two appenders and two formatters give four combinations from four classes. A new destination or a new format is one more class.',
+            focus: ['appender', 'console', 'file', 'formatter', 'plain', 'json'],
+            activeEdges: ['console-appender', 'file-appender', 'console-formatter', 'file-formatter', 'plain-formatter', 'json-formatter'],
+          },
         ],
       },
     },
-    { kind: 'heading', text: '4. Key flow: one call, two destinations' },
+    { kind: 'heading', text: 'Key flow: one call, two destinations' },
     {
       kind: 'text',
       text: 'Let’s replay the night Neha was on call. The `checkout` logger has minimum level INFO. Its appenders are the console, with plain text, and a file, with JSON. The clock is fixed at 02:03:41 UTC on December 1, 2026, so the output is the same on every run. Follow two calls from `CheckoutService` as it places order A-1042.',
@@ -492,8 +515,10 @@ export default defineLesson({
           {
             title: 'Below the level: dropped',
             caption: 'DEBUG is less severe than INFO, so the logger returns at once. No record is built and no appender is called, like a desk dropping a small story before anyone writes it up. This early check is why disabled logging costs almost nothing.',
-            focus: ['logger'],
+            focus: ['code', 'logger'],
+            activeEdges: ['code-logger'],
             nodeState: { logger: { tone: 'warn', badge: 'dropped' } },
+            packets: [{ path: ['logger', 'code'], label: 'return', tone: 'response' }],
             inspect: [{ label: 'level check', content: 'DEBUG.isAtLeast(INFO) -> false\nreturn', language: 'text' }],
           },
           {
@@ -557,10 +582,18 @@ export default defineLesson({
           },
           {
             title: 'Written to the file',
-            caption: 'The file appender adds the line, plus a line break, to the end of the file. One call in the checkout code produced two differently formatted outputs.',
+            caption: 'The file appender adds the line, plus a line break, to the end of the file.',
             focus: ['file'],
             nodeState: { file: { tone: 'ok', badge: 'written' } },
             inspect: [{ label: 'app.log', content: JSON_LINE, language: 'text' }],
+          },
+          {
+            title: 'Back to checkout',
+            caption: 'Both appenders are done, so `info` returns to the checkout code. One call became one record and two outputs, each in its own format.',
+            focus: ['code', 'logger', 'console', 'file'],
+            activeEdges: ['code-logger'],
+            nodeState: { console: { tone: 'ok', badge: 'printed' }, file: { tone: 'ok', badge: 'written' } },
+            packets: [{ path: ['logger', 'code'], label: 'return', tone: 'response' }],
           },
         ],
       },
@@ -574,7 +607,7 @@ export default defineLesson({
       question: 'Why does the logger check the level before building the `LogRecord`, rather than letting each appender decide?',
       answer: 'Because most log calls in a running system are disabled. A service may run with level INFO while thousands of DEBUG calls happen every second. Checking first makes each of those a single comparison: no clock read, no object, no loop over appenders. If the check lived in the appenders, every disabled call would still build a record and visit every appender just to throw the work away.',
     },
-    { kind: 'heading', text: '5. Code' },
+    { kind: 'heading', text: 'Code' },
     {
       kind: 'text',
       text: 'We’ll build from the bottom up, so each block uses only types you’ve already seen. First, the levels. In Java, every enum has a `compareTo` method that compares constants by the order they’re declared in. So declaring them from least to most severe is all `isAtLeast` needs. The TypeScript tab uses a union of strings plus a small `severity` function for the same job.',
@@ -1150,7 +1183,7 @@ console.log(fs.readFileSync(logFile, 'utf8').trimEnd());
       kind: 'text',
       text: '**What just happened.** Each order made a DEBUG call, and neither DEBUG line appears anywhere: the logger dropped them before building a record. The INFO and ERROR lines each appear twice, once per appender, in two formats made from one record. Asking for `checkout` twice returned the same logger, so `==` printed `true`. Both versions print the same six lines.\n\nLook at the two ERROR lines. They’re the line Neha found that night, once for people and once for the search tool: a time, a level, a logger name and a message.\n\n**A log line earns its keep at 2 am, when someone needs to find it fast.**',
     },
-    { kind: 'heading', text: '6. Design decisions and patterns' },
+    { kind: 'heading', text: 'Design decisions and patterns' },
     {
       kind: 'table',
       columns: ['Decision', 'Pattern or principle', 'Why'],
@@ -1190,7 +1223,7 @@ console.log(fs.readFileSync(logFile, 'utf8').trimEnd());
       kind: 'text',
       text: 'The FATAL level is worth a note. SLF4J deliberately leaves it out. Its FAQ suggests marking an especially serious error with a marker, a tag on the log call, which "can be named "FATAL" or any other name to your liking." Keep FATAL if your requirements ask for it, as these did, but know that many teams use ERROR as the top level.',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'list',
       items: [
@@ -1204,9 +1237,89 @@ console.log(fs.readFileSync(logFile, 'utf8').trimEnd());
     },
     {
       kind: 'text',
+      text: 'Here’s the full-disk case step by step, with the same two appenders as the demo.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The disk is full: one appender fails, the order doesn’t',
+        width: 800,
+        height: 400,
+        nodes: [fCode, fLogger, fConsole, fFile],
+        edges: [
+          { id: 'code-logger', from: 'code', to: 'logger' },
+          { id: 'logger-console', from: 'logger', to: 'console' },
+          { id: 'logger-file', from: 'logger', to: 'file' },
+        ],
+        steps: [
+          {
+            title: 'The disk is full',
+            caption: 'Same logger, same two appenders, but the disk that holds `app.log` has no space left. The checkout code places order A-1042, a valid ₹220 order.',
+            focus: ['code', 'logger', 'console', 'file'],
+            nodeState: { file: { tone: 'warn', badge: 'disk full' } },
+          },
+          {
+            title: 'An info message',
+            caption: 'The total is fine, so the code calls `info(...)`, just as in the demo.',
+            focus: ['code', 'logger'],
+            activeEdges: ['code-logger'],
+            packets: [{ path: ['code', 'logger'], label: 'info(msg)' }],
+          },
+          {
+            title: 'Accepted: build the record',
+            caption: 'INFO is at least INFO, so the logger reads the clock and builds the same record as before.',
+            focus: ['logger'],
+            nodeState: { logger: { tone: 'ok', badge: 'accepted' } },
+            inspect: [{ label: 'LogRecord', content: RECORD, language: 'text' }],
+          },
+          {
+            title: 'The console prints it',
+            caption: 'The first appender in the list, the console, formats and prints the line exactly as before.',
+            focus: ['logger', 'console'],
+            activeEdges: ['logger-console'],
+            nodeState: { console: { tone: 'ok', badge: 'printed' } },
+            packets: [{ path: ['logger', 'console'], label: 'append(record)', tone: 'data' }],
+            inspect: [{ label: 'Console', content: PLAIN_LINE, language: 'text' }],
+          },
+          {
+            title: 'The file write fails',
+            caption: 'The file appender formats its JSON line, but `Files.writeString` fails: there’s no space left on the device. The appender wraps the `IOException` in an `UncheckedIOException` and throws it.',
+            focus: ['logger', 'file'],
+            activeEdges: ['logger-file'],
+            nodeState: { file: { tone: 'error', badge: 'write failed' } },
+            packets: [{ path: ['logger', 'file'], label: 'append(record)', tone: 'data' }],
+          },
+          {
+            title: 'The exception comes back',
+            caption: 'The exception travels back to the logger’s loop, the code that called `append`.',
+            focus: ['logger', 'file'],
+            activeEdges: ['logger-file'],
+            nodeState: { file: { tone: 'error', badge: 'write failed' } },
+            packets: [{ path: ['file', 'logger'], label: 'exception', tone: 'error' }],
+          },
+          {
+            title: 'Caught and reported',
+            caption: 'The `catch` inside the loop prints one line on the error stream, and the loop carries on. Had the file come first in the list, the console would still have printed.',
+            focus: ['logger'],
+            nodeState: { logger: { tone: 'warn', badge: 'caught' } },
+            inspect: [{ label: 'System.err (on Linux)', content: 'Appender failed: java.io.IOException: No space left on device', language: 'text' }],
+          },
+          {
+            title: 'The order still goes through',
+            caption: '`info` returns normally, and `placeOrder` finishes as if nothing went wrong. The console has the line, and only the file missed it. A full disk cost one log line, not one order.',
+            focus: ['code', 'logger', 'console', 'file'],
+            activeEdges: ['code-logger'],
+            nodeState: { console: { tone: 'ok', badge: 'printed' }, file: { tone: 'error', badge: 'line missed' } },
+            packets: [{ path: ['logger', 'code'], label: 'return', tone: 'response' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
       text: '**Async logging.** An asynchronous appender is a [Decorator](lesson:decorator): it implements `Appender`, wraps another appender, and puts each record on a queue instead of writing it. A background thread takes records off the queue and passes them to the wrapped appender. The caller returns at once. This is the [producer-consumer](lesson:concurrency-patterns) shape.\n\nThe queue forces a choice when it fills up. Logback’s `AsyncAppender` documents its defaults. The queue holds 256 events. When less than 20% of it is free, it drops TRACE, DEBUG and INFO events, "keeping only events of level WARN and ERROR". When it is completely full, it blocks the logging thread unless `neverBlock` is set. It must also be stopped when the application shuts down, so it can flush the queue and end its worker thread.',
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

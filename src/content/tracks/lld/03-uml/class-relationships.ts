@@ -56,7 +56,51 @@ const menuItemBox: DiagramNode = {
   info: '**MenuItem**: one dish on the menu, such as a ₹90 masala dosa. It’s there before anyone orders it and after every bill is gone.',
 };
 
-/* ---------- Diagram 2: who lives and dies with whom (objects) ---------- */
+/* ---------- Diagram 2: the same list, two diamonds ---------- */
+
+const agOrder: DiagramNode = {
+  id: 'ag-order',
+  label: 'Order',
+  kind: 'class',
+  x: 205,
+  y: 100,
+  members: ['- items: List<OrderItem>', '---', '+ addItem(menuItem: MenuItem, quantity: int): void'],
+  info: '**Order**, trimmed to its list of lines and the one method that fills it. `addItem` creates each `OrderItem` itself.',
+};
+
+const agItem: DiagramNode = {
+  id: 'ag-item',
+  label: 'OrderItem',
+  kind: 'class',
+  x: 205,
+  y: 330,
+  members: ['- menuItem: MenuItem', '- quantity: int'],
+  hidden: true,
+  info: '**OrderItem**: one line of one bill. It is made by its order and sits on no other.',
+};
+
+const agZone: DiagramNode = {
+  id: 'ag-zone',
+  label: 'DeliveryZone',
+  kind: 'class',
+  x: 605,
+  y: 100,
+  members: ['- partners: List<DeliveryPartner>', '---', '+ add(partner: DeliveryPartner): void', '+ remove(partner: DeliveryPartner): void'],
+  info: '**DeliveryZone**: a list of partners, filled with `add` and emptied with `remove`. It never creates a partner.',
+};
+
+const agPartner: DiagramNode = {
+  id: 'ag-partner',
+  label: 'DeliveryPartner',
+  kind: 'class',
+  x: 605,
+  y: 330,
+  members: ['- name: String', '---', '+ getName(): String'],
+  hidden: true,
+  info: '**DeliveryPartner**: a person who signs up on his own, such as Ravi. Zones list him; they don’t make him.',
+};
+
+/* ---------- Diagram 3: who lives and dies with whom (objects) ---------- */
 
 const orderObj: DiagramNode = {
   id: 'order',
@@ -119,7 +163,7 @@ const koramangalaObj: DiagramNode = {
   info: 'A second zone. Ravi lives near the border, so he delivers here too.',
 };
 
-/* ---------- Diagram 3: dependency, realization and generalization ---------- */
+/* ---------- Diagram 4: dependency, realization and generalization ---------- */
 
 const payOrder: DiagramNode = {
   id: 'p-order',
@@ -503,6 +547,7 @@ public class Order {
             title: 'Read the diagram out loud',
             caption: 'Every line with its numbers becomes a sentence. If a restaurant owner would nod at each one, the design matches the business. If one sounds wrong, you found the mistake before writing more code.',
             focus: ['customer', 'order-b', 'item', 'menu'],
+            activeEdges: ['oc-b', 'oi-m', 'im'],
             inspect: [
               {
                 label: 'The diagram in words',
@@ -636,7 +681,60 @@ public class Order {
     },
     {
       kind: 'text',
-      text: 'Put it next to `Order` and the two look alike: both keep a private list. The difference is who makes the objects in it. The order calls `new OrderItem(...)` itself. The zone never creates a partner: `add` receives one who already exists, and `remove` lets him go unharmed. Whenever you’re unsure which of the two you’re looking at, find out who calls `new`.\n\nNow watch real objects over time. On the left is Asha’s order with its two lines. On the right is Ravi with his zones. We’ll throw away one whole on each side and see who is left.',
+      text: 'Put it next to `Order` and the two look alike: both keep a private list. The difference is who makes the objects in it. The order calls `new OrderItem(...)` itself. The zone never creates a partner: `add` receives one who already exists, and `remove` lets him go unharmed. Whenever you’re unsure which of the two you’re looking at, find out who calls `new`.\n\nIn a class diagram, the difference is one small shape. Here are the two lists side by side.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The same list, two diamonds',
+        width: 800,
+        height: 420,
+        nodes: [agOrder, agItem, agZone, agPartner],
+        edges: [
+          { id: 'ag-oi', from: 'ag-order', to: 'ag-item', relation: 'composition', fromLabel: '1', toLabel: '0..*', hidden: true },
+          { id: 'ag-zp', from: 'ag-zone', to: 'ag-partner', relation: 'aggregation', fromLabel: '0..*', toLabel: '0..*', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Two wholes, two lists',
+            caption: 'In code, `Order` and `DeliveryZone` look alike: each keeps a private list. What tells them apart is who creates the objects in the list.',
+            focus: ['ag-order', 'ag-zone'],
+          },
+          {
+            title: 'A filled diamond: the order owns its lines',
+            caption: '`addItem` calls `new OrderItem(...)` itself, and each line sits on exactly `1` order. That’s composition: a filled diamond at the `Order` end.',
+            show: ['ag-item', 'ag-oi'],
+            focus: ['ag-order', 'ag-item'],
+            activeEdges: ['ag-oi'],
+            inspect: [{ label: 'Inside Order.addItem', content: 'items.add(new OrderItem(menuItem, quantity));\n// the whole creates its part', language: 'java' }],
+          },
+          {
+            title: 'A hollow diamond: the zone groups partners',
+            caption: '`add` receives a partner who already exists, and `remove` lets him go unharmed. That’s aggregation: the same solid line, with a hollow diamond at the `DeliveryZone` end.',
+            show: ['ag-partner', 'ag-zp'],
+            focus: ['ag-zone', 'ag-partner'],
+            activeEdges: ['ag-zp'],
+            inspect: [{ label: 'Inside DeliveryZone.add', content: 'partners.add(partner);\n// an existing partner, created elsewhere', language: 'java' }],
+          },
+          {
+            title: 'Many at both ends',
+            caption: 'A zone lists `0..*` partners, and a partner can sit in `0..*` zones: Ravi is in two. A filled diamond could never allow that, because the number at its whole end is at most 1.',
+            focus: ['ag-zone', 'ag-partner'],
+            activeEdges: ['ag-zp'],
+            inspect: [{ label: 'The zone line in words', content: 'A zone groups any number of partners.\nA partner can belong to any number of zones.', language: 'text' }],
+          },
+          {
+            title: 'Find who calls new',
+            caption: 'Same list, different diamond. The filled one says the whole makes its parts and takes them along when it goes. The hollow one says the parts have lives of their own.',
+            focus: ['ag-order', 'ag-item', 'ag-zone', 'ag-partner'],
+            activeEdges: ['ag-oi', 'ag-zp'],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'Now watch real objects over time. On the left is Asha’s order with its two lines. On the right is Ravi with his zones. We’ll throw away one whole on each side and see who is left.',
     },
     {
       kind: 'diagram',
@@ -967,8 +1065,8 @@ console.log(\`\${ravi.getName()} still delivers in \${indiranagar.getName()}\`);
           {
             title: 'The line that isn’t there',
             caption: 'There is no line from `Order` to `CardPayment`. `Order` depends only on the interface, so a new way to pay needs no change to `Order`. The missing line is part of the design.',
-            focus: ['p-order', 'p-method', 'p-card'],
-            activeEdges: ['dep', 'real'],
+            focus: ['p-order', 'p-method', 'p-card', 'sender', 'sms'],
+            activeEdges: ['dep', 'real', 'gen'],
           },
         ],
       },

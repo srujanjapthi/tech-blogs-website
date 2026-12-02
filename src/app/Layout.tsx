@@ -2,13 +2,16 @@ import { Link, Outlet, ScrollRestoration } from 'react-router';
 import { Search } from '@/features/search/SearchDialog';
 import { ThemeToggle } from '@/features/theme/ThemeToggle';
 import { TRACKS, trackPath } from '@/content/registry';
+import type { MouseEvent } from 'react';
+import { scrollToElement } from '@/lib/scroll';
+import { SectionLink } from '@/lib/sectionLink';
 import { CoursesMenu } from './CoursesMenu';
 import styles from './Layout.module.css';
 
 export function Layout() {
   return (
     <div className={styles.shell}>
-      <a href="#main" className={styles.skip}>
+      <a href="#main" className={styles.skip} onClick={skipToContent}>
         Skip to content
       </a>
       <header className={styles.header} data-print-hide>
@@ -24,13 +27,26 @@ export function Layout() {
           <ThemeToggle />
         </div>
       </header>
-      <main id="main" className={styles.main}>
+      <main id="main" className={styles.main} tabIndex={-1}>
         <Outlet />
       </main>
       <SiteFooter />
       <ScrollRestoration />
     </div>
   );
+}
+
+/**
+ * "Skip to content" goes past the header, and on a lesson page past the
+ * course sidebar too, straight to the lesson itself.
+ */
+function skipToContent(e: MouseEvent<HTMLAnchorElement>) {
+  const target = document.getElementById('lesson-content') ?? document.getElementById('main');
+  if (!target) return;
+  e.preventDefault();
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
+  scrollToElement(target, false);
 }
 
 /**
@@ -71,16 +87,16 @@ function SiteFooter() {
           <h2 className={styles.footerTitle}>Explore</h2>
           <ul className={styles.footerLinks}>
             <li>
-              <Link to="/#courses">All courses</Link>
+              <SectionLink to="/#courses">All courses</SectionLink>
             </li>
             <li>
-              <Link to="/#concepts">Concepts</Link>
+              <SectionLink to="/#concepts">Concepts</SectionLink>
             </li>
             <li>
-              <Link to="/#how-it-works">How you learn</Link>
+              <SectionLink to="/#how-it-works">How you learn</SectionLink>
             </li>
             <li>
-              <Link to="/#projects">Projects</Link>
+              <SectionLink to="/#projects">Projects</SectionLink>
             </li>
           </ul>
         </nav>

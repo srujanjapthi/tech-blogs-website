@@ -50,3 +50,22 @@ export function percentLabel(progress: number): string {
   const pct = progress >= 1 ? 100 : Math.min(99, Math.floor(progress * 100));
   return `${pct}%`;
 }
+
+/** Below this the reader hasn't really started, so the status shows the reading time instead of "0% read". */
+const STARTED_AT = 0.005;
+
+export type ReadingStatusTone = 'idle' | 'reading' | 'done';
+
+/**
+ * The reading status shown in the outline: "7 min read" before the reader
+ * starts, then "44% read · 6 min left", then "Finished reading". `short` drops
+ * the word "read" for the compact reading bar ("44% · 6 min left").
+ */
+export function readingStatus(progress: number, minutes: number | undefined, short = false): { text: string; tone: ReadingStatusTone } {
+  if (progress >= 1) return { text: 'Finished reading', tone: 'done' };
+  if (progress < STARTED_AT) return { text: minutes ? `${minutes} min read` : short ? 'On this page' : '', tone: 'idle' };
+  const left = minutes ? Math.max(1, Math.ceil(minutes * (1 - progress))) : null;
+  const pct = percentLabel(progress);
+  const head = short ? pct : `${pct} read`;
+  return { text: left ? `${head} · ${left} min left` : head, tone: 'reading' };
+}

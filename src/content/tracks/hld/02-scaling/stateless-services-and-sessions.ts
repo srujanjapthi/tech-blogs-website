@@ -53,6 +53,10 @@ const browserS: DiagramNode = { ...browser, y: 180 };
 const lbS: DiagramNode = { ...lb, x: 280, y: 180 };
 const serverAS: DiagramNode = { ...serverA, x: 500, y: 80, info: 'An app server that keeps **no** session data in its own memory.' };
 const serverBS: DiagramNode = { ...serverB, x: 500, y: 280, info: 'An identical app server. It can serve any user, because it reads sessions from the shared store.' };
+/* Signed token layout */
+const serverAT: DiagramNode = { ...serverA, sublabel: 'has the key', info: 'An app server that holds the secret signing key. It signs tokens at login and keeps no sessions at all.' };
+const serverBT: DiagramNode = { ...serverB, sublabel: 'has the key', info: 'The other app server. It holds the same secret key, so it can check any token that A signed, without asking anyone.' };
+
 const redis: DiagramNode = {
   id: 'redis',
   label: 'Session store',
@@ -257,13 +261,17 @@ export default defineLesson({
           },
           {
             title: 'Asha is moved to B and logged out',
-            caption: 'The load balancer can’t use A any more, so it sends Asha to B. B has no session for her. Everyone who was stuck to A is logged out at the same moment.',
+            caption: 'The load balancer can’t use A any more, so it picks B and updates the affinity cookie to point there. But B has no session for Asha. Everyone who was stuck to A is logged out at the same moment.',
             focus: ['browser', 'lb', 'b'],
             activeEdges: ['b-lb', 'lb-b'],
             nodeState: { a: { tone: 'error', badge: 'down' }, b: { tone: 'error', badge: 'unknown session' }, browser: { tone: 'warn', note: 'logged out' } },
             packets: [
               { path: ['browser', 'lb', 'b'], label: 'GET /api/cart' },
               { path: ['b', 'lb', 'browser'], label: '401 Unauthorized', tone: 'error', delay: 2 },
+            ],
+            inspect: [
+              { label: 'Load balancer decision', content: 'Cookie: lb_affinity=srv-a\nserver A is unhealthy → pick another: B\nupdate the affinity cookie to srv-b' },
+              { label: 'HTTP response (example)', content: 'HTTP/1.1 401 Unauthorized\nSet-Cookie: lb_affinity=srv-b        ← updated by LB' },
             ],
           },
         ],
@@ -367,14 +375,21 @@ export default defineLesson({
             inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{ "items": [] }' }],
           },
           {
-            title: 'Server A dies, and nobody notices',
-            caption: 'A crashes. It held no sessions, so nothing is lost. The load balancer sends everyone to B, which reads their sessions from Redis as usual.',
+            title: 'Server A crashes',
+            caption: 'Now server A crashes. It held no sessions, so nothing is lost: Asha’s session is still safe in Redis.',
+            focus: ['a', 'redis'],
+            nodeState: { a: { tone: 'error', badge: 'down' }, redis: { tone: 'ok', badge: '1 session', note: 'nothing lost' } },
+            inspect: [{ label: 'Redis', content: '> EXISTS session:s_9f2c\n(integer) 1' }],
+          },
+          {
+            title: 'Asha carries on, and nobody notices',
+            caption: 'Asha opens her orders. The load balancer now sends everyone to B, which reads each session from Redis as usual and answers. Asha stays logged in and never learns that A is gone.',
             focus: ['browser', 'lb', 'b', 'redis'],
             activeEdges: ['b-lb', 'lb-b', 'b-r'],
             nodeState: { a: { tone: 'error', badge: 'down' }, browser: { tone: 'ok', note: 'still logged in' } },
             packets: [
               { path: ['browser', 'lb', 'b'], label: 'GET /api/orders' },
-              { path: ['b', 'redis'], label: 'GET session:…', tone: 'data', delay: 2 },
+              { path: ['b', 'lb', 'browser'], label: '200 OK', tone: 'response', delay: 2 },
             ],
           },
         ],
@@ -388,6 +403,93 @@ export default defineLesson({
     {
       kind: 'text',
       text: 'The third fix is the stamped token, and it skips the lookup altogether. A **token** is a small piece of data the client stores and sends back. At login, the server writes the user’s identity into a token and **signs** it with a secret key. A signature is a short code calculated from the token’s contents and the key. Change a single character, say user 42 to user 43, and the signature no longer matches. It’s the same idea as the certificate signatures in the [HTTPS lesson](lesson:https-and-tls).\n\nThe client sends the token with each request. Any server that holds the key can check the signature and trust what’s inside, without asking anyone. **JSON Web Tokens (JWTs)** are a common format.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Signed tokens: any server can check them',
+        width: 800,
+        height: 340,
+        nodes: [browser, lb, serverAT, serverBT],
+        edges: baseEdges,
+        steps: [
+          {
+            title: 'Asha logs in on server A',
+            caption: 'This time the servers keep no sessions at all. Asha logs in, and the load balancer sends the request to server A, which checks her password.',
+            focus: ['browser', 'lb', 'a'],
+            activeEdges: ['b-lb', 'lb-a'],
+            packets: [{ path: ['browser', 'lb', 'a'], label: 'POST /login' }],
+          },
+          {
+            title: 'A signs a token instead of saving a session',
+            caption: 'A writes Asha’s user ID and an expiry time into a token, then signs it with a secret key that only the servers have. Nothing about Asha is stored on A.',
+            focus: ['a'],
+            nodeState: { a: { tone: 'busy', badge: 'signing' } },
+            inspect: [
+              {
+                label: 'The token A builds (simplified)',
+                content: 'header     {"alg":"HS256","typ":"JWT"}\npayload    {"sub":"42","exp":1767225600}\nsignature  HMAC-SHA256(header.payload, secret key)\n\nHS256: the signature is an HMAC using SHA-256',
+              },
+            ],
+          },
+          {
+            title: 'The browser keeps the token',
+            caption: 'A sends the token back. Asha’s browser keeps it and attaches it to every later request. The servers remember nothing about her.',
+            focus: ['browser', 'lb', 'a'],
+            activeEdges: ['b-lb', 'lb-a'],
+            nodeState: { browser: { tone: 'ok', note: 'holds the token' } },
+            packets: [{ path: ['a', 'lb', 'browser'], label: '200 + token', tone: 'response' }],
+            inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{ "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIi…" }' }],
+          },
+          {
+            title: 'Her next request goes to server B',
+            caption: 'Asha taps Cart. The load balancer takes turns as usual, so B gets the request, with the token in the `Authorization` header.',
+            focus: ['browser', 'lb', 'b'],
+            activeEdges: ['b-lb', 'lb-b'],
+            nodeState: { browser: { note: 'holds the token' } },
+            packets: [{ path: ['browser', 'lb', 'b'], label: 'GET /api/cart' }],
+            inspect: [{ label: 'HTTP request', content: 'GET /api/cart HTTP/1.1\nHost: shop.example.com\nAuthorization: Bearer eyJhbGciOiJIUzI1NiIs…' }],
+          },
+          {
+            title: 'B checks the signature itself',
+            caption: 'B has never seen Asha, and it doesn’t ask anyone. It recomputes the signature with the same secret key and gets a match, so nobody changed the token. The expiry time hasn’t passed, so this is user 42.',
+            focus: ['b'],
+            nodeState: { b: { tone: 'ok', badge: 'signature OK' } },
+            inspect: [
+              {
+                label: 'Checking the token on B',
+                content: 'recompute HMAC-SHA256(header.payload, secret key)\n  → same as the signature in the token\nexp 1767225600 → not passed yet\nresult: user 42, with no lookup anywhere',
+              },
+            ],
+          },
+          {
+            title: 'B answers with her cart',
+            caption: 'B replies `200 OK` with Asha’s cart. No session store and no sticky cookie: any server with the key could have answered.',
+            focus: ['browser', 'lb', 'b'],
+            activeEdges: ['b-lb', 'lb-b'],
+            nodeState: { browser: { tone: 'ok', note: 'still logged in' } },
+            packets: [{ path: ['b', 'lb', 'browser'], label: '200 OK', tone: 'response' }],
+            inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{ "items": [] }' }],
+          },
+          {
+            title: 'An edited token is refused',
+            caption: 'Now someone edits a copy of the token so its payload says user 43, and sends it. B recomputes the signature over the edited payload, and it doesn’t match. Without the secret key, nobody can make a matching one, so B answers `401`. The signature is what lets any server trust a token without asking anyone.',
+            focus: ['browser', 'lb', 'b'],
+            activeEdges: ['b-lb', 'lb-b'],
+            nodeState: { b: { tone: 'error', badge: 'bad signature' } },
+            packets: [
+              { path: ['browser', 'lb', 'b'], label: 'GET /api/cart' },
+              { path: ['b', 'lb', 'browser'], label: '401 Unauthorized', tone: 'error', delay: 2 },
+            ],
+            inspect: [
+              {
+                label: 'Checking the edited token on B',
+                content: 'payload    {"sub":"43","exp":1767225600}   ← edited\nsignature  MtRWa3DpAkTJ7iAD…   (made for "sub":"42")\nrecomputed signature is different → reject',
+              },
+            ],
+          },
+        ],
+      },
     },
     {
       kind: 'code',

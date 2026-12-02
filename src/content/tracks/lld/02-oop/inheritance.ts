@@ -105,7 +105,64 @@ const kObject: DiagramNode = {
   info: 'In Java, every class without `extends` silently extends `Object`, so its constructor runs at the top of every chain. A TypeScript class without `extends` has no parent constructor to call.',
 };
 
-/* ---------- Diagram 3: the fragile base class ---------- */
+/* ---------- Diagram 3: the finished family ---------- */
+
+const DELIVER_FULL = '# deliver(to: String, message: String): void';
+
+const gBase: DiagramNode = {
+  id: 'f-base',
+  label: 'NotificationSender',
+  kind: 'class',
+  stereotype: 'abstract',
+  x: 400,
+  y: 112,
+  members: [
+    '- appName: String',
+    '- sentCount: int',
+    '---',
+    '# NotificationSender(appName: String)',
+    '+ send(to: String, text: String): void',
+    '+ getSentCount(): int',
+    '# maxLength(): int',
+    '# abstract deliver(to: String, message: String): void',
+  ],
+  info: '**NotificationSender**, finished. It is abstract, its constructor is protected, and in the code `send` and `getSentCount` are `final`. `maxLength` sets no limit unless a subclass overrides it.',
+};
+
+const gEmail: DiagramNode = {
+  id: 'f-email',
+  label: 'EmailSender',
+  kind: 'class',
+  x: 175,
+  y: 322,
+  members: ['- fromAddress: String', '---', DELIVER_FULL],
+  hidden: true,
+  info: '**EmailSender**: the address it sends from, and its own `deliver`. Email has no length limit here, so it keeps the parent’s `maxLength`.',
+};
+
+const gSms: DiagramNode = {
+  id: 'f-sms',
+  label: 'SmsSender',
+  kind: 'class',
+  x: 625,
+  y: 322,
+  members: ['# maxLength(): int', DELIVER_FULL],
+  hidden: true,
+  info: '**SmsSender**, a `final` class in the Java code. It no longer overrides `send`. `maxLength` returns 160, and `deliver` prints an SMS.',
+};
+
+const gPush: DiagramNode = {
+  id: 'f-push',
+  label: 'PushSender',
+  kind: 'class',
+  x: 400,
+  y: 462,
+  members: [DELIVER_FULL],
+  hidden: true,
+  info: '**PushSender**: one constructor and one method. Everything else comes with `extends`.',
+};
+
+/* ---------- Diagrams 4 and 5: the fragile base class ---------- */
 
 const fCode: DiagramNode = {
   id: 'code',
@@ -577,6 +634,7 @@ public class EmailSender {
             title: 'Adding a channel',
             caption: 'A push sender is now one small subclass with one method. The checks, the prefix and the counter come for free, and a fix to them is made once.',
             focus: ['base', 'email', 'sms'],
+            activeEdges: ['email-base', 'sms-base'],
             inspect: [
               {
                 label: 'Adding push notifications',
@@ -951,7 +1009,81 @@ const plain = new NotificationSender('FoodApp');
     },
     {
       kind: 'text',
-      text: '**What just happened.** The push message went out. The long SMS was refused, and it wasn’t counted, because `send` threw an exception before it reached `deliver` or `sentCount++`. The app name prefix, `[FoodApp] `, adds 10 characters to the 200 typed, which is why the error says 210.\n\n**Abstract says "fill in this step". Final says "never change this step". Together they let a parent class keep its promises.**',
+      text: '**What just happened.** The push message went out. The long SMS was refused, and it wasn’t counted, because `send` threw an exception before it reached `deliver` or `sentCount++`. The app name prefix, `[FoodApp] `, adds 10 characters to the 200 typed, which is why the error says 210.\n\n**Abstract says "fill in this step". Final says "never change this step". Together they let a parent class keep its promises.**\n\nHere’s the finished family as a class diagram, one class at a time.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The finished sender family',
+        width: 800,
+        height: 520,
+        nodes: [gBase, gEmail, gSms, gPush],
+        edges: [
+          { id: 'f-email-base', from: 'f-email', to: 'f-base', relation: 'inherits', hidden: true },
+          { id: 'f-sms-base', from: 'f-sms', to: 'f-base', relation: 'inherits', hidden: true },
+          { id: 'f-push-base', from: 'f-push', to: 'f-base', relation: 'inherits', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'An abstract parent',
+            caption: 'The finished `NotificationSender` is abstract, so «abstract» sits above its name and nobody can create one with `new`. Its constructor has a `#`: it is protected, because only subclasses call it, through `super`.',
+            focus: ['f-base'],
+          },
+          {
+            title: 'Rules that can’t be skipped',
+            caption: 'In the code, `send` and `getSentCount` are `final`, so no subclass can replace them. `send` owns every check, including the length check, which asks `maxLength()`. The italic `deliver` is the one gap each channel must fill.',
+            focus: ['f-base'],
+            inspect: [
+              {
+                label: 'What send does, in order',
+                content: '1. refuse a blank text\n2. message = "[" + appName + "] " + text\n3. refuse it if longer than maxLength()\n4. deliver(to, message)\n5. sentCount++',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'EmailSender fills in the gap',
+            caption: '`EmailSender` adds its `fromAddress` and writes `deliver`. It keeps the parent’s `maxLength`, so an email has no length limit.',
+            show: ['f-email', 'f-email-base'],
+            focus: ['f-email', 'f-base'],
+            activeEdges: ['f-email-base'],
+          },
+          {
+            title: 'SmsSender states its limit',
+            caption: '`SmsSender` no longer overrides `send`. It overrides two small methods instead: `maxLength`, which returns 160, and `deliver`. In Java it is a `final` class, so nothing can extend it.',
+            show: ['f-sms', 'f-sms-base'],
+            focus: ['f-sms', 'f-base'],
+            activeEdges: ['f-sms-base'],
+          },
+          {
+            title: 'PushSender writes one method',
+            caption: 'A third channel is one small subclass. Leave out `deliver` and it would not compile, because the parent’s `deliver` is abstract.',
+            show: ['f-push', 'f-push-base'],
+            focus: ['f-push', 'f-base'],
+            activeEdges: ['f-push-base'],
+          },
+          {
+            title: 'A 200-character SMS',
+            caption: 'The rule lives in the parent, the number in the child. The shared `send` builds a 210-character message, asks `maxLength()`, gets 160 from `SmsSender`, and throws before `deliver` or the counter run.',
+            focus: ['f-sms', 'f-base'],
+            activeEdges: ['f-sms-base'],
+            nodeState: { 'f-sms': { tone: 'error', badge: 'refused' } },
+            inspect: [
+              {
+                label: 'sms.send(to, 200 characters)',
+                content: 'message length   = 10 + 200 = 210\nmaxLength()      = 160   (SmsSender’s version)\n210 > 160        -> IllegalArgumentException\ndeliver          not called\nsentCount        still 0',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'The whole family',
+            caption: 'Each channel fills in one gap and may state its limit. The checks, the prefix and the counter live in one place, and no subclass can skip them.',
+            focus: ['f-base', 'f-email', 'f-sms', 'f-push'],
+            activeEdges: ['f-email-base', 'f-sms-base', 'f-push-base'],
+          },
+        ],
+      },
     },
     {
       kind: 'table',
@@ -1202,7 +1334,74 @@ console.log(history.getAddedCount()); // 6`,
     },
     {
       kind: 'text',
-      text: 'The bug isn’t in either class alone. It comes from a detail of `OrderHistory`: that `addAll` calls `add`. Nothing in its public methods promises that. So the obvious fix is fragile too. Remove the subclass’s `addAll` override, and the count is right today. Then, if a later version of `OrderHistory` stores the list directly without calling `add`, batch additions stop being counted at all.\n\nThe subclass has to know the parent’s private habits, and the parent can’t change them without breaking subclasses it has never seen. **Inheritance shares code, and it also shares every hidden assumption inside that code.**',
+      text: 'The bug isn’t in either class alone. It comes from a detail of `OrderHistory`: that `addAll` calls `add`. Nothing in its public methods promises that. So the obvious fix is fragile too. Remove the subclass’s `addAll` override, and the count is right today. Then, if a later version of `OrderHistory` stores the list directly without calling `add`, batch additions stop being counted at all. Here are both halves of that story.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The obvious fix, and the parent’s next version',
+        width: 800,
+        height: 330,
+        nodes: [fCode, fBaseAddAll, fSubAdd, fBaseAdd],
+        edges: [
+          { id: 'c-ba', from: 'code', to: 'base-addall' },
+          { id: 'ba-s', from: 'base-addall', to: 'sub-add' },
+          { id: 's-b', from: 'sub-add', to: 'base-add' },
+        ],
+        steps: [
+          {
+            title: 'The fix: delete the subclass’s addAll',
+            caption: 'With no `addAll` of its own, a `CountingOrderHistory` runs the inherited one. Your code adds the same three IDs.',
+            focus: ['code', 'base-addall'],
+            activeEdges: ['c-ba'],
+            packets: [{ path: ['code', 'base-addall'], label: 'addAll(3 IDs)' }],
+            inspect: [{ label: 'history', content: 'orderIds   = []\naddedCount = 0', language: 'text' }],
+          },
+          {
+            title: 'Each ID passes through add once',
+            caption: 'The parent’s loop calls `add` for each ID. Each call reaches the subclass’s `add`, which counts 1 and then stores the ID with `super.add`.',
+            focus: ['base-addall', 'sub-add', 'base-add'],
+            activeEdges: ['ba-s', 's-b'],
+            nodeState: { 'sub-add': { tone: 'ok', badge: '+1 each' } },
+            packets: [{ path: ['base-addall', 'sub-add', 'base-add'], label: 'add(id) x3' }],
+            inspect: [{ label: 'history', content: 'orderIds   = [A-1001, A-1002, A-1003]\naddedCount = 3', language: 'text' }],
+          },
+          {
+            title: 'Right, for today',
+            caption: 'Three stored, three counted. But the count is right only because the parent’s `addAll` happens to call `add`, and nothing promises that.',
+            focus: ['code', 'base-addall', 'sub-add'],
+            nodeState: { 'sub-add': { tone: 'ok', badge: 'count 3' } },
+            inspect: [{ label: 'history', content: 'size()          = 3\ngetAddedCount() = 3', language: 'text' }],
+          },
+          {
+            title: 'The parent changes inside',
+            caption: 'A later version of `OrderHistory` stores the whole list in one go. Every public method still does what it promised, so nobody thinks to tell the subclass.',
+            focus: ['base-addall'],
+            nodeState: { 'base-addall': { tone: 'warn', badge: 'new version' } },
+            inspect: [{ label: 'OrderHistory.addAll, version 2', content: 'public void addAll(List<String> ids) {\n    orderIds.addAll(ids);  // no loop, no add\n}', language: 'java' }],
+          },
+          {
+            title: 'The same call takes a new path',
+            caption: 'Your code adds three IDs again. The new `addAll` stores them itself and never calls `add`, so the subclass’s `add` never runs.',
+            focus: ['code', 'base-addall', 'sub-add'],
+            activeEdges: ['c-ba'],
+            nodeState: { 'base-addall': { tone: 'warn', badge: 'new version' }, 'sub-add': { badge: 'never called' } },
+            packets: [{ path: ['code', 'base-addall'], label: 'addAll(3 IDs)' }],
+            inspect: [{ label: 'history', content: 'orderIds   = [A-1001, A-1002, A-1003]\naddedCount = 0', language: 'text' }],
+          },
+          {
+            title: 'Three stored, none counted',
+            caption: 'The parent kept every promise and still broke a subclass it has never seen. That is the fragile base class problem.',
+            focus: ['code', 'sub-add'],
+            nodeState: { 'sub-add': { tone: 'error', badge: 'count 0' } },
+            inspect: [{ label: 'history', content: 'size()          = 3\ngetAddedCount() = 0', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'The subclass has to know the parent’s private habits, and the parent can’t change them without breaking subclasses it has never seen. **Inheritance shares code, and it also shares every hidden assumption inside that code.**',
     },
     {
       kind: 'callout',

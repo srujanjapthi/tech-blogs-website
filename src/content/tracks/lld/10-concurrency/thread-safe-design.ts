@@ -63,6 +63,53 @@ const casSeat: DiagramNode = {
   info: 'Seat S4-32. Its `bookedBy` field is an `AtomicReference<String>`, so it can be changed with a single compare-and-set.',
 };
 
+/* ---------- Diagram 3: a compare-and-set retry loop ---------- */
+
+const stockObj: DiagramNode = {
+  id: 'stock',
+  label: 'stock: TicketStock',
+  kind: 'object',
+  x: 580,
+  y: 210,
+  w: 200,
+  info: 'A `TicketStock` whose `left` field is an `AtomicInteger`. `takeOne` reads it, then tries one compare-and-set, and goes round again if the CAS fails.',
+};
+
+/* ---------- Diagram 4: optimistic locking with a version number ---------- */
+
+const requestA: DiagramNode = {
+  id: 'ra',
+  label: 'Request A',
+  sublabel: 'booking for Asha',
+  kind: 'server',
+  x: 140,
+  y: 100,
+  w: 160,
+  info: 'Asha’s booking request, running on one of the booking servers.',
+};
+
+const requestB: DiagramNode = {
+  id: 'rb',
+  label: 'Request B',
+  sublabel: 'booking for Ravi',
+  kind: 'server',
+  x: 140,
+  y: 320,
+  w: 160,
+  info: 'Ravi’s booking request, perhaps on a different server. It shares nothing with Request A except the database.',
+};
+
+const seatsTable: DiagramNode = {
+  id: 'db',
+  label: 'seats table',
+  sublabel: 'one row per seat',
+  kind: 'database',
+  x: 600,
+  y: 210,
+  w: 170,
+  info: 'The database table of seats. Each row has `id`, `booked_by` and a `version` number that goes up by one on every successful write.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -287,6 +334,17 @@ System.out.println("Worker stopped after " + worker.getLoops() + " loops");
             inspect: [{ label: 'board', content: 'int              platform  = 0\nvolatile boolean announced = false', language: 'text' }],
           },
           {
+            title: 'The reader is waiting',
+            caption: 'The display thread reads `announced` in a loop. It is still `false`, so the screen shows nothing for the 10:15 yet, and the thread reads again.',
+            focus: ['r', 'board'],
+            activeEdges: ['r-b'],
+            nodeState: { r: { tone: 'warn', badge: 'waiting' } },
+            packets: [
+              { path: ['r', 'board'], label: 'read announced' },
+              { path: ['board', 'r'], label: 'false', tone: 'response', delay: 1 },
+            ],
+          },
+          {
             title: 'The writer sets the platform',
             caption: 'The writer thread stores 4 in `platform`. This is an ordinary write. On its own, nothing promises that another thread will ever see it.',
             focus: ['w', 'board'],
@@ -493,12 +551,15 @@ public class Seat {
           },
           {
             title: 'Even at the same instant',
-            caption: 'If both calls reach the processor at the very same moment, the hardware still runs them one after the other on that memory location. Exactly one returns `true`. There is no gap between check and set for the other to slip into.',
+            caption: 'If both calls reach the processor at the very same moment, the hardware still runs them one after the other on that memory location. Exactly one returns `true`; here it is Thread A’s. There is no gap between check and set for the other to slip into.',
             focus: ['ta', 'tb', 'seat'],
             activeEdges: ['a-s', 'b-s'],
+            nodeState: { ta: { tone: 'ok', badge: 'booked' }, tb: { tone: 'warn', badge: 'sold out' } },
             packets: [
               { path: ['ta', 'seat'], label: 'CAS(null, "A")' },
               { path: ['tb', 'seat'], label: 'CAS(null, "B")' },
+              { path: ['seat', 'ta'], label: 'true', tone: 'response', delay: 1 },
+              { path: ['seat', 'tb'], label: 'false', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'Possible results', content: 'A true,  B false   -> bookedBy = "A"\nA false, B true    -> bookedBy = "B"\nnever both true', language: 'text' }],
           },
@@ -571,6 +632,121 @@ public class TicketStock {
 }`,
         },
       ],
+    },
+    {
+      kind: 'text',
+      text: 'Here is the retry in slow motion: two threads, and two tickets left.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two threads, one CAS loop',
+        width: 800,
+        height: 400,
+        nodes: [casA, casB, stockObj],
+        edges: [
+          { id: 'a-s', from: 'ta', to: 'stock' },
+          { id: 'b-s', from: 'tb', to: 'stock' },
+        ],
+        steps: [
+          {
+            title: 'Two tickets left',
+            caption: 'The stock has 2 tickets left. Thread A and Thread B each call `takeOne()` at the same moment. Neither holds a lock.',
+            focus: ['ta', 'tb', 'stock'],
+            nodeState: { stock: { tone: 'ok', badge: 'left = 2' } },
+            inspect: [{ label: 'stock', content: 'left = 2   (AtomicInteger)', language: 'text' }],
+          },
+          {
+            title: 'Both read 2',
+            caption: 'Each thread runs `int current = left.get();` and gets 2. Each keeps its own copy in a local variable.',
+            focus: ['ta', 'tb', 'stock'],
+            activeEdges: ['a-s', 'b-s'],
+            nodeState: { stock: { tone: 'ok', badge: 'left = 2' } },
+            packets: [
+              { path: ['ta', 'stock'], label: 'get()' },
+              { path: ['tb', 'stock'], label: 'get()' },
+              { path: ['stock', 'ta'], label: '2', tone: 'response', delay: 1 },
+              { path: ['stock', 'tb'], label: '2', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              { label: 'Thread A locals', content: 'current = 2', language: 'text' },
+              { label: 'Thread B locals', content: 'current = 2', language: 'text' },
+            ],
+          },
+          {
+            title: 'Thread A: CAS(2, 1) succeeds',
+            caption: 'Thread A asks: “if `left` is still 2, make it 1”. It is, so the value changes in one indivisible step, and `takeOne` returns `true`.',
+            focus: ['ta', 'stock'],
+            activeEdges: ['a-s'],
+            nodeState: { ta: { tone: 'ok', badge: 'got a ticket' }, stock: { tone: 'ok', badge: 'left = 1' } },
+            packets: [
+              { path: ['ta', 'stock'], label: 'CAS(2, 1)' },
+              { path: ['stock', 'ta'], label: 'true', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'stock', content: 'left = 1   (was 2)', language: 'text' }],
+          },
+          {
+            title: 'Thread B: CAS(2, 1) fails',
+            caption: 'Thread B asks the same: “if `left` is still 2, make it 1”. It is 1 now, so nothing changes and the CAS returns `false`. No ticket was lost and none was sold twice. Thread B just has a stale copy.',
+            focus: ['tb', 'stock'],
+            activeEdges: ['b-s'],
+            nodeState: { ta: { tone: 'ok', badge: 'got a ticket' }, tb: { tone: 'warn', badge: 'stale: retry' }, stock: { tone: 'ok', badge: 'left = 1' } },
+            packets: [
+              { path: ['tb', 'stock'], label: 'CAS(2, 1)' },
+              { path: ['stock', 'tb'], label: 'false', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'stock', content: 'left = 1   (expected 2: no change)', language: 'text' }],
+          },
+          {
+            title: 'Thread B goes round the loop',
+            caption: 'The `while (true)` sends Thread B back to the top. It reads `left` again and gets the fresh value, 1.',
+            focus: ['tb', 'stock'],
+            activeEdges: ['b-s'],
+            nodeState: { ta: { tone: 'ok', badge: 'got a ticket' }, tb: { tone: 'busy', badge: 'retrying' }, stock: { tone: 'ok', badge: 'left = 1' } },
+            packets: [
+              { path: ['tb', 'stock'], label: 'get()' },
+              { path: ['stock', 'tb'], label: '1', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Thread B locals', content: 'current = 1', language: 'text' }],
+          },
+          {
+            title: 'Thread B: CAS(1, 0) succeeds',
+            caption: 'This time nobody changed `left` in between, so “if it is still 1, make it 0” works. Thread B gets the last ticket.',
+            focus: ['tb', 'stock'],
+            activeEdges: ['b-s'],
+            nodeState: { ta: { tone: 'ok', badge: 'got a ticket' }, tb: { tone: 'ok', badge: 'got a ticket' }, stock: { tone: 'warn', badge: 'left = 0' } },
+            packets: [
+              { path: ['tb', 'stock'], label: 'CAS(1, 0)' },
+              { path: ['stock', 'tb'], label: 'true', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'stock', content: 'left = 0   (was 1)', language: 'text' }],
+          },
+          {
+            title: 'One more try: sold out',
+            caption: 'Thread A calls `takeOne()` again. It reads 0, so it returns `false` without even trying a CAS. The count never goes below zero.',
+            focus: ['ta', 'stock'],
+            activeEdges: ['a-s'],
+            nodeState: { ta: { tone: 'warn', badge: 'sold out' }, tb: { tone: 'ok', badge: 'got a ticket' }, stock: { tone: 'warn', badge: 'left = 0' } },
+            packets: [
+              { path: ['ta', 'stock'], label: 'get()' },
+              { path: ['stock', 'ta'], label: '0', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Two tickets, two sales',
+            caption: 'Every CAS either changed the value it expected or changed nothing at all. The loser of each race simply read again. That is why the demo below always sells exactly 100.',
+            focus: ['ta', 'tb', 'stock'],
+            nodeState: { stock: { tone: 'warn', badge: 'left = 0' } },
+            inspect: [
+              {
+                label: 'The order that ran',
+                content: 'A  get()      -> 2\nB  get()      -> 2\nA  CAS(2, 1)  -> true    left = 1\nB  CAS(2, 1)  -> false   (stale)\nB  get()      -> 1\nB  CAS(1, 0)  -> true    left = 0\nA  get()      -> 0       sold out',
+                language: 'text',
+              },
+            ],
+          },
+        ],
+      },
     },
     {
       kind: 'text',
@@ -903,7 +1079,85 @@ console.log(\`S4-32 booked by \${now.bookedBy}, version \${now.version}\`);
     },
     {
       kind: 'text',
-      text: '**What just happened.** Both customers saw version 1 with no owner. A wrote first, so the row moved to version 2. B’s write still expected version 1, found version 2, and changed nothing. When an optimistic write fails, the caller reads the row again and decides. For a seat, the fresh row says “booked by A”, so B is told it is sold out. For a counter, the caller would retry with the new value.',
+      text: '**What just happened.** Both customers saw version 1 with no owner. A wrote first, so the row moved to version 2. B’s write still expected version 1, found version 2, and changed nothing. When an optimistic write fails, the caller reads the row again and decides. For a seat, the fresh row says “booked by A”, so B is told it is sold out. For a counter, the caller would retry with the new value.\n\nHere is the same race against a real table, with the SQL each request sends.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two bookings, one version number',
+        width: 800,
+        height: 400,
+        nodes: [requestA, requestB, seatsTable],
+        edges: [
+          { id: 'a-db', from: 'ra', to: 'db' },
+          { id: 'b-db', from: 'rb', to: 'db' },
+        ],
+        steps: [
+          {
+            title: 'One free seat, version 1',
+            caption: 'Seat S4-32 is a row in the seats table. Nobody has booked it, and its version is 1. Two booking requests are about to arrive, possibly on two different servers.',
+            focus: ['ra', 'rb', 'db'],
+            nodeState: { db: { tone: 'ok', badge: 'version 1' } },
+            inspect: [{ label: 'Row S4-32', content: 'id        = S4-32\nbooked_by = NULL\nversion   = 1', language: 'text' }],
+          },
+          {
+            title: 'Both read the row',
+            caption: 'Each request reads the seat and remembers its version. Both see a free seat at version 1. No lock is taken.',
+            focus: ['ra', 'rb', 'db'],
+            activeEdges: ['a-db', 'b-db'],
+            nodeState: { db: { tone: 'ok', badge: 'version 1' } },
+            packets: [
+              { path: ['ra', 'db'], label: 'SELECT' },
+              { path: ['rb', 'db'], label: 'SELECT' },
+              { path: ['db', 'ra'], label: 'free, v1', tone: 'response', delay: 1 },
+              { path: ['db', 'rb'], label: 'free, v1', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL (both requests)', content: "SELECT booked_by, version FROM seats\nWHERE id = 'S4-32';\n-- booked_by = NULL, version = 1", language: 'sql' }],
+          },
+          {
+            title: 'A writes, expecting version 1',
+            caption: 'Request A updates the row only if the version is still 1, and moves it to 2. It is, so the database reports one row changed. Asha has the seat.',
+            focus: ['ra', 'db'],
+            activeEdges: ['a-db'],
+            nodeState: { ra: { tone: 'ok', badge: 'booked' }, db: { tone: 'ok', badge: 'version 2' } },
+            packets: [
+              { path: ['ra', 'db'], label: 'UPDATE (v = 1)' },
+              { path: ['db', 'ra'], label: '1 row changed', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL (Request A)', content: "UPDATE seats SET booked_by = 'A', version = 2\nWHERE id = 'S4-32' AND version = 1;\n-- 1 row changed", language: 'sql' }],
+          },
+          {
+            title: 'B writes, expecting version 1',
+            caption: 'Request B sends the same kind of update, still expecting version 1. The row is at version 2 now, so the `WHERE` matches nothing and zero rows change. Nothing was overwritten.',
+            focus: ['rb', 'db'],
+            activeEdges: ['b-db'],
+            nodeState: { ra: { tone: 'ok', badge: 'booked' }, rb: { tone: 'warn', badge: 'conflict' }, db: { tone: 'ok', badge: 'version 2' } },
+            packets: [
+              { path: ['rb', 'db'], label: 'UPDATE (v = 1)' },
+              { path: ['db', 'rb'], label: '0 rows changed', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL (Request B)', content: "UPDATE seats SET booked_by = 'B', version = 2\nWHERE id = 'S4-32' AND version = 1;\n-- 0 rows changed", language: 'sql' }],
+          },
+          {
+            title: 'B reads the row again',
+            caption: 'Zero rows means someone else got there first. Request B reads the row again to see what changed: booked by A, version 2.',
+            focus: ['rb', 'db'],
+            activeEdges: ['b-db'],
+            nodeState: { ra: { tone: 'ok', badge: 'booked' }, rb: { tone: 'warn', badge: 'conflict' }, db: { tone: 'ok', badge: 'version 2' } },
+            packets: [
+              { path: ['rb', 'db'], label: 'SELECT' },
+              { path: ['db', 'rb'], label: 'booked by A, v2', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Row S4-32', content: 'id        = S4-32\nbooked_by = A\nversion   = 2', language: 'text' }],
+          },
+          {
+            title: 'B decides: sold out',
+            caption: 'For a seat there is nothing to retry, so Ravi is told it is sold out. No request ever waited for a lock. The version number caught the conflict at the moment of writing.',
+            focus: ['ra', 'rb', 'db'],
+            nodeState: { ra: { tone: 'ok', badge: 'booked' }, rb: { tone: 'warn', badge: 'sold out' }, db: { tone: 'ok', badge: 'version 2' } },
+          },
+        ],
+      },
     },
     {
       kind: 'table',

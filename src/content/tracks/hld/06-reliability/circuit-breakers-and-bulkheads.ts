@@ -185,11 +185,14 @@ export default defineLesson({
         steps: [
           {
             title: 'Everything is healthy',
-            caption: 'Requests flow from users to the web frontend, to Checkout, to Inventory and its database. Each service has a fixed pool of worker threads.',
+            caption: 'Requests flow from users to the web frontend, to Checkout, to Inventory and its database, and the answers flow back. Each service has a fixed pool of worker threads. Watch what happens when the database at the far end slows down.',
             focus: ['users', 'web', 'checkout', 'inventory', 'invdb'],
             activeEdges: ['u-w', 'w-c', 'c-i', 'i-d'],
             nodeState: { web: { tone: 'ok', badge: '10% busy' }, checkout: { tone: 'ok', badge: '10% busy' }, inventory: { tone: 'ok', badge: '10% busy' } },
-            packets: [{ path: ['users', 'web', 'checkout', 'inventory', 'invdb'], label: 'request' }],
+            packets: [
+              { path: ['users', 'web', 'checkout', 'inventory', 'invdb'], label: 'request' },
+              { path: ['invdb', 'inventory', 'checkout', 'web', 'users'], label: '200 OK', tone: 'response', delay: 4 },
+            ],
             loop: true,
           },
           {
@@ -232,7 +235,7 @@ export default defineLesson({
           },
           {
             title: 'The whole site is down',
-            caption: 'Meera’s home page needs no stock data, but it can’t get a thread. One locked table has taken down every page. This is a **cascading failure**.',
+            caption: 'Meera asks for the home page. It needs no stock data, but it can’t get a thread, so she gets an error page. One locked table has taken down every page. This is a **cascading failure**.',
             focus: ['users', 'web'],
             activeEdges: ['u-w'],
             nodeState: {
@@ -242,7 +245,10 @@ export default defineLesson({
               inventory: { tone: 'error', badge: '100% busy' },
               invdb: { tone: 'warn', badge: 'queries 10 s' },
             },
-            packets: [{ path: ['web', 'users'], label: '503', tone: 'error' }],
+            packets: [
+              { path: ['users', 'web'], label: 'GET /' },
+              { path: ['web', 'users'], label: '503', tone: 'error', delay: 1 },
+            ],
             inspect: [{ label: 'HTTP response', content: 'GET / HTTP/1.1\nHost: shop.example.com\n\nHTTP/1.1 503 Service Unavailable\nContent-Type: text/html\n\n(an error page: "Something went wrong")' }],
           },
         ],
@@ -289,7 +295,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Closed: calls pass through',
-            caption: 'Inventory is healthy. Every call goes through the breaker and succeeds. The breaker records each outcome in its window of the last 10 calls.',
+            caption: 'Inventory is healthy. Every call goes through the breaker and succeeds. The breaker records each outcome in its window of the last 10 calls. Let’s break Inventory and watch the breaker react.',
             focus: ['caller', 'breaker', 'inventory'],
             activeEdges: ['c-b', 'b-i'],
             nodeState: { breaker: { tone: 'ok', badge: 'CLOSED', note: 'failures 0/10' }, inventory: { tone: 'ok' } },
@@ -307,17 +313,20 @@ export default defineLesson({
             nodeState: { breaker: { tone: 'warn', badge: 'CLOSED', note: 'failures 3/10' }, inventory: { tone: 'error', badge: 'failing' } },
             packets: [
               { path: ['caller', 'breaker', 'inventory'], label: 'GET /stock/7' },
-              { path: ['inventory', 'breaker'], label: '500', tone: 'error', delay: 2 },
+              { path: ['inventory', 'breaker', 'caller'], label: '500', tone: 'error', delay: 2 },
             ],
             inspect: [{ label: 'Breaker state', content: 'state:    CLOSED\nwindow:   ✓ ✓ ✓ ✓ ✓ ✓ ✓ ✗ ✗ ✗\nfailures: 3 of 10 (30%)' }],
           },
           {
             title: 'Threshold reached: the breaker opens',
-            caption: 'Two more failures: 5 of the last 10 calls failed, which is 50%. The breaker **trips open** and starts a 5-second cool-down.',
-            focus: ['breaker', 'inventory'],
-            activeEdges: ['b-i'],
-            nodeState: { breaker: { tone: 'error', badge: 'OPEN', note: 'half-open in 5 s' }, inventory: { tone: 'error', badge: 'failing' } },
-            packets: [{ path: ['inventory', 'breaker'], label: 'timeout', tone: 'error' }],
+            caption: 'Two more calls fail. The last one gets no answer and hits Checkout’s timeout. Now 5 of the last 10 calls have failed, which is 50%. The breaker **trips open** and starts a 5-second cool-down.',
+            focus: ['caller', 'breaker', 'inventory'],
+            activeEdges: ['c-b', 'b-i'],
+            nodeState: { breaker: { tone: 'error', badge: 'OPEN', note: 'half-open in 5 s' }, inventory: { tone: 'error', badge: 'no answer' } },
+            packets: [
+              { path: ['caller', 'breaker', 'inventory'], label: 'GET /stock/7' },
+              { path: ['breaker', 'caller'], label: 'timeout', tone: 'error', delay: 2 },
+            ],
             inspect: [{ label: 'Breaker log', content: '14:02:07.410 failure 5 of last 10 (50%)\n14:02:07.410 CLOSED -> OPEN\n14:02:07.410 cool-down 5 s, half-open at 14:02:12.410' }],
           },
           {
@@ -343,10 +352,10 @@ export default defineLesson({
           {
             title: 'The trial fails: open again',
             caption: 'Inventory is still broken, and the trial hits Checkout’s 5-second timeout. The breaker goes straight back to **open** for a fresh 5-second cool-down, like a switch that trips again the moment you flip it. Only one call was risked.',
-            focus: ['breaker', 'inventory'],
-            activeEdges: ['b-i'],
+            focus: ['caller', 'breaker', 'inventory'],
+            activeEdges: ['c-b'],
             nodeState: { breaker: { tone: 'error', badge: 'OPEN', note: 'half-open in 5 s' }, inventory: { tone: 'error', badge: 'still failing' } },
-            packets: [{ path: ['inventory', 'breaker'], label: 'timeout', tone: 'error' }],
+            packets: [{ path: ['breaker', 'caller'], label: 'timeout', tone: 'error' }],
             inspect: [{ label: 'Breaker log', content: '14:02:17.412 trial call timed out\n14:02:17.412 HALF-OPEN -> OPEN\n14:02:17.412 cool-down 5 s' }],
           },
           {
@@ -438,7 +447,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Each dependency has its own pool',
-            caption: 'The Product API splits its 30 threads: 15 may call Payments, 10 may call Search, 5 may call the recommender. All three are healthy.',
+            caption: 'The Product API splits its 30 threads: 15 may call Payments, 10 may call Search, 5 may call the recommender. All three are healthy and answer quickly. Now let’s make one of them hang.',
             focus: ['users', 'api', 'pay', 'search', 'recs'],
             activeEdges: ['u-a', 'a-p', 'a-s', 'a-r'],
             nodeState: { pay: { tone: 'ok', badge: '2/15 busy' }, search: { tone: 'ok', badge: '1/10 busy' }, recs: { tone: 'ok', badge: '1/5 busy' } },
@@ -446,6 +455,9 @@ export default defineLesson({
               { path: ['users', 'api', 'pay'], label: 'pay' },
               { path: ['users', 'api', 'search'], label: 'search', delay: 0.4 },
               { path: ['users', 'api', 'recs'], label: 'recs', delay: 0.8 },
+              { path: ['pay', 'api', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['search', 'api', 'users'], label: '200 OK', tone: 'response', delay: 2.4 },
+              { path: ['recs', 'api', 'users'], label: '200 OK', tone: 'response', delay: 2.8 },
             ],
             loop: true,
           },
@@ -459,10 +471,14 @@ export default defineLesson({
           },
           {
             title: 'Extra recommender calls are refused at once',
-            caption: 'The next recommendation request finds its pool full. Instead of waiting, it’s rejected immediately, and the page simply hides the panel. That’s a fallback.',
+            caption: 'A shopper opens a product page. Its call to the recommender finds that pool full. Instead of waiting, the call is rejected immediately, and the page comes back without the panel. That’s a fallback.',
             focus: ['users', 'api', 'recs'],
             activeEdges: ['u-a'],
             nodeState: { recs: { tone: 'error', badge: '5/5 busy' }, api: { tone: 'warn', badge: 'recs rejected' } },
+            packets: [
+              { path: ['users', 'api'], label: 'GET /products/7' },
+              { path: ['api', 'users'], label: 'page, no recs', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'API log', content: '09:12:44 recs pool full (5/5), call rejected\n09:12:44 product page rendered without "you\n         might also like" panel' }],
           },
           {
@@ -478,6 +494,8 @@ export default defineLesson({
             packets: [
               { path: ['users', 'api', 'pay'], label: 'pay' },
               { path: ['users', 'api', 'search'], label: 'search', delay: 0.4 },
+              { path: ['pay', 'api', 'users'], label: '200 OK', tone: 'response', delay: 2 },
+              { path: ['search', 'api', 'users'], label: '200 OK', tone: 'response', delay: 2.4 },
             ],
             loop: true,
           },

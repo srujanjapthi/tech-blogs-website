@@ -92,8 +92,8 @@ const cSms: DiagramNode = {
   id: 'sms',
   label: 'SmsChannel',
   kind: 'class',
-  x: 550,
-  y: 315,
+  x: 520,
+  y: 230,
   members: [],
   hidden: true,
   info: '**SmsChannel** sends text messages. An SMS has no title field, so it joins the title and the body into one line.',
@@ -103,11 +103,22 @@ const cEmail: DiagramNode = {
   id: 'email',
   label: 'EmailChannel',
   kind: 'class',
-  x: 707,
-  y: 315,
+  x: 700,
+  y: 230,
   members: ['- fromAddress: String'],
   hidden: true,
   info: '**EmailChannel** sends emails. The title becomes the subject, and its one field is the address the email comes from.',
+};
+
+const cWhatsApp: DiagramNode = {
+  id: 'whatsapp',
+  label: 'WhatsAppChannel',
+  kind: 'class',
+  x: 610,
+  y: 345,
+  members: [],
+  hidden: true,
+  info: '**WhatsAppChannel** sends WhatsApp messages. It wraps the title in asterisks, so WhatsApp shows it in bold. No notification class changed when it was added.',
 };
 
 /* ---------- Diagram 3: two notifications, one channel, at run time ---------- */
@@ -349,13 +360,14 @@ class EmailOtp {
         title: 'Two class trees, joined by one reference',
         width: 800,
         height: 400,
-        nodes: [cNotification, cOtp, cUpdate, cOffer, cChannel, cSms, cEmail],
+        nodes: [cNotification, cOtp, cUpdate, cOffer, cChannel, cSms, cEmail, cWhatsApp],
         edges: [
           { id: 'otp-notification', from: 'otp', to: 'notification', relation: 'inherits', hidden: true },
           { id: 'update-notification', from: 'update', to: 'notification', relation: 'inherits', hidden: true },
           { id: 'offer-notification', from: 'offer', to: 'notification', relation: 'inherits', hidden: true },
           { id: 'sms-channel', from: 'sms', to: 'channel', relation: 'implements', hidden: true },
           { id: 'email-channel', from: 'email', to: 'channel', relation: 'implements', hidden: true },
+          { id: 'whatsapp-channel', from: 'whatsapp', to: 'channel', relation: 'implements', hidden: true },
           { id: 'bridge', from: 'notification', to: 'channel', relation: 'association', toLabel: '1', hidden: true },
         ],
         steps: [
@@ -393,11 +405,19 @@ class EmailOtp {
           },
           {
             title: 'A new kind is one class',
-            caption: 'Adding `Offer` means writing one class. All it needs from a channel is `deliver`, so it works with every channel at once. A new channel, such as WhatsApp, would likewise be one class.',
+            caption: 'Adding `Offer` means writing one class. All it needs from a channel is `deliver`, so it works with every channel at once. No channel class changes.',
             show: ['offer', 'offer-notification'],
             focus: ['offer', 'notification', 'channel', 'sms', 'email'],
             activeEdges: ['offer-notification', 'bridge'],
             inspect: [{ label: 'Classes', content: 'one per pair:  3 kinds x 2 channels = 6\nBridge:        3 kinds + 2 channels = 5', language: 'text' }],
+          },
+          {
+            title: 'A new channel is one class',
+            caption: 'The other direction works the same way. `WhatsAppChannel` implements `Channel`, and at once it can carry an OTP, an order update or an offer. No notification class changes.',
+            show: ['whatsapp', 'whatsapp-channel'],
+            focus: ['whatsapp', 'channel', 'notification', 'otp', 'update', 'offer'],
+            activeEdges: ['whatsapp-channel', 'bridge'],
+            inspect: [{ label: 'Classes', content: 'one per pair:  3 kinds x 3 channels = 9\nBridge:        3 kinds + 3 channels = 6', language: 'text' }],
           },
         ],
       },

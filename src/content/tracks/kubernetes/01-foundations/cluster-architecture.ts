@@ -221,13 +221,14 @@ export default defineLesson({
           },
           {
             title: 'etcd: where every object lives',
-            caption: 'The API server keeps every object in **etcd**, a consistent key-value store. This is the order book. The API server is the only component that connects to it, so everyone else sees the data through the API server.',
+            caption: 'The API server keeps every object in **etcd**, a consistent key-value store. This is the order book. The API server is the only component that connects to it, so everyone else sees the data through the API server. Here it reads the Pods and answers Dev’s `GET`.',
             show: ['etcd', 'api-etcd'],
-            focus: ['api', 'etcd'],
-            activeEdges: ['api-etcd'],
+            focus: ['kubectl', 'api', 'etcd'],
+            activeEdges: ['api-etcd', 'k-api'],
             packets: [
               { path: ['api', 'etcd'], label: 'read', tone: 'data' },
               { path: ['etcd', 'api'], label: 'objects', tone: 'data', delay: 1 },
+              { path: ['api', 'kubectl'], label: '200 OK', tone: 'response', delay: 2 },
             ],
             inspect: [
               {
@@ -246,6 +247,7 @@ export default defineLesson({
             packets: [
               { path: ['api', 'sched'], label: 'new Pod', tone: 'event' },
               { path: ['sched', 'api'], label: 'binding', delay: 1 },
+              { path: ['api', 'sched'], label: '201 Created', tone: 'response', delay: 2 },
             ],
             inspect: [
               {
@@ -263,6 +265,7 @@ export default defineLesson({
             packets: [
               { path: ['api', 'ctrl'], label: 'changes', tone: 'event' },
               { path: ['ctrl', 'api'], label: 'create / update', delay: 1 },
+              { path: ['api', 'ctrl'], label: 'OK', tone: 'response', delay: 2 },
             ],
             inspect: [
               {
@@ -326,15 +329,27 @@ export default defineLesson({
             ],
           },
           {
-            title: 'The container starts, and status flows back',
-            caption: 'containerd pulls the image and starts the container through a low-level runtime such as runc. The kubelet then reports the Pod’s new status to the API server, which stores it in etcd.',
+            title: 'The container starts',
+            caption: 'containerd pulls the image and starts the container through a low-level runtime such as runc. It tells the kubelet the container is running.',
             show: ['ctr', 'rt-ctr'],
-            focus: ['runtime', 'ctr', 'kubelet', 'api'],
-            activeEdges: ['rt-ctr', 'kubelet-api'],
+            focus: ['kubelet', 'runtime', 'ctr'],
+            activeEdges: ['rt-ctr', 'kubelet-rt'],
             nodeState: { ctr: { tone: 'ok', badge: 'running' } },
             packets: [
               { path: ['runtime', 'ctr'], label: 'start' },
-              { path: ['kubelet', 'api'], label: 'status', tone: 'response', delay: 1 },
+              { path: ['runtime', 'kubelet'], label: 'running', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Status flows back',
+            caption: 'The kubelet reports the Pod’s new status to the API server, which stores it in etcd. Now `kubectl get pods` shows the Pod as Running.',
+            focus: ['kubelet', 'api', 'etcd'],
+            activeEdges: ['kubelet-api', 'api-etcd'],
+            nodeState: { ctr: { tone: 'ok', badge: 'running' } },
+            packets: [
+              { path: ['kubelet', 'api'], label: 'PATCH status' },
+              { path: ['api', 'etcd'], label: 'store', tone: 'data', delay: 1 },
+              { path: ['api', 'kubelet'], label: '200 OK', tone: 'response', delay: 2 },
             ],
             inspect: [
               {
@@ -530,15 +545,45 @@ export default defineLesson({
             packets: [{ path: ['kubelet', 'api'], label: 'heartbeat', tone: 'error' }],
           },
           {
-            title: 'The API server returns, and everyone catches up',
-            caption: 'The process restarts. The scheduler, controllers and kubelet reconnect, list the current objects and open new watches. The kubelet reports the restart, and the cluster carries on.',
-            focus: ['api', 'etcd', 'sched', 'ctrl', 'kubelet'],
-            activeEdges: ['api-etcd', 'sched-api', 'ctrl-api', 'kubelet-api'],
+            title: 'The API server returns, and everyone reconnects',
+            caption: 'The process restarts and reads etcd again. The scheduler and controllers list the current objects, then open new watches from that point. Nothing they missed is lost.',
+            focus: ['api', 'etcd', 'sched', 'ctrl'],
+            activeEdges: ['api-etcd', 'sched-api', 'ctrl-api'],
             nodeState: { api: { tone: 'ok', badge: 'back' }, ctr: { tone: 'ok', badge: 'running' } },
             packets: [
               { path: ['sched', 'api'], label: 'list + watch' },
               { path: ['ctrl', 'api'], label: 'list + watch', delay: 0.3 },
-              { path: ['kubelet', 'api'], label: 'status', tone: 'response', delay: 0.6 },
+              { path: ['api', 'sched'], label: 'current objects', tone: 'response', delay: 1 },
+              { path: ['api', 'ctrl'], label: 'current objects', tone: 'response', delay: 1.3 },
+            ],
+          },
+          {
+            title: 'The kubelet catches up',
+            caption: 'The kubelet renews its heartbeat Lease again and reports what happened while the desk was closed: the container restarted once. The API server stores the new status in etcd.',
+            focus: ['kubelet', 'api', 'etcd'],
+            activeEdges: ['kubelet-api', 'api-etcd'],
+            nodeState: { api: { tone: 'ok', badge: 'back' }, kubelet: { tone: 'ok', badge: 'Ready' }, ctr: { tone: 'ok', badge: 'running' } },
+            packets: [
+              { path: ['kubelet', 'api'], label: 'status: 1 restart' },
+              { path: ['api', 'etcd'], label: 'store', tone: 'data', delay: 1 },
+              { path: ['api', 'kubelet'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
+          },
+          {
+            title: 'kubectl works again',
+            caption: 'Dev’s command gets an answer. The Pod served users the whole evening, and its restart count is the only trace of the crash. When the front desk closes, the kitchens keep cooking. Only new orders wait.',
+            focus: ['kubectl', 'api', 'etcd'],
+            activeEdges: ['k-api', 'api-etcd'],
+            nodeState: { api: { tone: 'ok', badge: 'back' }, ctr: { tone: 'ok', badge: 'running' } },
+            packets: [
+              { path: ['kubectl', 'api'], label: 'GET pods' },
+              { path: ['api', 'kubectl'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'Terminal',
+                content: '$ kubectl get pods -n notes\nNAME        READY   STATUS    RESTARTS     AGE\nnotes-api   1/1     Running   1 (6m ago)   3d',
+              },
             ],
           },
         ],

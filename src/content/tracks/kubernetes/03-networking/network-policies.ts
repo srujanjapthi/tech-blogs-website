@@ -313,7 +313,10 @@ export default defineLesson({
             focus: ['web', 'pg'],
             activeEdges: ['w-p'],
             nodeState: { pg: { tone: 'warn', badge: 'open to all' } },
-            packets: [{ path: ['web', 'pg'], label: 'SYN :5432' }],
+            packets: [
+              { path: ['web', 'pg'], label: 'SYN :5432' },
+              { path: ['pg', 'web'], label: 'SYN-ACK', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Command', content: '$ kubectl get networkpolicy -n notes\nNo resources found in notes namespace.' }],
           },
           {
@@ -373,7 +376,7 @@ export default defineLesson({
             nodeState: { api: { tone: 'ok', badge: 'resolved' } },
             packets: [
               { path: ['api', 'dns'], label: 'A postgres?' },
-              { path: ['dns', 'api'], label: '10.244.2.8', tone: 'data', delay: 1 },
+              { path: ['dns', 'api'], label: '10.244.2.8', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'DNS answer', language: 'dns', content: 'postgres.notes.svc.cluster.local. 30 IN A 10.244.2.8' }],
           },
@@ -490,7 +493,10 @@ spec:
             caption: 'The API server checks and stores `postgres-allow-api`. Kubernetes does nothing else with it. No packet is affected yet.',
             focus: ['dev', 'apiserver'],
             activeEdges: ['d-as'],
-            packets: [{ path: ['dev', 'apiserver'], label: 'NetworkPolicy' }],
+            packets: [
+              { path: ['dev', 'apiserver'], label: 'NetworkPolicy' },
+              { path: ['apiserver', 'dev'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Command', content: '$ kubectl apply -f postgres-allow-api.yaml\nnetworkpolicy.networking.k8s.io/postgres-allow-api created' }],
           },
           {
@@ -522,7 +528,10 @@ spec:
             focus: ['api', 'filter', 'pg'],
             activeEdges: ['api-f', 'f-pg'],
             nodeState: { pg: { tone: 'ok', badge: 'accepted' } },
-            packets: [{ path: ['api', 'filter', 'pg'], label: 'SYN :5432' }],
+            packets: [
+              { path: ['api', 'filter', 'pg'], label: 'SYN :5432' },
+              { path: ['pg', 'filter', 'api'], label: 'SYN-ACK', tone: 'response', delay: 2 },
+            ],
           },
           {
             title: 'A packet from notes-web is dropped',
@@ -534,13 +543,28 @@ spec:
           },
           {
             title: 'A new notes-api Pod is added automatically',
-            caption: 'A rollout starts a notes-api Pod at `10.244.1.30`. The agent sees a new Pod with a matching label and adds its IP to the allowed set. Policies follow labels, so nobody edits a rule when Pods change.',
-            show: ['newapi', 'new-f'],
-            focus: ['agent', 'newapi', 'filter'],
-            activeEdges: ['ag-f', 'new-f'],
-            nodeState: { filter: { tone: 'ok', badge: 'set updated' } },
-            packets: [{ path: ['newapi', 'filter', 'pg'], label: 'SYN :5432' }],
+            caption: 'A rollout starts a notes-api Pod at `10.244.1.30`. The agent’s watch reports a new Pod with a matching label, and the agent adds its IP to the allowed set in the filter.',
+            show: ['newapi'],
+            focus: ['apiserver', 'agent', 'filter', 'newapi'],
+            activeEdges: ['as-ag', 'ag-f'],
+            nodeState: { filter: { tone: 'ok', badge: 'set updated' }, newapi: { tone: 'busy', badge: 'starting' } },
+            packets: [
+              { path: ['apiserver', 'agent'], label: 'Pod added', tone: 'event' },
+              { path: ['agent', 'filter'], label: 'add 10.244.1.30', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'Allowed set, updated', language: 'text', content: 'app=notes-api (namespace notes)\n  -> 10.244.1.12  10.244.2.7  10.244.1.14\n     10.244.1.30  (new)' }],
+          },
+          {
+            title: 'Its first connection passes',
+            caption: 'The new Pod connects to Postgres, and rule 2 lets it in, because its IP is already in the set. Policies follow labels, so nobody edits a rule when Pods change.',
+            show: ['new-f'],
+            focus: ['newapi', 'filter', 'pg'],
+            activeEdges: ['new-f', 'f-pg'],
+            nodeState: { newapi: { tone: 'ok', badge: 'connected' }, pg: { tone: 'ok', badge: 'accepted' } },
+            packets: [
+              { path: ['newapi', 'filter', 'pg'], label: 'SYN :5432' },
+              { path: ['pg', 'filter', 'newapi'], label: 'SYN-ACK', tone: 'response', delay: 2 },
+            ],
           },
         ],
       },

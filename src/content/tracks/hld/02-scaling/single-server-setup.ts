@@ -210,8 +210,23 @@ export default defineLesson({
             packets: [{ path: ['web', 'browser'], label: '200 OK + JSON', tone: 'response' }],
           },
           {
+            title: 'The photo is a static file',
+            caption: 'The page also needs the lamp’s photo, `/img/lamp.jpg`. It’s the same for every visitor, so Nginx reads it from the machine’s disk and sends it straight back. The app and the database never hear about it.',
+            focus: ['browser', 'web'],
+            activeEdges: ['b-web'],
+            nodeState: { web: { tone: 'ok', badge: 'from disk' } },
+            packets: [
+              { path: ['browser', 'web'], label: 'GET /img/lamp.jpg' },
+              { path: ['web', 'browser'], label: '200 OK + image', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              { label: 'HTTP request', content: 'GET /img/lamp.jpg HTTP/1.1\nHost: shop.example.com' },
+              { label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: image/jpeg' },
+            ],
+          },
+          {
             title: 'The page shows the product',
-            caption: 'Rohan sees the ₹1,499 desk lamp. Only the first and last hops crossed the internet. Everything else stayed inside one machine, where each hop takes well under a millisecond. That’s why a single server can feel very fast, as long as it isn’t overloaded.',
+            caption: 'Rohan sees the ₹1,499 desk lamp and its photo. Only the hops to and from his browser crossed the internet. Everything else stayed inside one machine, where each hop takes well under a millisecond. That’s why a single server can feel very fast, as long as it isn’t overloaded.',
             focus: ['browser'],
             nodeState: { browser: { tone: 'ok', badge: '200 OK', note: 'shows the desk lamp' } },
           },
@@ -278,6 +293,8 @@ export default defineLesson({
             packets: [
               { path: ['browser', 'web', 'app'], label: 'GET /products/7' },
               { path: ['app', 'db'], label: 'SELECT …', delay: 2 },
+              { path: ['db', 'app'], label: '1 row', tone: 'data', delay: 3 },
+              { path: ['app', 'web', 'browser'], label: '200 OK', tone: 'response', delay: 4 },
             ],
             inspect: [
               {
@@ -308,7 +325,10 @@ export default defineLesson({
               db: { tone: 'warn', badge: 'heavy query' },
               browser: { tone: 'warn', note: 'page loads slowly' },
             },
-            packets: [{ path: ['browser', 'web', 'app'], label: 'GET /products/7' }],
+            packets: [
+              { path: ['browser', 'web', 'app'], label: 'GET /products/7' },
+              { path: ['app', 'web', 'browser'], label: '200 OK, 912 ms', tone: 'response', delay: 2 },
+            ],
             inspect: [
               {
                 label: 'Request log (example)',
@@ -360,13 +380,22 @@ export default defineLesson({
           },
           {
             title: 'Each machine does one job',
-            caption: 'The report still keeps the database busy, but it no longer takes CPU away from the app, so ordinary pages are far less affected. And each machine can now be resized on its own.',
+            caption: 'Neha runs the report again. It still keeps the database busy, but it no longer takes CPU away from the app, so product pages load in tens of milliseconds again, not a second. And each machine can now be resized on its own.',
             focus: ['browser', 'web', 'app', 'db2'],
             activeEdges: ['b-web', 'web-app', 'app-db2'],
-            nodeState: { app: { tone: 'ok', badge: 'CPU 25%' }, db2: { tone: 'busy', badge: 'CPU 70%' } },
+            nodeState: {
+              app: { tone: 'ok', badge: 'CPU 25%' },
+              db2: { tone: 'busy', badge: 'CPU 70%' },
+              browser: { tone: 'ok', note: 'pages fast again' },
+            },
+            packets: [
+              { path: ['browser', 'web', 'app'], label: 'GET /products/7' },
+              { path: ['app', 'web', 'browser'], label: '200 OK, 55 ms', tone: 'response', delay: 2 },
+            ],
             inspect: [
               { label: 'Server 1: web + app', content: 'PROCESS    CPU    MEMORY\napp        25%    3.0 GB\nnginx       2%    0.1 GB' },
               { label: 'Server 2: database', content: 'PROCESS    CPU    MEMORY\npostgres   70%   12.5 GB' },
+              { label: 'Request log during the report', content: 'TIME      REQUEST            STATUS  TIME TAKEN\n12:20:01  GET /products/7    200       55 ms\n12:20:02  GET /cart          200       49 ms' },
             ],
           },
         ],

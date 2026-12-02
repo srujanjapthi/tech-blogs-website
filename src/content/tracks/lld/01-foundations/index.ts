@@ -10,7 +10,7 @@ export const foundations: Module = {
       title: "What Is Low-Level Design",
       summary: "The design of the inside of one application: its classes, their jobs and how they talk. How it differs from system design, and what good design looks like.",
       level: 'beginner',
-      minutes: 13,
+      minutes: 14,
       load: () => import('./what-is-low-level-design'),
     },
     {

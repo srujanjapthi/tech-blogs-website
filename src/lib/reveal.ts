@@ -23,6 +23,8 @@ export function useRevealChildren(ref: RefObject<HTMLElement | null>, deps: read
     const root = ref.current;
     if (!root) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Only on the first page load; later pages arrive with the page transition instead.
+    if (!document.documentElement.hasAttribute('data-first-load')) return;
 
     const viewportBottom = window.innerHeight;
     const entering = (Array.from(root.children) as HTMLElement[]).filter((el) => {

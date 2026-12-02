@@ -2,6 +2,10 @@
   max-width: 1040px;
   margin: 0 auto;
   padding: 56px 24px 0;
+}
+
+/* Only on the first page load; arriving from another page uses the page transition alone. */
+:global(html[data-first-load]) .page {
   animation: enter 260ms var(--ease) backwards;
 }
 
@@ -17,7 +21,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .title {
@@ -62,6 +66,102 @@
   font-size: 0.85rem;
   font-weight: 400;
   opacity: 0.85;
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--dur) var(--ease);
+}
+
+.secondary:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.finished {
+  display: grid;
+  gap: 12px;
+}
+
+.finishedText {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.finishedActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ---------- Module index: jump to any module ---------- */
+
+.index {
+  padding: 28px 0 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+.indexList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 2px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.indexLink {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  margin: 0 -10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.indexLink:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.indexNumber {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.indexTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.indexDone {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.indexDone[data-all='true'] {
+  color: var(--ok);
 }
 
 .facts {
@@ -110,6 +210,8 @@
   gap: 40px;
   padding: 40px 0;
   border-bottom: 1px solid var(--border);
+  /* Lands below the sticky header when reached from another page's link. */
+  scroll-margin-top: calc(var(--header-height) + 24px);
 }
 
 .moduleHead {
@@ -150,6 +252,10 @@
   display: block;
   height: 100%;
   background: var(--ok);
+}
+
+.moduleProgress[data-started='false'] {
+  background: var(--surface-2);
 }
 
 .lessons {
@@ -202,6 +308,30 @@
   font-weight: 600;
 }
 
+/* Finished lessons step back a little, so the ones still to read stand out. */
+.lesson[data-complete='true'] .lessonTitle {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* The lesson to read next: a green edge and a small label. */
+.lesson[data-next] {
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--ok);
+}
+
+.upNext {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ok);
+  vertical-align: 2px;
+}
+
 .lessonSummary {
   font-size: 0.9rem;
   color: var(--text-muted);
@@ -238,7 +368,7 @@
 /* Progress bars fill in when the page opens. */
 .moduleProgress span {
   transform-origin: left center;
-  animation: fill-in 700ms var(--ease) 200ms both;
+  animation: fill-in 700ms var(--ease) 260ms both;
 }
 
 @keyframes fill-in {
@@ -266,4 +396,12 @@
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+/* Same side margin as the header on phones. */
+@media (max-width: 600px) {
+  .page {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }

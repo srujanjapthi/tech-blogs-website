@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { onRadioKeyDown } from '@/engine/diagram/radioKeys';
 import styles from './Lab.module.css';
 
 interface SliderProps {
@@ -54,9 +55,19 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
             type="button"
             role="radio"
             aria-checked={o.value === value}
+            // One Tab stop for the group; arrow keys move the choice.
+            tabIndex={o.value === value ? 0 : -1}
             className={styles.segment}
             data-active={o.value === value}
             onClick={() => onChange(o.value)}
+            onKeyDown={(e) =>
+              onRadioKeyDown(
+                e,
+                options.map((opt) => opt.value),
+                value,
+                onChange,
+              )
+            }
           >
             {o.label}
           </button>

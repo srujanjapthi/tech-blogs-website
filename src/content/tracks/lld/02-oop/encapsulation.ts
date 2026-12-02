@@ -345,10 +345,10 @@ console.log(order.status); // DELIVERED, though it was never prepared`,
         height: 400,
         nodes: [orderBefore, itemBefore, orderPrivate, itemPrivate, orderFull, itemFull],
         edges: [
-          { id: 'e-before', from: 'o-before', to: 'i-before', relation: 'composition' },
-          { id: 'e-private', from: 'o-private', to: 'i-private', relation: 'composition', hidden: true },
-          { id: 'e-mixed', from: 'o-full', to: 'i-private', relation: 'composition', hidden: true },
-          { id: 'e-full', from: 'o-full', to: 'i-full', relation: 'composition', hidden: true },
+          { id: 'e-before', from: 'o-before', to: 'i-before', relation: 'composition', fromLabel: '1', toLabel: '0..*' },
+          { id: 'e-private', from: 'o-private', to: 'i-private', relation: 'composition', fromLabel: '1', toLabel: '0..*', hidden: true },
+          { id: 'e-mixed', from: 'o-full', to: 'i-private', relation: 'composition', fromLabel: '1', toLabel: '0..*', hidden: true },
+          { id: 'e-full', from: 'o-full', to: 'i-full', relation: 'composition', fromLabel: '1', toLabel: '0..*', hidden: true },
         ],
         steps: [
           {
@@ -785,7 +785,7 @@ console.log(order.totalPaise()); // 36000`,
       kind: 'text',
       text: '**What just happened.** Two burgers went in: 36000 paise, or ₹360. The -3 fries were refused inside `OrderItem`’s constructor, leaving the order as it was. Once the kitchen started, even one portion of fries was refused: wrong state. Cancelling was still allowed.\n\nThe rules also build on each other. `MenuItem` guarantees a price of ₹0 or more, and `OrderItem` a quantity from 1 to 20. So every subtotal is ₹0 or more, and `Order` can promise a total that is never negative without checking it anywhere. **Each class keeps its own small rules, and the big rule follows.**',
     },
-    { kind: 'heading', text: 'Getters, yes. Blind setters, no.' },
+    { kind: 'heading', text: 'Getters yes, blind setters no' },
     {
       kind: 'text',
       text: 'Private fields are only half the job. A common habit is to add a getter and a setter for every private field. But a setter such as `setStatus(OrderStatus status)` that accepts any value gives back everything the private field took away. It is Joseph letting customers write on the bill, as long as they borrow his pen.\n\nAsk what the object should *do*, not which fields others may change. Name each method after a real action, and let it check the rules for that action.',

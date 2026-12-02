@@ -13,6 +13,7 @@ const cScheduler: DiagramNode = {
     '- queue: TaskQueue',
     '- clock: Clock',
     '- workers: Executor',
+    '- nextSequence: long',
     '---',
     '+ schedule(...)',
     '+ scheduleAtFixedRate(...)',
@@ -21,7 +22,7 @@ const cScheduler: DiagramNode = {
     '+ nextRunAtMillis(): OptionalLong',
     '+ awaitDueTask(): void',
   ],
-  info: '**TaskScheduler** is the nurse with the chart: the class callers use. It decides *when* each task runs. The three `schedule` methods each take a name, an action and timing values, and return a `ScheduledTask`.',
+  info: '**TaskScheduler** is the nurse with the chart: the class callers use. It decides *when* each task runs. The three `schedule` methods each take a name, an action and timing values, and return a `ScheduledTask`. `nextSequence` numbers tasks in the order they are scheduled.',
 };
 
 const cQueue: DiagramNode = {
@@ -40,11 +41,13 @@ const cTask: DiagramNode = {
   label: 'ScheduledTask',
   kind: 'class',
   x: 520,
-  y: 400,
+  y: 408,
   members: [
     '- name: String',
+    '- action: Runnable',
     '- repeat: Repeat',
     '- intervalMillis: long',
+    '- sequence: long',
     '- nextRunAtMillis: long',
     '- cancelled: boolean',
     '---',
@@ -53,7 +56,7 @@ const cTask: DiagramNode = {
     '~ prepareNextRun(finishedAt: long): boolean',
   ],
   hidden: true,
-  info: '**ScheduledTask** is one line on the chart: a piece of work and its timing. Callers keep it as a handle, so they can cancel it later, the way Priya’s payment cancels her reminder.',
+  info: '**ScheduledTask** is one line on the chart: a piece of work (`action`) and its timing. `sequence` breaks ties between tasks due at the same moment. Callers keep the task as a handle, so they can cancel it later, the way Priya’s payment cancels her reminder.',
 };
 
 const cRepeat: DiagramNode = {
@@ -61,8 +64,8 @@ const cRepeat: DiagramNode = {
   label: 'Repeat',
   kind: 'class',
   stereotype: 'enum',
-  x: 710,
-  y: 160,
+  x: 740,
+  y: 170,
   members: ['ONCE', 'FIXED_RATE', 'FIXED_DELAY'],
   hidden: true,
   info: '**Repeat** lists the three kinds of timing: run once, run at a fixed rate, or run with a fixed delay between runs.',
@@ -74,7 +77,7 @@ const cClock: DiagramNode = {
   kind: 'class',
   stereotype: 'interface',
   x: 420,
-  y: 60,
+  y: 50,
   members: ['+ nowMillis(): long'],
   hidden: true,
   info: '**Clock** is where the scheduler gets the time. Tests pass a manual clock; production passes one that never jumps.',
@@ -86,10 +89,32 @@ const cExecutor: DiagramNode = {
   kind: 'class',
   stereotype: 'interface',
   x: 470,
-  y: 190,
+  y: 245,
   members: ['+ execute(task: Runnable): void'],
   hidden: true,
   info: '**Executor** is `java.util.concurrent.Executor` from the JDK, the nurses who give the doses. It decides *where* a task runs: on a pool thread, a new thread, or the calling thread.',
+};
+
+const cManualClock: DiagramNode = {
+  id: 'manual',
+  label: 'ManualClock',
+  kind: 'class',
+  x: 680,
+  y: 58,
+  members: ['- nowMillis: long', '---', '+ advance(millis: long): void'],
+  hidden: true,
+  info: '**ManualClock** is the clock for tests and the demo. It implements `Clock`, and its time moves only when someone calls `advance`.',
+};
+
+const cDispatcher: DiagramNode = {
+  id: 'disp',
+  label: 'Dispatcher',
+  kind: 'class',
+  x: 450,
+  y: 150,
+  members: ['- scheduler: TaskScheduler', '---', '+ run(): void'],
+  hidden: true,
+  info: '**Dispatcher** is the nurse resting until the top line is due. It implements `Runnable` and runs on its own thread: wait for the next due task, run what is due, repeat.',
 };
 
 /* ---------- Diagram 2: the demo, step by step ---------- */
@@ -142,6 +167,60 @@ const rWorker: DiagramNode = {
   y: 370,
   w: 200,
   info: 'In the demo, an executor that runs each task at once on the calling thread. In production, a fixed pool of threads.',
+};
+
+/* ---------- Diagram 3: the dispatcher on real time ---------- */
+
+const tMain: DiagramNode = {
+  id: 'main',
+  label: 'main thread',
+  sublabel: 'the wiring code',
+  kind: 'generic',
+  x: 120,
+  y: 80,
+  w: 150,
+  info: 'The thread that runs the wiring code: it starts the dispatcher, schedules the heartbeat, sleeps for 350 ms and then stops everything.',
+};
+
+const tDisp: DiagramNode = {
+  id: 'disp',
+  label: 'dispatcher thread',
+  sublabel: 'Dispatcher.run',
+  kind: 'generic',
+  x: 120,
+  y: 320,
+  w: 180,
+  info: 'The thread created with `new Thread(new Dispatcher(scheduler), "dispatcher")`. It only ever waits for the next due task and hands due tasks to the pool.',
+};
+
+const tSched: DiagramNode = {
+  id: 'sched',
+  label: 'scheduler: TaskScheduler',
+  kind: 'object',
+  x: 410,
+  y: 200,
+  w: 240,
+  info: 'The scheduler object. Every method that touches the queue is `synchronized`, so one thread at a time holds its lock.',
+};
+
+const tQueue: DiagramNode = {
+  id: 'queue',
+  label: 'queue: TaskQueue',
+  kind: 'object',
+  x: 680,
+  y: 80,
+  w: 200,
+  info: 'The waiting tasks. Times here count from the moment the heartbeat is scheduled, t = 0.',
+};
+
+const tPool: DiagramNode = {
+  id: 'pool',
+  label: 'workers: 4 threads',
+  kind: 'object',
+  x: 680,
+  y: 320,
+  w: 200,
+  info: 'The `ExecutorService` from `Executors.newFixedThreadPool(4)`. Task code runs on these threads, never on the dispatcher.',
 };
 
 /* ---------- Code ---------- */
@@ -851,7 +930,7 @@ export default defineLesson({
         { term: 'Worker pool', meaning: 'A fixed set of threads that take tasks and run them, so a slow task never stops the scheduler itself.' },
       ],
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'list',
       items: [
@@ -861,7 +940,7 @@ export default defineLesson({
         'Each `schedule` method returns a handle with `cancel()`. A cancelled task never starts again.',
         'Tasks run on a pool of worker threads, so several can run at the same time.',
         'Tests must be able to control time, so behavior can be checked at exact moments.',
-        '**Out of scope:** calendar rules such as “every Monday at 9:00”, surviving a restart, and running across several machines. Section 8 shows where each would fit.',
+        '**Out of scope:** calendar rules such as “every Monday at 9:00”, surviving a restart, and running across several machines. The Extensions section shows where each would fit.',
       ],
     },
     {
@@ -876,7 +955,7 @@ export default defineLesson({
         ['How exact must the timing be?', 'A task never starts early. It may start a little late if every worker is busy.'],
       ],
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'table',
       columns: ['Class', 'Responsibility'],
@@ -894,7 +973,7 @@ export default defineLesson({
       kind: 'text',
       text: 'The most important line in that table is the split between `TaskScheduler` and `Executor`. The scheduler knows about time and order, like the nurse with the chart. The executor knows about threads, like the nurses who give the doses. Neither needs the other’s details. The JDK divides the work the same way: the Javadoc for `Executor` says it decouples task submission "from the mechanics of how each task will be run".',
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'text',
       text: 'Here’s the structure, one piece at a time. To keep the box narrow, the three `schedule` methods are shown as `schedule(...)`. Each takes a name, an action and timing values, and returns a `ScheduledTask`.',
@@ -904,19 +983,21 @@ export default defineLesson({
       diagram: {
         title: 'The task scheduler, class by class',
         width: 800,
-        height: 510,
-        nodes: [cScheduler, cQueue, cTask, cRepeat, cClock, cExecutor],
+        height: 520,
+        nodes: [cScheduler, cQueue, cTask, cRepeat, cClock, cManualClock, cExecutor, cDispatcher],
         edges: [
           { id: 'sched-queue', from: 'sched', to: 'queue', relation: 'composition', fromLabel: '1', toLabel: '1', hidden: true },
           { id: 'queue-task', from: 'queue', to: 'task', relation: 'aggregation', fromLabel: '1', toLabel: '0..*', hidden: true },
           { id: 'task-repeat', from: 'task', to: 'repeat', relation: 'association', fromLabel: '*', toLabel: '1', hidden: true },
           { id: 'sched-clock', from: 'sched', to: 'clock', relation: 'association', toLabel: '1', hidden: true },
+          { id: 'manual-clock', from: 'manual', to: 'clock', relation: 'implements', hidden: true },
           { id: 'sched-exec', from: 'sched', to: 'exec', relation: 'association', toLabel: '1', hidden: true },
+          { id: 'disp-sched', from: 'disp', to: 'sched', relation: 'association', toLabel: '1', hidden: true },
         ],
         steps: [
           {
             title: 'The public API',
-            caption: '`TaskScheduler` is what callers use: three ways to schedule, plus `runDueTasks`, `nextRunAtMillis` and `awaitDueTask` for whatever loop drives it.',
+            caption: '`TaskScheduler` is what callers use: three ways to schedule, plus `runDueTasks`, `nextRunAtMillis` and `awaitDueTask` for whatever loop drives it. `nextSequence` counts the tasks scheduled so far.',
             focus: ['sched'],
           },
           {
@@ -928,7 +1009,7 @@ export default defineLesson({
           },
           {
             title: 'Tasks wait in the queue',
-            caption: 'The queue holds any number of `ScheduledTask` objects. The diamond is hollow because a task also lives outside the queue: the caller keeps it as a handle, and it leaves the queue while it runs.',
+            caption: 'The queue holds any number of `ScheduledTask` objects. The diamond is hollow because a task also lives outside the queue: the caller keeps it as a handle, and it leaves the queue while it runs. Each task gets its `sequence` from `nextSequence` when it is scheduled.',
             show: ['task', 'queue-task'],
             focus: ['queue', 'task'],
             activeEdges: ['queue-task'],
@@ -942,10 +1023,17 @@ export default defineLesson({
           },
           {
             title: 'Time comes from outside',
-            caption: 'The scheduler reads the time through a `Clock` interface. The demo passes a manual clock; production passes one that never jumps.',
+            caption: 'The scheduler reads the time through a `Clock` interface, so it never asks the computer directly. Production passes a clock that never jumps.',
             show: ['clock', 'sched-clock'],
             focus: ['sched', 'clock'],
             activeEdges: ['sched-clock'],
+          },
+          {
+            title: 'A clock you move by hand',
+            caption: '`ManualClock` implements `Clock`: a dashed line with a hollow triangle. Its time moves only when `advance` is called, which is how the demo makes a task “take” 500 ms without waiting.',
+            show: ['manual', 'manual-clock'],
+            focus: ['manual', 'clock'],
+            activeEdges: ['manual-clock'],
           },
           {
             title: 'Threads come from outside too',
@@ -955,15 +1043,22 @@ export default defineLesson({
             activeEdges: ['sched-exec'],
           },
           {
+            title: 'The loop that drives it',
+            caption: '`Dispatcher` holds the scheduler and runs on its own thread. Its `run` calls `awaitDueTask`, then `runDueTasks`, over and over until the thread is interrupted. The scheduler doesn’t know it exists.',
+            show: ['disp', 'disp-sched'],
+            focus: ['disp', 'sched'],
+            activeEdges: ['disp-sched'],
+          },
+          {
             title: 'When versus where',
-            caption: 'Read the picture as two questions. *When* does a task run? The scheduler, the queue and the clock answer that. *Where* does it run? Only the executor knows.',
-            focus: ['sched', 'queue', 'task', 'repeat', 'clock', 'exec'],
-            activeEdges: ['sched-queue', 'queue-task', 'task-repeat', 'sched-clock', 'sched-exec'],
+            caption: 'Read the picture as two questions. *When* does a task run? The scheduler, the queue, the clock and the dispatcher answer that. *Where* does it run? Only the executor knows.',
+            focus: ['sched', 'queue', 'task', 'repeat', 'clock', 'manual', 'exec', 'disp'],
+            activeEdges: ['sched-queue', 'queue-task', 'task-repeat', 'sched-clock', 'manual-clock', 'sched-exec', 'disp-sched'],
           },
         ],
       },
     },
-    { kind: 'heading', text: '4. Key flows' },
+    { kind: 'heading', text: 'Key flows' },
     {
       kind: 'text',
       text: 'The demo acts out a few seconds of the bill app’s server on a manual clock, with an executor that runs each task at once on the calling thread. Times are in milliseconds, and four tasks are scheduled, in this order:',
@@ -998,15 +1093,17 @@ export default defineLesson({
         steps: [
           {
             title: 'Four tasks are waiting',
-            caption: 'Scheduling only adds tasks to the queue. Nothing runs yet. The queue keeps them in order of next run time, so the reminder, scheduled first, sits at the bottom.',
-            focus: ['queue'],
+            caption: 'The clock reads 0. Scheduling only adds tasks to the queue, so nothing has run yet. The queue keeps them in order of next run time, and the reminder, scheduled first, sits at the bottom.',
+            focus: ['queue', 'clock'],
+            nodeState: { clock: { badge: 't=0' } },
             inspect: [{ label: 'queue (time name)', content: '    0 heartbeat\n 1000 fetch bills\n 7000 Priya pays\n12000 bill reminder', language: 'text' }],
           },
           {
             title: 'The loop runs what is due',
-            caption: 'The clock says 0, and the earliest task is due at 0. The loop calls `runDueTasks()`.',
+            caption: 'The earliest task is due at 0, and the clock says 0. The loop calls `runDueTasks()`.',
             focus: ['code', 'sched'],
             activeEdges: ['c-s'],
+            nodeState: { clock: { badge: 't=0' } },
             packets: [{ path: ['code', 'sched'], label: 'runDueTasks()' }],
           },
           {
@@ -1014,6 +1111,7 @@ export default defineLesson({
             caption: 'The scheduler removes every task whose time has come. Only the heartbeat is due. It leaves the queue while it runs.',
             focus: ['sched', 'queue'],
             activeEdges: ['s-q'],
+            nodeState: { clock: { badge: 't=0' } },
             packets: [
               { path: ['sched', 'queue'], label: 'remove()', tone: 'data' },
               { path: ['queue', 'sched'], label: 'heartbeat', tone: 'response', delay: 1 },
@@ -1021,24 +1119,39 @@ export default defineLesson({
           },
           {
             title: 'A worker runs it',
-            caption: 'The scheduler hands the heartbeat to the executor. It runs from 0 to 500.',
-            focus: ['sched', 'worker'],
+            caption: 'The scheduler hands the heartbeat to the executor, which runs it at once on the same thread. It prints, then “takes” 500 ms, so the clock now reads 500.',
+            focus: ['sched', 'worker', 'clock'],
             activeEdges: ['s-w'],
             packets: [{ path: ['sched', 'worker'], label: 'execute(...)', tone: 'event' }],
-            nodeState: { worker: { tone: 'busy', badge: 'heartbeat' } },
+            nodeState: { worker: { tone: 'busy', badge: 'heartbeat' }, clock: { badge: 't=500' } },
             inspect: [{ label: 'Console', content: 't=0 heartbeat', language: 'text' }],
           },
           {
             title: 'Fixed rate: next start is 0 + 3000',
-            caption: 'The run finished at 500, but a fixed-rate task ignores that. Its next start is its previous *planned* start plus the period: 3000. Back into the queue it goes.',
-            focus: ['sched', 'queue'],
-            activeEdges: ['s-q'],
-            packets: [{ path: ['sched', 'queue'], label: 'add(heartbeat)', tone: 'data' }],
+            caption: 'The run finished at 500, but a fixed-rate task ignores that. Its next start is its previous *planned* start plus the period: 3000. Back into the queue it goes, and `runDueTasks()` returns 1: one task handed over.',
+            focus: ['code', 'sched', 'queue'],
+            activeEdges: ['s-q', 'c-s'],
+            nodeState: { clock: { badge: 't=500' } },
+            packets: [
+              { path: ['sched', 'queue'], label: 'add(heartbeat)', tone: 'data' },
+              { path: ['sched', 'code'], label: '1', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'queue (time name)', content: ' 1000 fetch bills\n 3000 heartbeat\n 7000 Priya pays\n12000 bill reminder', language: 'text' }],
           },
           {
+            title: 'When is the next task due?',
+            caption: 'Nothing else is due at 500. The loop asks `nextRunAtMillis()` and hears 1000: fetch bills, now at the head of the queue.',
+            focus: ['code', 'sched'],
+            activeEdges: ['c-s'],
+            nodeState: { clock: { badge: 't=500' } },
+            packets: [
+              { path: ['code', 'sched'], label: 'nextRunAtMillis()' },
+              { path: ['sched', 'code'], label: '1000', tone: 'response', delay: 1 },
+            ],
+          },
+          {
             title: 'Jump to the next run time',
-            caption: 'Nothing else is due at 500. The demo loop moves the clock straight to 1000, the head of the queue. A real dispatcher would sleep for 500 ms instead.',
+            caption: 'The loop moves the clock forward by 1000 − 500 = 500 ms. A real dispatcher would sleep for those 500 ms instead.',
             focus: ['code', 'clock'],
             activeEdges: ['c-k'],
             packets: [{ path: ['code', 'clock'], label: 'advance(500)' }],
@@ -1046,11 +1159,11 @@ export default defineLesson({
           },
           {
             title: 'Fetch bills runs',
-            caption: 'The loop calls `runDueTasks()` again. Fetch bills is due, so it goes to the executor and runs from 1000 to 1500.',
-            focus: ['sched', 'worker'],
+            caption: 'The loop calls `runDueTasks()` again, and the same moves repeat. Fetch bills is due, so it comes out of the queue and goes to the executor. It runs from 1000 to 1500.',
+            focus: ['sched', 'worker', 'clock'],
             activeEdges: ['s-w'],
             packets: [{ path: ['sched', 'worker'], label: 'execute(...)', tone: 'event' }],
-            nodeState: { worker: { tone: 'busy', badge: 'fetch bills' } },
+            nodeState: { worker: { tone: 'busy', badge: 'fetch bills' }, clock: { badge: 't=1500' } },
             inspect: [{ label: 'Console', content: 't=1000 fetch bills', language: 'text' }],
           },
           {
@@ -1058,32 +1171,46 @@ export default defineLesson({
             caption: 'A fixed-delay task counts from the *end* of its run. It finished at 1500, so it next starts at 4500. At a fixed rate it would have been 4000.',
             focus: ['sched', 'queue'],
             activeEdges: ['s-q'],
+            nodeState: { clock: { badge: 't=1500' } },
             packets: [{ path: ['sched', 'queue'], label: 'add(fetch bills)', tone: 'data' }],
             inspect: [{ label: 'queue (time name)', content: ' 3000 heartbeat\n 4500 fetch bills\n 7000 Priya pays\n12000 bill reminder', language: 'text' }],
           },
           {
             title: 'At 7000, Priya pays early',
-            caption: 'Priya pays from the app, and the one-off task calls `reminder.cancel()`. That only sets a flag, like a line through the chart. The reminder stays in the queue, still due at 12000.',
+            caption: 'Skip ahead: the same rounds run the heartbeat at 3000 and 6000, and fetch bills at 4500. At 7000 Priya pays, and the one-off task calls `reminder.cancel()`. That only sets a flag, like a line through the chart. The reminder stays in the queue, still due at 12000.',
             focus: ['worker', 'queue'],
-            nodeState: { worker: { tone: 'busy', badge: 'Priya pays' } },
+            nodeState: { worker: { tone: 'busy', badge: 'Priya pays' }, queue: { tone: 'warn', badge: '1 cancelled' }, clock: { badge: 't=7000' } },
             inspect: [
-              { label: 'Console', content: 't=7000 Priya pays, reminder cancelled', language: 'text' },
+              { label: 'Console', content: 't=3000 heartbeat\nt=4500 fetch bills\nt=6000 heartbeat\nt=7000 Priya pays, reminder cancelled', language: 'text' },
               { label: 'queue (time name)', content: ' 8000 fetch bills\n 9000 heartbeat\n12000 bill reminder  (cancelled)', language: 'text' },
             ],
           },
           {
             title: 'At 12000, the struck-off reminder is dropped',
-            caption: 'Two tasks are due at 12000: the reminder and the heartbeat. The reminder comes out first, because it was scheduled first. It is cancelled, so the scheduler throws it away, and Priya gets no message. The heartbeat runs.',
+            caption: 'After runs at 8000, 9000 and 11500, two tasks are due at 12000: the reminder and the heartbeat. The reminder comes out first, because it was scheduled first. It is cancelled, so the scheduler throws it away, and Priya gets no message. The heartbeat runs.',
             focus: ['sched', 'queue', 'worker'],
             activeEdges: ['s-q', 's-w'],
+            nodeState: { worker: { tone: 'busy', badge: 'heartbeat' }, clock: { badge: 't=12000' } },
             packets: [
               { path: ['queue', 'sched'], label: 'bill reminder', tone: 'error' },
               { path: ['sched', 'worker'], label: 'execute(...)', tone: 'event', delay: 1 },
             ],
             inspect: [
-              { label: 'Console', content: 't=12000 heartbeat', language: 'text' },
+              { label: 'Console', content: 't=8000 fetch bills\nt=9000 heartbeat\nt=11500 fetch bills\nt=12000 heartbeat', language: 'text' },
               { label: 'queue (time name)', content: '15000 heartbeat\n15000 fetch bills', language: 'text' },
             ],
+          },
+          {
+            title: 'The loop stops at 13000',
+            caption: 'The loop asks once more and hears 15000, past the end of the demo, so it stops. The heartbeat kept its appointment every 3000 ms. Fetch bills kept 3000 ms of distance after each run. The reminder never fired.',
+            focus: ['code', 'sched'],
+            activeEdges: ['c-s'],
+            nodeState: { clock: { badge: 't=12500' } },
+            packets: [
+              { path: ['code', 'sched'], label: 'nextRunAtMillis()' },
+              { path: ['sched', 'code'], label: '15000', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'next run at 15000', language: 'text' }],
           },
         ],
       },
@@ -1093,7 +1220,7 @@ export default defineLesson({
       question: 'Both repeating tasks were given 3000 ms. In the timeline, the heartbeat starts every 3000 ms but fetch bills every 3500 ms. The electricity board’s system allows at most one call every 3 seconds. Why is fetch bills the fixed-delay task, and the heartbeat the fixed-rate one?',
       answer: 'Fixed delay guarantees at least 3000 ms between the end of one call and the start of the next, however long each call takes, so two calls never start closer than 3 seconds apart. A fixed-rate task tries to keep to its timetable, so after a slow run it can start the next run almost immediately to catch up, and that could break the board’s limit. The heartbeat is the opposite case. The monitor expects a beat on the clock, every 3 seconds, so fixed rate is the right fit for it.',
     },
-    { kind: 'heading', text: '5. The code' },
+    { kind: 'heading', text: 'The code' },
     {
       kind: 'text',
       text: 'The blocks come in dependency order. First the clock, the same one-method interface as in the key-value store, so production code can pass a lambda as a clock.',
@@ -1220,11 +1347,138 @@ export default defineLesson({
       alternatives: [{ language: 'ts', code: wiringTs }],
     },
     {
+      kind: 'text',
+      text: 'Here is what those lines do in the first moments, thread by thread. The walk-through follows the Java version; in TypeScript, a timer and the `wakeUp` callback play the parts of `wait` and `notifyAll`.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The dispatcher on real time: wait, wake, hand over',
+        width: 800,
+        height: 420,
+        nodes: [tMain, tDisp, tSched, tQueue, tPool],
+        edges: [
+          { id: 'm-s', from: 'main', to: 'sched' },
+          { id: 'm-d', from: 'main', to: 'disp' },
+          { id: 'd-s', from: 'disp', to: 'sched' },
+          { id: 's-q', from: 'sched', to: 'queue' },
+          { id: 's-w', from: 'sched', to: 'pool' },
+        ],
+        steps: [
+          {
+            title: 'The dispatcher waits on an empty queue',
+            caption: '`dispatcher.start()` runs `Dispatcher.run` on its own thread, and it calls `awaitDueTask()`. Say it gets there before anything is scheduled: the queue is empty, so it calls `wait()` with no time limit. Waiting also lets go of the scheduler’s lock, so other threads can add tasks.',
+            focus: ['disp', 'sched', 'queue'],
+            activeEdges: ['d-s'],
+            packets: [{ path: ['disp', 'sched'], label: 'awaitDueTask()' }],
+            nodeState: { disp: { tone: 'busy', badge: 'waiting' }, queue: { badge: 'empty' } },
+          },
+          {
+            title: 'The main thread schedules the heartbeat',
+            caption: 'The main thread calls `scheduleAtFixedRate("heartbeat", ..., 0, 100)`. Inside, `add` takes the lock and puts the task in the queue, due now. Call that moment t = 0.',
+            focus: ['main', 'sched', 'queue'],
+            activeEdges: ['m-s', 's-q'],
+            packets: [
+              { path: ['main', 'sched'], label: 'heartbeat, 0, 100' },
+              { path: ['sched', 'queue'], label: 'add(heartbeat)', tone: 'data', delay: 1 },
+            ],
+            nodeState: { disp: { tone: 'busy', badge: 'waiting' }, queue: { badge: 'heartbeat @0' } },
+          },
+          {
+            title: 'notifyAll wakes the dispatcher',
+            caption: 'Before `add` returns, it calls `notifyAll()`, and the dispatcher wakes up. The main thread gets its task handle back and goes to sleep for 350 ms.',
+            focus: ['main', 'sched', 'disp'],
+            activeEdges: ['d-s', 'm-s'],
+            packets: [
+              { path: ['sched', 'disp'], label: 'notifyAll()', tone: 'event' },
+              { path: ['sched', 'main'], label: 'task handle', tone: 'response', delay: 1 },
+            ],
+            nodeState: { disp: { tone: 'ok', badge: 'awake' }, queue: { badge: 'heartbeat @0' } },
+          },
+          {
+            title: 'The heartbeat is due now',
+            caption: 'The dispatcher takes the lock back and looks at the queue again. The heartbeat is due at 0, and the clock says 0, so the wait is zero or less. `awaitDueTask()` returns.',
+            focus: ['disp', 'sched'],
+            activeEdges: ['d-s'],
+            packets: [{ path: ['sched', 'disp'], label: 'due now', tone: 'response' }],
+            nodeState: { queue: { badge: 'heartbeat @0' } },
+          },
+          {
+            title: 'runDueTasks takes it out',
+            caption: 'The dispatcher calls `runDueTasks()`. Under the lock, the scheduler removes every due task: just the heartbeat. The queue stays empty while the heartbeat runs.',
+            focus: ['disp', 'sched', 'queue'],
+            activeEdges: ['d-s', 's-q'],
+            packets: [
+              { path: ['disp', 'sched'], label: 'runDueTasks()' },
+              { path: ['queue', 'sched'], label: 'heartbeat', tone: 'response', delay: 1 },
+            ],
+            nodeState: { queue: { badge: 'empty' } },
+          },
+          {
+            title: 'Hand it over, return at once',
+            caption: 'The scheduler passes the heartbeat to the pool with `execute`, which hands it to a pool thread and returns. `runDueTasks()` returns 1 straight away. The dispatcher never runs task code itself.',
+            focus: ['disp', 'sched', 'pool'],
+            activeEdges: ['s-w', 'd-s'],
+            packets: [
+              { path: ['sched', 'pool'], label: 'execute(...)', tone: 'event' },
+              { path: ['sched', 'disp'], label: '1', tone: 'response', delay: 1 },
+            ],
+            nodeState: { queue: { badge: 'empty' } },
+          },
+          {
+            title: 'Two threads at once',
+            caption: 'A pool thread runs the heartbeat and prints `beat`, outside the scheduler’s lock. Meanwhile the dispatcher goes back to `awaitDueTask()`. Here it gets there first: the queue is still empty, so it waits again.',
+            focus: ['disp', 'sched', 'pool'],
+            activeEdges: ['d-s'],
+            packets: [{ path: ['disp', 'sched'], label: 'awaitDueTask()' }],
+            nodeState: { pool: { tone: 'busy', badge: 'beat' }, disp: { tone: 'busy', badge: 'waiting' }, queue: { badge: 'empty' } },
+            inspect: [{ label: 'Console', content: 'beat', language: 'text' }],
+          },
+          {
+            title: 'The run ends, and the task goes back',
+            caption: 'When the run finishes, the pool thread calls `reschedule`. Fixed rate, so the next start is 0 + 100 = 100. The task goes back into the queue under the lock. Only now can it run again, so it never overlaps itself.',
+            focus: ['pool', 'sched', 'queue'],
+            activeEdges: ['s-w', 's-q'],
+            packets: [
+              { path: ['pool', 'sched'], label: 'reschedule', tone: 'data' },
+              { path: ['sched', 'queue'], label: 'add(heartbeat)', tone: 'data', delay: 1 },
+            ],
+            nodeState: { disp: { tone: 'busy', badge: 'waiting' }, queue: { badge: 'heartbeat @100' } },
+          },
+          {
+            title: 'A shorter wait',
+            caption: '`reschedule` calls `notifyAll()` too. The dispatcher wakes, sees the heartbeat due at 100, and calls `wait` again, this time with a limit of about 100 ms.',
+            focus: ['sched', 'disp'],
+            activeEdges: ['d-s'],
+            packets: [{ path: ['sched', 'disp'], label: 'notifyAll()', tone: 'event' }],
+            nodeState: { disp: { tone: 'busy', badge: 'waits ~100 ms' }, queue: { badge: 'heartbeat @100' } },
+          },
+          {
+            title: 'The wait runs out',
+            caption: 'About 100 ms later the wait times out. The heartbeat is due, `awaitDueTask()` returns, and the same round repeats: take it out, hand it over, wait. A beat about every 100 ms.',
+            focus: ['disp', 'sched', 'pool'],
+            activeEdges: ['d-s'],
+            packets: [{ path: ['sched', 'disp'], label: 'due now', tone: 'response' }],
+            nodeState: { pool: { tone: 'busy', badge: 'beat' }, queue: { badge: 'heartbeat @100' } },
+            inspect: [{ label: 'Console', content: 'beat\nbeat', language: 'text' }],
+          },
+          {
+            title: 'Stopping the dispatcher',
+            caption: 'After 350 ms the main thread calls `dispatcher.interrupt()`. The dispatcher is inside `wait`, which throws `InterruptedException`, and `run` catches it and ends. `join()` waits for that, then `workers.shutdown()` stops the pool. The dispatcher only ever waited and handed work over.',
+            focus: ['main', 'disp'],
+            activeEdges: ['m-d'],
+            packets: [{ path: ['main', 'disp'], label: 'interrupt()', tone: 'event' }],
+            nodeState: { disp: { tone: 'warn', badge: 'stopped' } },
+          },
+        ],
+      },
+    },
+    {
       kind: 'callout',
       tone: 'real-world',
       text: 'The JDK’s `ScheduledExecutorService` has the same three methods: `schedule`, `scheduleAtFixedRate` and `scheduleWithFixedDelay`. Its Javadoc defines fixed rate as runs at `initialDelay`, `initialDelay + period`, `initialDelay + 2 * period`, and so on. It also says: "If any execution of this task takes longer than its period, then subsequent executions may start late, but will not concurrently execute." For fixed delay, the delay is measured from "the termination of one execution" to "the commencement of the next" ([Javadoc: ScheduledExecutorService](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ScheduledExecutorService.html)).',
     },
-    { kind: 'heading', text: '6. Design decisions' },
+    { kind: 'heading', text: 'Design decisions' },
     {
       kind: 'table',
       columns: ['Decision', 'Pattern or technique', 'Why'],
@@ -1246,7 +1500,7 @@ export default defineLesson({
       tone: 'real-world',
       text: 'The lazy cancellation here matches the JDK’s default. The Javadoc for `ScheduledThreadPoolExecutor` says a cancelled task "is not automatically removed from the work queue until its delay elapses", and that `setRemoveOnCancelPolicy(true)` removes it at once instead. The same page promises that "Tasks scheduled for exactly the same execution time are enabled in first-in-first-out (FIFO) order of submission", which is what `sequence` does here ([Javadoc: ScheduledThreadPoolExecutor](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ScheduledThreadPoolExecutor.html)).',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'list',
       items: [
@@ -1270,7 +1524,7 @@ export default defineLesson({
         ['The wall clock jumps', 'No effect, because production uses a clock that never jumps.'],
       ],
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

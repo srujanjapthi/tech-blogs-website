@@ -10,7 +10,7 @@ export const behavioralPatterns: Module = {
       title: "Strategy",
       summary: "Swap one algorithm for another at run time, behind a common interface.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 17,
       load: () => import('./strategy'),
     },
     {
@@ -18,7 +18,7 @@ export const behavioralPatterns: Module = {
       title: "Observer",
       summary: "Let many objects react when one object changes, without the object knowing who they are.",
       level: 'intermediate',
-      minutes: 19,
+      minutes: 21,
       load: () => import('./observer'),
     },
     {
@@ -26,7 +26,7 @@ export const behavioralPatterns: Module = {
       title: "Command",
       summary: "Turn a request into an object, so you can queue it, log it and undo it.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 17,
       load: () => import('./command'),
     },
     {
@@ -42,7 +42,7 @@ export const behavioralPatterns: Module = {
       title: "Template Method",
       summary: "Fix the steps of an algorithm in a base class and let subclasses fill in some of them.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 16,
       load: () => import('./template-method'),
     },
     {
@@ -50,7 +50,7 @@ export const behavioralPatterns: Module = {
       title: "Iterator",
       summary: "Walk through a collection without knowing how it is stored inside.",
       level: 'intermediate',
-      minutes: 17,
+      minutes: 20,
       load: () => import('./iterator'),
     },
     {
@@ -58,7 +58,7 @@ export const behavioralPatterns: Module = {
       title: "Chain of Responsibility",
       summary: "Pass a request along a chain of handlers until one of them deals with it.",
       level: 'intermediate',
-      minutes: 15,
+      minutes: 17,
       load: () => import('./chain-of-responsibility'),
     },
     {
@@ -66,7 +66,7 @@ export const behavioralPatterns: Module = {
       title: "Mediator",
       summary: "Make objects talk through one middle object instead of directly to each other.",
       level: 'advanced',
-      minutes: 13,
+      minutes: 14,
       load: () => import('./mediator'),
     },
     {
@@ -74,7 +74,7 @@ export const behavioralPatterns: Module = {
       title: "Memento",
       summary: "Save and restore an object’s earlier state without exposing its insides.",
       level: 'advanced',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./memento'),
     },
     {
@@ -82,7 +82,7 @@ export const behavioralPatterns: Module = {
       title: "Visitor",
       summary: "Add new operations to a set of classes without changing those classes.",
       level: 'advanced',
-      minutes: 17,
+      minutes: 18,
       load: () => import('./visitor'),
     },
     {
@@ -90,7 +90,7 @@ export const behavioralPatterns: Module = {
       title: "Interpreter",
       summary: "Represent the rules of a small language as classes, and evaluate sentences written in it.",
       level: 'advanced',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./interpreter'),
     },
   ],

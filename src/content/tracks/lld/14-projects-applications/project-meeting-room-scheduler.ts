@@ -19,6 +19,8 @@ const oBooked = bar('booked', '10:00–11:00', 490, 80, 300, 'Priya’s client c
 const oEarly = bar('early', '09:00–09:50', 165, 220, 250, 'A request that ends at 09:50, before the call starts.');
 const oStart = bar('start', '09:30–10:15', 302, 220, 225, 'A request that starts before the call and runs into its first 15 minutes.');
 const oInside = bar('inside', '10:20–10:50', 515, 220, 150, 'A request that sits completely inside the call.');
+const oAround = bar('around', '09:30–11:30', 490, 220, 600, 'A request that starts before the call and ends after it, covering it completely.');
+const oPast = bar('pastend', '10:30–11:30', 640, 220, 300, 'A request that starts during the call and runs past its end.');
 const oAfter = bar('after', '11:00–11:30', 715, 220, 150, 'A request that starts at 11:00, the exact minute the call ends.');
 const oTick9 = bar('t9', '09:00', 60, 340, 90, 'Nine in the morning on the time line.', false);
 const oTick10 = bar('t10', '10:00', 340, 340, 90, 'Ten o’clock on the time line.', false);
@@ -31,8 +33,18 @@ const cScheduler: DiagramNode = {
   label: 'MeetingScheduler',
   kind: 'class',
   x: 420,
-  y: 82,
-  members: ['- rooms: Map<String, Room>', '- calendars: Map<String, RoomCalendar>', '---', '+ book(...): Meeting', '+ findFreeRooms(...): List<Room>', '+ bookAnyRoom(...): Optional<Meeting>'],
+  y: 104,
+  members: [
+    '- rooms: Map<String, Room>',
+    '- calendars: Map<String, RoomCalendar>',
+    '- meetings: Map<String, Meeting>',
+    '---',
+    '+ book(...): Meeting',
+    '+ findFreeRooms(...): List<Room>',
+    '+ bookAnyRoom(...): Optional<Meeting>',
+    '+ cancel(meetingId): void',
+    '+ scheduleFor(roomId, day): List<Meeting>',
+  ],
   info: '**MeetingScheduler** is what the booking app talks to. It knows every room, keeps one calendar per room, and checks the rules before anything is booked.',
 };
 
@@ -40,7 +52,7 @@ const cRoom: DiagramNode = {
   id: 'room',
   label: 'Room',
   kind: 'class',
-  x: 700,
+  x: 710,
   y: 82,
   hidden: true,
   members: ['- id: String', '- name: String', '- capacity: int'],
@@ -64,9 +76,16 @@ const cCalendar: DiagramNode = {
   label: 'RoomCalendar',
   kind: 'class',
   x: 300,
-  y: 300,
+  y: 345,
   hidden: true,
-  members: ['- byStart: TreeMap<LocalDateTime, Meeting>', '---', '+ isFree(slot: TimeSlot): boolean', '+ add(meeting: Meeting): void'],
+  members: [
+    '- byStart: TreeMap<LocalDateTime, Meeting>',
+    '---',
+    '+ isFree(slot: TimeSlot): boolean',
+    '+ add(meeting: Meeting): void',
+    '+ remove(meeting: Meeting): void',
+    '+ meetingsStartingBetween(from, to): List<Meeting>',
+  ],
   info: '**RoomCalendar** holds one room’s meetings sorted by start time. It answers "is this slot free?" by looking only at the two neighbors of the slot.',
 };
 
@@ -75,9 +94,9 @@ const cMeeting: DiagramNode = {
   label: 'Meeting',
   kind: 'class',
   x: 650,
-  y: 300,
+  y: 290,
   hidden: true,
-  members: ['- id: String', '- title: String', '- room: Room', '- slot: TimeSlot'],
+  members: ['- id: String', '- title: String', '- organizer: String', '- room: Room', '- slot: TimeSlot', '- attendees: int'],
   info: '**Meeting** is one booking: a title, an organizer, a room, a time slot and the number of people. It also never changes once made.',
 };
 
@@ -86,7 +105,7 @@ const cSlot: DiagramNode = {
   label: 'TimeSlot',
   kind: 'class',
   x: 650,
-  y: 462,
+  y: 464,
   hidden: true,
   members: ['- start: LocalDateTime', '- end: LocalDateTime', '---', '+ overlaps(other: TimeSlot): boolean'],
   info: '**TimeSlot** is a start and an end. It refuses a slot that ends before it starts, and it owns the one overlap rule used everywhere.',
@@ -125,6 +144,16 @@ const rKaveri: DiagramNode = {
   info: 'Kaveri’s calendar. It holds one meeting so far: Kabir’s standup, 09:30 to 10:15.',
 };
 
+const rClock: DiagramNode = {
+  id: 'clock',
+  label: 'clock: Clock',
+  kind: 'object',
+  x: 360,
+  y: 70,
+  w: 160,
+  info: 'The demo’s clock, a one-line lambda that always says Monday 9 March 2026, 8:30.',
+};
+
 /* ---------- Diagram 4: book any free room ---------- */
 
 const aCode: DiagramNode = { ...rCode, y: 220, info: 'The booking app again. This time Priya asks for any room for three people, 10:00 to 11:00.' };
@@ -150,6 +179,53 @@ const aGanga: DiagramNode = {
   y: 360,
   w: 210,
   info: 'Ganga’s calendar, 12 seats, the big room. Nothing is booked in it yet.',
+};
+
+/* ---------- Diagram 5: two requests for any room at once ---------- */
+
+const qRohan: DiagramNode = {
+  id: 'rohan',
+  label: 'Your code',
+  sublabel: 'Rohan’s request',
+  kind: 'generic',
+  x: 95,
+  y: 90,
+  w: 150,
+  info: 'The server thread handling Rohan’s request: any room for six people, 14:00 to 15:00.',
+};
+const qNeha: DiagramNode = {
+  id: 'neha',
+  label: 'Your code',
+  sublabel: 'Neha’s request',
+  kind: 'generic',
+  x: 95,
+  y: 310,
+  w: 150,
+  info: 'Another server thread, handling Neha’s request for the same slot and group size a moment later.',
+};
+const qScheduler: DiagramNode = {
+  ...rScheduler,
+  x: 370,
+  y: 200,
+  info: 'The scheduler. Every public method is `synchronized`, so a thread must take the scheduler’s lock to run any of them.',
+};
+const qNarmada: DiagramNode = {
+  id: 'narmada',
+  label: 'narmada: RoomCalendar',
+  kind: 'object',
+  x: 665,
+  y: 110,
+  w: 210,
+  info: 'Narmada’s calendar, 6 seats. Nothing is booked from 14:00 yet.',
+};
+const qGanga: DiagramNode = {
+  id: 'ganga',
+  label: 'ganga: RoomCalendar',
+  kind: 'object',
+  x: 665,
+  y: 290,
+  w: 210,
+  info: 'Ganga’s calendar, 12 seats. Nothing is booked from 14:00 yet.',
 };
 
 export default defineLesson({
@@ -203,27 +279,27 @@ export default defineLesson({
     { kind: 'heading', text: 'The overlap rule' },
     {
       kind: 'text',
-      text: 'Everything rests on one question: do two slots overlap? Priya’s app compared start times only. Let’s find the right rule by trying four requests against a meeting booked from 10:00 to 11:00.',
+      text: 'Everything rests on one question: do two slots overlap? Priya’s app compared start times only. Let’s find the right rule by trying six requests against a meeting booked from 10:00 to 11:00.',
     },
     {
       kind: 'diagram',
       diagram: {
-        title: 'Four requests against a 10:00–11:00 meeting',
+        title: 'Six requests against a 10:00–11:00 meeting',
         width: 800,
         height: 380,
-        nodes: [oBooked, oEarly, oStart, oInside, oAfter, oTick9, oTick10, oTick11],
+        nodes: [oBooked, oEarly, oStart, oInside, oAround, oPast, oAfter, oTick9, oTick10, oTick11],
         edges: [],
         steps: [
           {
             title: 'The booked meeting',
-            caption: 'Kaveri is booked from 10:00 to 11:00. The boxes are drawn to scale on the time line below them.',
-            focus: ['booked'],
+            caption: 'Kaveri is booked from 10:00 to 11:00. Each request below is drawn to scale on the time line at the bottom, and checked against this meeting one at a time.',
+            focus: ['booked', 't9', 't10', 't11'],
           },
           {
             title: 'Ends before it starts',
             caption: 'A request for 9:00 to 9:50 finishes before the meeting begins. No minute is shared, so it’s fine.',
             show: ['early'],
-            focus: ['booked', 'early'],
+            focus: ['booked', 'early', 't9', 't10'],
             nodeState: { early: { tone: 'ok', badge: 'free' } },
             inspect: [{ label: 'Check', content: 'request.start < booked.end   09:00 < 11:00  yes\nbooked.start  < request.end  10:00 < 09:50  no\noverlap = no', language: 'text' }],
           },
@@ -232,7 +308,7 @@ export default defineLesson({
             caption: 'A request for 9:30 to 10:15 starts earlier, so a start-time check passes it. But 10:00 to 10:15 belongs to both. This is the standup that ruined Priya’s Monday.',
             show: ['start'],
             hide: ['early'],
-            focus: ['booked', 'start'],
+            focus: ['booked', 'start', 't10'],
             nodeState: { start: { tone: 'error', badge: 'clash' } },
             inspect: [{ label: 'Check', content: 'request.start < booked.end   09:30 < 11:00  yes\nbooked.start  < request.end  10:00 < 10:15  yes\noverlap = yes', language: 'text' }],
           },
@@ -241,16 +317,34 @@ export default defineLesson({
             caption: 'A request for 10:20 to 10:50 lies completely inside the meeting. It clashes for its whole length.',
             show: ['inside'],
             hide: ['start'],
-            focus: ['booked', 'inside'],
+            focus: ['booked', 'inside', 't10', 't11'],
             nodeState: { inside: { tone: 'error', badge: 'clash' } },
             inspect: [{ label: 'Check', content: 'request.start < booked.end   10:20 < 11:00  yes\nbooked.start  < request.end  10:00 < 10:50  yes\noverlap = yes', language: 'text' }],
           },
           {
-            title: 'Starts as it ends',
-            caption: 'A request for 11:00 to 11:30 starts the minute the meeting ends. The meeting is over at 11:00, so nothing is shared. This is why the end is not part of the slot.',
-            show: ['after'],
+            title: 'Covers it completely',
+            caption: 'A request for 9:30 to 11:30 starts before the meeting and ends after it. Neither its start nor its end falls inside the meeting, yet every minute of the meeting is shared.',
+            show: ['around'],
             hide: ['inside'],
-            focus: ['booked', 'after'],
+            focus: ['booked', 'around', 't10', 't11'],
+            nodeState: { around: { tone: 'error', badge: 'clash' } },
+            inspect: [{ label: 'Check', content: 'request.start < booked.end   09:30 < 11:00  yes\nbooked.start  < request.end  10:00 < 11:30  yes\noverlap = yes', language: 'text' }],
+          },
+          {
+            title: 'Runs past the end',
+            caption: 'A request for 10:30 to 11:30 starts while the meeting is still running. 10:30 to 11:00 belongs to both.',
+            show: ['pastend'],
+            hide: ['around'],
+            focus: ['booked', 'pastend', 't11'],
+            nodeState: { pastend: { tone: 'error', badge: 'clash' } },
+            inspect: [{ label: 'Check', content: 'request.start < booked.end   10:30 < 11:00  yes\nbooked.start  < request.end  10:00 < 11:30  yes\noverlap = yes', language: 'text' }],
+          },
+          {
+            title: 'Starts as it ends',
+            caption: 'A request for 11:00 to 11:30 starts the minute the meeting ends. The meeting is over at 11:00, so nothing is shared: this is why the end is not part of the slot. The same two comparisons gave the right answer all six times.',
+            show: ['after'],
+            hide: ['pastend'],
+            focus: ['booked', 'after', 't11'],
             nodeState: { after: { tone: 'ok', badge: 'free' } },
             inspect: [{ label: 'Check', content: 'request.start < booked.end   11:00 < 11:00  no\noverlap = no', language: 'text' }],
           },
@@ -298,7 +392,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The scheduler',
-            caption: 'The booking app talks to one `MeetingScheduler`. In `book(...)` and the other methods, the dots stand for the room, title, organizer, slot and number of people.',
+            caption: 'The booking app talks to one `MeetingScheduler`: book, find free rooms, book any room, cancel, and show a room’s day. In `book(...)` and the next two methods, the dots stand for the room, title, organizer, slot and number of people. Every meeting is also kept by ID, so `cancel` can find it.',
             focus: ['scheduler'],
           },
           {
@@ -317,7 +411,7 @@ export default defineLesson({
           },
           {
             title: 'A calendar holds meetings in order',
-            caption: 'The calendar keeps its meetings in a `TreeMap` keyed by start time, so they are always sorted. Meetings in one room never overlap, so no two share a start time.',
+            caption: 'The calendar keeps its meetings in a `TreeMap` keyed by start time, so they are always sorted. Meetings in one room never overlap, so no two share a start time. One day’s meetings come out in order with `meetingsStartingBetween`.',
             show: ['meeting', 'cal-meeting', 'meeting-room'],
             focus: ['calendar', 'meeting', 'room'],
             activeEdges: ['cal-meeting', 'meeting-room'],
@@ -336,6 +430,12 @@ export default defineLesson({
             focus: ['scheduler', 'clock'],
             activeEdges: ['sch-clock'],
           },
+          {
+            title: 'The whole scheduler',
+            caption: 'The scheduler checks the cheap rules and picks a room. Each calendar answers for one room only, and the overlap rule itself lives in `TimeSlot`, written once.',
+            focus: ['scheduler', 'room', 'clock', 'calendar', 'meeting', 'slot'],
+            activeEdges: ['sch-room', 'sch-cal', 'cal-meeting', 'meeting-room', 'meeting-slot', 'sch-clock'],
+          },
         ],
       },
     },
@@ -350,9 +450,10 @@ export default defineLesson({
         title: 'Priya asks for Kaveri, 10:00–11:00',
         width: 800,
         height: 380,
-        nodes: [rCode, rScheduler, rKaveri],
+        nodes: [rCode, rScheduler, rClock, rKaveri],
         edges: [
           { id: 'c-s', from: 'code', to: 'scheduler' },
+          { id: 's-cl', from: 'scheduler', to: 'clock' },
           { id: 's-k', from: 'scheduler', to: 'kaveri' },
         ],
         steps: [
@@ -364,8 +465,18 @@ export default defineLesson({
             packets: [{ path: ['code', 'scheduler'], label: 'book(Kaveri)' }],
           },
           {
+            title: 'What time is it?',
+            caption: 'To refuse a slot in the past, the scheduler asks its clock for the time. It’s 8:30 on Monday.',
+            focus: ['scheduler', 'clock'],
+            activeEdges: ['s-cl'],
+            packets: [
+              { path: ['scheduler', 'clock'], label: 'now()' },
+              { path: ['clock', 'scheduler'], label: '08:30', tone: 'response', delay: 1 },
+            ],
+          },
+          {
             title: 'The easy rules first',
-            caption: 'The scheduler checks the cheap rules: at least one person, the slot is not in the past, and three people fit in four seats. All pass.',
+            caption: 'The scheduler checks the cheap rules: at least one person, the slot doesn’t start before 8:30, and three people fit in four seats. All pass.',
             focus: ['scheduler'],
             inspect: [{ label: 'Checks', content: 'attendees 3 >= 1                 ok\nstart 10:00 not before now 08:30  ok\nattendees 3 <= capacity 4         ok', language: 'text' }],
           },
@@ -438,7 +549,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Any room will do',
-            caption: 'The app calls `bookAnyRoom("Client call", "Priya", 10:00–11:00, 3)`.',
+            caption: 'The app calls `bookAnyRoom("Client call", "Priya", 10:00–11:00, 3)`. The scheduler runs the same cheap checks as before, then looks at every room big enough for three.',
             focus: ['code', 'scheduler'],
             activeEdges: ['c-s'],
             packets: [{ path: ['code', 'scheduler'], label: 'bookAnyRoom(3)' }],
@@ -485,7 +596,7 @@ export default defineLesson({
           },
           {
             title: 'Book Narmada',
-            caption: 'The scheduler creates meeting M-2 and adds it to Narmada’s calendar.',
+            caption: 'The scheduler calls `book` for Narmada, which runs its checks again under the same lock, creates meeting M-2 and adds it to Narmada’s calendar.',
             focus: ['scheduler', 'narmada'],
             activeEdges: ['s-n'],
             nodeState: { narmada: { tone: 'ok', badge: 'M-2' } },
@@ -1156,6 +1267,117 @@ for (const meeting of scheduler.scheduleFor('R1', new Date('2026-03-09'))) {
     {
       kind: 'text',
       text: 'Two people press Book for Narmada, 10:00 to 11:00, at the same moment. Without a lock, both threads could ask `isFree`, both get `true`, and both store a meeting. That’s the check-then-act race from [Concurrency basics](lesson:concurrency-basics). Making the scheduler’s methods `synchronized` puts the check and the store inside one lock. An office floor makes a few bookings a minute, so one lock costs nothing you’d notice.\n\n`bookAnyRoom` needs the lock around *both* steps, finding and booking. If it released the lock in between, two requests could both pick Narmada. The second `book` would then fail even though Ganga was free.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Rohan and Neha ask for any room at once',
+        width: 800,
+        height: 400,
+        nodes: [qRohan, qNeha, qScheduler, qNarmada, qGanga],
+        edges: [
+          { id: 'r-s', from: 'rohan', to: 'scheduler' },
+          { id: 'n-s', from: 'neha', to: 'scheduler' },
+          { id: 's-n', from: 'scheduler', to: 'narmada' },
+          { id: 's-g', from: 'scheduler', to: 'ganga' },
+        ],
+        steps: [
+          {
+            title: 'Rohan’s thread gets the lock',
+            caption: 'At the same moment, Rohan and Neha each ask for any room for six people, 14:00 to 15:00. Rohan’s thread calls `bookAnyRoom` first and takes the scheduler’s lock.',
+            focus: ['rohan', 'scheduler'],
+            activeEdges: ['r-s'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Rohan' } },
+            packets: [{ path: ['rohan', 'scheduler'], label: 'bookAnyRoom(6)' }],
+          },
+          {
+            title: 'Neha’s thread waits',
+            caption: 'Neha’s thread calls the same method. The lock is taken, so it waits at the door without looking at any calendar.',
+            focus: ['neha', 'scheduler'],
+            activeEdges: ['n-s'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Rohan' }, neha: { tone: 'warn', badge: 'waiting' } },
+            packets: [{ path: ['neha', 'scheduler'], label: 'bookAnyRoom(6)' }],
+          },
+          {
+            title: 'Is Narmada free?',
+            caption: 'Kaveri seats four, so it’s skipped. Rohan’s request asks Narmada’s calendar, which has nothing at 14:00.',
+            focus: ['scheduler', 'narmada'],
+            activeEdges: ['s-n'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Rohan' }, neha: { tone: 'warn', badge: 'waiting' } },
+            packets: [
+              { path: ['scheduler', 'narmada'], label: 'isFree?' },
+              { path: ['narmada', 'scheduler'], label: 'true', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Is Ganga free?',
+            caption: 'Ganga is free too. Sorted by seats, Narmada comes first.',
+            focus: ['scheduler', 'ganga'],
+            activeEdges: ['s-g'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Rohan' }, neha: { tone: 'warn', badge: 'waiting' } },
+            packets: [
+              { path: ['scheduler', 'ganga'], label: 'isFree?' },
+              { path: ['ganga', 'scheduler'], label: 'true', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'findFreeRooms(14:00-15:00, 6)', content: 'Narmada   6 seats\nGanga    12 seats', language: 'text' }],
+          },
+          {
+            title: 'Book Narmada, still locked',
+            caption: '`book` runs under the same lock, because Java’s locks are reentrant. It checks Narmada once more and adds Rohan’s meeting.',
+            focus: ['scheduler', 'narmada'],
+            activeEdges: ['s-n'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Rohan' }, neha: { tone: 'warn', badge: 'waiting' }, narmada: { tone: 'ok', badge: 'Rohan' } },
+            packets: [{ path: ['scheduler', 'narmada'], label: 'add(meeting)' }],
+          },
+          {
+            title: 'Rohan has Narmada',
+            caption: 'The meeting goes back to Rohan’s app, and the lock is released on the way out.',
+            focus: ['rohan', 'scheduler'],
+            activeEdges: ['r-s'],
+            nodeState: { neha: { tone: 'warn', badge: 'waiting' }, narmada: { tone: 'ok', badge: 'Rohan' } },
+            packets: [{ path: ['scheduler', 'rohan'], label: 'Narmada', tone: 'response' }],
+          },
+          {
+            title: 'Now Neha’s thread runs',
+            caption: 'Neha’s thread takes the lock and asks Narmada. Taking the same lock guarantees it sees Rohan’s meeting, so the answer is `false`.',
+            focus: ['scheduler', 'narmada'],
+            activeEdges: ['s-n'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Neha' }, narmada: { tone: 'error', badge: 'Rohan' } },
+            packets: [
+              { path: ['scheduler', 'narmada'], label: 'isFree?' },
+              { path: ['narmada', 'scheduler'], label: 'false', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Ganga is still free',
+            caption: 'Ganga is the only free room that fits six, so it’s the one Neha’s request picks.',
+            focus: ['scheduler', 'ganga'],
+            activeEdges: ['s-g'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Neha' }, narmada: { tone: 'ok', badge: 'Rohan' } },
+            packets: [
+              { path: ['scheduler', 'ganga'], label: 'isFree?' },
+              { path: ['ganga', 'scheduler'], label: 'true', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'findFreeRooms(14:00-15:00, 6)', content: 'Ganga    12 seats', language: 'text' }],
+          },
+          {
+            title: 'Book Ganga',
+            caption: '`book` checks Ganga again and adds Neha’s meeting.',
+            focus: ['scheduler', 'ganga'],
+            activeEdges: ['s-g'],
+            nodeState: { scheduler: { tone: 'busy', badge: 'locked: Neha' }, narmada: { tone: 'ok', badge: 'Rohan' }, ganga: { tone: 'ok', badge: 'Neha' } },
+            packets: [{ path: ['scheduler', 'ganga'], label: 'add(meeting)' }],
+          },
+          {
+            title: 'Both have a room',
+            caption: 'Neha gets Ganga. Finding and booking ran under one lock, so her request saw Rohan’s booking and moved on. Had the lock been let go in between, both would have picked Narmada, and Neha would have been refused while Ganga sat empty.',
+            focus: ['neha', 'scheduler'],
+            activeEdges: ['n-s'],
+            nodeState: { narmada: { tone: 'ok', badge: 'Rohan' }, ganga: { tone: 'ok', badge: 'Neha' } },
+            packets: [{ path: ['scheduler', 'neha'], label: 'Ganga', tone: 'response' }],
+          },
+        ],
+      },
     },
     {
       kind: 'text',

@@ -114,6 +114,54 @@ const pNodeD: DiagramNode = {
   info: 'The new node for key `"D"`, value `4`. It is created only after there is room for it.',
 };
 
+/* ---------- Diagram 4: a miss, then an update ---------- */
+
+const uNodeC: DiagramNode = {
+  id: 'c',
+  label: 'c: Node',
+  kind: 'object',
+  x: 660,
+  y: 300,
+  info: 'The node for key `"C"`. It sits just before `tail` after the eviction, so it is the least recently used entry when this flow starts.',
+};
+
+/* ---------- Diagram 5: two threads, no lock ---------- */
+
+const tThread1: DiagramNode = {
+  id: 't1',
+  label: 't1: Thread',
+  kind: 'object',
+  x: 110,
+  y: 90,
+  info: 'The first thread. It calls `get("A")` on the shared cache.',
+};
+
+const tThread2: DiagramNode = {
+  id: 't2',
+  label: 't2: Thread',
+  kind: 'object',
+  x: 110,
+  y: 290,
+  info: 'The second thread. It calls `get("B")` on the same cache at the same moment.',
+};
+
+const tCache: DiagramNode = {
+  ...gCache,
+  y: 190,
+  info: 'One `LRUCache` shared by both threads, with no lock around it. It starts with A, B and C, so the list reads C, B, A.',
+};
+
+const tNodeA: DiagramNode = { ...gNodeA, x: 670, y: 90, info: 'The node for key `"A"`. Thread t1 moves it to the front.' };
+
+const tNodeB: DiagramNode = {
+  id: 'b',
+  label: 'b: Node',
+  kind: 'object',
+  x: 670,
+  y: 290,
+  info: 'The node for key `"B"`. Thread t2 moves it to the front.',
+};
+
 const LIST_CBA = 'head ⇄ C ⇄ B ⇄ A ⇄ tail\nmost recent ........ least recent';
 const MAP_ABC = '"A" -> node A\n"B" -> node B\n"C" -> node C';
 
@@ -147,7 +195,7 @@ export default defineLesson({
     },
     {
       kind: 'text',
-      text: 'Notice what Joseph keeps: what was asked for *recently*, not what sells *most often*. Parle-G may be his bestseller this week, but if nobody has asked for it this evening, it goes back. Keeping the most popular items is a different rule, and section 8 shows where it would plug in.\n\n**The shelf keeps what you touched last, and the oldest touch leaves first.**',
+      text: 'Notice what Joseph keeps: what was asked for *recently*, not what sells *most often*. Parle-G may be his bestseller this week, but if nobody has asked for it this evening, it goes back. Keeping the most popular items is a different rule, and the Extensions section shows where it would plug in.\n\n**The shelf keeps what you touched last, and the oldest touch leaves first.**',
     },
     { kind: 'heading', text: 'The first version: a map and a list' },
     {
@@ -247,7 +295,7 @@ public class NaiveLRUCache<K, V> {
         { term: 'Sentinel node', meaning: 'A dummy node that holds no data and marks an end of the list. Here, `head` and `tail` are sentinels.' },
       ],
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'text',
       text: 'In an interview, the problem is often one line: “Design an LRU cache.” Pin down the details before you draw anything.',
@@ -265,15 +313,15 @@ public class NaiveLRUCache<K, V> {
     {
       kind: 'list',
       items: [
-        '**Out of scope** for the core design: expiry times, size measured in bytes, persistence to disk, and sharing one cache across machines. Section 8 shows where some of them would plug in.',
+        '**Out of scope** for the core design: expiry times, size measured in bytes, persistence to disk, and sharing one cache across machines. The Extensions section shows where some of them would plug in.',
         '**Clarifying questions** worth asking: What should a miss return? Do reads count as use, or only writes? Are `null` keys or values allowed? Will several threads use the cache at once? Should anything happen when an entry is evicted, such as a callback?',
       ],
     },
     {
       kind: 'text',
-      text: 'Answers for this lesson: a miss returns an empty `Optional` in Java and `null` in TypeScript. Many interview problems, and the lab below, use whole-number values and return `-1` for a miss instead. Both reads and writes count as use. `null` keys and values are rejected. Threads are handled in section 7.',
+      text: 'Answers for this lesson: a miss returns an empty `Optional` in Java and `null` in TypeScript. Many interview problems, and the lab below, use whole-number values and return `-1` for a miss instead. Both reads and writes count as use. `null` keys and values are rejected. Threads are handled in the section on concurrency.',
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'text',
       text: 'Here’s the trick: use two data structures, each for what it does best. A **hash map** finds a key in O(1) on average, but it keeps no useful order. A **doubly linked list** keeps an order and can move any node in O(1), but only if you already hold that node. So the map stores, for each key, the list node that holds it.\n\nBack at the stall, the list is the shelf from left to right. The map is Joseph’s eye: he spots the rusk jar at once, wherever it sits, without checking the jars one by one.',
@@ -288,7 +336,7 @@ public class NaiveLRUCache<K, V> {
         ['`head` and `tail` (sentinels)', 'Fixed dummy nodes at the two ends. The node after `head` is the most recently used. The node before `tail` is the least recently used.'],
       ],
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'text',
       text: 'Two classes are all we need: the cache, and the nodes it strings together.',
@@ -304,7 +352,7 @@ public class NaiveLRUCache<K, V> {
         steps: [
           {
             title: 'What callers see',
-            caption: 'From the outside, the cache is three methods. `get` returns an `Optional<V>`: a box that holds a value or is empty. Nothing about maps or lists leaks out.',
+            caption: 'From the outside, the cache is three methods, and we’ll open it up one piece at a time. `get` returns an `Optional<V>`: a box that holds a value or is empty. Nothing about maps or lists leaks out.',
             focus: ['api'],
           },
           {
@@ -345,6 +393,12 @@ public class NaiveLRUCache<K, V> {
             caption: 'Every operation is built from two private moves: `unlink` takes a node out of the list, and `insertAfterHead` puts one at the front. `moveToFront` is simply the two in a row.',
             focus: ['cache'],
           },
+          {
+            title: 'The whole design',
+            caption: 'That’s all of it: one class callers see, and one they never do. The map finds a node in one step, and the links let the cache move it in one step.',
+            focus: ['cache', 'node'],
+            activeEdges: ['cache-node'],
+          },
         ],
       },
     },
@@ -352,7 +406,7 @@ public class NaiveLRUCache<K, V> {
       kind: 'text',
       text: '**The map answers “where is it?”, and the list answers “who’s been waiting longest?”.**',
     },
-    { kind: 'heading', text: '4. Key flows' },
+    { kind: 'heading', text: 'Key flows' },
     {
       kind: 'text',
       text: 'Both flows start from a cache of capacity 3 after `put("A", 1)`, `put("B", 2)` and `put("C", 3)`. One-letter keys and small numbers keep the pictures readable, and the lab below uses the same letters. The last key put is the most recent, so the list reads C, B, A from the front.',
@@ -498,8 +552,9 @@ public class NaiveLRUCache<K, V> {
           },
           {
             title: 'Create the new node',
-            caption: 'Now there is room. The cache creates a node for D with value 4. It is not linked to anything yet.',
+            caption: 'Now there is room, and B is gone for good. The cache creates a node for D with value 4. It is not linked to anything yet.',
             show: ['d', 'cache-d'],
+            hide: ['b', 'cache-b'],
             focus: ['cache', 'd'],
             activeEdges: ['cache-d'],
             nodeState: { d: { tone: 'busy', badge: 'new' } },
@@ -537,13 +592,129 @@ public class NaiveLRUCache<K, V> {
     },
     {
       kind: 'text',
-      text: 'Notice the order: unlink the old node and remove its key, then create, store and insert the new one. Evicting first means the cache never holds more than its capacity, even for a moment, just as Joseph’s shelf never holds four jars.\n\n**Every change to the order is built from two moves: take a node out, and put a node at the front.**\n\nTry it yourself below. Fill the cache, read the key just before `tail`, then put a new key, and watch which entry is evicted.',
+      text: 'Notice the order: unlink the old node and remove its key, then create, store and insert the new one. Evicting first means the cache never holds more than its capacity, even for a moment, just as Joseph’s shelf never holds four jars.\n\nTwo smaller cases finish the picture, and the demo in the Code section runs them right after the eviction: a read of B, which is gone now, and a new value for C, which is already cached.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'get("B") misses, then put("C", 30) updates',
+        width: 800,
+        height: 380,
+        nodes: [pCode, pCache, pMap, uNodeC],
+        edges: [
+          { id: 'code-cache', from: 'code', to: 'cache' },
+          { id: 'cache-map', from: 'cache', to: 'map' },
+          { id: 'cache-c', from: 'cache', to: 'c' },
+        ],
+        steps: [
+          {
+            title: 'Where the eviction left us',
+            caption: 'The cache carries on from the last flow: D, A, C, with C at the back. B was evicted. Two calls come next: a read of B, then a new value for C.',
+            focus: ['cache', 'map', 'c'],
+            nodeState: { c: { tone: 'warn', badge: 'least recent' } },
+            inspect: [
+              { label: 'list', content: 'head ⇄ D ⇄ A ⇄ C ⇄ tail\nmost recent ........ least recent', language: 'text' },
+              { label: 'map', content: '"A" -> node A\n"C" -> node C\n"D" -> node D', language: 'text' },
+            ],
+          },
+          {
+            title: 'Your code asks for B',
+            caption: 'Your code calls `cache.get("B")`.',
+            focus: ['code', 'cache'],
+            activeEdges: ['code-cache'],
+            packets: [{ path: ['code', 'cache'], label: 'get("B")' }],
+          },
+          {
+            title: 'The map has no B',
+            caption: 'The cache asks the map for `"B"` and gets `null` back. B left the map when it was evicted.',
+            focus: ['cache', 'map'],
+            activeEdges: ['cache-map'],
+            packets: [
+              { path: ['cache', 'map'], label: 'get("B")' },
+              { path: ['map', 'cache'], label: 'null', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'A miss changes nothing',
+            caption: 'The cache returns an empty `Optional`, and your code prints -1 through `orElse(-1)`. The list wasn’t touched: reading a key that isn’t there doesn’t count as a use.',
+            focus: ['code', 'cache'],
+            activeEdges: ['code-cache'],
+            packets: [{ path: ['cache', 'code'], label: 'Optional.empty', tone: 'response' }],
+            inspect: [
+              { label: 'list (unchanged)', content: 'head ⇄ D ⇄ A ⇄ C ⇄ tail', language: 'text' },
+              { label: 'printed', content: '-1', language: 'text' },
+            ],
+          },
+          {
+            title: 'Your code puts C again',
+            caption: 'Next, your code calls `cache.put("C", 30)`. The cache is still full, but C is already in it.',
+            focus: ['code', 'cache'],
+            activeEdges: ['code-cache'],
+            packets: [{ path: ['code', 'cache'], label: 'put("C", 30)' }],
+          },
+          {
+            title: 'The map finds C',
+            caption: 'This time the map has the key. It hands back node c, so this `put` is an update, not a new entry.',
+            focus: ['cache', 'map'],
+            activeEdges: ['cache-map'],
+            packets: [
+              { path: ['cache', 'map'], label: 'get("C")' },
+              { path: ['map', 'cache'], label: 'node c', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Update the value in place',
+            caption: 'The cache writes 30 into the node it already has. No node is created, so nothing needs to be evicted.',
+            focus: ['cache', 'c'],
+            activeEdges: ['cache-c'],
+            nodeState: { c: { tone: 'busy', badge: 'value 30' } },
+            inspect: [{ label: 'update', content: 'node.value = 30', language: 'text' }],
+          },
+          {
+            title: 'Unlink C',
+            caption: 'C’s neighbors are A and `tail`. The cache points them at each other, the same two writes as before.',
+            focus: ['cache', 'c'],
+            activeEdges: ['cache-c'],
+            nodeState: { c: { tone: 'busy', badge: 'unlinked' } },
+            inspect: [
+              { label: 'unlink(c)', content: 'A.next = tail\ntail.prev = A', language: 'text' },
+              { label: 'list', content: 'head ⇄ D ⇄ A ⇄ tail      (C is detached)', language: 'text' },
+            ],
+          },
+          {
+            title: 'Insert C after head',
+            caption: 'Four more writes put C in front of D. C is now the most recently used, and A is next in line for eviction.',
+            focus: ['cache', 'c'],
+            activeEdges: ['cache-c'],
+            nodeState: { c: { tone: 'ok', badge: 'most recent' } },
+            inspect: [
+              { label: 'insertAfterHead(c)', content: 'C.prev = head\nC.next = D\nD.prev = C\nhead.next = C', language: 'text' },
+              { label: 'list', content: 'head ⇄ C ⇄ D ⇄ A ⇄ tail', language: 'text' },
+            ],
+          },
+          {
+            title: 'Nothing was evicted',
+            caption: '`put` returns, and the size is still 3. An update replaces a value and moves its node to the front, but it never pushes anyone out.',
+            focus: ['code', 'cache'],
+            activeEdges: ['code-cache'],
+            packets: [{ path: ['cache', 'code'], label: 'return', tone: 'response' }],
+            inspect: [
+              { label: 'final state', content: 'list: head ⇄ C ⇄ D ⇄ A ⇄ tail\nmap:  "A", "C", "D"\nsize: 3 of 3', language: 'text' },
+              { label: 'printed next', content: '[C=30, D=4, A=1]\n3', language: 'text' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'A miss leaves everything as it was, and an update never evicts, even in a full cache.\n\n**Every change to the order is built from two moves: take a node out, and put a node at the front.**\n\nTry it yourself below. Fill the cache, read the key just before `tail`, then put a new key, and watch which entry is evicted.',
     },
     {
       kind: 'lab',
       lab: 'lru-cache',
     },
-    { kind: 'heading', text: '5. Code' },
+    { kind: 'heading', text: 'Code' },
     {
       kind: 'text',
       text: 'We start with the node, the jar on our shelf. It has no `public`, so only code in the same package can see it, and nothing outside the cache should. In real code it’s often a `private static` class nested inside `LRUCache`; here it gets its own file so you can read it on its own.',
@@ -763,7 +934,7 @@ public class LRUCache<K, V> {
     },
     {
       kind: 'text',
-      text: 'In the TypeScript tab, `!` after `node.prev` tells the compiler that the neighbor exists, and the sentinels guarantee it. The sentinels themselves are created with `undefined as K`, a cast that’s safe because nobody ever reads their key or value.\n\nTime to run it. The demo replays both flows from section 4, then updates an existing key. It prints `-1` for a miss, the lab’s convention, using `orElse(-1)` in Java and `?? -1` in TypeScript.',
+      text: 'In the TypeScript tab, `!` after `node.prev` tells the compiler that the neighbor exists, and the sentinels guarantee it. The sentinels themselves are created with `undefined as K`, a cast that’s safe because nobody ever reads their key or value.\n\nTime to run it. The demo replays the key flows above, in the same order. It prints `-1` for a miss, the lab’s convention, using `orElse(-1)` in Java and `?? -1` in TypeScript.',
     },
     {
       kind: 'code',
@@ -921,7 +1092,7 @@ console.log(simple.keys()); // [ 'A', 'C' ]`,
       kind: 'text',
       text: 'In production, use the built-in version or a cache library. Write the linked list yourself when the interviewer asks for it, or when you need control the built-in doesn’t give, such as an eviction callback.\n\nOne more trade-off: `SimpleLRUCache` *extends* `LinkedHashMap`, so callers also get every `Map` method, from `putAll` to `entrySet`, and the cache’s small, clear API is lost. Wrapping the map in a private field keeps the API to `get` and `put`, as [Composition over inheritance](lesson:composition-over-inheritance) explains.\n\n**At work, reach for the built-in. In an interview, show you could build it.**',
     },
-    { kind: 'heading', text: '6. Design decisions' },
+    { kind: 'heading', text: 'Design decisions' },
     {
       kind: 'table',
       columns: ['Decision', 'Technique or pattern', 'Why'],
@@ -945,10 +1116,140 @@ console.log(simple.keys()); // [ 'A', 'C' ]`,
       title: 'LRU in real caches',
       text: 'Redis, the in-memory data store, offers an `allkeys-lru` eviction policy. Its documentation says the algorithm "uses an approximation of the least recently used keys rather than calculating them exactly": it samples a few keys at random and evicts the one idle longest. It explains that true LRU "costs more memory".\n\nCaffeine, a widely used Java cache library, goes further. Its documentation says it "uses the Window TinyLfu policy due to its high hit rate and low memory footprint", and notes that LRU "may have a poor hit rate in cases like full scans". A full scan reads every key once, which pushes the useful keys out.',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'text',
       text: 'Picture two helpers rearranging Joseph’s shelf at the same moment, each sure the other isn’t touching it. Jars end up in the wrong place, or on the floor.\n\nOur cache has the same problem with threads. A `get` looks like a read, but a hit rewrites six pointers. If two threads move nodes at the same moment, their pointer writes can interleave and leave the list broken, with nodes lost or linked in a loop. This is the race condition from [Concurrency basics](lesson:concurrency-basics). The `LinkedHashMap` documentation says the same of its own access order: "merely querying the map with get is a structural modification."',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two hits at the same moment, with no lock',
+        width: 800,
+        height: 380,
+        nodes: [tThread1, tThread2, tCache, tNodeA, tNodeB],
+        edges: [
+          { id: 't1-cache', from: 't1', to: 'cache' },
+          { id: 't2-cache', from: 't2', to: 'cache' },
+          { id: 'cache-a', from: 'cache', to: 'a' },
+          { id: 'cache-b', from: 'cache', to: 'b' },
+        ],
+        steps: [
+          {
+            title: 'Two threads, one cache, no lock',
+            caption: 'Two threads share the cache from the key flows, straight after its three puts, and nothing stops them running at the same time. Thread t1 is about to read A and t2 to read B. Both are hits, so each will move a node to the front.',
+            focus: ['t1', 't2', 'cache'],
+            inspect: [{ label: 'list', content: LIST_CBA, language: 'text' }],
+          },
+          {
+            title: 'Both threads call get',
+            caption: 'At the same moment, t1 calls `get("A")` and t2 calls `get("B")`. Each finds its node in the map.',
+            focus: ['t1', 't2', 'cache'],
+            activeEdges: ['t1-cache', 't2-cache'],
+            packets: [
+              { path: ['t1', 'cache'], label: 'get("A")' },
+              { path: ['t2', 'cache'], label: 'get("B")' },
+            ],
+          },
+          {
+            title: 't1 unlinks A',
+            caption: 't1 points A’s neighbors, B and `tail`, at each other. A is out of the list.',
+            focus: ['t1', 'cache', 'a'],
+            activeEdges: ['cache-a'],
+            nodeState: { a: { tone: 'busy', badge: 'unlinked' } },
+            inspect: [
+              { label: 't1: unlink(a)', content: 'B.next = tail\ntail.prev = B', language: 'text' },
+              { label: 'list', content: 'head ⇄ C ⇄ B ⇄ tail      (A is detached)', language: 'text' },
+            ],
+          },
+          {
+            title: 't2 unlinks B',
+            caption: 't2 does the same for B, whose neighbors are now C and `tail`. Both nodes are off the list, and so far nothing has gone wrong.',
+            focus: ['t2', 'cache', 'b'],
+            activeEdges: ['cache-b'],
+            nodeState: { a: { tone: 'busy', badge: 'unlinked' }, b: { tone: 'busy', badge: 'unlinked' } },
+            inspect: [
+              { label: 't2: unlink(b)', content: 'C.next = tail\ntail.prev = C', language: 'text' },
+              { label: 'list', content: 'head ⇄ C ⇄ tail      (A and B are detached)', language: 'text' },
+            ],
+          },
+          {
+            title: 't1 reads head.next',
+            caption: 'To put A at the front, t1 first reads the node after `head`. It gets C, so it plans to link A in front of C.',
+            focus: ['t1', 'cache'],
+            activeEdges: ['t1-cache'],
+            nodeState: { t1: { tone: 'busy', badge: 'first = C' } },
+            inspect: [{ label: 't1: insertAfterHead(a)', content: 'first = head.next   // C', language: 'text' }],
+          },
+          {
+            title: 't2 reads head.next too',
+            caption: 't1 hasn’t written anything yet, so t2 also reads C. Both threads now plan to put their node in the same place.',
+            focus: ['t1', 't2', 'cache'],
+            activeEdges: ['t2-cache'],
+            nodeState: { t1: { tone: 'busy', badge: 'first = C' }, t2: { tone: 'warn', badge: 'first = C' } },
+            inspect: [{ label: 't2: insertAfterHead(b)', content: 'first = head.next   // C again', language: 'text' }],
+          },
+          {
+            title: 't1 links A',
+            caption: 't1 makes its four writes. On its own, this is correct: the list reads A, C.',
+            focus: ['t1', 'cache', 'a'],
+            activeEdges: ['cache-a'],
+            nodeState: { a: { tone: 'ok', badge: 'front' }, b: { tone: 'busy', badge: 'unlinked' } },
+            inspect: [
+              { label: 't1 writes', content: 'A.prev = head\nA.next = C\nC.prev = A\nhead.next = A', language: 'text' },
+              { label: 'list', content: 'head ⇄ A ⇄ C ⇄ tail', language: 'text' },
+            ],
+          },
+          {
+            title: 't2 links B over it',
+            caption: 't2 makes its four writes, using the C it read earlier. Its last write sets `head.next` to B and wipes out t1’s link to A.',
+            focus: ['t2', 'cache', 'a', 'b'],
+            activeEdges: ['cache-b'],
+            nodeState: { a: { tone: 'error', badge: 'lost' }, b: { tone: 'ok', badge: 'front' } },
+            inspect: [
+              { label: 't2 writes', content: 'B.prev = head\nB.next = C\nC.prev = B\nhead.next = B   // A is cut out', language: 'text' },
+              { label: 'list', content: 'head ⇄ B ⇄ C ⇄ tail', language: 'text' },
+            ],
+          },
+          {
+            title: 'Both calls return, and A is lost',
+            caption: 'Each thread gets the right value back, so neither notices. But A is in the map and not in the list. `size()` says 3, a walk from `head` finds only B and C, and eviction, which starts at `tail`, can’t reach A.',
+            focus: ['t1', 't2', 'cache', 'a'],
+            activeEdges: ['t1-cache', 't2-cache'],
+            nodeState: { a: { tone: 'error', badge: 'map only' }, cache: { tone: 'error', badge: 'broken' } },
+            packets: [
+              { path: ['cache', 't1'], label: 'Optional[1]', tone: 'response' },
+              { path: ['cache', 't2'], label: 'Optional[2]', tone: 'response' },
+            ],
+            inspect: [
+              { label: 'map', content: '"A" -> node A\n"B" -> node B\n"C" -> node C\nsize() = 3', language: 'text' },
+              { label: 'list', content: 'head ⇄ B ⇄ C ⇄ tail      (2 nodes)', language: 'text' },
+            ],
+          },
+          {
+            title: 'With one lock, t2 waits',
+            caption: 'Now run the same two calls with one lock around every call, the first fix in the table below. t1 gets the lock and does its whole `get`. t2 has to wait outside.',
+            focus: ['t1', 't2', 'cache', 'a'],
+            activeEdges: ['t1-cache', 't2-cache', 'cache-a'],
+            nodeState: { t1: { tone: 'ok', badge: 'holds the lock' }, t2: { tone: 'warn', badge: 'waits for lock' }, a: { tone: 'ok', badge: 'front' } },
+            packets: [
+              { path: ['t1', 'cache'], label: 'get("A")' },
+              { path: ['t2', 'cache'], label: 'get("B")' },
+              { path: ['cache', 't1'], label: 'Optional[1]', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'list after t1', content: 'head ⇄ A ⇄ C ⇄ B ⇄ tail', language: 'text' }],
+          },
+          {
+            title: 't2 goes second, and nothing is lost',
+            caption: 'Then t2 gets the lock. It reads `head.next` as A, not C, and links B in front of it. The list ends B, A, C. One lock makes each move a single step that no other thread can split.',
+            focus: ['t2', 'cache', 'b'],
+            activeEdges: ['t2-cache', 'cache-b'],
+            nodeState: { t2: { tone: 'ok', badge: 'holds the lock' }, b: { tone: 'ok', badge: 'front' } },
+            packets: [{ path: ['cache', 't2'], label: 'Optional[2]', tone: 'response' }],
+            inspect: [{ label: 'list after t2', content: 'head ⇄ B ⇄ A ⇄ C ⇄ tail\nmap and list agree: 3 entries', language: 'text' }],
+          },
+        ],
+      },
     },
     {
       kind: 'table',
@@ -1003,7 +1304,7 @@ console.log(simple.keys()); // [ 'A', 'C' ]`,
         '**Mutable values.** The cache stores references, not copies. If a caller changes a cached object, every later `get` sees the change, because there is only one object. Cache immutable values where you can.',
       ],
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

@@ -10,7 +10,7 @@ export const data: Module = {
       title: "Databases: SQL vs NoSQL",
       summary: "Tables and joins versus documents, key-values, wide columns and graphs.",
       level: 'beginner',
-      minutes: 10,
+      minutes: 11,
       load: () => import('./databases-sql-vs-nosql'),
     },
     {
@@ -18,7 +18,7 @@ export const data: Module = {
       title: "Data Modeling and Choosing a Database",
       summary: "Start from access patterns, not hype: how to model data and pick the right store.",
       level: 'intermediate',
-      minutes: 10,
+      minutes: 11,
       load: () => import('./choosing-a-database'),
     },
     {
@@ -26,7 +26,7 @@ export const data: Module = {
       title: "Database Indexes",
       summary: "How a database finds one row among millions without reading them all.",
       level: 'intermediate',
-      minutes: 11,
+      minutes: 12,
       load: () => import('./database-indexes'),
     },
     {
@@ -34,7 +34,7 @@ export const data: Module = {
       title: "Transactions and ACID",
       summary: "All-or-nothing changes, isolation levels, and the anomalies they prevent.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 15,
       load: () => import('./transactions-and-acid'),
     },
     {
@@ -42,7 +42,7 @@ export const data: Module = {
       title: "Database Replication",
       summary: "Copies of your data on several machines: leaders, followers, lag and failover.",
       level: 'intermediate',
-      minutes: 16,
+      minutes: 18,
       load: () => import('./database-replication'),
     },
     {
@@ -74,7 +74,7 @@ export const data: Module = {
       title: "CAP Theorem and PACELC",
       summary: "What you must give up when the network splits, and the latency trade-off when it does not.",
       level: 'intermediate',
-      minutes: 12,
+      minutes: 13,
       load: () => import('./cap-theorem-and-pacelc'),
     },
     {
@@ -90,7 +90,7 @@ export const data: Module = {
       title: "Object Storage and Blobs",
       summary: "Where images, videos, builds and backups live, and how uploads go straight there.",
       level: 'intermediate',
-      minutes: 11,
+      minutes: 13,
       load: () => import('./object-storage'),
     },
   ],

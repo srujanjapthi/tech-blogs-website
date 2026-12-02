@@ -471,7 +471,10 @@ Pod Template:
             caption: 'Dev updates the image to 1.5.1. The Pod template changed, so a new rollout begins, exactly as before.',
             focus: ['dev', 'deploy'],
             activeEdges: ['dev-dep'],
-            packets: [{ path: ['dev', 'deploy'], label: 'image 1.5.1' }],
+            packets: [
+              { path: ['dev', 'deploy'], label: 'image 1.5.1' },
+              { path: ['deploy', 'dev'], label: 'image updated', tone: 'response', delay: 1 },
+            ],
             nodeState: { goodpods: { tone: 'ok', badge: '4 ready' } },
             inspect: [
               {
@@ -555,7 +558,10 @@ Pod Template:
             caption: 'Dev runs `kubectl rollout undo`. With no `--to-revision` flag, it goes back to the previous revision, 2. The command copies that revision’s Pod template into the Deployment.',
             focus: ['dev', 'deploy'],
             activeEdges: ['dev-dep'],
-            packets: [{ path: ['dev', 'deploy'], label: 'rollout undo' }],
+            packets: [
+              { path: ['dev', 'deploy'], label: 'rollout undo' },
+              { path: ['deploy', 'dev'], label: 'rolled back', tone: 'response', delay: 1 },
+            ],
             nodeState: { goodpods: { tone: 'ok', badge: '4 ready' }, badpod: { tone: 'error', badge: 'ImagePullBackOff' } },
             inspect: [{ label: 'Command', content: '$ kubectl rollout undo deployment/notes-api -n notes\ndeployment.apps/notes-api rolled back' }],
           },

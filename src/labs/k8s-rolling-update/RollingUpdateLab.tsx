@@ -6,6 +6,7 @@ import {
   LabFrame,
   Missions,
   Narration,
+  StableHeight,
   Segmented,
   SimCanvas,
   SimNode,
@@ -308,11 +309,12 @@ export default function RollingUpdateLab() {
         <Stat label="Available" value={`${available} of ${model.replicas}`} tone={availableTone} hint={`never below ${model.minAvailable}`} />
       </StatRow>
       <Sparkline label="Available Pods over time (dashed line: the floor)" values={model.history} max={model.maxTotal} threshold={model.minAvailable} />
-      <div className={styles.statusBox} data-tone={status.tone}>
-        <code>$ kubectl rollout status deployment/{DEPLOYMENT}</code>
-        <span>{status.text}</span>
-      </div>
-      <Narration tone={model.narration.tone}>{model.narration.text}</Narration>
+      <StableHeight>
+        <div className={styles.statusBox} data-tone={status.tone}>
+          <code>$ kubectl rollout status deployment/{DEPLOYMENT}</code>
+          <span>{status.text}</span>
+        </div>
+      </StableHeight>
       <Missions missions={missions} />
     </>
   );
@@ -324,6 +326,8 @@ export default function RollingUpdateLab() {
         goal="Choose maxSurge and maxUnavailable, roll out a new version, and watch the Deployment controller swap Pods without going past either limit. Then break the new version and roll back."
         stage={stage}
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={model.narration.tone}>{model.narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

@@ -167,6 +167,23 @@ const archEdges: DiagramEdge[] = [
 const pick = (...ids: string[]) => archEdges.filter((e) => ids.includes(e.id));
 
 // ---------------------------------------------------------------------------
+// Function request diagram nodes (800 x 290)
+// ---------------------------------------------------------------------------
+
+const fnVisitors: DiagramNode = { ...visitors, x: 70, y: 145 };
+const fnEdge: DiagramNode = { ...edge, x: 255, y: 145 };
+const fnHost: DiagramNode = {
+  ...functions,
+  label: 'Function host',
+  sublabel: 'nearby region',
+  w: 150,
+  x: 475,
+  y: 145,
+  info: 'Runs serverless function instances in sandboxes. It starts an instance when a request arrives and none is warm, and stops instances that stay idle.',
+};
+const fnStorage: DiagramNode = { ...storage, x: 690, y: 145 };
+
+// ---------------------------------------------------------------------------
 // Rollback diagram nodes
 // ---------------------------------------------------------------------------
 
@@ -527,7 +544,7 @@ CREATE TABLE env_vars (
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 1: from git push to a built deployment' },
+    { kind: 'heading', text: 'Key flow: from git push to a built deployment' },
     {
       kind: 'text',
       text: 'Back to Friday evening. Asha pushes a commit to the `pricing` branch of the `acme/web` project. Let’s follow it until its files are safely stored. Commit hashes are shortened here, and the webhook is simplified: real formats vary by Git provider.',
@@ -546,7 +563,10 @@ CREATE TABLE env_vars (
             caption: 'An ordinary push to a feature branch. Nothing about it is specific to the platform.',
             focus: ['dev', 'git'],
             activeEdges: ['dev-git'],
-            packets: [{ path: ['dev', 'git'], label: 'git push' }],
+            packets: [
+              { path: ['dev', 'git'], label: 'git push' },
+              { path: ['git', 'dev'], label: 'pushed', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Terminal',
@@ -608,7 +628,7 @@ CREATE TABLE env_vars (
           {
             title: 'Queue the build job',
             caption:
-              'The API puts a job on the build queue and answers the webhook with `202 Accepted` straight away. Git providers expect a quick reply, and the build will take minutes.',
+              'The API puts a job on the build queue. The job carries everything a worker needs: the commit, the resource limits and which project’s cache it may use.',
             focus: ['api', 'queue'],
             activeEdges: ['api-queue'],
             packets: [{ path: ['api', 'queue'], label: 'build job', tone: 'event' }],
@@ -626,6 +646,14 @@ CREATE TABLE env_vars (
                 ),
               },
             ],
+          },
+          {
+            title: 'Answer the webhook',
+            caption: 'Then the API answers the webhook with `202 Accepted` straight away. Git providers expect a quick reply, and the build will take minutes. Nothing has been built yet, but the job is safely queued.',
+            focus: ['api', 'git'],
+            activeEdges: ['git-api'],
+            packets: [{ path: ['api', 'git'], label: '202 Accepted', tone: 'response' }],
+            nodeState: { deploydb: { badge: 'QUEUED' } },
           },
           {
             title: 'A worker claims the job',
@@ -732,7 +760,7 @@ CREATE TABLE env_vars (
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 2: from a built deployment to a live URL' },
+    { kind: 'heading', text: 'Key flow: from a built deployment to a live URL' },
     {
       kind: 'text',
       text: 'The build is done, but nobody can see it yet. The new recipe card exists; now it has to go up on the boards.',
@@ -799,7 +827,10 @@ CREATE TABLE env_vars (
             caption: 'The API attaches the preview URL to the commit as a status, so reviewers see a link right on the pull request.',
             focus: ['api', 'git'],
             activeEdges: ['git-api'],
-            packets: [{ path: ['api', 'git'], label: 'commit status' }],
+            packets: [
+              { path: ['api', 'git'], label: 'commit status' },
+              { path: ['git', 'api'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Commit status (simplified)',
@@ -884,14 +915,108 @@ CREATE TABLE env_vars (
       },
     },
     {
-      kind: 'text',
-      text: '**Production works the same way.** A push to `main` produces a deployment with target `production`. When it’s ready, the API updates the production domains (`acme.example`, `www.acme.example`) to point at it, in one routing change. That pointer switch *is* the deploy.\n\n**Dynamic requests** follow the same lookup. When the manifest maps a path such as `/api/checkout` to a function, the edge forwards the request to a function host in a nearby region. If a warm instance of that deployment’s function is running, it handles the request immediately. Otherwise the host starts a new sandbox, loads the function bundle from artifact storage, starts the runtime and runs the code’s initialization: a **cold start**. Function code belongs to the deployment, so it’s as immutable as the static files.',
-    },
-    {
       kind: 'callout',
       tone: 'real-world',
       title: 'Two preview URLs, as Vercel documents them',
       text: 'Vercel’s [documentation](https://vercel.com/docs/deployments/generated-urls) describes the same two preview addresses. A commit URL always shows that one commit, while a branch URL "will always show you the most recent changes for the branch", so it is the link to share during review.',
+    },
+    {
+      kind: 'text',
+      text: '**Production works the same way.** A push to `main` produces a deployment with target `production`. When it’s ready, the API updates the production domains (`acme.example`, `www.acme.example`) to point at it, in one routing change. That pointer switch *is* the deploy.\n\n**Dynamic requests** follow the same lookup. When the manifest maps a path such as `/api/checkout` to a function, the edge forwards the request to a function host in a nearby region. If a warm instance of that deployment’s function is running, it handles the request immediately. Otherwise the host starts a new sandbox, loads the function bundle from artifact storage, starts the runtime and runs the code’s initialization: a **cold start**. Function code belongs to the deployment, so it’s as immutable as the static files.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'POST /api/checkout, cold then warm',
+        width: 800,
+        height: 290,
+        nodes: [fnVisitors, fnEdge, fnHost, fnStorage],
+        edges: pick('vis-edge', 'edge-fn', 'fn-storage'),
+        steps: [
+          {
+            title: 'A visitor checks out',
+            caption: 'A shopper on `acme.example` presses Pay. The browser sends the order to `/api/checkout`, and it reaches the nearest edge location like any other request.',
+            focus: ['visitors', 'edge'],
+            activeEdges: ['vis-edge'],
+            packets: [{ path: ['visitors', 'edge'], label: 'POST /api/checkout' }],
+            inspect: [{ label: 'HTTP request', content: lines('POST /api/checkout HTTP/2', 'Host: acme.example', 'content-type: application/json') }],
+          },
+          {
+            title: 'The manifest points to a function',
+            caption: 'The edge does the same local lookup as for a page. This time the manifest maps the path to a function, not a file, so there’s nothing to serve from the edge cache.',
+            focus: ['edge'],
+            nodeState: { edge: { tone: 'busy', badge: 'dynamic route' } },
+            inspect: [
+              {
+                label: 'Lookup at the edge',
+                content: lines(
+                  'host acme.example',
+                  '  → dep_7Hk2             (routing table)',
+                  'path /api/checkout',
+                  '  → function sha256:c7d2…   (manifest)',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Forward to a function host',
+            caption: 'The edge forwards the request to a function host in a nearby region, naming the deployment and the function.',
+            focus: ['edge', 'functions'],
+            activeEdges: ['edge-fn'],
+            packets: [{ path: ['edge', 'functions'], label: 'POST /api/checkout' }],
+          },
+          {
+            title: 'No warm instance: load the bundle',
+            caption: 'No instance of this deployment’s function is running on the host, so this request pays for a **cold start**. The host creates a fresh sandbox and loads the function bundle from artifact storage by its hash.',
+            focus: ['functions', 'storage'],
+            activeEdges: ['fn-storage'],
+            packets: [
+              { path: ['functions', 'storage'], label: 'GET sha256:c7d2…' },
+              { path: ['storage', 'functions'], label: 'bundle', tone: 'data', delay: 1 },
+            ],
+            nodeState: { functions: { tone: 'warn', badge: 'cold start' } },
+          },
+          {
+            title: 'Start the runtime, run init',
+            caption: 'The host starts the language runtime and runs the code’s initialization, such as creating a database client. In container- or VM-based runtimes, this whole cold start can add hundreds of milliseconds or more.',
+            focus: ['functions'],
+            nodeState: { functions: { tone: 'busy', badge: 'starting' } },
+            inspect: [
+              {
+                label: 'A cold start, in order',
+                content: lines(
+                  '1. allocate a sandbox',
+                  '2. load the bundle       sha256:c7d2…',
+                  '3. start the runtime',
+                  '4. run init code         (top of the module)',
+                  '5. handle the request',
+                  '',
+                  'A warm instance starts at step 5.',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'The answer goes back',
+            caption: 'The function handles the checkout, and the response travels back through the edge to the shopper.',
+            focus: ['functions', 'edge', 'visitors'],
+            activeEdges: ['edge-fn', 'vis-edge'],
+            packets: [{ path: ['functions', 'edge', 'visitors'], label: '200 OK', tone: 'response' }],
+            nodeState: { visitors: { tone: 'ok', badge: '200 OK' } },
+          },
+          {
+            title: 'The next checkout is warm',
+            caption: 'A minute later another shopper pays. The instance is still running, so the host skips the sandbox, the download and the startup, and the handler runs at once. Keeping instances warm costs idle memory, one of the trade-offs in the deep dives below.',
+            focus: ['visitors', 'edge', 'functions'],
+            activeEdges: ['vis-edge', 'edge-fn'],
+            packets: [
+              { path: ['visitors', 'edge', 'functions'], label: 'POST /api/checkout' },
+              { path: ['functions', 'edge', 'visitors'], label: '200 OK', tone: 'response', delay: 2 },
+            ],
+            nodeState: { functions: { tone: 'ok', badge: 'warm' } },
+          },
+        ],
+      },
     },
     { kind: 'heading', text: 'Atomic deploys and instant rollback' },
     {
@@ -971,10 +1096,13 @@ CREATE TABLE env_vars (
           },
           {
             title: 'Publish a new routing version',
-            caption: 'The API publishes the changed entries as routing version 8814.',
-            focus: ['api', 'config'],
-            activeEdges: ['api-config'],
-            packets: [{ path: ['api', 'config'], label: 'routing v8814', tone: 'data' }],
+            caption: 'The API publishes the changed entries as routing version 8814 and, at the same time, answers the dashboard. The owner sees the rollback accepted while the change spreads to the edges.',
+            focus: ['api', 'config', 'owner'],
+            activeEdges: ['api-config', 'o-api'],
+            packets: [
+              { path: ['api', 'config'], label: 'routing v8814', tone: 'data' },
+              { path: ['api', 'owner'], label: '200 OK', tone: 'response' },
+            ],
             inspect: [
               {
                 label: 'Routing change v8813 → v8814',
@@ -1168,16 +1296,40 @@ CREATE TABLE env_vars (
           },
           {
             title: 'Distribute to the edge',
-            caption: 'The certificate is delivered to the edge locations, and the routing table gains `shop.acme.example → dep_7Hk2`, the current production deployment.',
-            focus: ['certs', 'edge'],
-            activeEdges: ['certs-edge'],
-            packets: [{ path: ['certs', 'edge'], label: 'cert', tone: 'data' }],
+            caption: 'The certificate is delivered to the edge locations. At the same time the API adds `shop.acme.example → dep_7Hk2`, the current production deployment, to the routing table.',
+            focus: ['certs', 'edge', 'api'],
+            activeEdges: ['certs-edge', 'api-edge'],
+            packets: [
+              { path: ['certs', 'edge'], label: 'cert', tone: 'data' },
+              { path: ['api', 'edge'], label: 'route → dep_7Hk2', tone: 'data' },
+            ],
             nodeState: { edge: { badge: 'cert installed' } },
+          },
+          {
+            title: 'A visitor looks up the name',
+            caption:
+              'A visitor types `shop.acme.example`. The customer’s DNS answers with the CNAME, and the platform’s own DNS (not drawn) turns `cname.platform.example` into the address of a nearby edge location.',
+            focus: ['visitors', 'dns'],
+            activeEdges: ['vis-dns'],
+            packets: [
+              { path: ['visitors', 'dns'], label: 'shop.acme.example?' },
+              { path: ['dns', 'visitors'], label: 'CNAME → platform', tone: 'data', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'Equivalent lookup',
+                content: lines(
+                  '$ dig +short shop.acme.example',
+                  'cname.platform.example.',
+                  '203.0.113.10',
+                ),
+              },
+            ],
           },
           {
             title: 'The first HTTPS visit',
             caption:
-              'A visitor’s browser resolves the domain to the edge and starts a TLS handshake. Its first message names the host it wants (**SNI**, Server Name Indication), so the edge can pick the right certificate among thousands.',
+              'The browser connects to that edge and starts a TLS handshake. Its first message names the host it wants (**SNI**, Server Name Indication), so the edge can pick the right certificate among thousands. The page arrives over HTTPS, and nobody handled a certificate file.',
             focus: ['visitors', 'edge'],
             activeEdges: ['vis-edge'],
             nodeState: { visitors: { tone: 'ok', badge: 'HTTPS' } },

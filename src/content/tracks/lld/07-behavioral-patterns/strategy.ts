@@ -3,12 +3,23 @@ import type { DiagramNode } from '@/engine/diagram/types';
 
 /* ---------- Diagram 1: the structure, built up ---------- */
 
+const cNavigator0: DiagramNode = {
+  id: 'nav0',
+  label: 'Navigator',
+  kind: 'class',
+  x: 190,
+  y: 85,
+  members: ['+ choose(routes, mode: String): Optional<Route>'],
+  info: '**Navigator**, first version: one `choose` method with a switch over the mode string. All three rules live inside it.',
+};
+
 const cNavigator: DiagramNode = {
   id: 'nav',
   label: 'Navigator',
   kind: 'class',
   x: 170,
   y: 85,
+  hidden: true,
   members: ['- strategy: RouteStrategy', '---', '+ setStrategy(s: RouteStrategy): void', '+ navigate(candidates: List<Route>): String'],
   info: '**Navigator** is the context: the app’s route planner. It holds one `RouteStrategy`, asks it to pick a route, and turns the answer into an instruction for the driver.',
 };
@@ -29,7 +40,7 @@ const cFastest: DiagramNode = {
   id: 'fastest',
   label: 'FastestRoute',
   kind: 'class',
-  x: 425,
+  x: 390,
   y: 320,
   members: [],
   hidden: true,
@@ -40,7 +51,7 @@ const cShortest: DiagramNode = {
   id: 'shortest',
   label: 'ShortestRoute',
   kind: 'class',
-  x: 570,
+  x: 525,
   y: 320,
   members: [],
   hidden: true,
@@ -51,18 +62,18 @@ const cAvoidTolls: DiagramNode = {
   id: 'tolls',
   label: 'AvoidTollsRoute',
   kind: 'class',
-  x: 725,
+  x: 690,
   y: 320,
-  members: [],
+  members: ['- fastest: RouteStrategy'],
   hidden: true,
-  info: '**AvoidTollsRoute** is his mother’s rule: skip every toll road, then take the fastest of what is left.',
+  info: '**AvoidTollsRoute** is his mother’s rule: skip every toll road, then hand the rest to the `FastestRoute` it keeps in its `fastest` field.',
 };
 
 const cMain: DiagramNode = {
   id: 'main',
   label: 'Main',
   kind: 'class',
-  x: 170,
+  x: 150,
   y: 320,
   members: ['+ static main(args: String[]): void'],
   hidden: true,
@@ -338,19 +349,28 @@ public class Navigator {
         title: 'Navigator holds a RouteStrategy and never names a concrete one',
         width: 800,
         height: 400,
-        nodes: [cNavigator, cStrategy, cFastest, cShortest, cAvoidTolls, cMain],
+        nodes: [cNavigator0, cNavigator, cStrategy, cFastest, cShortest, cAvoidTolls, cMain],
         edges: [
           { id: 'nav-strategy', from: 'nav', to: 'strategy', relation: 'association', toLabel: '1', hidden: true },
           { id: 'fastest-strategy', from: 'fastest', to: 'strategy', relation: 'implements', hidden: true },
           { id: 'shortest-strategy', from: 'shortest', to: 'strategy', relation: 'implements', hidden: true },
           { id: 'tolls-strategy', from: 'tolls', to: 'strategy', relation: 'implements', hidden: true },
+          { id: 'tolls-fastest', from: 'tolls', to: 'strategy', relation: 'association', label: 'fastest', toLabel: '1', curve: 60, hidden: true },
           { id: 'main-nav', from: 'main', to: 'nav', relation: 'dependency', hidden: true },
           { id: 'main-fastest', from: 'main', to: 'fastest', relation: 'dependency', hidden: true },
         ],
         steps: [
           {
+            title: 'Before: one class knows every rule',
+            caption: 'The first `Navigator` has a single `choose` method with a switch over the mode string. All three rules live inside it, so every new rule means opening this class again.',
+            focus: ['nav0'],
+            nodeState: { nav0: { tone: 'warn', badge: '3 rules inside', note: 'switch: FASTEST, SHORTEST, AVOID_TOLLS' } },
+          },
+          {
             title: 'The context',
-            caption: '`Navigator` is the app’s route planner. It has one private field, typed with an interface, `RouteStrategy`, and a public `setStrategy` to replace it. `navigate` asks the strategy for a route and turns it into an instruction.',
+            caption: 'After the change, `Navigator` is only the route planner. It has one private field, typed with an interface, `RouteStrategy`, and a public `setStrategy` to replace it. `navigate` asks the strategy for a route and turns it into an instruction.',
+            hide: ['nav0'],
+            show: ['nav'],
             focus: ['nav'],
           },
           {
@@ -382,10 +402,10 @@ public class Navigator {
           },
           {
             title: 'His mother’s rule',
-            caption: '`AvoidTollsRoute` is a third. Each rule now lives in a class of its own, so it can be read, changed and tested on its own.',
-            show: ['tolls', 'tolls-strategy'],
+            caption: '`AvoidTollsRoute` is a third. It also keeps a `FastestRoute` in its `fastest` field, typed as `RouteStrategy`, so it can reuse that rule after dropping toll roads. Each rule now lives in a class of its own, so it can be read, changed and tested on its own.',
+            show: ['tolls', 'tolls-strategy', 'tolls-fastest'],
             focus: ['tolls', 'strategy'],
-            activeEdges: ['tolls-strategy'],
+            activeEdges: ['tolls-strategy', 'tolls-fastest'],
           },
           {
             title: 'The client chooses',
@@ -699,7 +719,7 @@ console.log(navigator.navigate([routes[0]!]));
     { kind: 'heading', text: 'Swapping at run time' },
     {
       kind: 'text',
-      text: 'Here are the first and third calls of the trip, one hop at a time.',
+      text: 'Here are the first, third and last calls of the trip, one hop at a time.',
     },
     {
       kind: 'diagram',
@@ -802,7 +822,30 @@ console.log(navigator.navigate([routes[0]!]));
             focus: ['code', 'nav'],
             activeEdges: ['code-nav'],
             packets: [{ path: ['nav', 'code'], label: 'Take Ring Road', tone: 'response' }],
-            inspect: [{ label: 'Console', content: 'Take Ring Road: 28 km, 30 min', language: 'text' }],
+            inspect: [{ label: 'Console', content: 'Take Expressway: 32 km, 25 min\nTake Ring Road: 28 km, 30 min', language: 'text' }],
+          },
+          {
+            title: 'Only a toll road on offer',
+            caption: 'For the last call, every free road is closed. Your code offers only the Expressway, and the navigator hands it to the strategy exactly as before.',
+            focus: ['code', 'nav', 'tolls'],
+            activeEdges: ['code-nav', 'nav-tolls'],
+            packets: [
+              { path: ['code', 'nav'], label: 'navigate(…)' },
+              { path: ['nav', 'tolls'], label: 'choose(…)', delay: 1 },
+            ],
+            inspect: [{ label: 'routes', content: 'Expressway    32 km  25 min  toll', language: 'text' }],
+          },
+          {
+            title: 'No route matches',
+            caption: '`AvoidTollsRoute` drops the Expressway, and its `FastestRoute` gets an empty list, so it returns an empty `Optional`. The navigator checks for that and says so instead of crashing. The strategy picks; the navigator decides what the driver sees.',
+            focus: ['code', 'nav', 'tolls'],
+            activeEdges: ['nav-tolls', 'code-nav'],
+            nodeState: { tolls: { tone: 'warn', badge: 'nothing left' } },
+            packets: [
+              { path: ['tolls', 'nav'], label: 'empty', tone: 'response' },
+              { path: ['nav', 'code'], label: 'No route matches', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'Take Expressway: 32 km, 25 min\nTake Ring Road: 28 km, 30 min\nNo route matches', language: 'text' }],
           },
         ],
       },

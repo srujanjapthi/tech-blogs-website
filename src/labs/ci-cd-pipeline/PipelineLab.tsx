@@ -6,6 +6,7 @@ import {
   LabFrame,
   Missions,
   Narration,
+  StableHeight,
   Segmented,
   SimCanvas,
   Sparkline,
@@ -299,20 +300,21 @@ export default function PipelineLab() {
         <Stat label="Prod error rate" value={`${errorPct.toFixed(1)}%`} tone={healthTone} hint={`alert at ${ALERT_ERROR_RATE * 100}%`} />
         <Sparkline label="Production errors (%)" values={model.errorHistory.map((r) => r * 100)} max={10} threshold={ALERT_ERROR_RATE * 100} />
       </StatRow>
-      <Narration tone={event.tone}>{event.text}</Narration>
       <div className={styles.group}>
         <span className={styles.logTitle}>Pipeline log</span>
-        <ol className={styles.log} aria-label="Pipeline log, newest first">
-          {[...model.events]
-            .slice(-5)
-            .reverse()
-            .map((e, i) => (
-              <li key={`${e.at}-${i}-${e.text.length}`} data-tone={e.tone}>
-                <time>{formatLabTime(e.at)}</time>
-                <span>{e.text}</span>
-              </li>
-            ))}
-        </ol>
+        <StableHeight>
+          <ol className={styles.log} aria-label="Pipeline log, newest first">
+            {[...model.events]
+              .slice(-5)
+              .reverse()
+              .map((e, i) => (
+                <li key={`${e.at}-${i}-${e.text.length}`} data-tone={e.tone}>
+                  <time>{formatLabTime(e.at)}</time>
+                  <span>{e.text}</span>
+                </li>
+              ))}
+          </ol>
+        </StableHeight>
       </div>
       <Missions missions={missions} />
     </>
@@ -325,6 +327,7 @@ export default function PipelineLab() {
         goal="Push commits and follow each one from pull request to production. Break a test, hide a bug, approve or reject releases, and roll back when production goes wrong."
         stage={stage}
         controls={controls}
+        narration={<Narration tone={event.tone}>{event.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

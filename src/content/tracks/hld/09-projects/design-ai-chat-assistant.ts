@@ -775,7 +775,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Build the prompt',
-            caption: 'The chat service puts the prompt together within the model’s context window, leaving room for the answer. Stable parts go first (instructions, tool definitions, summary), so the start matches last turn’s prompt and can be reused from cache. It also runs a fast input safety check on the new message.',
+            caption: 'The chat service puts the prompt together within the model’s context window, leaving room for the answer. Stable parts go first (instructions, tool definitions, summary), so the start matches last turn’s prompt and can be reused from cache. It also runs a fast input safety check. This question needs no tool and no file search, so the sandbox, retrieval and object storage sit idle this turn.',
             focus: ['chat'],
             nodeState: { chat: { tone: 'busy', badge: 'assembling' }, client: { note: 'waiting for first token…' } },
             inspect: [
@@ -801,7 +801,7 @@ CREATE TABLE usage_daily (
           },
           {
             title: 'Admit and dispatch',
-            caption: 'Pool A’s queue is short, so the router admits the request. It sends it to replica a-117, which served this conversation last turn and still has its prefix in cache.',
+            caption: 'Priya’s request names the fast model, so it goes to pool A, not pool B. Pool A’s queue is short, so the router admits the request and sends it to replica a-117, which served this conversation last turn and still has its prefix in cache.',
             focus: ['router', 'gpuA'],
             activeEdges: ['e-router-a'],
             nodeState: { client: { note: 'waiting for first token…' } },

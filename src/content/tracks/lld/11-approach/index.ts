@@ -10,7 +10,7 @@ export const approach: Module = {
       title: "A Method for Any Design Problem",
       summary: "Six steps from a vague problem to working code: clarify, find entities, relate them, draw, code the key flows, then extend.",
       level: 'intermediate',
-      minutes: 20,
+      minutes: 21,
       load: () => import('./approach-to-lld-problems'),
     },
     {

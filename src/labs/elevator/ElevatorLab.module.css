@@ -118,6 +118,11 @@
   color: var(--text-subtle);
 }
 
+/* Hints that change with a choice keep room for three lines, so switching never moves the controls. */
+.choiceHint {
+  min-height: calc(3 * 1.45em);
+}
+
 /* ---------- Comparison table ---------- */
 
 .compare {

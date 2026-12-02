@@ -51,7 +51,21 @@ const uploadEdges: DiagramEdge[] = [
   { id: 'store-app', from: 'store', to: 'app', dashed: true },
 ];
 
-const dlBrowser: DiagramNode = { ...browser, y: 160, sublabel: 'shows the photo', info: 'A browser loading a page that contains the photo.' };
+const mpBrowser: DiagramNode = { ...browser, sublabel: 'picks a video', info: 'The client. It holds the 5 GiB video and uploads it part by part, each part straight to storage with its own pre-signed URL.' };
+
+const mpStorage: DiagramNode = {
+  ...storage,
+  sublabel: 'bucket: media',
+  info: 'The same kind of object storage, here holding videos. It keeps the parts of an unfinished multipart upload until the upload is completed or aborted.',
+};
+
+const mpEdges: DiagramEdge[] = [
+  { id: 'b-app', from: 'browser', to: 'app' },
+  { id: 'a-store', from: 'app', to: 'store' },
+  { id: 'b-store', from: 'browser', to: 'store' },
+];
+
+const dlBrowser: DiagramNode ={ ...browser, y: 160, sublabel: 'shows the photo', info: 'A browser loading a page that contains the photo.' };
 
 const cdn: DiagramNode = {
   id: 'cdn',
@@ -199,11 +213,26 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'The browser reports back',
-            caption: 'The browser tells your server the upload finished. The server shouldn’t just take the client’s word for it: it can send a `HEAD` request for the key to confirm the object exists, and check its size and type.',
+            caption: 'The browser tells your server the upload finished, and which key it used.',
             focus: ['browser', 'app'],
             activeEdges: ['b-app'],
             packets: [{ path: ['browser', 'app'], label: 'upload complete' }],
             inspect: [{ label: 'HTTP request', content: 'POST /uploads/complete HTTP/1.1\nContent-Type: application/json\n\n{ "key": "users/42/photos/7f3c9a.jpg" }' }],
+          },
+          {
+            title: 'The server checks with storage',
+            caption: 'The server shouldn’t just take the client’s word for it. It sends a `HEAD` request for the key, signed with its own credentials. Storage answers with the object’s metadata and no bytes: it exists, it’s 4 MB, and it’s a JPEG.',
+            focus: ['app', 'store'],
+            activeEdges: ['store-app'],
+            nodeState: { app: { tone: 'busy', badge: 'verifying' } },
+            packets: [
+              { path: ['app', 'store'], label: 'HEAD …' },
+              { path: ['store', 'app'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              { label: 'HTTP request', content: 'HEAD /users/42/photos/7f3c9a.jpg HTTP/1.1\nHost: photos.s3.us-east-1.amazonaws.com' },
+              { label: 'HTTP response', content: 'HTTP/1.1 200 OK\nContent-Type: image/jpeg\nContent-Length: 4194304\nETag: "9b2cf535f27731c974343645a3985328"' },
+            ],
           },
           {
             title: 'Or: storage sends an event',
@@ -215,12 +244,24 @@ Content-Range: bytes 0-1048575/52428800`,
           },
           {
             title: 'The server saves the key in the database',
-            caption: 'Finally, the server records the photo: a small row holding the **key**, not the bytes. To show the photo later, it turns the key into a URL.',
+            caption: 'Now the server records the photo: a small row holding the **key**, not the bytes. To show the photo later, it turns the key into a URL.',
             focus: ['app', 'db'],
             activeEdges: ['app-db'],
             nodeState: { db: { tone: 'ok', badge: '1 row' } },
-            packets: [{ path: ['app', 'db'], label: 'INSERT …', tone: 'data' }],
+            packets: [
+              { path: ['app', 'db'], label: 'INSERT …', tone: 'data' },
+              { path: ['db', 'app'], label: 'INSERT 0 1', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'SQL', content: "INSERT INTO photos\n  (user_id, object_key, content_type, size_bytes)\nVALUES\n  (42, 'users/42/photos/7f3c9a.jpg', 'image/jpeg', 4194304);" }],
+          },
+          {
+            title: 'Asha’s review shows her photo',
+            caption: 'The server answers the browser’s "upload complete" request, and Asha’s review shows her masala dosa. Your server handled a few small requests and wrote one row. Storage carried all 4 MB.',
+            focus: ['browser', 'app'],
+            activeEdges: ['b-app'],
+            nodeState: { browser: { tone: 'ok', badge: 'photo saved' }, store: { tone: 'ok', badge: 'stored' }, db: { tone: 'ok', badge: '1 row' } },
+            packets: [{ path: ['app', 'browser'], label: '201 Created', tone: 'response' }],
+            inspect: [{ label: 'HTTP response', content: 'HTTP/1.1 201 Created\nContent-Type: application/json\n\n{ "photoId": 981, "key": "users/42/photos/7f3c9a.jpg" }' }],
           },
         ],
       },
@@ -303,7 +344,112 @@ Content-Range: bytes 0-1048575/52428800`,
     { kind: 'heading', text: 'Large files: multipart uploads' },
     {
       kind: 'text',
-      text: 'Uploading a 5 GB video as one request is fragile. If the connection drops at 90%, you start again. **Multipart upload** splits the file into parts that are uploaded separately, often several at a time. A failed part is retried on its own. When all parts have arrived, one final "complete" request tells storage to put them together into a single object, in order.\n\nEach part can get its own pre-signed URL, so this still works with direct uploads. Limits vary by provider. On Amazon S3, for example, every part except the last must be at least 5 MiB, and one upload can have up to 10,000 parts. Google Cloud Storage also offers resumable uploads, and Azure Blob Storage builds large blobs from separately uploaded blocks.\n\nOne gotcha: parts of an upload that is never completed still take up storage until it’s aborted. That’s why the lifecycle rule below cleans them up.',
+      text: 'Uploading a 5 GB video as one request is fragile. If the connection drops at 90%, you start again. **Multipart upload** splits the file into parts that are uploaded separately, often several at a time. A failed part is retried on its own. When all parts have arrived, one final "complete" request tells storage to put them together into a single object, in order.\n\nEach part can get its own pre-signed URL, so this still works with direct uploads. Limits vary by provider. On Amazon S3, for example, every part except the last must be at least 5 MiB, and one upload can have up to 10,000 parts. Google Cloud Storage also offers resumable uploads, and Azure Blob Storage builds large blobs from separately uploaded blocks. Here’s an S3-style multipart upload where one part fails.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A multipart upload with one failed part',
+        width: 800,
+        height: 400,
+        nodes: [mpBrowser, appServer, mpStorage],
+        edges: mpEdges,
+        steps: [
+          {
+            title: 'The browser asks to start',
+            caption: 'Asha wants to upload a 5 GiB video of a cooking class. One 5 GiB request would be fragile, so her browser asks your server to start a multipart upload.',
+            focus: ['browser', 'app'],
+            activeEdges: ['b-app'],
+            packets: [{ path: ['browser', 'app'], label: 'POST /uploads' }],
+            inspect: [{ label: 'HTTP request', content: 'POST /uploads HTTP/1.1\nContent-Type: application/json\n\n{ "filename": "cooking-class.mp4",\n  "contentType": "video/mp4",\n  "size": 5368709120 }' }],
+          },
+          {
+            title: 'Storage opens the upload',
+            caption: 'The server checks that Asha may upload a file this big, picks a key, and asks storage to start a multipart upload. Storage returns an **upload id** that ties all the parts together.',
+            focus: ['app', 'store'],
+            activeEdges: ['a-store'],
+            packets: [
+              { path: ['app', 'store'], label: 'start upload' },
+              { path: ['store', 'app'], label: 'upload id', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'S3 API (simplified)', content: 'POST /users/42/videos/9d1e.mp4?uploads HTTP/1.1\nHost: media.s3.us-east-1.amazonaws.com\n\nHTTP/1.1 200 OK\n<InitiateMultipartUploadResult>\n  <UploadId>VXBsb2Fk…</UploadId>\n</InitiateMultipartUploadResult>' }],
+          },
+          {
+            title: 'One signed URL per part',
+            caption: 'The server splits the plan into 80 parts of 64 MiB and signs a URL for each one. It sends the upload id and the URLs back to the browser.',
+            focus: ['browser', 'app'],
+            activeEdges: ['b-app'],
+            packets: [{ path: ['app', 'browser'], label: '80 part URLs', tone: 'response' }],
+            inspect: [{ label: 'One part’s URL (shortened)', content: 'PUT /users/42/videos/9d1e.mp4\n  ?partNumber=2&uploadId=VXBsb2Fk…\n  &X-Amz-Expires=3600&X-Amz-Signature=8c0e…' }],
+          },
+          {
+            title: 'Parts go up side by side',
+            caption: 'The browser uploads several parts at once, each straight to storage with its own URL. Then the Wi-Fi drops for a second, in the middle of part 2.',
+            focus: ['browser', 'store'],
+            activeEdges: ['b-store'],
+            nodeState: { store: { tone: 'busy', badge: 'receiving' } },
+            packets: [
+              { path: ['browser', 'store'], label: 'part 1' },
+              { path: ['browser', 'store'], label: 'part 2', delay: 0.3 },
+              { path: ['browser', 'store'], label: 'part 3', delay: 0.6 },
+            ],
+          },
+          {
+            title: 'Two parts land, one doesn’t',
+            caption: 'Parts 1 and 3 arrive, and storage answers each with its own ETag. Part 2 was cut off halfway, so it never gets an answer. Storage keeps nothing from it.',
+            focus: ['browser', 'store'],
+            activeEdges: ['b-store'],
+            nodeState: { browser: { tone: 'warn', badge: 'part 2 failed' }, store: { badge: 'parts 1, 3' } },
+            packets: [
+              { path: ['store', 'browser'], label: 'ETag (part 1)', tone: 'response' },
+              { path: ['store', 'browser'], label: 'ETag (part 3)', tone: 'response', delay: 0.3 },
+            ],
+          },
+          {
+            title: 'Retry just part 2',
+            caption: 'The browser sends part 2 again, to the same URL. Nothing else is repeated: the dropped connection cost one 64 MiB part, not the whole 5 GiB. The rest of the parts follow the same way.',
+            focus: ['browser', 'store'],
+            activeEdges: ['b-store'],
+            nodeState: { browser: { tone: 'busy', badge: 'retrying part 2' }, store: { tone: 'ok', badge: 'parts 1, 2, 3' } },
+            packets: [
+              { path: ['browser', 'store'], label: 'part 2 (retry)' },
+              { path: ['store', 'browser'], label: 'ETag (part 2)', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'All 80 parts are in',
+            caption: 'Once every part has an ETag, the browser sends your server the list of part numbers and ETags.',
+            focus: ['browser', 'app'],
+            activeEdges: ['b-app'],
+            nodeState: { store: { tone: 'ok', badge: '80 of 80 parts' } },
+            packets: [{ path: ['browser', 'app'], label: 'parts done' }],
+          },
+          {
+            title: 'Storage joins the parts',
+            caption: 'The server sends the final "complete" request with that list. Storage joins the parts, in order, into one object under one key. Until this request arrives, the parts are only parts.',
+            focus: ['app', 'store'],
+            activeEdges: ['a-store'],
+            nodeState: { store: { tone: 'ok', badge: '1 object, 5 GiB' } },
+            packets: [
+              { path: ['app', 'store'], label: 'complete' },
+              { path: ['store', 'app'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'S3 API (simplified)', content: 'POST /users/42/videos/9d1e.mp4?uploadId=VXBsb2Fk…\n<CompleteMultipartUpload>\n  <Part><PartNumber>1</PartNumber><ETag>"a54f…"</ETag></Part>\n  <Part><PartNumber>2</PartNumber><ETag>"07c2…"</ETag></Part>\n  …\n  <Part><PartNumber>80</PartNumber><ETag>"e9b1…"</ETag></Part>\n</CompleteMultipartUpload>' }],
+          },
+          {
+            title: 'One video, one key',
+            caption: 'The server tells the browser the video is ready and saves its key, just like the photo. A one-second Wi-Fi drop cost a 64 MiB retry instead of starting a 5 GiB upload again.',
+            focus: ['browser', 'app'],
+            activeEdges: ['b-app'],
+            nodeState: { browser: { tone: 'ok', badge: 'video saved' }, store: { tone: 'ok', badge: '1 object, 5 GiB' } },
+            packets: [{ path: ['app', 'browser'], label: '200 OK', tone: 'response' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'One gotcha: parts of an upload that is never completed still take up storage until it’s aborted. That’s why the lifecycle rule below cleans them up.',
     },
     { kind: 'heading', text: 'Paying less: storage classes and lifecycle rules' },
     {

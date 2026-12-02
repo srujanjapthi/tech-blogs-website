@@ -18,6 +18,10 @@
   overflow-y: auto;
   padding: 0 12px 40px 0;
   scrollbar-gutter: stable;
+  /* Tabbing through the list never leaves a row under the pinned header and find box. */
+  scroll-padding-top: 112px;
+  scroll-padding-bottom: 16px;
+  overscroll-behavior: contain;
 }
 
 /* Collapsed: the grid column shrinks to zero (see LessonPage.module.css) and the sidebar fades out. */
@@ -38,7 +42,8 @@
   top: var(--header-height);
   left: 0;
   z-index: 40;
-  width: min(var(--sidebar-width, 280px), calc(100vw - 32px));
+  /* The panel's own 16px padding is added, so the list inside is as wide as the docked sidebar. */
+  width: min(calc(var(--sidebar-width, 280px) + 16px), calc(100vw - 32px));
   height: calc(100vh - var(--header-height));
   padding-left: 16px;
   border-right: 1px solid var(--border);
@@ -52,7 +57,14 @@
 
 /* Leaves room at the top for the "Pin sidebar" button, which sits over the peeking panel. */
 .sidebar[data-collapsed='true'][data-peek='true'] .scroll {
-  padding-top: 58px;
+  /* Below 1241px the button sits under the lesson's reading bar, so the room grows by the bar's height. */
+  padding-top: calc(58px + var(--reading-bar-offset, 0px));
+  scroll-padding-top: calc(170px + var(--reading-bar-offset, 0px));
+}
+
+/* The pinned header sticks below that room; cover it, so rows never show through behind the "Pin sidebar" button. */
+.sidebar[data-collapsed='true'][data-peek='true'] .pinned {
+  box-shadow: 0 calc(-58px - var(--reading-bar-offset, 0px)) 0 var(--bg);
 }
 
 @keyframes peek-in {
@@ -70,18 +82,26 @@
   display: none;
 }
 
-/* Sidebar header: course name and the collapse button, pinned while the list scrolls. */
-.head {
+/*
+ * Pinned while the list scrolls: the course header (name, ring, buttons) and,
+ * under it, the find box with "Show current lesson". One sticky block, so its
+ * parts sit exactly where they do at rest and never move.
+ */
+.pinned {
   position: sticky;
   top: 0;
   z-index: 1;
+  padding-bottom: 12px;
+  background: var(--bg);
+}
+
+.head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   padding: 20px 0 10px;
-  background: var(--bg);
 }
 
 .headTitle {
@@ -101,6 +121,7 @@
 }
 
 .collapse {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -119,6 +140,19 @@
 .collapse:hover {
   color: var(--text);
   background: var(--surface-2);
+}
+
+/* A larger hit area than the visible button, without changing the header's height. */
+.collapse::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+
+@media (pointer: coarse) {
+  .collapse::after {
+    inset: -6px;
+  }
 }
 
 /* The right edge is a drag handle: a thin line that thickens on hover or focus. */
@@ -153,10 +187,6 @@
 
 .resizer:focus-visible {
   outline: none;
-}
-
-.mobileToggle {
-  display: none;
 }
 
 .nav {
@@ -298,77 +328,116 @@
 /* Completed lessons show the green check badge (.doneBadge) instead of their number. */
 
 .lesson[data-current='true'] .lessonNumber {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
+/* On phones the docked sidebar gives way to the reading bar's "Lessons" sheet (see ReadingBar). */
 @media (max-width: 960px) {
-  .scroll {
-    height: auto;
-    overflow: visible;
-    padding: 0;
-  }
-
-  .sidebar {
-    grid-row: auto;
-    position: static;
-    height: auto;
-    padding: 16px 0 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .head,
-  .resizer {
+  .sidebar[data-variant='sidebar'] {
     display: none;
-  }
-
-  /* On small screens the sidebar is a menu above the lesson, never collapsed. */
-  .sidebar[data-collapsed='true'] {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  .mobileToggle {
-    display: block;
-    width: 100%;
-    height: 40px;
-    margin-bottom: 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .nav {
-    display: none;
-    padding-bottom: 16px;
-  }
-
-  .sidebar[data-open='true'] .nav {
-    display: grid;
   }
 }
 
-/* "Find a lesson" filter, pinned under the sidebar header. */
-.find {
-  position: sticky;
-  top: 56px;
-  z-index: 1;
+/* Inside the sheet: the same header, find box and list, filling the sheet and scrolling on their own. */
+.sidebar[data-variant='sheet'] {
+  position: relative;
+  top: auto;
+  height: 100%;
+  border-right: 0;
+}
+
+.sidebar[data-variant='sheet'] .scroll {
+  padding: 0 16px 24px;
+}
+
+.sidebar[data-variant='sheet'] .head {
+  padding-top: 12px;
+}
+
+/* "Find a lesson" filter and the "Show current lesson" button. */
+.findRow {
   display: flex;
+  gap: 6px;
+}
+
+.find {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 8px;
-  margin: -4px 0 12px;
   padding: 0 10px;
   height: 34px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
-  /* Covers the small gap above it, so list items never show between the header and the filter. */
-  box-shadow: 0 -10px 0 var(--bg);
   color: var(--text-subtle);
   transition: border-color var(--dur) var(--ease);
+}
+
+/*
+ * "Show current lesson": a target beside the find box, the same height as it.
+ * Quiet while the current lesson is in view; when the lesson is scrolled away,
+ * the icon darkens and a small amber dot appears, so it is clear a click will
+ * do something. Its size never changes.
+ */
+.locate {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-subtle);
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+
+.locate:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.locate::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 1.5px var(--bg);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+.locate[data-active='true'] {
+  color: var(--text);
+}
+
+.locate[data-active='true']::before {
+  opacity: 1;
+  transform: none;
+}
+
+@media (pointer: coarse) {
+  .locate::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+  }
 }
 
 .find:focus-within {
@@ -403,69 +472,11 @@
 
 /* The module that contains the lesson being read stays marked, even when it is closed. */
 .moduleButton[data-current='true'] .moduleNumber {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .moduleButton[data-current='true'][aria-expanded='false'] {
   background: var(--accent-soft);
-}
-
-/* "Current lesson": appears when the lesson being read is scrolled out of view or inside a closed module. */
-.jump {
-  position: absolute;
-  /* Centred with auto margins, not a transform: the global button press effect uses transform. */
-  left: 0;
-  right: 0;
-  width: max-content;
-  margin-inline: auto;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
-  box-shadow: var(--shadow);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  cursor: pointer;
-  animation: jump-in 180ms var(--ease);
-}
-
-.jump[data-direction='up'] {
-  top: 100px;
-}
-
-.jump[data-direction='down'] {
-  bottom: 18px;
-}
-
-.jump:hover {
-  background: var(--surface);
-}
-
-@keyframes jump-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (max-width: 960px) {
-  .find,
-  .jump {
-    position: static;
-  }
-  .jump {
-    display: none;
-  }
 }
 
 .headActions {

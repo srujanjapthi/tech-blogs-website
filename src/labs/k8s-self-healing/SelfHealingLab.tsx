@@ -9,6 +9,7 @@ import {
   SimCanvas,
   SimNode,
   Slider,
+  StableHeight,
   Stat,
   StatRow,
   labStyles,
@@ -221,13 +222,18 @@ export default function SelfHealingLab() {
         <ButtonRow>
           <LabButton onClick={() => setPaused((p) => !p)}>{paused ? 'Resume' : 'Pause'}</LabButton>
         </ButtonRow>
-        <p className={styles.hint}>
-          Click a Pod to delete it and a node to fail or recover it. Drain and remove runs kubectl drain, then kubectl delete node. The last node cannot be removed. Each Pod requests {POD_CPU}m CPU and {POD_MEM}Mi memory. The bars show how much of each node is already requested.
-        </p>
-        <p className={styles.hint}>
-          Simplified: a real cluster first marks a silent node unhealthy after missed heartbeats, then by default waits 5 minutes before evicting its Pods (taint-based eviction). Here the whole wait is {EVICT_MS / 1000} seconds.
-        </p>
       </div>
+    </>
+  );
+
+  const help = (
+    <>
+      <p>
+        Click a Pod to delete it and a node to fail or recover it. Drain and remove runs kubectl drain, then kubectl delete node. The last node cannot be removed. Each Pod requests {POD_CPU}m CPU and {POD_MEM}Mi memory. The bars show how much of each node is already requested.
+      </p>
+      <p>
+        Simplified: a real cluster first marks a silent node unhealthy after missed heartbeats, then by default waits 5 minutes before evicting its Pods (taint-based eviction). Here the whole wait is {EVICT_MS / 1000} seconds.
+      </p>
     </>
   );
 
@@ -253,20 +259,21 @@ export default function SelfHealingLab() {
           hint={downNodes > 0 ? `${downNodes} not responding` : 'all responding'}
         />
       </StatRow>
-      <Narration tone={model.narration.tone}>{model.narration.text}</Narration>
       <div className={styles.group}>
         <span className={styles.logTitle}>Cluster events (kubectl get events)</span>
-        <ol className={styles.log} aria-label="Cluster events, newest first">
-          {recent.length === 0 && <li className={styles.empty}>No events yet.</li>}
-          {recent.map((e, i) => (
-            <li key={`${e.at}-${i}-${e.message}`} data-type={e.type}>
-              <time>{formatTime(e.at)}</time>
-              <span>
-                <strong>{e.reason}</strong> {e.message}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <StableHeight>
+          <ol className={styles.log} aria-label="Cluster events, newest first">
+            {recent.length === 0 && <li className={styles.empty}>No events yet.</li>}
+            {recent.map((e, i) => (
+              <li key={`${e.at}-${i}-${e.message}`} data-type={e.type}>
+                <time>{formatTime(e.at)}</time>
+                <span>
+                  <strong>{e.reason}</strong> {e.message}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </StableHeight>
       </div>
       <Missions missions={missions} />
     </>
@@ -277,8 +284,12 @@ export default function SelfHealingLab() {
       <LabFrame
         title="Self-Healing Cluster"
         goal="Change the replica count, delete Pods and fail nodes. Watch the ReplicaSet controller, the scheduler and the kubelets bring the cluster back to the desired state."
+        help={help}
+        helpLabel="How to use it, and what is simplified"
         stage={stage}
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={model.narration.tone}>{model.narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

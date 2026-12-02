@@ -361,7 +361,7 @@ export default defineLesson({
         steps: [
           {
             title: 'Asha filters her orders',
-            caption: 'Asha asks for her shipped orders. The server builds the SQL by joining strings: its own text, her user ID from the session, and the status from the URL.',
+            caption: 'Asha asks for her shipped orders. The server builds the SQL by joining strings: its own text, her user ID from the session, and the status from the URL. Watch the same code handle a normal value, then an attacker’s.',
             focus: ['asha', 'app'],
             activeEdges: ['a-app'],
             packets: [{ path: ['asha', 'app'], label: '?status=shipped' }],
@@ -373,12 +373,13 @@ export default defineLesson({
           {
             title: 'The query works as intended',
             caption: 'The database returns Asha’s two shipped orders, ₹380 and ₹125, and she sees them. With normal input, the bug is invisible. That’s why it survives testing.',
-            focus: ['app', 'db'],
-            activeEdges: ['app-db'],
+            focus: ['asha', 'app', 'db'],
+            activeEdges: ['app-db', 'a-app'],
             nodeState: { db: { tone: 'ok', badge: '2 rows' } },
             packets: [
               { path: ['app', 'db'], label: 'SELECT …' },
               { path: ['db', 'app'], label: '2 rows', tone: 'data', delay: 1 },
+              { path: ['app', 'asha'], label: '200 OK, 2 orders', tone: 'response', delay: 2 },
             ],
             inspect: [{ label: 'Rows returned', content: 'id     total    (user 42 only)\n1017   380.00\n1093   125.00' }],
           },
@@ -512,10 +513,13 @@ export default defineLesson({
           },
           {
             title: 'The server stores it as it is',
-            caption: 'Storing the text unchanged is fine on its own. The danger comes later, when the text is placed into a page.',
-            focus: ['app', 'db'],
-            activeEdges: ['app-db'],
-            packets: [{ path: ['app', 'db'], label: 'INSERT review', tone: 'data' }],
+            caption: 'The server saves the review and tells Mallory it’s posted. Storing the text unchanged is fine on its own. The danger comes later, when the text is placed into a page.',
+            focus: ['mallory', 'app', 'db'],
+            activeEdges: ['app-db', 'm-app'],
+            packets: [
+              { path: ['app', 'db'], label: 'INSERT review', tone: 'data' },
+              { path: ['app', 'mallory'], label: '201 Created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Row stored', content: 'product_id: 17\nauthor_id:  77\ntext:       Great mug.\n            <script>fetch(…)</script>' }],
           },
           {
@@ -565,10 +569,11 @@ export default defineLesson({
           },
           {
             title: 'Two more layers, in case of a slip',
-            caption: 'A **Content-Security-Policy** (CSP) header tells the browser which scripts may run and where the page may connect. This one blocks inline scripts and requests to `evil.example`. `HttpOnly` hides the session cookie from scripts entirely.',
+            caption: 'The page now also comes with a **Content-Security-Policy** (CSP) header, which tells the browser which scripts may run and where the page may connect. This one blocks inline scripts and requests to `evil.example`. `HttpOnly` hides the session cookie from scripts entirely.',
             focus: ['rohan', 'app', 'evil'],
             activeEdges: ['b-app'],
             nodeState: { rohan: { tone: 'ok', badge: 'CSP enforced' }, evil: { badge: 'nothing arrives' } },
+            packets: [{ path: ['app', 'rohan'], label: 'HTML + CSP', tone: 'response' }],
             inspect: [
               {
                 label: 'Response headers',
@@ -622,11 +627,14 @@ export default defineLesson({
         steps: [
           {
             title: 'Rohan is logged in to his bank',
-            caption: 'The bank set its session cookie with `SameSite=None`, perhaps for an embedded widget. That tells the browser to send the cookie on cross-site requests too.',
+            caption: 'Rohan logs in. The bank sets its session cookie with `SameSite=None`, perhaps for an embedded widget. That tells the browser to send the cookie on cross-site requests too. Now watch another site use that cookie.',
             focus: ['rohan', 'bank'],
             activeEdges: ['b-bank'],
             nodeState: { rohan: { badge: 'cookie stored' } },
-            packets: [{ path: ['bank', 'rohan'], label: 'Set-Cookie', tone: 'response' }],
+            packets: [
+              { path: ['rohan', 'bank'], label: 'POST /login' },
+              { path: ['bank', 'rohan'], label: 'Set-Cookie', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Response header', content: 'Set-Cookie: session=Qm8vT2xR9kL4pW7z; Secure;\n  HttpOnly; SameSite=None; Path=/' }],
           },
           {
@@ -935,6 +943,8 @@ export default defineLesson({
             packets: [
               { path: ['client', 'app'], label: 'http://10.0.3.7/' },
               { path: ['app', 'admin'], label: 'GET /admin/users', tone: 'error', delay: 1 },
+              { path: ['admin', 'app'], label: 'user list', tone: 'error', delay: 2 },
+              { path: ['app', 'client'], label: 'preview', tone: 'error', delay: 3 },
             ],
           },
           {
@@ -958,7 +968,12 @@ export default defineLesson({
             title: 'Fix 2: layers behind the check',
             caption: 'If the check is ever bypassed, more layers hold. With IMDSv2 (version 2 of the metadata service) required, the service refuses plain `GET`s. It needs a token that is first obtained with a `PUT`, which a typical SSRF bug cannot send. Network rules stop the chat server from reaching the admin API at all.',
             focus: ['app', 'meta', 'admin'],
+            activeEdges: ['app-meta'],
             nodeState: { meta: { tone: 'ok', badge: '401 no token' }, admin: { tone: 'ok', badge: 'blocked' } },
+            packets: [
+              { path: ['app', 'meta'], label: 'GET credentials/' },
+              { path: ['meta', 'app'], label: '401', tone: 'error', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'Metadata request without a token',

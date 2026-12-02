@@ -1,6 +1,84 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: the first version hands out its list ---------- */
+
+const bScreen: DiagramNode = {
+  id: 'screen',
+  label: 'Player screen',
+  sublabel: 'lists the songs',
+  kind: 'generic',
+  x: 110,
+  y: 70,
+  w: 160,
+  info: 'The screen that shows the songs in Priya’s playlist. It only needs to read them.',
+};
+
+const bClear: DiagramNode = {
+  id: 'clear',
+  label: 'Clear queue',
+  sublabel: 'a teammate’s button',
+  kind: 'generic',
+  x: 110,
+  y: 340,
+  w: 170,
+  info: 'A button written a month later by a teammate, who thought `getSongs()` returned a temporary queue.',
+};
+
+const bMix: DiagramNode = {
+  id: 'mix',
+  label: 'mix: Playlist',
+  sublabel: 'first version',
+  kind: 'object',
+  x: 400,
+  y: 205,
+  w: 160,
+  info: 'The first-version playlist. Its `getSongs()` returns the very list it stores, not a copy.',
+};
+
+const bSongs: DiagramNode = {
+  id: 'songs',
+  label: 'songs: ArrayList<Song>',
+  kind: 'object',
+  x: 660,
+  y: 205,
+  w: 220,
+  info: 'The playlist’s private list. Once `getSongs()` hands it out, every caller holds the same object.',
+};
+
+/* ---------- Diagram 3: removing during a walk ---------- */
+
+const mCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  sublabel: 'the loop',
+  kind: 'generic',
+  x: 110,
+  y: 190,
+  w: 150,
+  info: 'The loop that walks the titles and removes "Too Loud" when it meets it.',
+};
+
+const mIt: DiagramNode = {
+  id: 'it',
+  label: 'it: Iterator<String>',
+  kind: 'object',
+  x: 400,
+  y: 80,
+  w: 200,
+  info: 'The iterator `ArrayList` hands out. It keeps a position, `cursor`, and `expectedModCount`: the list’s change counter as it was when the walk started.',
+};
+
+const mTitles: DiagramNode = {
+  id: 'titles',
+  label: 'titles: ArrayList<String>',
+  kind: 'object',
+  x: 400,
+  y: 300,
+  w: 240,
+  info: 'The list being walked. Every add or remove bumps its change counter, `modCount`.',
+};
+
 /* ---------- Diagram 1: the structure, built up ---------- */
 
 const cSong: DiagramNode = {
@@ -286,7 +364,89 @@ console.log(mix.getSongs().length); // 0
     },
     {
       kind: 'text',
-      text: '**What just happened.** The loop printed all three titles. Then one line of someone else’s code emptied Priya’s playlist. The playlist’s own methods never ran, so it had no chance to say no. Tomorrow on the metro, her Commute Mix is empty.\n\nThat is one of three problems.',
+      text: '**What just happened.** The loop printed all three titles. Then one line of someone else’s code emptied Priya’s playlist. The playlist’s own methods never ran, so it had no chance to say no. Tomorrow on the metro, her Commute Mix is empty.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The first version gives its list away',
+        width: 800,
+        height: 400,
+        nodes: [bScreen, bClear, bMix, bSongs],
+        edges: [
+          { id: 'b-screen-mix', from: 'screen', to: 'mix' },
+          { id: 'b-clear-mix', from: 'clear', to: 'mix' },
+          { id: 'b-mix-songs', from: 'mix', to: 'songs' },
+          { id: 'b-screen-songs', from: 'screen', to: 'songs', hidden: true },
+          { id: 'b-clear-songs', from: 'clear', to: 'songs', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'A playlist and its list',
+            caption: 'The playlist keeps three songs in a private list. So far, only the playlist holds a reference to it.',
+            focus: ['mix', 'songs'],
+            activeEdges: ['b-mix-songs'],
+            inspect: [{ label: 'songs', content: '[Monsoon Drive, Chai Break, Metro Lights]', language: 'text' }],
+          },
+          {
+            title: 'The screen asks for the songs',
+            caption: 'The player screen wants to list the titles, so it calls `mix.getSongs()`.',
+            focus: ['screen', 'mix'],
+            activeEdges: ['b-screen-mix'],
+            packets: [{ path: ['screen', 'mix'], label: 'getSongs()' }],
+          },
+          {
+            title: 'It gets the list itself',
+            caption: '`getSongs()` returns the very list the playlist stores, not a copy. The screen now holds a direct line to the playlist’s insides.',
+            show: ['b-screen-songs'],
+            focus: ['screen', 'mix', 'songs'],
+            activeEdges: ['b-screen-mix', 'b-screen-songs'],
+            packets: [{ path: ['mix', 'screen'], label: 'songs', tone: 'response' }],
+          },
+          {
+            title: 'The screen reads by index',
+            caption: 'The loop calls `get(i)` for positions 0, 1 and 2 and prints each title. It works, and it quietly assumes the list has a fast `get(i)`.',
+            focus: ['screen', 'songs'],
+            activeEdges: ['b-screen-songs'],
+            packets: [{ path: ['screen', 'songs'], label: 'get(i)', tone: 'data' }],
+            inspect: [{ label: 'Console', content: 'Monsoon Drive\nChai Break\nMetro Lights', language: 'text' }],
+          },
+          {
+            title: 'A month later: Clear queue',
+            caption: 'A teammate’s Clear queue button also calls `getSongs()`, thinking it gets a temporary queue. It receives the same list.',
+            show: ['b-clear-songs'],
+            focus: ['clear', 'mix', 'songs'],
+            activeEdges: ['b-clear-mix', 'b-clear-songs'],
+            packets: [
+              { path: ['clear', 'mix'], label: 'getSongs()' },
+              { path: ['mix', 'clear'], label: 'songs', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'One call empties the playlist',
+            caption: 'The button calls `clear()` on the list itself. The playlist’s own methods never run, so it has no chance to say no.',
+            focus: ['clear', 'songs', 'mix'],
+            activeEdges: ['b-clear-songs'],
+            nodeState: { songs: { tone: 'error', badge: 'empty' }, mix: { tone: 'warn', badge: 'never asked' } },
+            packets: [{ path: ['clear', 'songs'], label: 'clear()', tone: 'error' }],
+            inspect: [
+              { label: 'songs', content: '[]', language: 'text' },
+              { label: 'Console', content: 'Monsoon Drive\nChai Break\nMetro Lights\n0', language: 'text' },
+            ],
+          },
+          {
+            title: 'Three objects, one list',
+            caption: 'Every caller that holds the list can clear, reorder or add to it, and every caller depends on how it is stored. The callers only needed the songs, one at a time.',
+            focus: ['screen', 'clear', 'mix', 'songs'],
+            activeEdges: ['b-mix-songs', 'b-screen-songs', 'b-clear-songs'],
+            nodeState: { songs: { tone: 'error', badge: 'shared by three' } },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'That is one of three problems.',
     },
     {
       kind: 'list',
@@ -986,7 +1146,113 @@ console.log(kept); // [ 'Monsoon Drive', 'Chai Break', 'Metro Lights' ]`,
     },
     {
       kind: 'text',
-      text: '**What just happened.** Both Java versions printed the same three songs, with "Chai Break" in place. `it.remove()` deletes the song the iterator just returned and fixes its own position, so nothing is skipped. `removeIf` hands the whole job to the list. The TypeScript version builds a new array instead.\n\n**Change a collection through its iterator, or not at all while you walk it.**',
+      text: '**What just happened.** Both Java versions printed the same three songs, with "Chai Break" in place. `it.remove()` deletes the song the iterator just returned and fixes its own position, so nothing is skipped. `removeIf` hands the whole job to the list. The TypeScript version builds a new array instead.\n\nHere is the Java walk from the inside: the broken loop first, then the fix. Two numbers do the work. `ArrayList` counts its own changes in `modCount`, and its iterator remembers that count as `expectedModCount` when the walk starts.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Removing during a walk, call by call',
+        width: 800,
+        height: 390,
+        nodes: [mCode, mIt, mTitles],
+        edges: [
+          { id: 'm-code-it', from: 'code', to: 'it' },
+          { id: 'm-code-titles', from: 'code', to: 'titles' },
+          { id: 'm-it-titles', from: 'it', to: 'titles' },
+        ],
+        steps: [
+          {
+            title: 'One list, one iterator',
+            caption: 'The for-each loop has asked the list for an iterator. The iterator starts at position 0 and notes the list’s change count: 0.',
+            focus: ['code', 'it', 'titles'],
+            activeEdges: ['m-code-it', 'm-it-titles'],
+            inspect: [
+              { label: 'titles', content: '[Monsoon Drive, Too Loud, Chai Break,\n Metro Lights]\nmodCount = 0', language: 'text' },
+              { label: 'it', content: 'cursor = 0\nexpectedModCount = 0', language: 'text' },
+            ],
+          },
+          {
+            title: 'Two passes',
+            caption: 'Each pass calls `hasNext()` and `next()`. The loop prints "Monsoon Drive", then gets "Too Loud". The iterator’s position is now 2.',
+            focus: ['code', 'it'],
+            activeEdges: ['m-code-it'],
+            packets: [
+              { path: ['code', 'it'], label: 'next()' },
+              { path: ['it', 'code'], label: '"Too Loud"', tone: 'response', delay: 1 },
+            ],
+            inspect: [
+              { label: 'it', content: 'cursor = 2\nexpectedModCount = 0', language: 'text' },
+              { label: 'Console', content: 'Monsoon Drive\nToo Loud', language: 'text' },
+            ],
+          },
+          {
+            title: 'The body removes it from the list',
+            caption: 'The loop body calls `titles.remove(title)` on the list itself, behind the iterator’s back. "Chai Break" slides into slot 1, which the walk has already passed, and the change count goes up.',
+            focus: ['code', 'titles'],
+            activeEdges: ['m-code-titles'],
+            nodeState: { titles: { tone: 'warn', badge: 'modCount 1' } },
+            packets: [{ path: ['code', 'titles'], label: 'remove(title)' }],
+            inspect: [{ label: 'titles', content: '[Monsoon Drive, Chai Break, Metro Lights]\nmodCount = 1', language: 'text' }],
+          },
+          {
+            title: 'Java: the next call throws',
+            caption: '`hasNext()` still says yes, since position 2 has not reached the new size, 3. But `next()` first compares the counts: the list says 1, the iterator expected 0. It throws instead of returning a song.',
+            focus: ['code', 'it', 'titles'],
+            activeEdges: ['m-code-it'],
+            nodeState: { it: { tone: 'error', badge: 'counts differ' } },
+            packets: [
+              { path: ['code', 'it'], label: 'next()' },
+              { path: ['it', 'code'], label: 'exception', tone: 'error', delay: 1 },
+            ],
+            inspect: [{ label: 'Console', content: 'Monsoon Drive\nToo Loud\nException in thread "main"\n  java.util.ConcurrentModificationException', language: 'text' }],
+          },
+          {
+            title: 'JavaScript: a silent skip',
+            caption: 'A JavaScript array iterator keeps only a position, no counter. At position 2 it would return "Metro Lights", and "Chai Break" would never be checked. No error at all.',
+            focus: ['it', 'titles'],
+            activeEdges: ['m-it-titles'],
+            nodeState: { it: { tone: 'warn', badge: 'skipped one' } },
+          },
+          {
+            title: 'The fix: ask the iterator',
+            caption: 'Start again with the safe loop. When `next()` returns "Too Loud", the loop calls `it.remove()` instead of touching the list.',
+            focus: ['code', 'it'],
+            activeEdges: ['m-code-it'],
+            packets: [{ path: ['code', 'it'], label: 'remove()' }],
+            inspect: [
+              { label: 'titles', content: '[Monsoon Drive, Too Loud, Chai Break,\n Metro Lights]\nmodCount = 0', language: 'text' },
+              { label: 'it', content: 'cursor = 2\nexpectedModCount = 0', language: 'text' },
+            ],
+          },
+          {
+            title: 'The iterator removes it and fixes itself',
+            caption: 'The iterator removes the element it just returned, at index 1. Then it moves its position back to 1 and copies the new change count, so the two numbers agree again.',
+            focus: ['it', 'titles'],
+            activeEdges: ['m-it-titles'],
+            nodeState: { it: { tone: 'ok', badge: 'in step' } },
+            packets: [{ path: ['it', 'titles'], label: 'remove(1)', tone: 'data' }],
+            inspect: [
+              { label: 'titles', content: '[Monsoon Drive, Chai Break, Metro Lights]\nmodCount = 1', language: 'text' },
+              { label: 'it', content: 'cursor = 1\nexpectedModCount = 1', language: 'text' },
+            ],
+          },
+          {
+            title: 'Nothing is skipped',
+            caption: 'The next `next()` returns "Chai Break" from position 1, and the walk carries on to "Metro Lights". The list changed, but only through the object that knows where the walk is.',
+            focus: ['code', 'it'],
+            activeEdges: ['m-code-it'],
+            packets: [
+              { path: ['code', 'it'], label: 'next()' },
+              { path: ['it', 'code'], label: '"Chai Break"', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Printed after the loop', content: '[Monsoon Drive, Chai Break, Metro Lights]', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: '**Change a collection through its iterator, or not at all while you walk it.**',
     },
     {
       kind: 'think',

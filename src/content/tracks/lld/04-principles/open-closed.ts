@@ -41,6 +41,17 @@ const percentBox = impl('percent', 'PercentOff', 290, ['- percent: int'], '**Per
 const flatBox = impl('flat', 'FlatOff', 485, ['- amountPaise: long', '- minimumPaise: long'], '**FlatOff** takes a fixed amount off, but only when the subtotal reaches a minimum. Monday’s FLAT75 is one of these.');
 const cappedBox = impl('capped', 'CappedPercentOff', 690, ['- percent: int', '- capPaise: long'], '**CappedPercentOff** is Wednesday’s offer: a percentage off, but never more than a cap. It is a new class, and nothing else was edited to add it.');
 
+const promotionsBox: DiagramNode = {
+  id: 'promotions',
+  label: 'Promotions',
+  kind: 'class',
+  x: 400,
+  y: 470,
+  members: ['+ static forCode(code: String): DiscountPolicy'],
+  hidden: true,
+  info: '**Promotions** turns a promo code typed by a customer, such as `SAVE50`, into a policy object. It is the one class that names every promotion, so a new offer adds one line here.',
+};
+
 /* ---------- Diagram 2: the same call, different policies ---------- */
 
 const code: DiagramNode = {
@@ -520,7 +531,7 @@ console.log(calc.totalPaise(items, new FlatOff(7500, 30000))); // 40500`,
         steps: [
           {
             title: 'Price with 10% off',
-            caption: 'Your code passes the items and a `PercentOff(10)` object. To the calculator, the second argument is just “a `DiscountPolicy`”.',
+            caption: 'Your code will price Asha’s ₹480 dinner twice with one calculator. First it passes the items and a `PercentOff(10)` object. To the calculator, the second argument is just “a `DiscountPolicy`”.',
             focus: ['code', 'calc'],
             activeEdges: ['c-k'],
             packets: [{ path: ['code', 'calc'], label: 'totalPaise(...)' }],
@@ -646,14 +657,18 @@ console.log(calc.totalPaise(items, new FlatOff(7500, 30000))); // 40500`,
       diagram: {
         title: 'New promotions plug in below the interface',
         width: 800,
-        height: 400,
-        nodes: [calcBox, policyIface, noneBox, percentBox, flatBox, cappedBox],
+        height: 520,
+        nodes: [calcBox, policyIface, noneBox, percentBox, flatBox, cappedBox, promotionsBox],
         edges: [
           { id: 'calc-policy', from: 'calc', to: 'policy', relation: 'dependency', hidden: true },
           { id: 'none-policy', from: 'none', to: 'policy', relation: 'implements', hidden: true },
           { id: 'percent-policy', from: 'percent', to: 'policy', relation: 'implements', hidden: true },
           { id: 'flat-policy', from: 'flat', to: 'policy', relation: 'implements', hidden: true },
           { id: 'capped-policy', from: 'capped', to: 'policy', relation: 'implements', hidden: true },
+          { id: 'promo-none', from: 'promotions', to: 'none', relation: 'dependency', hidden: true },
+          { id: 'promo-percent', from: 'promotions', to: 'percent', relation: 'dependency', hidden: true },
+          { id: 'promo-flat', from: 'promotions', to: 'flat', relation: 'dependency', hidden: true },
+          { id: 'promo-capped', from: 'promotions', to: 'capped', relation: 'dependency', hidden: true },
         ],
         steps: [
           {
@@ -684,19 +699,27 @@ console.log(calc.totalPaise(items, new FlatOff(7500, 30000))); // 40500`,
             nodeState: { capped: { tone: 'ok', badge: 'new' } },
           },
           {
+            title: 'One place still knows them all',
+            caption: 'Something must turn a code typed by a customer, such as `SAVE50`, into a policy object. That job sits in one small class, `Promotions`. Its dashed arrows show that it creates each promotion. It is the only class that names them all.',
+            show: ['promotions', 'promo-none', 'promo-percent', 'promo-flat', 'promo-capped'],
+            focus: ['promotions', 'none', 'percent', 'flat', 'capped'],
+            activeEdges: ['promo-none', 'promo-percent', 'promo-flat', 'promo-capped'],
+            nodeState: { promotions: { tone: 'warn', badge: '1 line added' } },
+          },
+          {
             title: 'What did not change',
-            caption: 'No line points from the calculator to any promotion class, so adding one cannot reach it. The calculator and the three older promotions are untouched, and so are their tests.',
-            focus: ['calc', 'policy', 'none', 'percent', 'flat', 'capped'],
+            caption: 'No line points from the calculator to any promotion class, so adding one cannot reach it. The calculator and the three older promotions are untouched, and so are their tests. The only edit is one line in `Promotions`.',
+            focus: ['calc', 'policy', 'none', 'percent', 'flat', 'capped', 'promotions'],
             activeEdges: ['calc-policy', 'none-policy', 'percent-policy', 'flat-policy', 'capped-policy'],
             nodeState: { calc: { badge: 'not edited' } },
-            inspect: [{ label: 'Adding CappedPercentOff', content: 'new:        CappedPercentOff.java\nedited:     the code that chooses a policy\nuntouched:  PriceCalculator, NoDiscount,\n            PercentOff, FlatOff', language: 'text' }],
+            inspect: [{ label: 'Adding CappedPercentOff', content: 'new:        CappedPercentOff.java\nedited:     one line in Promotions.forCode\nuntouched:  PriceCalculator, NoDiscount,\n            PercentOff, FlatOff', language: 'text' }],
           },
         ],
       },
     },
     {
       kind: 'text',
-      text: 'The last panel admits something. *Some* code must still know every promotion: the code that turns a promo code typed by a customer into a policy object. That knowledge now lives in one small place, where the objects are created.',
+      text: 'The diagram admits something. *Some* code must still know every promotion: the code that turns a promo code typed by a customer into a policy object. That knowledge now lives in one small place, where the objects are created.',
     },
     {
       kind: 'code',

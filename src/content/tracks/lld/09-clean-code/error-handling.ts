@@ -336,11 +336,19 @@ console.log(service.checkout('o-1002', '4000000000000002', 45000));
           },
           {
             title: 'One subclass per outcome',
-            caption: 'Each failure a customer can recover from gets its own class, with the details as fields. A handler can catch one of them, or catch `OrderException` to handle both.',
-            show: ['declined', 'pd-oe', 'unavailable', 'iu-oe'],
-            focus: ['order-ex', 'declined', 'unavailable'],
-            activeEdges: ['pd-oe', 'iu-oe'],
-            inspect: [{ label: 'What each one carries', content: 'PaymentDeclinedException   reason   = "insufficient funds"\nItemUnavailableException   itemName = "Biryani"', language: 'text' }],
+            caption: 'Each failure a customer can recover from gets its own class, with the details as fields. A declined card carries the bank’s `reason`, so a handler never has to pick it out of the message.',
+            show: ['declined', 'pd-oe'],
+            focus: ['order-ex', 'declined'],
+            activeEdges: ['pd-oe'],
+            inspect: [{ label: 'What it carries', content: 'PaymentDeclinedException   reason = "insufficient funds"', language: 'text' }],
+          },
+          {
+            title: 'A second business failure',
+            caption: 'A dish that cannot be ordered gets its own class too, carrying the dish’s name. A handler can catch either subclass, or catch `OrderException` to handle both.',
+            show: ['unavailable', 'iu-oe'],
+            focus: ['order-ex', 'unavailable'],
+            activeEdges: ['iu-oe'],
+            inspect: [{ label: 'What it carries', content: 'ItemUnavailableException   itemName = "Biryani"', language: 'text' }],
           },
           {
             title: 'Infrastructure failures are unchecked',
@@ -648,7 +656,7 @@ public class CardGateway {
     },
     {
       kind: 'text',
-      text: 'TypeScript allows only one `catch` per `try`, with no way to pick exceptions by type. So its tab tests each case with `instanceof`, and throws anything else on with `throw e`. In strict mode the caught value `e` has the type `unknown`, which forces those checks. The [TSConfig reference](https://www.typescriptlang.org/tsconfig/#useUnknownInCatchVariables) explains why: "you cannot guarantee that the object being thrown *is* a Error subclass ahead of time." JavaScript lets code throw a string, a number or even `undefined`.\n\nNow follow two requests through the objects: one declined card and one timeout.',
+      text: 'TypeScript allows only one `catch` per `try`, with no way to pick exceptions by type. So its tab tests each case with `instanceof`, and throws anything else on with `throw e`. In strict mode the caught value `e` has the type `unknown`, which forces those checks. The [TSConfig reference](https://www.typescriptlang.org/tsconfig/#useUnknownInCatchVariables) explains why: "you cannot guarantee that the object being thrown *is* a Error subclass ahead of time." JavaScript lets code throw a string, a number or even `undefined`.\n\nNow follow three requests through the objects: a good card, a declined card and a timeout.',
     },
     {
       kind: 'diagram',
@@ -664,8 +672,24 @@ public class CardGateway {
         ],
         steps: [
           {
+            title: 'First, a card that works',
+            caption: 'Order `o-1001` for ₹450 goes down the chain: your code calls the controller, the controller calls the service, and the service asks the gateway to charge 45000 paise.',
+            focus: ['code', 'controller', 'service', 'gateway'],
+            activeEdges: ['c-ctl', 'ctl-s', 's-g'],
+            packets: [{ path: ['code', 'controller', 'service', 'gateway'], label: 'handle(o-1001)' }],
+          },
+          {
+            title: 'The charge id comes back up',
+            caption: 'Nothing throws. The gateway returns a charge id, the service builds its “confirmed” message, and the controller passes it straight through. No `catch` ran.',
+            focus: ['code', 'controller', 'service', 'gateway'],
+            activeEdges: ['c-ctl', 'ctl-s', 's-g'],
+            nodeState: { gateway: { tone: 'ok', badge: 'charged' } },
+            packets: [{ path: ['gateway', 'service', 'controller', 'code'], label: 'ch_4242_45000', tone: 'response' }],
+            inspect: [{ label: 'Returned', content: 'Order o-1001 confirmed, charge ch_4242_45000', language: 'text' }],
+          },
+          {
             title: 'A checkout request arrives',
-            caption: 'Your code passes Rohan’s order `o-1002` for ₹450 to the controller. His card ends in 0002, so it will be declined.',
+            caption: 'Now Rohan’s order `o-1002` for ₹450 reaches the controller. His card ends in 0002, so it will be declined.',
             focus: ['code', 'controller'],
             activeEdges: ['c-ctl'],
             packets: [{ path: ['code', 'controller'], label: 'handle(o-1002)' }],

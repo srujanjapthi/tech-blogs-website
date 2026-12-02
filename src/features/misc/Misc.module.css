@@ -10,7 +10,7 @@
 .code {
   font-family: var(--font-mono);
   font-size: 0.85rem;
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .title {
@@ -37,4 +37,55 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.primary:hover {
+  background: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
+.secondary {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text);
+}
+
+.secondary:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.home {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
 }

@@ -1,5 +1,5 @@
 .page {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -105,7 +105,7 @@
 
 .primaryDetail {
   overflow: hidden;
-  max-width: 260px;
+  max-width: 360px;
   font-weight: 400;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -159,7 +159,7 @@
 .section {
   padding: 64px 0;
   border-top: 1px solid var(--border);
-  scroll-margin-top: 48px;
+  scroll-margin-top: calc(var(--header-height) + 24px);
 }
 
 .sectionHead {
@@ -187,12 +187,17 @@
 
 .courses {
   display: grid;
-  /* Wraps to as many rows as there are courses. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  /* Two columns (four courses make a clean 2 x 2); one column on phones. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The list fades in when the filter changes, not every time the page opens. */
+.courses[data-filtered],
+.projects[data-filtered] {
   animation: list-in 260ms var(--ease);
 }
 
@@ -336,7 +341,7 @@
 .courseBar span {
   display: block;
   height: 100%;
-  background: var(--signal);
+  background: var(--ok);
 }
 
 /* Sits above the card-wide title link so it stays clickable on its own. */
@@ -365,7 +370,8 @@
 
 .concepts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  /* Eight concepts: four across on wide screens, two on tablets, one on phones. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -452,7 +458,7 @@
 .principleNumber {
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .principle h3 {
@@ -502,6 +508,40 @@
   font-weight: 600;
 }
 
+.filterCount {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.showAll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.showAll:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
 .projects {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -509,7 +549,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  animation: list-in 260ms var(--ease);
 }
 
 .project {
@@ -595,14 +634,31 @@
 }
 
 @media (max-width: 720px) {
-  .projects {
+  .projects,
+  .courses {
     grid-template-columns: 1fr;
+  }
+  /* On a phone the filter wraps instead of hiding options off the edge. */
+  .filter {
+    flex-wrap: wrap;
   }
 }
 
 @media (max-width: 480px) {
   .facts {
     gap: 24px;
+  }
+  /* Both hero buttons full width, stacked, instead of wrapping unevenly. */
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .primary,
+  .secondary {
+    justify-content: center;
+  }
+  .primaryDetail {
+    max-width: none;
   }
   .course {
     padding: 20px;
@@ -611,27 +667,27 @@
 
 /* ---------- Intro: a short, staggered arrival on first load ---------- */
 
-.heroText > * {
+:global(html[data-first-load]) .heroText > * {
   animation: enter 560ms var(--ease) backwards;
 }
 
-.heroText > :nth-child(2) {
+:global(html[data-first-load]) .heroText > :nth-child(2) {
   animation-delay: 60ms;
 }
 
-.heroText > :nth-child(3) {
+:global(html[data-first-load]) .heroText > :nth-child(3) {
   animation-delay: 120ms;
 }
 
-.heroText > :nth-child(4) {
+:global(html[data-first-load]) .heroText > :nth-child(4) {
   animation-delay: 180ms;
 }
 
-.heroText > :nth-child(5) {
+:global(html[data-first-load]) .heroText > :nth-child(5) {
   animation-delay: 240ms;
 }
 
-.heroDemo {
+:global(html[data-first-load]) .heroDemo {
   animation: enter 640ms var(--ease) 260ms backwards;
 }
 
@@ -644,5 +700,25 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Same side margin as the header on phones. */
+@media (max-width: 600px) {
+  .page {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .concepts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .concepts {
+    grid-template-columns: 1fr;
   }
 }

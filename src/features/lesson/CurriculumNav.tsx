@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link, useLocation } from 'react-router';
+import { usePrefersReducedMotion } from '@/lib/hooks';
 import { prefetchProps } from '@/content/prefetch';
 import { lessonKey, lessonPath, trackPath } from '@/content/registry';
 import type { Track } from '@/content/types';
@@ -10,33 +11,45 @@ import styles from './CurriculumNav.module.css';
 interface CurriculumNavProps {
   track: Track;
   currentSlug: string;
-  /** Desktop only: the sidebar can be resized and collapsed. */
-  width: number;
-  collapsed: boolean;
-  onWidthChange: (width: number) => void;
-  onCollapse: () => void;
+  /**
+   * `sidebar`: the docked (resizable, collapsible) column on wide screens.
+   * `sheet`: the same list inside the reading bar's sheet on phones.
+   */
+  variant?: 'sidebar' | 'sheet';
+  /** Sidebar only: the sidebar can be resized and collapsed. */
+  width?: number;
+  collapsed?: boolean;
+  onWidthChange?: (width: number) => void;
+  onCollapse?: () => void;
   /** True while the width is being dragged, so layout transitions can pause. */
-  onResizing: (resizing: boolean) => void;
+  onResizing?: (resizing: boolean) => void;
   /** Collapsed, but shown for a moment over the page (hovering the "show sidebar" button). */
-  peek: boolean;
-  onPeekHover: (inside: boolean) => void;
+  peek?: boolean;
+  onPeekHover?: (inside: boolean) => void;
 }
 
+const noop = () => {};
+
 /**
- * Sidebar listing every module and lesson, numbered in order.
- * Collapses into a toggle on small screens.
+ * Sidebar listing every module and lesson, numbered in order. On phones the
+ * same list opens from the reading bar (variant `sheet`).
  */
 export function CurriculumNav({
   track,
   currentSlug,
-  width,
-  collapsed,
-  onWidthChange,
-  onCollapse,
-  onResizing,
-  peek,
-  onPeekHover,
+  variant = 'sidebar',
+  width = SIDEBAR_DEFAULT,
+  collapsed: collapsedProp = false,
+  onWidthChange = noop,
+  onCollapse = noop,
+  onResizing = noop,
+  peek: peekProp = false,
+  onPeekHover = noop,
 }: CurriculumNavProps) {
+  const sheet = variant === 'sheet';
+  const collapsed = !sheet && collapsedProp;
+  const peek = !sheet && peekProp;
+  const reducedMotion = usePrefersReducedMotion();
   const progress = useProgress();
   const courseTotal = track.modules.reduce((n, m) => n + m.lessons.length, 0);
   const courseDone = track.modules.reduce(
@@ -46,7 +59,6 @@ export function CurriculumNav({
   const location = useLocation();
   const currentModule = track.modules.find((m) => m.lessons.some((l) => l.slug === currentSlug))?.id;
   const [openModules, setOpenModules] = useState<ReadonlySet<string>>(() => new Set(currentModule ? [currentModule] : []));
-  const [mobileOpen, setMobileOpen] = useState(false);
   const currentRef = useRef<HTMLAnchorElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -70,9 +82,10 @@ export function CurriculumNav({
         : navRef.current?.querySelector<HTMLElement>(`[data-module="${CSS.escape(currentModule)}"]`);
       if (!target) return;
       const box = scroller.getBoundingClientRect();
-      const head = scroller.querySelector<HTMLElement>('[data-sidebar-head]')?.offsetHeight ?? 0;
+      const pinned = pinnedTop(scroller);
       const r = target.getBoundingClientRect();
-      const next = r.bottom < box.top + head + 4 ? 'above' : r.top > box.bottom - 4 ? 'below' : open ? 'visible' : r.top < box.top + box.height / 2 ? 'above' : 'below';
+      // "Visible" means clear of the pinned header and find box, and of the bottom edge.
+      const next = r.top < box.top + pinned - 2 ? 'above' : r.bottom > box.bottom + 2 ? 'below' : open ? 'visible' : r.top < box.top + box.height / 2 ? 'above' : 'below';
       setCurrentPosition(open || next !== 'visible' ? next : 'below');
     };
     measure();
@@ -85,33 +98,50 @@ export function CurriculumNav({
       window.removeEventListener('resize', measure);
       window.clearTimeout(settle);
     };
-  }, [currentModule, openModules, currentSlug, collapsed, peek]);
+  }, [currentModule, openModules, currentSlug, collapsed, peek, needle]);
   const currentHidden = currentModule !== undefined && !openModules.has(currentModule);
-  const showJump = !needle && (currentHidden || currentPosition !== 'visible');
+  const currentFiltered =
+    needle !== '' && !track.modules.some((m, mi) => m.lessons.some((l, li) => l.slug === currentSlug && matches(mi, li, l.title)));
+  // The locate button has something to do only when the current lesson is out of view
+  // (scrolled away, inside a closed module, or hidden by the filter).
+  const currentOutOfView = currentFiltered || (needle === '' && currentHidden) || currentPosition !== 'visible';
 
   const allOpen = track.modules.every((m) => openModules.has(m.id));
   const toggleAll = () => setOpenModules(allOpen ? new Set() : new Set(track.modules.map((m) => m.id)));
 
-  const jumpToCurrent = () => {
+  /**
+   * "Show current lesson": clears a filter that hides it, opens its module, scrolls
+   * the list (never the page) so it sits in the middle, and flashes its row.
+   */
+  const locateTimers = useRef<number[]>([]);
+  useEffect(() => () => locateTimers.current.forEach((t) => window.clearTimeout(t)), []);
+  const locateCurrent = () => {
+    locateTimers.current.forEach((t) => window.clearTimeout(t));
+    locateTimers.current = [];
+    // A module opening animates its height, so measure once it has settled.
+    const opening = currentFiltered || currentHidden;
+    if (needle) setQuery('');
     if (currentModule) setOpenModules((prev) => (prev.has(currentModule) ? prev : new Set([...prev, currentModule])));
-    // Wait for the module to open before scrolling to the lesson.
-    window.setTimeout(() => {
-      const link = currentRef.current;
-      const scroller = scrollRef.current;
-      if (!link || !scroller) return;
-      scrollWithin(scroller, link, 'smooth');
-      // A brief glow on the lesson's marker, so the eye finds it.
-      link.removeAttribute('data-located');
-      void link.offsetWidth;
-      link.setAttribute('data-located', 'true');
-      window.setTimeout(() => link.removeAttribute('data-located'), 1400);
-    }, currentHidden ? 260 : 0);
+    locateTimers.current.push(
+      window.setTimeout(
+        () => {
+          const link = currentRef.current;
+          const scroller = scrollRef.current;
+          if (!link || !scroller) return;
+          scrollWithin(scroller, link, reducedMotion ? 'auto' : 'smooth');
+          link.removeAttribute('data-located');
+          void link.offsetWidth;
+          link.setAttribute('data-located', 'true');
+          locateTimers.current.push(window.setTimeout(() => link.removeAttribute('data-located'), 1400));
+        },
+        opening ? (reducedMotion ? 30 : 270) : 0,
+      ),
+    );
   };
 
-  // Expand the module of the lesson being viewed, and close the mobile menu on navigation.
+  // Expand the module of the lesson being viewed on navigation.
   useEffect(() => {
     if (currentModule) setOpenModules((prev) => (prev.has(currentModule) ? prev : new Set([...prev, currentModule])));
-    setMobileOpen(false);
   }, [currentModule, location.pathname]);
 
   // Keep the current lesson visible in a long sidebar, including whenever the sidebar is shown again.
@@ -178,8 +208,9 @@ export function CurriculumNav({
   return (
     <aside
       data-print-hide
+      aria-label="Course lessons"
       className={styles.sidebar}
-      data-open={mobileOpen}
+      data-variant={variant}
       data-collapsed={collapsed}
       data-peek={peek}
       data-resizing={resizing}
@@ -188,9 +219,8 @@ export function CurriculumNav({
       onPointerLeave={(e) => peek && e.pointerType === 'mouse' && onPeekHover(false)}
     >
       <div className={styles.scroll} ref={scrollRef}>
-      <button type="button" className={styles.mobileToggle} aria-expanded={mobileOpen} onClick={() => setMobileOpen((o) => !o)}>
-        {mobileOpen ? 'Hide curriculum' : 'Show curriculum'}
-      </button>
+      {/* The course header and the find row are pinned together as one block, so neither moves while the list scrolls. */}
+      <div className={styles.pinned} data-sidebar-pinned>
       <div className={styles.head} data-sidebar-head>
         <Link viewTransition to={trackPath(track.id)} className={styles.headTitle}>
           {track.title}
@@ -207,13 +237,14 @@ export function CurriculumNav({
           <ExpandAllIcon open={allOpen} />
         </button>
         {/* While peeking, the "Pin sidebar" button floats above the panel (see LessonPage), so no second pin here. */}
-        {!peek && (
+        {!peek && !sheet && (
           <button type="button" className={styles.collapse} onClick={onCollapse} aria-label="Hide sidebar" title="Hide sidebar (Ctrl+\)">
             <PanelIcon />
           </button>
         )}
         </span>
       </div>
+      <div className={styles.findRow} data-sidebar-find>
       <div className={styles.find}>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
           <circle cx="7" cy="7" r="4.5" />
@@ -233,6 +264,19 @@ export function CurriculumNav({
             }
           }}
         />
+      </div>
+      {/* "Show current lesson", like an editor's "reveal the open file": always here, livelier when it has something to do. */}
+      <button
+        type="button"
+        className={styles.locate}
+        data-active={currentOutOfView}
+        onClick={locateCurrent}
+        aria-label="Show current lesson"
+        title="Show current lesson"
+      >
+        <LocateIcon />
+      </button>
+      </div>
       </div>
       <nav ref={navRef} className={styles.nav} aria-label={`${track.title} curriculum`}>
         {!anyMatch && <p className={styles.noMatch}>No lessons match “{query.trim()}”.</p>}
@@ -302,11 +346,7 @@ export function CurriculumNav({
         })}
       </nav>
       </div>
-      {showJump && (
-        <button type="button" className={styles.jump} data-direction={currentPosition === 'above' ? 'up' : 'down'} onClick={jumpToCurrent}>
-          <span aria-hidden="true">{currentPosition === 'above' ? '↑' : '↓'}</span> Current lesson
-        </button>
-      )}
+      {!sheet && (
       <div
         className={styles.resizer}
         role="separator"
@@ -325,26 +365,46 @@ export function CurriculumNav({
         onDoubleClick={() => onWidthChange(SIDEBAR_DEFAULT)}
         onKeyDown={onHandleKey}
       />
+      )}
     </aside>
   );
 }
 
-/** Space taken at the top of the list by the pinned header and filter box. */
-const PINNED_TOP = 104;
+/**
+ * Space at the top of the list covered by the pinned header and "Find a lesson"
+ * box. Measured, because it differs between the docked sidebar, the peek panel and the sheet.
+ */
+function pinnedTop(scroller: HTMLElement): number {
+  const pinned = scroller.querySelector<HTMLElement>('[data-sidebar-pinned]');
+  if (!pinned || pinned.offsetParent === null) return 0;
+  return Math.max(0, pinned.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top);
+}
 
 function isVisibleWithin(scroller: HTMLElement, el: HTMLElement): boolean {
   const box = scroller.getBoundingClientRect();
   const r = el.getBoundingClientRect();
-  return r.top >= box.top + PINNED_TOP && r.bottom <= box.bottom - 8;
+  return r.top >= box.top + pinnedTop(scroller) && r.bottom <= box.bottom - 8;
 }
 
-/** Scrolls the sidebar list (and nothing else) so `el` sits in the middle of its visible part. */
+/** Scrolls the sidebar list (and nothing else) so `el` sits in the middle of its visible part, below the find box. */
 function scrollWithin(scroller: HTMLElement, el: HTMLElement, behavior: ScrollBehavior): void {
   const box = scroller.getBoundingClientRect();
   const r = el.getBoundingClientRect();
-  const visibleMiddle = box.top + PINNED_TOP + (box.height - PINNED_TOP) / 2;
+  const pinned = pinnedTop(scroller);
+  const visibleMiddle = box.top + pinned + (box.height - pinned) / 2;
   const top = scroller.scrollTop + (r.top + r.height / 2 - visibleMiddle);
-  scroller.scrollTo({ top: Math.max(0, top), behavior });
+  scroller.scrollTo({ top: Math.max(0, Math.min(top, scroller.scrollHeight - scroller.clientHeight)), behavior });
+}
+
+/** A target: "show the lesson I'm reading in the list". */
+function LocateIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="4.75" />
+      <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2" />
+      <circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  );
 }
 
 /** Two chevrons pointing apart (expand all) or together (collapse all). */

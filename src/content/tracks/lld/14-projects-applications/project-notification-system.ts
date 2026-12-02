@@ -41,8 +41,8 @@ const aService: DiagramNode = {
   id: 'service',
   label: 'NotificationService',
   kind: 'class',
-  x: 450,
-  y: 245,
+  x: 480,
+  y: 230,
   hidden: true,
   members: [
     '- seenEventIds: Set<String>',
@@ -59,10 +59,19 @@ const aRecipient: DiagramNode = {
   id: 'recipient',
   label: 'Recipient',
   kind: 'class',
-  x: 200,
-  y: 446,
+  x: 157,
+  y: 430,
   hidden: true,
-  members: ['- name: String', '- phone: String', '- email: String', '---', '+ getChannels(c: Category): List<Channel>', '+ addressFor(c: Channel): String'],
+  members: [
+    '- name: String',
+    '- phone: String',
+    '- email: String',
+    '- channels: Map<Category, List<Channel>>',
+    '---',
+    '+ setChannels(c, chosen): void',
+    '+ getChannels(c: Category): List<Channel>',
+    '+ addressFor(c: Channel): String',
+  ],
   info: '**Recipient**: a person who can receive messages, with their phone, email and the channels they chose for each kind of message.',
 };
 
@@ -70,11 +79,35 @@ const aTemplates: DiagramNode = {
   id: 'templates',
   label: 'TemplateStore',
   kind: 'class',
-  x: 620,
+  x: 650,
   y: 440,
   hidden: true,
-  members: ['- templates: Map<String, String>', '---', '+ add(type, channel, text): void', '+ render(type, channel, values): String'],
+  members: ['- templates: Map<String, String>', '---', '+ add(type, channel, text): void', '+ has(type, channel): boolean', '+ render(type, channel, values): String'],
   info: '**TemplateStore**: the wording of every message, one text per event type and channel, with blanks such as `{name}` to fill in.',
+};
+
+const aCategory: DiagramNode = {
+  id: 'category',
+  label: 'Category',
+  kind: 'class',
+  stereotype: 'enum',
+  x: 690,
+  y: 70,
+  hidden: true,
+  members: ['TRANSACTIONAL', 'PROMOTIONAL'],
+  info: '**Category**: what kind of message an event leads to. OTPs and order updates are transactional; offers are promotional.',
+};
+
+const aChannel: DiagramNode = {
+  id: 'channel',
+  label: 'Channel',
+  kind: 'class',
+  stereotype: 'enum',
+  x: 425,
+  y: 446,
+  hidden: true,
+  members: ['SMS', 'EMAIL', 'PUSH', 'WHATSAPP'],
+  info: '**Channel**: the four ways to reach a person. Templates are stored per channel, and a recipient lists the channels they chose.',
 };
 
 /* ---------- Diagram 2: sending and retrying ---------- */
@@ -94,8 +127,8 @@ const bService: DiagramNode = {
   label: 'NotificationService',
   kind: 'class',
   x: 400,
-  y: 90,
-  members: ['- retryQueue: List<Delivery>', '---', '+ onEvent(e: AppEvent): void', '+ processDueRetries(): void'],
+  y: 84,
+  members: ['- deliveries: List<Delivery>', '- retryQueue: List<Delivery>', '---', '+ onEvent(e: AppEvent): void', '+ processDueRetries(): void'],
   info: '**NotificationService**, seen from the sending side: it owns every delivery and the queue of retries waiting for their time.',
 };
 
@@ -138,9 +171,20 @@ const bDelivery: DiagramNode = {
   label: 'Delivery',
   kind: 'class',
   x: 400,
-  y: 290,
+  y: 322,
   hidden: true,
-  members: ['- id: int', '- attempts: int', '- status: DeliveryStatus', '- nextAttemptAtMs: long', '- message: Message'],
+  members: [
+    '- id: int',
+    '- attempts: int',
+    '- status: DeliveryStatus',
+    '- nextAttemptAtMs: long',
+    '- message: Message',
+    '---',
+    '+ recordAttempt(): void',
+    '+ markSent(): void',
+    '+ scheduleRetry(atMs: long): void',
+    '+ markFailed(): void',
+  ],
   info: '**Delivery**: one message on its way to one person on one channel, with how many times it has been tried and what happened.',
 };
 
@@ -161,8 +205,8 @@ const bStatus: DiagramNode = {
   label: 'DeliveryStatus',
   kind: 'class',
   stereotype: 'enum',
-  x: 400,
-  y: 460,
+  x: 650,
+  y: 455,
   hidden: true,
   members: ['PENDING', 'SENT', 'FAILED'],
   info: '**DeliveryStatus**: waiting for a try, delivered to the provider, or given up.',
@@ -234,6 +278,39 @@ const tTimer: DiagramNode = {
 
 const tService: DiagramNode = { ...rService, x: 380, y: 190 };
 const tWhatsApp: DiagramNode = { ...rWhatsApp, x: 670, y: 190 };
+
+/* ---------- Diagram 5: the offer limit and an OTP ---------- */
+
+const lCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  sublabel: 'the shop',
+  kind: 'generic',
+  x: 100,
+  y: 220,
+  w: 150,
+  info: 'The parts of the shop that publish events: the marketing job that sends weekend offers, and the login page that asks for an OTP.',
+};
+const lBus: DiagramNode = { ...rBus, x: 330, y: 80 };
+const lService: DiagramNode = { ...rService, x: 360, y: 330 };
+const lLimiter: DiagramNode = {
+  id: 'limiter',
+  label: 'promoLimiter: UserRateLimiter',
+  kind: 'object',
+  x: 655,
+  y: 120,
+  w: 270,
+  info: 'The offer limit: at most 2 promotional messages per person in a 24-hour window that starts with their first offer.',
+};
+const lSms: DiagramNode = {
+  id: 'sms',
+  label: 'sms: FakeSender',
+  kind: 'object',
+  x: 660,
+  y: 330,
+  w: 200,
+  info: 'The SMS sender. It works first time.',
+};
 
 const NEHA_SHIPPED = 'id       = "e1"\ntype     = "ORDER_SHIPPED"\ncategory = TRANSACTIONAL\nuserId   = "u1"   (Neha)\ndata     = { orderId: "OD-1042",\n             item: "pressure cooker" }';
 
@@ -315,7 +392,7 @@ export default defineLesson({
         { term: 'Jitter', meaning: 'A random part added to each wait, so thousands of retries don’t fire at the same moment.' },
       ],
     },
-    { kind: 'heading', text: '1. Requirements' },
+    { kind: 'heading', text: 'Requirements' },
     {
       kind: 'text',
       text: '"Design a notification service" is the usual interview question. These questions turn it into something you can build in an hour.',
@@ -343,7 +420,7 @@ export default defineLesson({
       kind: 'text',
       text: 'One rule matters more than the rest: **the code where something happens publishes an event; it never sends a message itself.**',
     },
-    { kind: 'heading', text: '2. Core entities' },
+    { kind: 'heading', text: 'Core entities' },
     {
       kind: 'table',
       columns: ['Entity', 'Responsibility'],
@@ -366,7 +443,7 @@ export default defineLesson({
       tone: 'tip',
       text: 'Why one `Delivery` per channel, not one per event? Because each channel succeeds or fails on its own. Neha’s push notification arrived at once, while her WhatsApp message needed three tries. One status per event couldn’t say that.',
     },
-    { kind: 'heading', text: '3. Class diagram' },
+    { kind: 'heading', text: 'Class diagram' },
     {
       kind: 'text',
       text: 'We draw it in two halves. The first is about deciding: an event arrives, and the service works out who gets what. A dashed line with a hollow triangle means "implements this interface"; a plain arrow means one class keeps a reference to another.',
@@ -377,7 +454,7 @@ export default defineLesson({
         title: 'From an event to a decision',
         width: 800,
         height: 520,
-        nodes: [aBus, aEvent, aSubscriber, aService, aRecipient, aTemplates],
+        nodes: [aBus, aEvent, aSubscriber, aService, aRecipient, aTemplates, aCategory, aChannel],
         edges: [
           { id: 'bus-event', from: 'bus', to: 'event', relation: 'dependency', hidden: true },
           { id: 'bus-subscriber', from: 'bus', to: 'subscriber', relation: 'association', toLabel: '*', hidden: true },
@@ -430,6 +507,18 @@ export default defineLesson({
             activeEdges: ['service-templates'],
             inspect: [{ label: 'two templates for one event', content: 'ORDER_SHIPPED/WHATSAPP\n  Hi {name}, your {item} (order {orderId}) is on its way.\nORDER_SHIPPED/PUSH\n  Your {item} is on its way', language: 'text' }],
           },
+          {
+            title: 'Two small enums',
+            caption: '`Category` says what kind of message an event leads to, and `Channel` lists the ways to reach someone. A recipient keeps one list of channels per category, and `has` tells the service whether a template exists for a channel.',
+            show: ['category', 'channel'],
+            focus: ['category', 'channel', 'recipient', 'templates'],
+          },
+          {
+            title: 'The deciding half, whole',
+            caption: 'The shop only publishes. The service decides who hears about it, on which channels and with what words, from data it was given: recipients, their choices and the templates.',
+            focus: ['bus', 'event', 'subscriber', 'service', 'recipient', 'templates', 'category', 'channel'],
+            activeEdges: ['bus-event', 'bus-subscriber', 'service-subscriber', 'service-event', 'service-recipient', 'service-templates'],
+          },
         ],
       },
     },
@@ -468,7 +557,7 @@ export default defineLesson({
           },
           {
             title: 'A fake sender for tests',
-            caption: 'Real senders call a provider over the network. `FakeSender` implements the same interface but prints instead, and it can be told to fail. Every failure path can be tested without a network.',
+            caption: 'Real senders call a provider over the network. When a provider fails, `send` throws a `DeliveryException`, the one error the service catches. `FakeSender` implements the same interface but prints instead, and it can be told to fail, so every failure path can be tested without a network.',
             show: ['fake', 'fake-sender'],
             focus: ['fake', 'sender'],
             activeEdges: ['fake-sender'],
@@ -482,7 +571,7 @@ export default defineLesson({
           },
           {
             title: 'Three possible outcomes',
-            caption: 'A delivery starts as `PENDING`. It ends as `SENT` when a provider accepts it, or `FAILED` when the service gives up. It never moves again after that.',
+            caption: 'A delivery starts as `PENDING`. It ends as `SENT` when a provider accepts it, or `FAILED` when the service gives up. Each of its four methods refuses to run once it has left `PENDING`, so it never moves again.',
             show: ['status', 'delivery-status'],
             focus: ['delivery', 'status'],
             activeEdges: ['delivery-status'],
@@ -502,6 +591,12 @@ export default defineLesson({
             focus: ['service', 'limiter'],
             activeEdges: ['service-limiter'],
           },
+          {
+            title: 'The sending half, whole',
+            caption: 'The service owns the deliveries and asks small helpers the hard questions: how to send, when to retry, and whether this offer is one too many. Each helper can be swapped or faked on its own.',
+            focus: ['retry', 'service', 'limiter', 'sender', 'fake', 'delivery', 'message', 'status'],
+            activeEdges: ['service-retry', 'service-limiter', 'service-sender', 'fake-sender', 'service-delivery', 'delivery-message', 'delivery-status'],
+          },
         ],
       },
     },
@@ -509,7 +604,7 @@ export default defineLesson({
       kind: 'text',
       text: 'Every arrow points away from the service, toward small classes that know nothing about events. **The service decides; every other class does one small job.**',
     },
-    { kind: 'heading', text: '4. Key flows' },
+    { kind: 'heading', text: 'Key flows' },
     {
       kind: 'text',
       text: 'Here’s Neha’s "shipped" message again. This time the WhatsApp provider times out twice, and the shipping event is published twice by mistake. Watch how each problem is handled.',
@@ -715,11 +810,99 @@ export default defineLesson({
       text: 'The 2:13 am offer is a different problem: too many messages. A rate limit caps offers at two per person per day, counted in a fixed window that starts with the person’s first offer. The [Rate Limiter](lesson:project-rate-limiter) project compares fixed windows with smoother algorithms such as the token bucket.\n\nThe limit applies only to promotional messages. Holding back an OTP would be absurd: it’s the one message the person is waiting for.',
     },
     {
+      kind: 'text',
+      text: 'Here’s Arjun’s day from the demo. Two offers have already reached him, a third one arrives, and a moment later he asks for a login OTP.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A third offer for Arjun, then his OTP',
+        width: 800,
+        height: 400,
+        nodes: [lCode, lBus, lService, lLimiter, lSms],
+        edges: [
+          { id: 'c-b', from: 'code', to: 'bus' },
+          { id: 'b-s', from: 'bus', to: 'service' },
+          { id: 's-l', from: 'service', to: 'limiter' },
+          { id: 's-sms', from: 'service', to: 'sms' },
+        ],
+        steps: [
+          {
+            title: 'Two offers so far',
+            caption: 'Arjun has already had two offers today, e2 and e3, each by email and by push. The first one opened his 24-hour window, and the limiter counted both.',
+            focus: ['service', 'limiter'],
+            nodeState: { limiter: { tone: 'warn', badge: 'u2: 2 of 2' } },
+            inspect: [{ label: 'promoLimiter, window for u2', content: 'startMs = 0\ncount   = 2      (limit 2)', language: 'text' }],
+          },
+          {
+            title: 'A third offer arrives',
+            caption: 'The marketing job publishes e4, a third SALE event for Arjun. The bus hands it to the notification service.',
+            focus: ['code', 'bus', 'service'],
+            activeEdges: ['c-b', 'b-s'],
+            packets: [{ path: ['code', 'bus', 'service'], label: 'e4 SALE', tone: 'event' }],
+            inspect: [{ label: 'event e4', content: 'id       = "e4"\ntype     = "SALE"\ncategory = PROMOTIONAL\nuserId   = "u2"   (Arjun)\ndata     = { offer: "20% off on kitchenware" }', language: 'text' }],
+          },
+          {
+            title: 'New, and Arjun takes offers',
+            caption: 'e4 hasn’t been seen before. Arjun chose email and push for offers, and both have a sender and a SALE template. It’s promotional, so the limit applies.',
+            focus: ['service'],
+            nodeState: { service: { tone: 'busy', badge: 'new event' } },
+            inspect: [{ label: 'decision', content: 'user     = Arjun\ncategory = PROMOTIONAL   (rate limit applies)\nchannels = [EMAIL, PUSH]', language: 'text' }],
+          },
+          {
+            title: 'Over the limit',
+            caption: 'The service asks `tryAcquire("u2", 0)`. The window is still open and already holds two offers, so the answer is `false`, and the count stays at 2.',
+            focus: ['service', 'limiter'],
+            activeEdges: ['s-l'],
+            nodeState: { limiter: { tone: 'error', badge: 'u2: 2 of 2' } },
+            packets: [
+              { path: ['service', 'limiter'], label: 'tryAcquire(u2)' },
+              { path: ['limiter', 'service'], label: 'false', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'Skipped, and logged',
+            caption: 'No delivery is created and no sender is called. The log says why, so support can answer "why didn’t I get the offer?"',
+            focus: ['service'],
+            nodeState: { service: { tone: 'warn', badge: 'e4 skipped' } },
+            inspect: [{ label: 'log', content: '[0 ms] e4 SALE for Arjun: over the daily limit, skipped', language: 'text' }],
+          },
+          {
+            title: 'Arjun asks for an OTP',
+            caption: 'A moment later Arjun tries to log in. The login page publishes e5, an OTP event.',
+            focus: ['code', 'bus', 'service'],
+            activeEdges: ['c-b', 'b-s'],
+            packets: [{ path: ['code', 'bus', 'service'], label: 'e5 OTP', tone: 'event' }],
+            inspect: [{ label: 'event e5', content: 'id       = "e5"\ntype     = "OTP"\ncategory = TRANSACTIONAL\nuserId   = "u2"   (Arjun)\ndata     = { otp: "482913" }', language: 'text' }],
+          },
+          {
+            title: 'No limit for an OTP',
+            caption: 'e5 is new and transactional, so the service never asks the limiter. Arjun chose SMS for transactional messages, and the template is filled in as delivery d7.',
+            focus: ['service'],
+            nodeState: { service: { tone: 'busy', badge: 'd7 created' } },
+            inspect: [{ label: 'decision', content: 'user     = Arjun\ncategory = TRANSACTIONAL   (no rate limit)\nchannels = [SMS]', language: 'text' }],
+          },
+          {
+            title: 'The OTP goes out',
+            caption: 'The SMS sender accepts d7, and Arjun has his OTP within the same second the offer was refused. The limit counts only offers, and never holds back the message someone is waiting for.',
+            focus: ['service', 'sms'],
+            activeEdges: ['s-sms'],
+            nodeState: { sms: { tone: 'ok', badge: 'sent' } },
+            packets: [
+              { path: ['service', 'sms'], label: 'send(d7)' },
+              { path: ['sms', 'service'], label: 'ok', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Arjun’s phone', content: 'SMS: 482913 is your login OTP.\nDo not share it with anyone.', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
       kind: 'think',
       question: 'Why check the event id before the rate limit, and not after?',
       answer: 'Because a repeated event isn’t a new message. If the rate limit came first, a duplicate offer would use up one of the person’s two daily offers and then be thrown away. The person would get one offer, but the limiter would count two. Checking for duplicates first means only real, new events are counted.',
     },
-    { kind: 'heading', text: '5. Code' },
+    { kind: 'heading', text: 'Code' },
     {
       kind: 'text',
       text: 'We build it one type at a time, smallest first, starting with two enums.',
@@ -1867,7 +2050,7 @@ Deliveries:
       kind: 'text',
       text: '**What just happened.** Follow Neha first. WhatsApp failed at 0 ms, but her push notification went out straight away, and the repeated `e1` was ignored. WhatsApp failed again at 500 ms and worked at 1,500 ms: one message, after 3 attempts.\n\nArjun’s first two offers went out on email and push. The third hit the daily limit, yet his OTP went out a moment later, because the limit counts only offers. Every complaint from the opening has a line here that answers it: **one event, one message per chosen channel, retried until it lands or the policy says stop.**',
     },
-    { kind: 'heading', text: '6. Design decisions' },
+    { kind: 'heading', text: 'Design decisions' },
     {
       kind: 'table',
       columns: ['Decision', 'Principle or pattern', 'Why'],
@@ -1885,7 +2068,7 @@ Deliveries:
       kind: 'text',
       text: 'Two alternatives come up often. One gives `Recipient` a single preferred channel. It’s simpler, but people really do want order updates on WhatsApp and offers only by email, and one field can’t say that.\n\nThe other makes each sender retry by itself, in a loop with `Thread.sleep`. That blocks a thread for seconds and repeats the retry logic in every sender. One service with one policy means one place to change it. Notification kinds and channels also make a good example of the [Bridge](lesson:bridge) pattern, which stops the two lists from multiplying into one class per pair.',
     },
-    { kind: 'heading', text: '7. Concurrency and edge cases' },
+    { kind: 'heading', text: 'Concurrency and edge cases' },
     {
       kind: 'text',
       text: 'In the demo, one thread does everything. A real service has many worker threads, and three pieces of shared state need care. The seen-ids set must make "check and add" one step: `ConcurrentHashMap.newKeySet()` gives a thread-safe set whose `add` still returns `false` for a duplicate. The rate limiter’s windows need the same care (`ConcurrentHashMap.compute`). The retry queue fits Java’s `DelayQueue`, "an unbounded blocking queue of Delayed elements" in its documentation’s words.\n\nThe bigger issue is the event bus. Ours calls subscribers directly, so a slow SMS provider would slow down the order service too. A real system puts a message queue in between: the order service writes an event and returns at once, and notification workers read at their own pace ([Message Queues](lesson:system-design/message-queues)).',
@@ -1910,7 +2093,7 @@ Deliveries:
       question: 'An OTP is valid for 5 minutes. With the demo’s retry policy, could an OTP SMS arrive after it has expired? What would you change?',
       answer: 'Not with this policy: the waits are under 1, 2 and 4 seconds, so the last of 4 attempts happens within 7 seconds. But a policy with 8 attempts and a 30-second cap could retry for minutes, and a late OTP is useless. The fix is an expiry time on each delivery, taken from the event: 5 minutes for an OTP, a day for an offer. `attempt` checks it first and marks the delivery `FAILED` once it has passed.',
     },
-    { kind: 'heading', text: '8. Extensions' },
+    { kind: 'heading', text: 'Extensions' },
     {
       kind: 'list',
       items: [

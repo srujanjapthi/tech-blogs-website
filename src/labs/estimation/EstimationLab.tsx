@@ -232,7 +232,6 @@ export default function EstimationLab() {
         <Stat label="Total storage" value={formatBytes(r.totalStorage)} hint={`${inputs.retentionYears} yr × ${inputs.replication} ${inputs.replication === 1 ? 'copy' : 'copies'}`} />
         <Stat label="Peak egress" value={formatBitRate(r.peakEgressBytesPerSec)} tone={peakEgressBits >= LINK_BITS_PER_SEC ? 'warn' : 'neutral'} hint={formatByteRate(r.peakEgressBytesPerSec)} />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <div className={styles.formulas}>
         <span className={styles.formulasTitle}>The arithmetic</span>
         <dl className={styles.formulaList}>
@@ -257,6 +256,8 @@ export default function EstimationLab() {
       goal="Turn a number of users into requests per second, storage, bandwidth and servers. Change any assumption and watch every result, and the arithmetic behind it, update."
       stage={stage}
       controls={controls}
+      narrationLines={3}
+      narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
       readout={readout}
       onReset={reset}
     />

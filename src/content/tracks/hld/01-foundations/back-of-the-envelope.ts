@@ -250,6 +250,10 @@ export default defineLesson({
             focus: ['uploads', 'views', 'peak'],
             activeEdges: ['up-p', 'v-p'],
             nodeState: upTo('users', 'uploads', 'views', 'peak'),
+            packets: [
+              { path: ['uploads', 'peak'], label: '× 3', tone: 'data' },
+              { path: ['views', 'peak'], label: '× 3', tone: 'data' },
+            ],
             inspect: [{ label: 'Arithmetic', content: 'peak views:    5,800 × 3 ≈ 17,000 per second\npeak uploads:  23 × 3 ≈ 70 per second' }],
           },
           {
@@ -259,6 +263,7 @@ export default defineLesson({
             focus: ['uploads', 'storage'],
             activeEdges: ['up-s'],
             nodeState: upTo('users', 'uploads', 'views', 'peak', 'storage'),
+            packets: [{ path: ['uploads', 'storage'], label: '× 2 MB each', tone: 'data' }],
             inspect: [
               {
                 label: 'Arithmetic',
@@ -273,6 +278,7 @@ export default defineLesson({
             focus: ['views', 'bandwidth'],
             activeEdges: ['v-b'],
             nodeState: upTo('users', 'uploads', 'views', 'peak', 'storage', 'bandwidth'),
+            packets: [{ path: ['views', 'bandwidth'], label: '× 200 KB each', tone: 'data' }],
             inspect: [
               {
                 label: 'Arithmetic',
@@ -287,6 +293,7 @@ export default defineLesson({
             focus: ['peak', 'servers'],
             activeEdges: ['p-srv'],
             nodeState: upTo('users', 'uploads', 'views', 'peak', 'storage', 'bandwidth', 'servers'),
+            packets: [{ path: ['peak', 'servers'], label: '÷ 1,000 per server', tone: 'data' }],
             inspect: [
               {
                 label: 'Arithmetic',

@@ -1,6 +1,41 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: the first version and its back door ---------- */
+
+const bCode: DiagramNode = {
+  id: 'code',
+  label: 'Your code',
+  sublabel: 'any part of the app',
+  kind: 'generic',
+  x: 120,
+  y: 210,
+  w: 170,
+  info: 'Any code in the app. Once the editor has public setters, every class can call them, not just `History`.',
+};
+
+const bHistory: DiagramNode = {
+  id: 'history',
+  label: 'history: History',
+  sublabel: 'first version',
+  kind: 'object',
+  x: 430,
+  y: 85,
+  w: 190,
+  info: 'The first-version history. It copies the text and the cursor out through getters, into two stacks, and writes them back through setters.',
+};
+
+const bEditor: DiagramNode = {
+  id: 'editor',
+  label: 'editor: Editor',
+  sublabel: 'with public setters',
+  kind: 'object',
+  x: 430,
+  y: 300,
+  w: 190,
+  info: 'The first-version editor. `setText` and `setCursor` were added only so that undo could work, and they let anyone break its rules.',
+};
+
 /* ---------- Diagram 1: the class diagram, built up ---------- */
 
 const cEditor: DiagramNode = {
@@ -39,7 +74,7 @@ const cSnapshot: DiagramNode = {
   kind: 'class',
   x: 150,
   y: 400,
-  members: ['- text: String', '- cursor: int', '- label: String', '---', '+ getLabel(): String'],
+  members: ['- text: String', '- cursor: int', '- label: String', '---', '+ getLabel(): String', '+ toString(): String'],
   hidden: true,
   info: '**Snapshot** holds a copy of the editor’s state. It is a private record nested inside `Editor`, so no other class can name it or read its fields.',
 };
@@ -59,6 +94,7 @@ const cHistory: DiagramNode = {
     '+ backup(label: String): void',
     '+ undo(): boolean',
     '+ redo(): boolean',
+    '+ getUndoLabel(): Optional<String>',
   ],
   hidden: true,
   info: '**History** is the caretaker. It decides when to take a snapshot and when to restore one. It stores snapshots by the `EditorMemento` type, so it cannot look inside them.',
@@ -257,6 +293,68 @@ public class History {
       ],
     },
     {
+      kind: 'diagram',
+      diagram: {
+        title: 'The back door, step by step',
+        width: 800,
+        height: 380,
+        nodes: [bCode, bHistory, bEditor],
+        edges: [
+          { id: 'b-h-e', from: 'history', to: 'editor' },
+          { id: 'b-c-e', from: 'code', to: 'editor' },
+        ],
+        steps: [
+          {
+            title: 'Setters added for undo',
+            caption: '`History` copies the text and the cursor out through getters and writes them back through setters. The note says “Pack shoes”, 10 characters, with the cursor at the end.',
+            focus: ['history', 'editor'],
+            activeEdges: ['b-h-e'],
+            inspect: [
+              { label: 'editor', content: 'text   = "Pack shoes"   // 10 characters\ncursor = 10', language: 'text' },
+              { label: 'history', content: 'texts   = []\ncursors = []', language: 'text' },
+            ],
+          },
+          {
+            title: 'Anyone can use them',
+            caption: 'Nothing limits the setters to `History`. Any code can call them, for example `setCursor(99)`.',
+            focus: ['code', 'editor'],
+            activeEdges: ['b-c-e'],
+            packets: [{ path: ['code', 'editor'], label: 'setCursor(99)' }],
+          },
+          {
+            title: 'The editor cannot refuse',
+            caption: 'The setter simply assigns the value. The cursor now points far past the end of a 10-character note, and nothing has complained yet.',
+            focus: ['editor'],
+            nodeState: { editor: { tone: 'warn', badge: 'cursor 99 of 10' } },
+            inspect: [{ label: 'editor', content: 'text   = "Pack shoes"   // 10 characters\ncursor = 99', language: 'text' }],
+          },
+          {
+            title: 'Priya keeps typing',
+            caption: 'Later, Priya types “ and towel”. Your code calls `type`, which cuts the text at the cursor.',
+            focus: ['code', 'editor'],
+            activeEdges: ['b-c-e'],
+            packets: [{ path: ['code', 'editor'], label: 'type(" and towel")' }],
+          },
+          {
+            title: 'It breaks here, far from the cause',
+            caption: 'In Java, `text.substring(0, 99)` throws, and the stack trace points at `type`, not at the line that set the cursor. TypeScript’s `substring` quietly clamps instead, leaving the cursor at 109.',
+            focus: ['code', 'editor'],
+            activeEdges: ['b-c-e'],
+            nodeState: { editor: { tone: 'error', badge: 'exception' } },
+            packets: [{ path: ['editor', 'code'], label: 'exception', tone: 'error' }],
+            inspect: [{ label: 'Java', content: 'StringIndexOutOfBoundsException\nthrown inside type(), not setCursor()', language: 'text' }],
+          },
+          {
+            title: 'What the back door cost',
+            caption: 'The editor lost control of its own rules, and `History` must change whenever the editor gains a field. Undo should not need a back door.',
+            focus: ['history', 'editor'],
+            activeEdges: ['b-h-e'],
+            nodeState: { history: { tone: 'warn', badge: 'knows all fields' }, editor: { tone: 'error', badge: 'rules bypassed' } },
+          },
+        ],
+      },
+    },
+    {
       kind: 'text',
       text: '**Undo should not need a back door into the editor.**\n\nSo let the editor copy its own state. It packs the copy into a sealed object that only it can open. Other objects may store that object and hand it back, but they cannot read it. This is the **Memento** pattern. The *Design Patterns* book (1994) states its intent as capturing an object’s internal state, without breaking encapsulation, so that the object can be restored to that state later.',
     },
@@ -324,7 +422,7 @@ public class History {
           },
           {
             title: 'What is really inside',
-            caption: '`Snapshot` implements the interface and holds the copied text and cursor. It is private and nested inside `Editor`, so no other class can even name it.',
+            caption: '`Snapshot` implements the interface and holds the copied text and cursor. It is private and nested inside `Editor`, so no other class can even name it. Its `toString` shows only the label.',
             show: ['snapshot', 'snap-mem'],
             focus: ['snapshot', 'memento'],
             activeEdges: ['snap-mem'],
@@ -338,7 +436,7 @@ public class History {
           },
           {
             title: 'The caretaker',
-            caption: '`History` decides when to save and when to restore. It keeps two stacks, one for undo and one for redo, and a size limit.',
+            caption: '`History` decides when to save and when to restore. It keeps two stacks, one for undo and one for redo, and a size limit. `getUndoLabel` names the next undo, for an Undo menu.',
             show: ['history'],
             focus: ['history'],
           },
@@ -713,7 +811,7 @@ console.log(\`[\${editor.getText()}] \${history.undo()}\`);
     { kind: 'heading', text: 'One backup and one undo, call by call' },
     {
       kind: 'text',
-      text: 'The diagram follows a shorter session. “Pack shoes” is already on screen and the history is empty. Priya types “ and towel”, then presses Ctrl+Z straight away. Watch who reads the snapshot. Only the editor ever does.',
+      text: 'The diagram follows a shorter session. “Pack shoes” is already on screen and the history is empty. Priya types “ and towel”, then presses Ctrl+Z straight away. Then she presses it once too often, and starts typing again. Watch who reads the snapshot. Only the editor ever does.',
     },
     {
       kind: 'diagram',
@@ -810,6 +908,27 @@ console.log(\`[\${editor.getText()}] \${history.undo()}\`);
             focus: ['code', 'history'],
             activeEdges: ['c-h'],
             packets: [{ path: ['history', 'code'], label: 'true', tone: 'response' }],
+          },
+          {
+            title: 'Ctrl+Z on an empty history',
+            caption: 'Priya presses Ctrl+Z once more. `poll` finds the undo stack empty and returns `null`, so `undo` returns `false` straight away. Nothing is saved or restored, and the note still says "Pack shoes".',
+            focus: ['code', 'history'],
+            activeEdges: ['c-h'],
+            nodeState: { history: { tone: 'warn', badge: 'nothing to undo' } },
+            packets: [
+              { path: ['code', 'history'], label: 'undo()' },
+              { path: ['history', 'code'], label: 'false', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'history', content: 'undoStack = []   // poll() returns null\nredoStack = [m2]', language: 'text' }],
+          },
+          {
+            title: 'A new change clears redo',
+            caption: 'Priya starts typing again, so your code calls `backup` first. The history saves a fresh snapshot, as before, then clears the redo stack: `m2` is dropped, because that future no longer follows from the present. Through all of it, only the editor ever opened a snapshot.',
+            focus: ['code', 'history', 'm2'],
+            activeEdges: ['c-h'],
+            nodeState: { m2: { tone: 'warn', badge: 'dropped' } },
+            packets: [{ path: ['code', 'history'], label: 'backup("type…")' }],
+            inspect: [{ label: 'history', content: 'undoStack = [new snapshot of "Pack shoes"]\nredoStack = []   // m2 dropped', language: 'text' }],
           },
         ],
       },

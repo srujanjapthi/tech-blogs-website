@@ -6,6 +6,7 @@ import {
   LabFrame,
   Missions,
   Narration,
+  StableHeight,
   SimCanvas,
   Slider,
   Stat,
@@ -337,19 +338,20 @@ export default function BloomFilterLab() {
           hint={n === 0 ? 'add words first' : `(m/n)·ln 2 ≈ ${kStar.toFixed(1)}${kStar > MAX_K ? `, capped at ${MAX_K}` : ''}`}
         />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
-      <div className={styles.words}>
-        <span className={styles.wordsTitle}>Words added ({n})</span>
-        {n === 0 ? (
-          <span className={styles.empty}>None yet. The filter only stores bits; this list is here so you can tell real answers from false positives.</span>
-        ) : (
-          <ul className={styles.wordList}>
-            {filter.added.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <StableHeight>
+        <div className={styles.words}>
+          <span className={styles.wordsTitle}>Words added ({n})</span>
+          {n === 0 ? (
+            <span className={styles.empty}>None yet. The filter only stores bits; this list is here so you can tell real answers from false positives.</span>
+          ) : (
+            <ul className={styles.wordList}>
+              {filter.added.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </StableHeight>
       <Missions missions={(Object.keys(MISSION_TEXT) as MissionId[]).map<Mission>((id) => ({ id, text: MISSION_TEXT[id], done: done.has(id) }))} />
     </>
   );
@@ -361,6 +363,7 @@ export default function BloomFilterLab() {
         goal="Add words to a tiny bit array, then check others. See why the answer is either definitely not or probably yes, and how size and hash count change the error rate."
         stage={stage}
         controls={controls}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

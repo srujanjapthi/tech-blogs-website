@@ -178,7 +178,10 @@ export default defineLesson({
             caption: 'Maya opens `psql` inside the container, creates a table and inserts one row.',
             focus: ['term', 'pg'],
             activeEdges: ['t-p'],
-            packets: [{ path: ['term', 'pg'], label: 'INSERT …' }],
+            packets: [
+              { path: ['term', 'pg'], label: 'INSERT …' },
+              { path: ['pg', 'term'], label: 'INSERT 0 1', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'In psql',
@@ -216,7 +219,10 @@ export default defineLesson({
             focus: ['term', 'pg', 'anon'],
             activeEdges: ['t-p'],
             nodeState: { pg: { badge: 'new' }, anon: { tone: 'warn', badge: 'new, empty' } },
-            packets: [{ path: ['term', 'pg'], label: 'SELECT …' }],
+            packets: [
+              { path: ['term', 'pg'], label: 'SELECT …' },
+              { path: ['pg', 'term'], label: 'no such table', tone: 'error', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'In psql',
@@ -276,12 +282,22 @@ export default defineLesson({
             ],
           },
           {
-            title: 'Notes are written to the volume',
-            caption: '`notes-api` saves notes as usual. Postgres writes every change to its data files, which now live in `notes-pgdata`.',
-            focus: ['pg', 'vol'],
-            activeEdges: ['p-v'],
-            packets: [{ path: ['pg', 'vol'], label: 'data files', tone: 'data' }],
+            title: 'A note is written to the volume',
+            caption: 'Maya creates the same table and saves the same note with `psql`. Postgres writes the change to its data files, which now live in `notes-pgdata`.',
+            focus: ['term', 'pg', 'vol'],
+            activeEdges: ['t-p', 'p-v'],
+            packets: [
+              { path: ['term', 'pg'], label: 'INSERT …' },
+              { path: ['pg', 'vol'], label: 'data files', tone: 'data', delay: 1 },
+              { path: ['pg', 'term'], label: 'INSERT 0 1', tone: 'response', delay: 1 },
+            ],
             nodeState: { vol: { tone: 'ok', badge: '1 row stored' } },
+            inspect: [
+              {
+                label: 'In psql',
+                content: "$ docker exec -it postgres psql -U postgres\npostgres=# CREATE TABLE notes (id serial, title text);\nCREATE TABLE\npostgres=# INSERT INTO notes (title) VALUES ('Buy milk');\nINSERT 0 1",
+              },
+            ],
           },
           {
             title: 'The container is removed',
@@ -323,7 +339,10 @@ export default defineLesson({
             caption: 'The query returns the note saved before the old container was removed. The container was replaced; the data wasn’t.',
             focus: ['term', 'pg2', 'vol'],
             activeEdges: ['t-p2'],
-            packets: [{ path: ['term', 'pg2'], label: 'SELECT …' }],
+            packets: [
+              { path: ['term', 'pg2'], label: 'SELECT …' },
+              { path: ['pg2', 'term'], label: '1 row', tone: 'response', delay: 1 },
+            ],
             nodeState: { pg2: { tone: 'ok', badge: '1 row' } },
             inspect: [
               {

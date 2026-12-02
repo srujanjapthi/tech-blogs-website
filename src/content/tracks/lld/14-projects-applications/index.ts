@@ -10,7 +10,7 @@ export const projectsApplications: Module = {
       title: "Project: Library Management System",
       summary: "Books, copies, members, loans, holds and fines.",
       level: 'intermediate',
-      minutes: 23,
+      minutes: 26,
       load: () => import('./project-library-management'),
     },
     {
@@ -18,7 +18,7 @@ export const projectsApplications: Module = {
       title: "Project: Movie Ticket Booking",
       summary: "Shows, seats and bookings, and how to stop two people from booking the same seat.",
       level: 'advanced',
-      minutes: 26,
+      minutes: 29,
       load: () => import('./project-movie-ticket-booking'),
     },
     {
@@ -26,7 +26,7 @@ export const projectsApplications: Module = {
       title: "Project: Meeting Room Scheduler",
       summary: "Book rooms for time slots without overlaps, and find a free room quickly.",
       level: 'intermediate',
-      minutes: 19,
+      minutes: 22,
       load: () => import('./project-meeting-room-scheduler'),
     },
     {
@@ -34,7 +34,7 @@ export const projectsApplications: Module = {
       title: "Project: Expense Sharing App",
       summary: "Split bills between friends in different ways and work out who owes whom.",
       level: 'advanced',
-      minutes: 26,
+      minutes: 29,
       load: () => import('./project-expense-sharing'),
     },
     {
@@ -42,7 +42,7 @@ export const projectsApplications: Module = {
       title: "Project: Notification System",
       summary: "Send messages by email, SMS and push, with templates, user preferences and retries.",
       level: 'intermediate',
-      minutes: 25,
+      minutes: 27,
       load: () => import('./project-notification-system'),
     },
     {
@@ -50,7 +50,7 @@ export const projectsApplications: Module = {
       title: "Project: Online Store",
       summary: "Products, inventory, carts, discounts, orders and payments.",
       level: 'advanced',
-      minutes: 25,
+      minutes: 27,
       load: () => import('./project-online-store'),
     },
     {
@@ -58,7 +58,7 @@ export const projectsApplications: Module = {
       title: "Project: Digital Wallet",
       summary: "Accounts, balances and transfers that never lose or create money, even when requests repeat or race.",
       level: 'advanced',
-      minutes: 24,
+      minutes: 26,
       load: () => import('./project-digital-wallet'),
     },
     {
@@ -66,7 +66,7 @@ export const projectsApplications: Module = {
       title: "Project: Ride-Sharing Service",
       summary: "Riders, drivers, matching, trip states and fares, tying many patterns together.",
       level: 'advanced',
-      minutes: 25,
+      minutes: 27,
       load: () => import('./project-ride-sharing'),
     },
   ],

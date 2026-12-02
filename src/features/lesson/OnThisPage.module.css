@@ -6,34 +6,60 @@
   gap: 10px;
   max-height: calc(100vh - var(--header-height) - 64px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 40px 0 24px;
   scrollbar-gutter: stable;
 }
 
+/* Inside the reading bar's popover or sheet: the panel around it scrolls. */
+.toc[data-variant='panel'] {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+
+/* Title and reading status stay in view while a long outline scrolls under them. */
 .head {
+  position: sticky;
+  top: -40px;
+  z-index: 1;
   display: grid;
   gap: 4px;
+  padding-bottom: 6px;
+  background: var(--bg);
+}
+
+.toc[data-variant='panel'] .head {
+  position: static;
 }
 
 /* "44% read · 12 min left": one line, fixed digits, so nothing below moves as it updates. */
 .status {
+  min-height: 1.4em;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--signal);
+  line-height: 1.4;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.status[data-done='true'] {
+.status[data-tone='idle'] {
+  font-weight: 500;
+}
+
+.status[data-tone='done'] {
   color: var(--ok);
 }
 
 .label {
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-subtle);
+  color: var(--text-muted);
 }
 
 .list {
@@ -59,10 +85,16 @@
   pointer-events: none;
 }
 
+/*
+ * Every entry reserves room for the check on its left, and the active entry is
+ * marked by colour (plus the marker), not by weight, so no title ever re-wraps
+ * and the outline never moves while you read.
+ */
 .link {
+  position: relative;
   display: block;
   margin-left: -1px;
-  padding: 5px 0 5px 12px;
+  padding: var(--toc-link-pad, 5px) 0 var(--toc-link-pad, 5px) 24px;
   border-left: 2px solid transparent;
   font-size: 0.82rem;
   line-height: 1.4;
@@ -79,20 +111,28 @@
 
 .link[data-active='true'] {
   color: var(--text);
-  font-weight: 600;
+  /* A touch heavier without changing the width of the text. */
+  -webkit-text-stroke: 0.3px currentColor;
 }
 
-/* Sections already read: a small check before the title. */
+/* Sections already read: a small check in the reserved space before the title. */
 .link[data-read='true'] {
   color: var(--text);
 }
 
-.link[data-read='true']::before {
-  content: '✓';
-  margin-right: 6px;
+.link::before {
+  content: '';
+  position: absolute;
+  top: var(--toc-link-pad, 5px);
+  left: 9px;
   font-size: 0.72rem;
   font-weight: 700;
+  line-height: calc(0.82rem * 1.4);
   color: var(--ok);
+}
+
+.link[data-read='true']::before {
+  content: '✓';
 }
 
 .top {
@@ -102,12 +142,12 @@
   border: 0;
   background: none;
   font-size: 0.8rem;
-  color: var(--text-subtle);
+  color: var(--text-muted);
   cursor: pointer;
 }
 
 .top:hover {
-  color: var(--accent);
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {

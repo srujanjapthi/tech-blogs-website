@@ -1,6 +1,52 @@
 import { defineLesson } from '@/content/types';
 import type { DiagramNode } from '@/engine/diagram/types';
 
+/* ---------- Diagram 0: two copies drift apart ---------- */
+
+const bCsv: DiagramNode = {
+  id: 'csv',
+  label: 'CsvMenuImporter',
+  sublabel: 'name + price check',
+  kind: 'generic',
+  x: 360,
+  y: 100,
+  w: 200,
+  info: 'The first CSV importer. It does all four steps itself, and its validation checks the name and the price.',
+};
+
+const bUpload: DiagramNode = {
+  id: 'upload',
+  label: 'Friday’s upload',
+  sublabel: 'the biryani chain',
+  kind: 'file',
+  x: 100,
+  y: 300,
+  w: 170,
+  info: 'The biryani chain’s menu file, sent on Friday evening. One line has Chicken Biryani typed as -25000.',
+};
+
+const bJson: DiagramNode = {
+  id: 'json',
+  label: 'JsonMenuImporter',
+  sublabel: 'name check only',
+  kind: 'generic',
+  x: 360,
+  y: 300,
+  w: 200,
+  info: 'The JSON importer, written in a hurry. It copied reading and saving, but its validation checks only the name.',
+};
+
+const bMenu: DiagramNode = {
+  id: 'menu',
+  label: 'menu: List<MenuItem>',
+  sublabel: 'live in the app',
+  kind: 'object',
+  x: 650,
+  y: 300,
+  w: 210,
+  info: 'The biryani chain’s live menu. Whatever is saved here appears in customers’ carts.',
+};
+
 /* ---------- Diagram 1: the structure ---------- */
 
 const cImporter: DiagramNode = {
@@ -144,6 +190,36 @@ const fAfter: DiagramNode = {
   y: 370,
   w: 180,
   info: 'A hook with an empty default. `CsvImporter` overrides it to send the restaurant a report after the upload.',
+};
+
+/* ---------- Diagram 3: the JSON upload, where the hook says stop ---------- */
+
+const jCode: DiagramNode = {
+  ...fCode,
+  info: 'The code that creates a `JsonImporter` for the biryani chain’s file and calls `importFile`.',
+};
+
+const jParse: DiagramNode = {
+  ...fParse,
+  sublabel: 'JsonImporter',
+  info: 'The abstract step, supplied this time by `JsonImporter.parse`.',
+};
+
+const jHook: DiagramNode = {
+  ...fHook,
+  sublabel: 'JsonImporter: true',
+  info: 'The same hook. `JsonImporter` overrides it to return true, so the first bad dish cancels the whole upload.',
+};
+
+const jSave: DiagramNode = {
+  ...fSave,
+  info: 'Shared step: add the valid dishes to the menu. In this upload it is never reached.',
+};
+
+const jAfter: DiagramNode = {
+  ...fAfter,
+  sublabel: 'hook, empty default',
+  info: '`JsonImporter` keeps the empty default. In this upload it is never reached anyway.',
 };
 
 export default defineLesson({
@@ -362,6 +438,57 @@ class JsonMenuImporter {
     {
       kind: 'text',
       text: 'Reading and saving are copied line for line. Only the middle differs, because each line is a small JSON object. And the price check is missing.\n\nNobody notices until Friday evening, when the biryani chain uploads a menu with Chicken Biryani typed as -25000. The JSON importer only checks the name, so the dish goes live at minus ₹250. By 8 pm, every cart that holds it is ₹250 cheaper.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Two copies of the steps drift apart',
+        width: 800,
+        height: 400,
+        nodes: [bCsv, bUpload, bJson, bMenu],
+        edges: [
+          { id: 'b-upload-json', from: 'upload', to: 'json' },
+          { id: 'b-json-menu', from: 'json', to: 'menu' },
+        ],
+        steps: [
+          {
+            title: 'Two importers, two copies',
+            caption: 'Each importer has its own copy of read, parse, validate and save. The validation lines differ by one condition.',
+            focus: ['csv', 'json'],
+            inspect: [
+              { label: 'CsvMenuImporter', content: 'if (item.getName().isBlank()\n        || item.getPricePaise() < 0) { skip }', language: 'java' },
+              { label: 'JsonMenuImporter', content: 'if (item.getName().isBlank()) { skip }\n// the price check was forgotten here', language: 'java' },
+            ],
+          },
+          {
+            title: 'Friday evening',
+            caption: 'The biryani chain uploads its menu. One line has Chicken Biryani at -25000 paise, a typo for 25000.',
+            focus: ['upload', 'json'],
+            activeEdges: ['b-upload-json'],
+            packets: [{ path: ['upload', 'json'], label: 'pricePaise: -25000', tone: 'data' }],
+          },
+          {
+            title: 'Only the name is checked',
+            caption: 'The JSON copy checks that the dish has a name. It does, so the dish counts as valid. Nothing looks at the price.',
+            focus: ['json'],
+            nodeState: { json: { tone: 'warn', badge: 'no price check' } },
+          },
+          {
+            title: 'Minus ₹250 goes live',
+            caption: 'The importer saves the dish to the live menu. By 8 pm, every cart that holds Chicken Biryani is ₹250 cheaper.',
+            focus: ['json', 'menu'],
+            activeEdges: ['b-json-menu'],
+            nodeState: { menu: { tone: 'error', badge: 'price -₹250' } },
+            packets: [{ path: ['json', 'menu'], label: 'save(dishes)', tone: 'data' }],
+          },
+          {
+            title: 'The copies drifted',
+            caption: 'The CSV copy would have refused that line. The fix reached one copy and not the other, and nothing warned anyone.',
+            focus: ['csv', 'json', 'menu'],
+            nodeState: { csv: { tone: 'ok', badge: 'checks price' }, json: { tone: 'error', badge: 'no price check' } },
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -812,7 +939,7 @@ console.log(\`\${fromCsv} dishes from CSV, \${fromJson} from JSON\`);
     },
     {
       kind: 'text',
-      text: '**What just happened.** The same `importFile` ran twice and behaved differently exactly where the subclasses asked it to. Lakshmi’s upload skipped the bad line, saved two dishes and sent a report through `afterSave`. The chain’s upload stopped at the nameless dish and saved nothing, because its hook said so. Friday’s bug cannot come back: every format runs the one price check.\n\nHere is Lakshmi’s upload again, call by call.',
+      text: '**What just happened.** The same `importFile` ran twice and behaved differently exactly where the subclasses asked it to. Lakshmi’s upload skipped the bad line, saved two dishes and sent a report through `afterSave`. The chain’s upload stopped at the nameless dish and saved nothing, because its hook said so. Friday’s bug cannot come back: every format runs the one price check.\n\nHere is Lakshmi’s upload again, call by call, then the chain’s.',
     },
     {
       kind: 'diagram',
@@ -927,6 +1054,101 @@ console.log(\`\${fromCsv} dishes from CSV, \${fromJson} from JSON\`);
             focus: ['code', 'tmpl'],
             activeEdges: ['c-t'],
             packets: [{ path: ['tmpl', 'code'], label: '2', tone: 'response' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'Now the biryani chain’s upload. The same template runs, and this time the hook gives a different answer.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The JSON upload: the hook says stop',
+        width: 800,
+        height: 430,
+        nodes: [jCode, fTemplate, fRead, jParse, fValidate, jHook, jSave, jAfter],
+        edges: [
+          { id: 'c-t', from: 'code', to: 'tmpl' },
+          { id: 't-read', from: 'tmpl', to: 'read' },
+          { id: 't-parse', from: 'tmpl', to: 'parse' },
+          { id: 't-validate', from: 'tmpl', to: 'validate' },
+          { id: 't-hook', from: 'tmpl', to: 'hook' },
+          { id: 't-save', from: 'tmpl', to: 'save', dashed: true },
+          { id: 't-after', from: 'tmpl', to: 'after', dashed: true },
+        ],
+        steps: [
+          {
+            title: 'The same template, another subclass',
+            caption: 'Your code calls `importFile(jsonl)` on a `JsonImporter`. It runs the very same inherited method that just handled Lakshmi’s file.',
+            focus: ['code', 'tmpl'],
+            activeEdges: ['c-t'],
+            packets: [{ path: ['code', 'tmpl'], label: 'importFile(jsonl)' }],
+          },
+          {
+            title: 'Step 1: read, as before',
+            caption: 'The private `read` step returns the file as text: two JSON objects, one per line.',
+            focus: ['tmpl', 'read'],
+            activeEdges: ['t-read'],
+            packets: [
+              { path: ['tmpl', 'read'], label: 'read(file)' },
+              { path: ['read', 'tmpl'], label: '2 lines of text', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'text', content: '{"code": "B-201", "name": "Veg Biryani", "pricePaise": 22000}\n{"code": "B-202", "name": "", "pricePaise": 25000}', language: 'text' }],
+          },
+          {
+            title: 'Step 2: JsonImporter.parse',
+            caption: 'This object is a `JsonImporter`, so its own `parse` runs and turns each line into a dish.',
+            focus: ['tmpl', 'parse'],
+            activeEdges: ['t-parse'],
+            nodeState: { parse: { tone: 'busy', badge: 'subclass code' } },
+            packets: [
+              { path: ['tmpl', 'parse'], label: 'parse(text)' },
+              { path: ['parse', 'tmpl'], label: '2 dishes', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'items (price in paise)', content: 'B-201  Veg Biryani  22000\nB-202  (no name)     25000', language: 'text' }],
+          },
+          {
+            title: 'Veg Biryani passes',
+            caption: 'The shared `validate` step checks the first dish with the same rules as before. It passes.',
+            focus: ['tmpl', 'validate'],
+            activeEdges: ['t-validate'],
+            packets: [
+              { path: ['tmpl', 'validate'], label: 'validate(B-201)' },
+              { path: ['validate', 'tmpl'], label: 'ok', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'valid', content: '[B-201]', language: 'text' }],
+          },
+          {
+            title: 'The second dish has no name',
+            caption: 'B-202 has an empty name, so `validate` returns a problem.',
+            focus: ['tmpl', 'validate'],
+            activeEdges: ['t-validate'],
+            packets: [
+              { path: ['tmpl', 'validate'], label: 'validate(B-202)' },
+              { path: ['validate', 'tmpl'], label: 'name is blank', tone: 'error', delay: 1 },
+            ],
+          },
+          {
+            title: 'This hook says stop',
+            caption: 'The template asks `stopOnInvalidRow`, exactly as it did for Lakshmi. `JsonImporter` overrides it, and the answer is `true`.',
+            focus: ['tmpl', 'hook'],
+            activeEdges: ['t-hook'],
+            nodeState: { hook: { tone: 'busy', badge: 'subclass code' } },
+            packets: [
+              { path: ['tmpl', 'hook'], label: 'stopOnInvalidRow()' },
+              { path: ['hook', 'tmpl'], label: 'true', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Nothing saved',
+            caption: 'The template prints why it stopped and returns 0. It never reaches `save` or `afterSave`, so even Veg Biryani, which passed, is not saved. Same steps, one different answer from a hook, and the upload is all or nothing.',
+            focus: ['code', 'tmpl', 'save', 'after'],
+            activeEdges: ['c-t'],
+            nodeState: { save: { badge: 'not reached' }, after: { badge: 'not reached' } },
+            packets: [{ path: ['tmpl', 'code'], label: '0', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Stopped at B-202: name is blank. Nothing saved.', language: 'text' }],
           },
         ],
       },

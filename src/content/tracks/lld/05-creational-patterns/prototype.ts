@@ -425,7 +425,7 @@ meera.print();
         steps: [
           {
             title: 'The template',
-            caption: 'The template bill holds a list with two references, one to each `LineItem` object. The arrows are those references.',
+            caption: 'First the shallow copy, then the deep one. The template bill holds a list with two references, one to each `LineItem` object. The arrows are those references.',
             focus: ['template', 'maintenance', 'water'],
             activeEdges: ['t-m', 't-w'],
             inspect: [{ label: 'maintenance', content: 'name        = "Maintenance"\namountPaise = 250000      (₹2,500)', language: 'text' }],
@@ -461,13 +461,16 @@ meera.print();
             nodeState: { template: { tone: 'error', badge: 'corrupted' }, maintenance: { tone: 'warn', badge: 'shared' } },
           },
           {
-            title: 'A deep copy',
-            caption: 'Now the fix (code below). A deep copy also copies each line item. Ravi’s new bill points only at its own new lines.',
+            title: 'Replay the month with a deep copy',
+            caption: 'Now start the month again with the fix (code below), from a fresh template at ₹2,500. A deep copy also copies each line item, so Ravi’s new bill points only at its own new lines.',
             hide: ['shallow', 's-m', 's-w'],
             show: ['deep', 'maintenance2', 'water2', 'd-m2', 'd-w2'],
             focus: ['deep', 'maintenance2', 'water2'],
             activeEdges: ['d-m2', 'd-w2'],
-            inspect: [{ label: 'maintenance2', content: 'name        = "Maintenance"\namountPaise = 250000\n(a new object with the same values)', language: 'text' }],
+            inspect: [
+              { label: 'maintenance (template)', content: 'amountPaise = 250000      (₹2,500)', language: 'text' },
+              { label: 'maintenance2', content: 'name        = "Maintenance"\namountPaise = 250000\n(a new object with the same values)', language: 'text' },
+            ],
           },
           {
             title: 'Change the deep copy',
@@ -479,7 +482,7 @@ meera.print();
           },
           {
             title: 'The template is safe',
-            caption: 'The template and its line items never changed. The two bills share nothing that can change. They do share the name strings, and that is fine: a Java `String` can never change.',
+            caption: 'This time the template and its line items never changed, so Meera’s bill will start at ₹2,500. The two bills share nothing that can change. They do share the name strings, and that is fine: a Java `String` can never change.',
             focus: ['template', 'maintenance', 'water'],
             activeEdges: ['t-m', 't-w'],
             nodeState: { template: { tone: 'ok', badge: 'unchanged' } },

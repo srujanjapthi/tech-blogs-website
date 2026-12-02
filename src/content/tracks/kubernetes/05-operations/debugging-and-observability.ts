@@ -319,17 +319,21 @@ Events:
             focus: ['dev', 'api', 'kubelet', 'debugger', 'pod'],
             activeEdges: ['d-a', 'a-k', 'k-dbg'],
             nodeState: { debugger: { tone: 'ok', badge: 'running' } },
-            packets: [{ path: ['dev', 'api', 'kubelet', 'debugger'], label: 'add container' }],
+            packets: [
+              { path: ['dev', 'api', 'kubelet', 'debugger'], label: 'add container' },
+              { path: ['debugger', 'kubelet', 'api', 'dev'], label: 'shell: ps', tone: 'response', delay: 3 },
+            ],
             inspect: [{ label: 'kubectl debug (trimmed)', content: `$ kubectl debug -it ${POD} \\\n    --image=busybox:1.37 --target=notes-api \\\n    --profile=restricted --custom=nonroot.yaml\nTargeting container "notes-api". If you don't see\nprocesses from this container it may be because the\ncontainer runtime doesn't support this feature.\nDefaulting debug container name to debugger-k8m2x.\n/ $ ps\nPID   USER     TIME  COMMAND\n    1 1000      0:03 node dist/server.js\n   27 1000      0:00 sh` }],
           },
           {
             title: 'top asks metrics-server',
-            caption: 'Last, the temperature check. metrics-server regularly collects CPU and memory usage from every kubelet, and `kubectl top` reads its latest numbers through the API server. Without the add-on installed, the command fails.',
+            caption: 'Last, the temperature check. metrics-server regularly collects CPU and memory usage from every kubelet, and `kubectl top` reads its latest numbers through the API server. Without the add-on installed, the command fails. Every answer came from one of three places: stored objects, the node, or an add-on.',
             focus: ['dev', 'api', 'metrics', 'kubelet'],
             activeEdges: ['d-a', 'a-m', 'm-k'],
             packets: [
               { path: ['kubelet', 'metrics'], label: 'usage', tone: 'data' },
               { path: ['dev', 'api', 'metrics'], label: 'GET metrics', delay: 1 },
+              { path: ['metrics', 'api', 'dev'], label: 'PodMetrics', tone: 'response', delay: 3 },
             ],
             inspect: [{ label: 'kubectl top', content: '$ kubectl top pods -n notes\nNAME                        CPU(cores)   MEMORY(bytes)\nnotes-api-7c9d8f6b5-2xkqp   14m          92Mi\nnotes-api-7c9d8f6b5-9hm4t   12m          90Mi\nnotes-api-7c9d8f6b5-tz7lw   15m          88Mi' }],
           },

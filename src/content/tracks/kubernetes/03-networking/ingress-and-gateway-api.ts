@@ -386,7 +386,7 @@ spec:
             activeEdges: ['b-d'],
             packets: [
               { path: ['browser', 'dns'], label: 'A notes…?' },
-              { path: ['dns', 'browser'], label: '203.0.113.20', tone: 'data', delay: 1 },
+              { path: ['dns', 'browser'], label: '203.0.113.20', tone: 'response', delay: 1 },
             ],
             inspect: [{ label: 'DNS answer', language: 'dns', content: 'notes.example.com.  300  IN  A  203.0.113.20' }],
           },
@@ -395,7 +395,10 @@ spec:
             caption: 'The browser connects to `203.0.113.20:443`. The cloud load balancer passes the TCP connection through, still encrypted, to one controller Pod, by way of the node port of the controller’s Service.',
             focus: ['browser', 'lb', 'ctrl'],
             activeEdges: ['b-lb', 'lb-c'],
-            packets: [{ path: ['browser', 'lb', 'ctrl'], label: 'TCP :443' }],
+            packets: [
+              { path: ['browser', 'lb', 'ctrl'], label: 'SYN :443' },
+              { path: ['ctrl', 'lb', 'browser'], label: 'SYN-ACK', tone: 'response', delay: 2 },
+            ],
           },
           {
             title: 'The TLS handshake picks a certificate',
@@ -442,10 +445,13 @@ spec:
           },
           {
             title: 'Another path, another Service',
-            caption: 'A request for `/about` uses the same connection and certificate. Only `/` matches its path, so it goes to a notes-web Pod. One load balancer and one controller serve every route.',
+            caption: 'A request for `/about` uses the same connection and certificate. Only `/` matches its path, so it goes to a notes-web Pod, and the page comes back the same way. One load balancer and one controller serve every route.',
             focus: ['browser', 'lb', 'ctrl', 'webpod'],
             activeEdges: ['b-lb', 'lb-c', 'c-web'],
-            packets: [{ path: ['browser', 'lb', 'ctrl', 'webpod'], label: 'GET /about' }],
+            packets: [
+              { path: ['browser', 'lb', 'ctrl', 'webpod'], label: 'GET /about' },
+              { path: ['webpod', 'ctrl', 'lb', 'browser'], label: '200 OK', tone: 'response', delay: 3 },
+            ],
           },
         ],
       },
@@ -522,7 +528,10 @@ spec:
             caption: 'Dev creates a Gateway named `public` in the `infra` namespace. It has one HTTPS listener on port 443 for `notes.example.com`, with the certificate from a Secret in `infra`. Only routes from the `notes` namespace may attach.',
             focus: ['dev', 'gateway'],
             activeEdges: ['d-g'],
-            packets: [{ path: ['dev', 'gateway'], label: 'apply Gateway' }],
+            packets: [
+              { path: ['dev', 'gateway'], label: 'apply Gateway' },
+              { path: ['gateway', 'dev'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'Gateway (trimmed)', content: 'kind: Gateway\nmetadata: { name: public, namespace: infra }\nspec:\n  gatewayClassName: external\n  listeners:\n  - name: https\n    protocol: HTTPS\n    port: 443\n    hostname: notes.example.com\n    tls:\n      certificateRefs: [{ name: notes-example-com-tls }]\n    allowedRoutes:\n      namespaces: { from: Selector, selector: ... }' }],
           },
           {
@@ -536,10 +545,13 @@ spec:
             title: 'The controller provisions the entry point',
             caption: 'The controller creates the data plane: here, proxy Pods behind a cloud load balancer with address `203.0.113.30`. It writes the address into the Gateway’s status and marks it Programmed. Dev points DNS for `notes.example.com` there.',
             show: ['proxy', 'c-p'],
-            focus: ['controller', 'proxy'],
-            activeEdges: ['c-p'],
+            focus: ['gateway', 'controller', 'proxy'],
+            activeEdges: ['c-p', 'g-c'],
             nodeState: { proxy: { tone: 'ok', badge: 'Programmed' } },
-            packets: [{ path: ['controller', 'proxy'], label: 'provision' }],
+            packets: [
+              { path: ['controller', 'proxy'], label: 'provision' },
+              { path: ['controller', 'gateway'], label: 'status: address', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'Command', content: '$ kubectl get gateway -n infra\nNAME     CLASS      ADDRESS        PROGRAMMED   AGE\npublic   external   203.0.113.30   True         1m' }],
           },
           {
@@ -547,7 +559,10 @@ spec:
             caption: 'In their own namespace, the notes team creates an HTTPRoute. `parentRefs` attaches it to the `https` listener of `infra/public`. Requests whose path starts with `/notes` go to the `notes-api` Service on port 80.',
             focus: ['team', 'route'],
             activeEdges: ['t-r', 'r-g'],
-            packets: [{ path: ['team', 'route'], label: 'apply HTTPRoute' }],
+            packets: [
+              { path: ['team', 'route'], label: 'apply HTTPRoute' },
+              { path: ['route', 'team'], label: 'created', tone: 'response', delay: 1 },
+            ],
             inspect: [{ label: 'HTTPRoute (trimmed)', content: 'kind: HTTPRoute\nmetadata: { name: notes, namespace: notes }\nspec:\n  parentRefs:\n  - { name: public, namespace: infra, sectionName: https }\n  hostnames: ["notes.example.com"]\n  rules:\n  - matches:\n    - path: { type: PathPrefix, value: /notes }\n    backendRefs:\n    - { name: notes-api, port: 80 }' }],
           },
           {
@@ -556,7 +571,10 @@ spec:
             focus: ['route', 'controller'],
             activeEdges: ['r-c'],
             nodeState: { route: { tone: 'ok', badge: 'Accepted' } },
-            packets: [{ path: ['route', 'controller'], label: 'Route added', tone: 'event' }],
+            packets: [
+              { path: ['route', 'controller'], label: 'Route added', tone: 'event' },
+              { path: ['controller', 'route'], label: 'status: Accepted', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'HTTPRoute status', content: 'status:\n  parents:\n  - parentRef: { name: public, namespace: infra,\n                 sectionName: https }\n    controllerName: example.com/gateway-controller\n    conditions:\n    - type: Accepted\n      status: "True"\n    - type: ResolvedRefs\n      status: "True"' }],
           },
           {

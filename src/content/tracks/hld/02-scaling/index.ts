@@ -18,7 +18,7 @@ export const scaling: Module = {
       title: "Vertical vs Horizontal Scaling",
       summary: "Buy a bigger machine or add more machines? The trade-offs behind the first big decision.",
       level: 'beginner',
-      minutes: 9,
+      minutes: 10,
       load: () => import('./vertical-vs-horizontal-scaling'),
     },
     {
@@ -34,7 +34,7 @@ export const scaling: Module = {
       title: "Load Balancing Algorithms",
       summary: "Round robin, least connections, hashing and weights: how the balancer picks a server.",
       level: 'intermediate',
-      minutes: 14,
+      minutes: 15,
       load: () => import('./load-balancing-algorithms'),
     },
     {
@@ -42,7 +42,7 @@ export const scaling: Module = {
       title: "Stateless Services and Sessions",
       summary: "Why servers should forget you between requests, and where user sessions live instead.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 14,
       load: () => import('./stateless-services-and-sessions'),
     },
     {
@@ -50,7 +50,7 @@ export const scaling: Module = {
       title: "Reverse Proxies and API Gateways",
       summary: "The front door of a system: TLS, routing, auth, rate limits and more in one place.",
       level: 'intermediate',
-      minutes: 13,
+      minutes: 14,
       load: () => import('./reverse-proxies-and-api-gateways'),
     },
     {

@@ -246,6 +246,17 @@ export default defineLesson({
       kind: 'text',
       text: '9:00 am. Dev has one card on the team board: *Run notes in production on Kubernetes by this evening.* The app is ready. The [Docker course project](lesson:docker/project-containerize-a-web-app) built and pushed `registry.example.com/acme/notes-api:1.4.2`. By tonight, `https://notes.example.com` should be serving real users.\n\nGetting a container to run takes five minutes. Getting it to keep running through a busy afternoon, a node upgrade and a bad release, without users noticing, takes a day of careful decisions. Here’s that day, hour by hour.',
     },
+    {
+      kind: 'terms',
+      items: [
+        { term: 'Deployment', meaning: 'The object that keeps a number of identical Pods running and replaces them gradually when the image changes.' },
+        { term: 'Service', meaning: 'One stable name and address in front of a changing set of Pods.' },
+        { term: 'Ingress', meaning: 'Rules that route outside HTTP traffic by host name and path to Services, usually with TLS.' },
+        { term: 'ExternalSecret', meaning: 'An object from the External Secrets Operator that copies a password from a secret manager into a Kubernetes Secret.' },
+        { term: 'HorizontalPodAutoscaler', meaning: 'Adds or removes Pods to keep a measure, such as CPU use, near a target.' },
+        { term: 'PodDisruptionBudget', meaning: 'A rule for voluntary disruptions, such as draining a node: how many Pods must stay available at once.' },
+      ],
+    },
     { kind: 'heading', text: '9:00 am: what “done” means' },
     {
       kind: 'text',
@@ -324,9 +335,13 @@ export default defineLesson({
           },
           {
             title: 'The gateway terminates TLS and matches the route',
-            caption: 'The gateway completes the handshake using the certificate from its Secret, then reads the plain HTTP request. The host `notes.example.com` and path `/notes` match the `notes-api` HTTPRoute, whose backend is the Service `notes-api` on port 80.',
-            focus: ['gw'],
+            caption: 'The gateway completes the handshake using the certificate from its Secret. The browser sends its request, encrypted, and the gateway decrypts it. The host `notes.example.com` and path `/notes` match the `notes-api` HTTPRoute, whose backend is the Service `notes-api` on port 80.',
+            focus: ['browser', 'lb', 'gw'],
             nodeState: { gw: { tone: 'busy', badge: 'route matched' } },
+            packets: [
+              { path: ['gw', 'lb', 'browser'], label: 'ServerHello+cert', tone: 'response' },
+              { path: ['browser', 'lb', 'gw'], label: 'GET (encrypted)', delay: 2 },
+            ],
             inspect: [
               { label: 'Decrypted request', content: lines('GET /notes HTTP/2', 'Host: notes.example.com', 'Authorization: Bearer eyJhbGciOi…', 'Accept: application/json') },
               { label: 'Routing decision', language: 'text', content: lines('gateway   infra/public, listener https', 'route     notes/notes-api, rule PathPrefix /', 'backend   Service notes-api, port 80') },
@@ -370,7 +385,7 @@ export default defineLesson({
             title: 'Postgres returns the rows',
             caption: 'The database answers with the user’s most recent notes. The Pod keeps nothing afterwards, which is why any Pod can serve any request and the HPA can add or remove Pods freely.',
             focus: ['pods', 'db'],
-            packets: [{ path: ['db', 'pods'], label: '12 rows', tone: 'data' }],
+            packets: [{ path: ['db', 'pods'], label: '12 rows', tone: 'response' }],
             nodeState: { db: { tone: 'ok', badge: '12 rows' } },
           },
           {
@@ -843,7 +858,10 @@ content-type: application/json
             title: 'The HPA sets 4 replicas',
             caption: 'The HPA updates the replica count on the Deployment’s scale subresource. Scaling up has no stabilization window by default, so this happens at once.',
             focus: ['hpa', 'deploy'],
-            packets: [{ path: ['hpa', 'deploy'], label: 'replicas: 4' }],
+            packets: [
+              { path: ['hpa', 'deploy'], label: 'replicas: 4' },
+              { path: ['deploy', 'hpa'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Pod D starts on node-1',
@@ -867,6 +885,7 @@ content-type: application/json
             packets: [
               { path: ['dev', 'evict'], label: 'evict Pod A' },
               { path: ['evict', 'a'], label: 'delete', tone: 'data', delay: 1 },
+              { path: ['evict', 'dev'], label: '200 OK', tone: 'response', delay: 1 },
             ],
             nodeState: { evict: { tone: 'ok', badge: '200 OK' }, a: { tone: 'warn', badge: 'terminating' } },
             inspect: [{ label: 'PDB before the eviction', content: lines('$ kubectl -n notes get pdb', 'NAME        MAX UNAVAILABLE   ALLOWED DISRUPTIONS', 'notes-api   1                 1') }],
@@ -877,6 +896,7 @@ content-type: application/json
             show: ['a2'],
             hide: ['a'],
             focus: ['deploy', 'a2'],
+            packets: [{ path: ['deploy', 'a2'], label: 'create Pod E', tone: 'data' }],
             nodeState: { a2: { tone: 'busy', badge: 'starting' } },
           },
           {
@@ -914,6 +934,7 @@ content-type: application/json
             packets: [
               { path: ['dev', 'evict'], label: 'evict Pod D' },
               { path: ['evict', 'd'], label: 'delete', tone: 'data', delay: 1 },
+              { path: ['evict', 'dev'], label: '200 OK', tone: 'response', delay: 1 },
             ],
             nodeState: { evict: { tone: 'ok', badge: '200 OK' }, d: { tone: 'warn', badge: 'terminating' } },
           },
@@ -922,7 +943,8 @@ content-type: application/json
             caption: 'The ReplicaSet creates Pod F on node-3. node-1 has no `notes-api` Pods left, and the drain finishes. At no point were fewer than 3 Pods serving traffic. Dev can now upgrade the node and uncordon it.',
             show: ['d2'],
             hide: ['d'],
-            focus: ['b', 'c', 'a2', 'd2'],
+            focus: ['deploy', 'b', 'c', 'a2', 'd2'],
+            packets: [{ path: ['deploy', 'd2'], label: 'create Pod F', tone: 'data' }],
             nodeState: { d2: { tone: 'ok', badge: 'Ready' }, dev: { tone: 'ok', badge: 'drained' } },
             inspect: [{ label: 'kubectl drain output', content: lines('pod/notes-api-6c9f8d7b54-4kq7x evicted', 'pod/notes-api-6c9f8d7b54-r8vxm evicted', 'node/node-1 drained') }],
           },
@@ -968,6 +990,7 @@ content-type: application/json
             packets: [
               { path: ['config', 'argo'], label: 'commit c72d0e4', tone: 'data' },
               { path: ['argo', 'deploy'], label: 'image 1.5.0', delay: 1 },
+              { path: ['deploy', 'argo'], label: 'applied', tone: 'response', delay: 2 },
             ],
             nodeState: { rsOld: { tone: 'ok', badge: '3/3 Ready' } },
           },
@@ -1021,13 +1044,17 @@ content-type: application/json
             packets: [
               { path: ['config', 'argo'], label: 'commit 5be81a0', tone: 'data' },
               { path: ['argo', 'deploy'], label: 'image 1.4.2', delay: 1 },
+              { path: ['deploy', 'argo'], label: 'applied', tone: 'response', delay: 2 },
             ],
           },
           {
             title: 'Back to the old ReplicaSet',
             caption: 'The Deployment makes the 1.4.2 ReplicaSet current again and scales the 1.5.0 one to zero. Nothing new has to start, because the old Pods never left. Argo CD reports **Synced** and **Healthy**.',
-            focus: ['argo', 'rsOld', 'rsNew'],
-            packets: [{ path: ['deploy', 'rsNew'], label: 'replicas: 0', tone: 'data' }],
+            focus: ['argo', 'deploy', 'rsOld', 'rsNew'],
+            packets: [
+              { path: ['deploy', 'rsOld'], label: 'current again', tone: 'data' },
+              { path: ['deploy', 'rsNew'], label: 'replicas: 0', tone: 'data' },
+            ],
             nodeState: { argo: { tone: 'ok', badge: 'Healthy' }, rsOld: { tone: 'ok', badge: '3/3 Ready' }, rsNew: { badge: '0 Pods' } },
             inspect: [{ label: 'kubectl get rs', content: lines('$ kubectl -n notes get rs', 'NAME                   DESIRED   CURRENT   READY   AGE', 'notes-api-6c9f8d7b54   3         3         3       4h44m', 'notes-api-7d4b9c6f88   0         0         0       14m') }],
           },

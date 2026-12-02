@@ -8,7 +8,7 @@ const cBook: DiagramNode = {
   label: 'Book',
   kind: 'class',
   x: 600,
-  y: 75,
+  y: 90,
   members: ['- isbn: String', '- title: String', '- author: String'],
   info: '**Book** is a title in the catalog, such as *Malgudi Days* by R. K. Narayan. It describes what the book is, not any one copy. In Java it’s a record, because a title never changes.',
 };
@@ -17,16 +17,20 @@ const cItem: DiagramNode = {
   id: 'item',
   label: 'BookItem',
   kind: 'class',
-  x: 300,
-  y: 300,
+  x: 330,
+  y: 360,
   hidden: true,
   members: [
     '- barcode: String',
     '- status: CopyStatus',
     '- heldFor: String',
+    '- holdLastDay: LocalDate',
     '---',
     '+ canBeBorrowedBy(memberId: String): boolean',
+    '+ markBorrowed(memberId: String): void',
+    '+ markReturned(): void',
     '+ holdFor(memberId: String, lastDay: LocalDate): void',
+    '+ releaseHold(): void',
   ],
   info: '**BookItem** is one physical copy, identified by its barcode. It knows whether it’s on the shelf, on loan or held for one member, and it refuses changes that break those rules.',
 };
@@ -36,8 +40,8 @@ const cStatus: DiagramNode = {
   label: 'CopyStatus',
   kind: 'class',
   stereotype: 'enum',
-  x: 680,
-  y: 300,
+  x: 690,
+  y: 360,
   hidden: true,
   members: ['AVAILABLE', 'ON_LOAN', 'ON_HOLD'],
   info: '**CopyStatus** lists the three situations a copy can be in. ON_HOLD means the copy is back from a loan and set aside for the first member in the queue.',
@@ -47,11 +51,19 @@ const cCatalog: DiagramNode = {
   id: 'catalog',
   label: 'Catalog',
   kind: 'class',
-  x: 170,
-  y: 75,
+  x: 175,
+  y: 90,
   hidden: true,
-  members: ['- books: Map<String, Book>', '- copies: Map<String, BookItem>', '---', '+ addCopy(barcode, isbn): BookItem', '+ search(text: String): List<Book>'],
-  info: '**Catalog** owns the list of titles and copies. It creates copies, finds them by barcode, and searches titles and authors. Both parameters of `addCopy` are strings.',
+  members: [
+    '- books: Map<String, Book>',
+    '- copies: Map<String, BookItem>',
+    '---',
+    '+ addBook(book: Book): void',
+    '+ addCopy(barcode, isbn): BookItem',
+    '+ findCopy(barcode): Optional<BookItem>',
+    '+ search(text: String): List<Book>',
+  ],
+  info: '**Catalog** owns the list of titles and copies. It creates copies, finds them by barcode, and searches titles and authors. The parameters of `addCopy` and `findCopy` are strings.',
 };
 
 /* ---------- Diagram 2: members, loans and the rules that change ---------- */
@@ -61,8 +73,9 @@ const lLibrary: DiagramNode = {
   label: 'Library',
   kind: 'class',
   x: 355,
-  y: 95,
+  y: 120,
   members: [
+    '- catalog: Catalog',
     '- members: Map<String, Member>',
     '- activeLoans: Map<String, Loan>',
     '- holds: Map<String, Deque<String>>',
@@ -70,6 +83,8 @@ const lLibrary: DiagramNode = {
     '+ checkout(memberId, barcode): Loan',
     '+ returnItem(barcode): long',
     '+ placeHold(memberId, isbn): int',
+    '+ expireHolds(): List<BookItem>',
+    '+ payFine(memberId, paise): void',
   ],
   info: '**Library** is the entry point the front desk calls. It checks the rules, records loans, charges fines and runs the hold queues. All the IDs it takes are strings.',
 };
@@ -79,9 +94,20 @@ const lMember: DiagramNode = {
   label: 'Member',
   kind: 'class',
   x: 120,
-  y: 345,
+  y: 395,
   hidden: true,
-  members: ['- name: String', '- loans: List<Loan>', '- finesOwedPaise: long', '---', '+ canBorrow(): boolean', '+ addFine(paise: long): void'],
+  members: [
+    '- id: String',
+    '- name: String',
+    '- loans: List<Loan>',
+    '- finesOwedPaise: long',
+    '---',
+    '+ canBorrow(): boolean',
+    '+ addLoan(loan: Loan): void',
+    '+ removeLoan(loan: Loan): void',
+    '+ addFine(paise: long): void',
+    '+ payFine(paise: long): void',
+  ],
   info: '**Member** is a person with a library card. It keeps its own loans and the fines it owes, so it can answer "may I borrow now?" by itself.',
 };
 
@@ -89,8 +115,8 @@ const lLoan: DiagramNode = {
   id: 'loan',
   label: 'Loan',
   kind: 'class',
-  x: 420,
-  y: 345,
+  x: 425,
+  y: 395,
   hidden: true,
   members: ['- item: BookItem', '- memberId: String', '- dueOn: LocalDate', '---', '+ daysLate(on: LocalDate): long'],
   info: '**Loan** records that one member has one copy until a due date. It knows its due date, so it works out how many days late a return is.',
@@ -101,8 +127,8 @@ const lPolicy: DiagramNode = {
   label: 'FinePolicy',
   kind: 'class',
   stereotype: 'interface',
-  x: 670,
-  y: 70,
+  x: 675,
+  y: 80,
   hidden: true,
   members: ['+ finePaise(daysLate: long): long'],
   info: '**FinePolicy** turns a number of days late into a fine in paise. The library holds one and never knows which rule it is.',
@@ -112,8 +138,8 @@ const lPerDay: DiagramNode = {
   id: 'perday',
   label: 'PerDayFinePolicy',
   kind: 'class',
-  x: 670,
-  y: 345,
+  x: 675,
+  y: 395,
   hidden: true,
   members: ['- paisePerDay: long', '- maxPaise: long', '---', '+ finePaise(daysLate: long): long'],
   info: '**PerDayFinePolicy** charges a fixed amount per day late, up to a maximum. The demo uses ₹5 a day with a cap of ₹200.',
@@ -124,8 +150,8 @@ const lClock: DiagramNode = {
   label: 'Clock',
   kind: 'class',
   stereotype: 'interface',
-  x: 90,
-  y: 70,
+  x: 95,
+  y: 80,
   hidden: true,
   members: ['+ today(): LocalDate'],
   info: '**Clock** answers one question: what is the date today? The library asks it instead of reading the system date, so a demo or test can set the date.',
@@ -150,6 +176,16 @@ const sLoan = state('onloan', 'ON_LOAN', 640, 110, 130, '**ON_LOAN**: a member h
 const sHold = state('onhold', 'ON_HOLD', 420, 340, 130, '**ON_HOLD**: the copy is back and set aside for one member, the first in the queue. Nobody else can borrow it until the hold ends.');
 
 /* ---------- Diagram 4: a copy comes back while members wait ---------- */
+
+const rClock: DiagramNode = {
+  id: 'clock',
+  label: 'clock: ManualClock',
+  kind: 'object',
+  x: 335,
+  y: 80,
+  w: 190,
+  info: 'The library’s clock. In the demo it’s a `ManualClock` that has been moved forward to 19 March.',
+};
 
 const rCode: DiagramNode = {
   id: 'code',
@@ -210,6 +246,50 @@ const rCopy: DiagramNode = {
   y: 400,
   w: 200,
   info: 'Copy `B-3` of *Malgudi Days*, the library’s only copy. Ravi and Meera are waiting for it.',
+};
+
+/* ---------- Diagram 5: a checkout, refused and then allowed ---------- */
+
+const kCode: DiagramNode = { ...rCode, x: 90, y: 220, info: 'The code behind the front desk. The librarian scans Asha’s card and the copy she wants, and this code calls the library.' };
+
+const kLibrary: DiagramNode = {
+  ...rLibrary,
+  x: 335,
+  y: 220,
+  info: 'The one `Library` object. A checkout checks every rule first, and only then creates the loan and changes the copy and the member.',
+};
+
+const kClock: DiagramNode = { ...rClock, x: 335, y: 70, info: 'The library’s clock. The due date is 14 days after the day it reports.' };
+
+const kAsha: DiagramNode = {
+  id: 'asha',
+  label: 'asha: Member',
+  kind: 'object',
+  x: 640,
+  y: 70,
+  w: 200,
+  info: 'Member `M-1`, Asha. On 19 March she has no books out, but she owes ₹30 from two late returns.',
+};
+
+const kCopy: DiagramNode = {
+  id: 'copy',
+  label: 'b2: BookItem',
+  kind: 'object',
+  x: 640,
+  y: 190,
+  w: 200,
+  info: 'Copy `B-2` of *Wings of Fire*. It’s on the shelf: AVAILABLE.',
+};
+
+const kLoan: DiagramNode = {
+  id: 'loan',
+  label: 'loan: Loan',
+  kind: 'object',
+  x: 640,
+  y: 310,
+  w: 200,
+  hidden: true,
+  info: 'Asha’s new loan of `B-2`, made on 23 March and due on 6 April.',
 };
 
 export default defineLesson({
@@ -285,7 +365,7 @@ export default defineLesson({
       diagram: {
         title: 'Titles, copies and the catalog',
         width: 800,
-        height: 400,
+        height: 480,
         nodes: [cBook, cItem, cStatus, cCatalog],
         edges: [
           { id: 'item-book', from: 'item', to: 'book', relation: 'association', fromLabel: '*', toLabel: '1', hidden: true },
@@ -308,14 +388,14 @@ export default defineLesson({
           },
           {
             title: 'Every copy has a status',
-            caption: '`CopyStatus` is an enum with three values. `heldFor` holds a member ID only while the status is ON_HOLD, and `holdFor` is how a copy gets into that state.',
+            caption: '`CopyStatus` is an enum with three values. `heldFor` and `holdLastDay` have values only while the copy is ON_HOLD. Each method under the line is one move in the copy’s life, and each checks the current status before it changes anything.',
             show: ['status', 'item-status'],
             focus: ['item', 'status'],
             activeEdges: ['item-status'],
           },
           {
             title: 'The catalog creates copies',
-            caption: '`Catalog.addCopy` creates each `BookItem` and keeps it in a map by barcode. No other class creates copies, so the line is a composition.',
+            caption: '`Catalog.addCopy` creates each `BookItem` and keeps it in a map by barcode, where `findCopy` looks it up. No other class creates copies, so the line is a composition.',
             show: ['catalog', 'catalog-item'],
             focus: ['catalog', 'item'],
             activeEdges: ['catalog-item'],
@@ -326,6 +406,12 @@ export default defineLesson({
             show: ['catalog-book'],
             focus: ['catalog', 'book'],
             activeEdges: ['catalog-book'],
+          },
+          {
+            title: 'The catalog side, whole',
+            caption: 'Titles never change, and copies carry the state. That split lets the library own three copies of one book, and it puts every lending rule for a copy in one class: `BookItem`.',
+            focus: ['book', 'item', 'status', 'catalog'],
+            activeEdges: ['item-book', 'item-status', 'catalog-item', 'catalog-book'],
           },
         ],
       },
@@ -339,7 +425,7 @@ export default defineLesson({
       diagram: {
         title: 'Members, loans and the rules that change',
         width: 800,
-        height: 430,
+        height: 510,
         nodes: [lLibrary, lMember, lLoan, lPolicy, lPerDay, lClock],
         edges: [
           { id: 'lib-member', from: 'library', to: 'member', relation: 'association', toLabel: '*', hidden: true },
@@ -352,7 +438,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The library is the entry point',
-            caption: '`Library` has the operations the front desk needs. It also holds the `Catalog` from the first diagram. `holds` maps each ISBN to a queue of member IDs.',
+            caption: '`Library` has the operations the front desk needs: checkout, return, holds, the daily `expireHolds` job and paying a fine. Its `catalog` field is the `Catalog` from the first diagram. `holds` maps each ISBN to a queue of member IDs.',
             focus: ['library'],
           },
           {
@@ -371,7 +457,7 @@ export default defineLesson({
           },
           {
             title: 'A member has up to three loans',
-            caption: 'The multiplicity `0..3` is the loan limit written into the diagram. `Member.canBorrow` enforces it in code, together with the rule about unpaid fines.',
+            caption: 'The multiplicity `0..3` is the loan limit written into the diagram. `Member.canBorrow` enforces it in code, together with the rule about unpaid fines, and `addLoan` refuses a loan that would break either rule.',
             show: ['member-loan'],
             focus: ['member', 'loan'],
             activeEdges: ['member-loan'],
@@ -396,6 +482,12 @@ export default defineLesson({
             show: ['clock', 'lib-clock'],
             focus: ['library', 'clock'],
             activeEdges: ['lib-clock'],
+          },
+          {
+            title: 'The whole desk',
+            caption: 'The library coordinates, and members and loans keep their own rules. The fine rule and the date come in from outside, so a new rule or a test date changes nothing in `Library`.',
+            focus: ['library', 'member', 'loan', 'policy', 'perday', 'clock'],
+            activeEdges: ['lib-member', 'lib-loan', 'member-loan', 'lib-policy', 'perday-policy', 'lib-clock'],
           },
         ],
       },
@@ -458,10 +550,16 @@ export default defineLesson({
           },
           {
             title: 'Nobody came',
-            caption: 'After the last day, the hold expires. With nobody else in the queue, the copy returns to the shelf. If someone else is waiting, the copy stays ON_HOLD, now for that member, with a new last day.',
+            caption: 'After the last day, the daily `expireHolds` job ends the hold. With nobody else in the queue, the copy returns to the shelf.',
             show: ['hold-av'],
             focus: ['onhold', 'available'],
             activeEdges: ['hold-av'],
+          },
+          {
+            title: 'Or the next member gets it',
+            caption: 'If someone else is waiting, `expireHolds` frees the copy and holds it again at once, for that member, with a new last day. That’s how B-3 passes from Ravi to Meera in the demo. These are the only moves `BookItem` allows; any other call throws.',
+            focus: ['onhold'],
+            nodeState: { onhold: { tone: 'ok', badge: 'held for M-3', note: 'new last day: 26 March' } },
           },
         ],
       },
@@ -477,9 +575,10 @@ export default defineLesson({
         title: 'Asha returns B-3 three days late',
         width: 800,
         height: 450,
-        nodes: [rCode, rLibrary, rLoan, rPolicy, rAsha, rCopy],
+        nodes: [rCode, rLibrary, rClock, rLoan, rPolicy, rAsha, rCopy],
         edges: [
           { id: 'c-l', from: 'code', to: 'library' },
+          { id: 'l-clock', from: 'library', to: 'clock' },
           { id: 'l-loan', from: 'library', to: 'loan' },
           { id: 'l-pol', from: 'library', to: 'policy' },
           { id: 'l-asha', from: 'library', to: 'asha' },
@@ -498,6 +597,16 @@ export default defineLesson({
             caption: 'The library removes the loan from `activeLoans` by barcode. An unknown barcode would stop here with an error, before anything changed.',
             focus: ['library'],
             inspect: [{ label: 'library.activeLoans', content: 'before: B-3 -> loan(M-1, due 2026-03-16)\nafter:  (empty)', language: 'text' }],
+          },
+          {
+            title: 'What day is it?',
+            caption: 'The fine depends on today’s date, so the library asks its clock instead of the computer’s calendar. The demo moved the clock to 19 March.',
+            focus: ['library', 'clock'],
+            activeEdges: ['l-clock'],
+            packets: [
+              { path: ['library', 'clock'], label: 'today()' },
+              { path: ['clock', 'library'], label: '2026-03-19', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Asha’s list of loans shrinks',
@@ -574,6 +683,133 @@ export default defineLesson({
     {
       kind: 'text',
       text: 'Notice that the copy became AVAILABLE and then ON_HOLD inside one call. As long as only one request runs at a time, nobody can see it on the shelf in between. We’ll come back to that under concurrency.\n\n**A returned book doesn’t go back to the shelf if someone is waiting. It goes to the hold shelf, with a name on it.**',
+    },
+    { kind: 'heading', text: 'Key flow: a checkout, refused and then allowed' },
+    {
+      kind: 'text',
+      text: 'Asha is still at the desk, and she asks for *Wings of Fire*, copy `B-2`. She now owes ₹30, and the rule says she pays first. Watch the library check every rule before it changes anything, so a refusal leaves nothing half done.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Asha asks for B-2, pays, and borrows it',
+        width: 800,
+        height: 400,
+        nodes: [kCode, kLibrary, kClock, kAsha, kCopy, kLoan],
+        edges: [
+          { id: 'c-l', from: 'code', to: 'library' },
+          { id: 'l-clock', from: 'library', to: 'clock' },
+          { id: 'l-asha', from: 'library', to: 'asha' },
+          { id: 'l-copy', from: 'library', to: 'copy' },
+          { id: 'l-loan', from: 'library', to: 'loan', hidden: true },
+        ],
+        steps: [
+          {
+            title: 'Asha asks for B-2',
+            caption: 'It’s 19 March. The librarian scans Asha’s card and copy `B-2`, and the desk code calls `library.checkout("M-1", "B-2")`.',
+            focus: ['code', 'library'],
+            activeEdges: ['c-l'],
+            packets: [{ path: ['code', 'library'], label: 'checkout(M-1, B-2)' }],
+          },
+          {
+            title: 'Check the member first',
+            caption: 'The library finds Asha and the copy, then checks the rules in order. She has no books out, so the limit of three is fine. But she owes 3,000 paise.',
+            focus: ['library', 'asha'],
+            activeEdges: ['l-asha'],
+            nodeState: { asha: { tone: 'warn', badge: 'owes ₹30' } },
+            packets: [
+              { path: ['library', 'asha'], label: 'fines owed?' },
+              { path: ['asha', 'library'], label: '3000', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Rules, in order', content: 'loans 0 < 3          ok\nfines owed 0         no: 3000 paise\ncopy can be lent     (not checked yet)', language: 'text' }],
+          },
+          {
+            title: 'Refused, with nothing to undo',
+            caption: 'The library throws before it has created a loan or touched the copy. `B-2` is still on the shelf, and the desk shows the reason.',
+            focus: ['code', 'library'],
+            activeEdges: ['c-l'],
+            nodeState: { asha: { tone: 'warn', badge: 'owes ₹30' } },
+            packets: [{ path: ['library', 'code'], label: 'owes ₹30', tone: 'error' }],
+            inspect: [{ label: 'Console', content: 'Asha refused: Asha owes ₹30 in fines', language: 'text' }],
+          },
+          {
+            title: '23 March: Asha pays',
+            caption: 'Four days later Asha pays ₹30. The desk calls `library.payFine("M-1", 3000)`, and the library passes the payment to her member object, which refuses an amount bigger than what she owes.',
+            focus: ['code', 'library', 'asha'],
+            activeEdges: ['c-l', 'l-asha'],
+            nodeState: { asha: { tone: 'ok', badge: 'owes ₹0' } },
+            packets: [{ path: ['code', 'library', 'asha'], label: 'payFine(3000)' }],
+            inspect: [{ label: 'asha (M-1)', content: 'finesOwedPaise: 3000 -> 0', language: 'text' }],
+          },
+          {
+            title: 'She asks again',
+            caption: 'The desk calls `checkout("M-1", "B-2")` a second time.',
+            focus: ['code', 'library'],
+            activeEdges: ['c-l'],
+            packets: [{ path: ['code', 'library'], label: 'checkout(M-1, B-2)' }],
+          },
+          {
+            title: 'Every rule passes',
+            caption: 'Asha has no books out and owes nothing. Last, the copy says it can be lent to her: it’s on the shelf, not held for someone else.',
+            focus: ['library', 'copy'],
+            activeEdges: ['l-copy'],
+            packets: [
+              { path: ['library', 'copy'], label: 'canBeBorrowedBy' },
+              { path: ['copy', 'library'], label: 'true', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Rules, in order', content: 'loans 0 < 3          ok\nfines owed 0         ok\ncopy can be lent     ok (AVAILABLE)', language: 'text' }],
+          },
+          {
+            title: 'What day is it?',
+            caption: 'Only now does anything get created. The due date is 14 days after today, so the library asks its clock.',
+            focus: ['library', 'clock'],
+            activeEdges: ['l-clock'],
+            packets: [
+              { path: ['library', 'clock'], label: 'today()' },
+              { path: ['clock', 'library'], label: '2026-03-23', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'A new loan',
+            caption: 'The library creates the loan. The loan works out its own due date: 23 March plus 14 days is 6 April.',
+            show: ['loan', 'l-loan'],
+            focus: ['library', 'loan'],
+            activeEdges: ['l-loan'],
+            packets: [{ path: ['library', 'loan'], label: 'new Loan(...)', tone: 'data' }],
+            inspect: [{ label: 'loan', content: 'item     = B-2\nmemberId = M-1\ndueOn    = 2026-04-06', language: 'text' }],
+          },
+          {
+            title: 'The copy goes out',
+            caption: 'The copy moves from AVAILABLE to ON_LOAN. `markBorrowed` asks `canBeBorrowedBy` once more, as a safety net.',
+            focus: ['library', 'copy'],
+            activeEdges: ['l-copy'],
+            nodeState: { copy: { tone: 'busy', badge: 'ON_LOAN' } },
+            packets: [{ path: ['library', 'copy'], label: 'markBorrowed(M-1)' }],
+          },
+          {
+            title: 'Asha’s list grows',
+            caption: 'Asha’s member object adds the loan, and the library files it in `activeLoans` under `B-2`, ready for the return.',
+            focus: ['library', 'asha'],
+            activeEdges: ['l-asha'],
+            nodeState: { copy: { tone: 'busy', badge: 'ON_LOAN' } },
+            packets: [{ path: ['library', 'asha'], label: 'addLoan(loan)' }],
+            inspect: [{ label: 'library.activeLoans', content: 'B-2 -> loan(M-1, due 2026-04-06)', language: 'text' }],
+          },
+          {
+            title: 'The desk prints the due date',
+            caption: 'The library returns the loan. The first checkout changed nothing because it stopped at the first broken rule. The second changed things only after the last check passed.',
+            focus: ['code', 'library'],
+            activeEdges: ['c-l'],
+            nodeState: { copy: { tone: 'busy', badge: 'ON_LOAN' } },
+            packets: [{ path: ['library', 'code'], label: 'loan', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Asha borrowed B-2, due 2026-04-06', language: 'text' }],
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: '**Check every rule first, then change things. A refused checkout leaves the library exactly as it was.**',
     },
     { kind: 'heading', text: 'The code' },
     {

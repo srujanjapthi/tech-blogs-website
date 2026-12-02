@@ -43,7 +43,8 @@ import {
 } from './breakerModel';
 import styles from './CircuitBreakerLab.module.css';
 
-const WIDTH = 720;
+/** 732, not 720: the Dependency box ends at 715, so this leaves the same margin as on the left. */
+const WIDTH = 732;
 const HEIGHT = 320;
 const ROW_Y = 84;
 const USERS = { x: 70, w: 110 };
@@ -350,7 +351,6 @@ export default function CircuitBreakerLab() {
         <Sparkline label="Users served (%)" values={history.served} max={100} />
         <Sparkline label="Threads busy" values={history.threads} max={POOL_SIZE} threshold={POOL_SIZE} />
       </StatRow>
-      <Narration tone={narration.tone}>{narration.text}</Narration>
       <Missions missions={missions} />
     </>
   );
@@ -361,7 +361,10 @@ export default function CircuitBreakerLab() {
         title="Circuit Breaker Simulator"
         goal="Break the dependency, then watch what happens to our service's threads and its users, with and without a circuit breaker."
         stage={stage}
+        stageAnchor="center"
         controls={controls}
+        narrationLines={3}
+        narration={<Narration tone={narration.tone}>{narration.text}</Narration>}
         readout={readout}
         onReset={reset}
       />

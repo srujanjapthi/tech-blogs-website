@@ -166,6 +166,24 @@ const archEdges: DiagramEdge[] = [
 // Real-time and offline diagram nodes
 // ---------------------------------------------------------------------------
 
+// Page load layout (800 x 330)
+const plPriya: DiagramNode = {
+  id: 'priya',
+  label: 'Priya',
+  sublabel: 'browser',
+  kind: 'browser',
+  x: 75,
+  y: 170,
+  w: 120,
+  info: 'Priya is opening the page "Q3 roadmap" (`p_42`) for the first time this morning.',
+};
+const plGateway: DiagramNode = { ...gateway, x: 250, y: 170 };
+const plApi: DiagramNode = { ...api, x: 430, y: 90 };
+const plCollab: DiagramNode = { ...collab, x: 430, y: 260 };
+const plCache: DiagramNode = { ...cache, x: 660, y: 40 };
+const plBlockdb: DiagramNode = { ...blockdb, x: 660, y: 140 };
+const plOplog: DiagramNode = { ...oplog, x: 660, y: 260 };
+
 const priya: DiagramNode = {
   id: 'priya',
   label: 'Priya',
@@ -475,6 +493,125 @@ CREATE TABLE comments (
       ],
     },
     {
+      kind: 'diagram',
+      diagram: {
+        title: 'Opening "Q3 roadmap"',
+        width: 800,
+        height: 330,
+        nodes: [plPriya, plGateway, plApi, plCollab, plCache, plBlockdb, plOplog],
+        edges: [
+          { id: 'p-gw', from: 'priya', to: 'gateway' },
+          ...archEdges.filter((e) => ['gw-api', 'gw-collab', 'api-cache', 'api-db', 'collab-oplog'].includes(e.id)),
+        ],
+        steps: [
+          {
+            title: 'Priya opens the page',
+            caption: 'Monday morning, Priya opens "Q3 roadmap". Loading it is an ordinary HTTP request: the gateway checks her session and routes it to an API server.',
+            focus: ['priya', 'gateway', 'api'],
+            activeEdges: ['p-gw', 'gw-api'],
+            packets: [{ path: ['priya', 'gateway', 'api'], label: 'GET /v1/pages/p_42' }],
+          },
+          {
+            title: 'Check access',
+            caption: 'First, may Priya see this page at all? The answer usually comes from the permission cache, from an earlier check of the same user and page.',
+            focus: ['api'],
+            nodeState: { api: { tone: 'busy', badge: 'edit (cached)' } },
+            inspect: [{ label: 'Permission check', content: 'u_priya on p_42 → edit   (cached decision)' }],
+          },
+          {
+            title: 'Try the page cache',
+            caption: 'Next comes the page cache, at the page’s latest version, 1287. Nobody has opened this version yet, so it’s a miss. On a hit, the API would answer right now, with no database work at all.',
+            focus: ['api', 'cache'],
+            activeEdges: ['api-cache'],
+            packets: [
+              { path: ['api', 'cache'], label: 'GET page:p_42' },
+              { path: ['cache', 'api'], label: '(nil)', tone: 'data', delay: 1 },
+            ],
+            nodeState: { cache: { tone: 'warn', badge: 'miss' } },
+            inspect: [{ label: 'Cache command', content: lines('GET page:p_42:v1287', '(nil)') }],
+          },
+          {
+            title: 'One indexed query',
+            caption: 'On a miss, one query fetches every live block of the page. The index and the shard key make it a single range scan on a single shard, however many blocks the page has.',
+            focus: ['api', 'blockdb'],
+            activeEdges: ['api-db'],
+            packets: [
+              { path: ['api', 'blockdb'], label: 'SELECT … p_42' },
+              { path: ['blockdb', 'api'], label: '86 rows', tone: 'data', delay: 1 },
+            ],
+            inspect: [
+              {
+                label: 'SQL',
+                content: lines(
+                  'SELECT id, parent_id, sort_key, type, props, version',
+                  'FROM blocks',
+                  "WHERE workspace_id = 'w_1' AND page_id = 'p_42'",
+                  '  AND deleted_at IS NULL;',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Build the tree, then cache it',
+            caption: 'The API groups the rows by `parent_id` and sorts siblings by `sort_key`. Then it stores the assembled page in the cache, so the next person who opens version 1287 skips the query.',
+            focus: ['api', 'cache'],
+            activeEdges: ['api-cache'],
+            packets: [{ path: ['api', 'cache'], label: 'SET page:p_42', tone: 'data' }],
+            nodeState: { api: { tone: 'busy', badge: 'tree built' } },
+            inspect: [
+              {
+                label: 'Assembled page (abridged)',
+                content: lines(
+                  'p_42 "Q3 roadmap"  version 1287',
+                  '  a0  b_1   heading  "Goals"',
+                  '  a1  b_7   text     "Ship offline mode"',
+                  '  a2  p_88  page     "Launch plan"',
+                  '',
+                  'SET page:p_42:v1287 <serialized page>',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Return it with its version',
+            caption: 'Priya’s browser gets the blocks plus the version number, 1287, and draws the page. Nested pages such as "Launch plan" arrive only as titles until she opens them.',
+            focus: ['api', 'gateway', 'priya'],
+            activeEdges: ['gw-api', 'p-gw'],
+            packets: [{ path: ['api', 'gateway', 'priya'], label: '200 + v1287', tone: 'response' }],
+            nodeState: { priya: { tone: 'ok', badge: 'v1287' } },
+            inspect: [{ label: 'Response (abridged)', content: lines('{ "page": { "id": "p_42", "title": "Q3 roadmap",', '            "version": 1287 },', '  "blocks": [ ... ] }') }],
+          },
+          {
+            title: 'Open the editing channel',
+            caption: 'Straight away, the client opens its WebSocket and says which version it already has. Without that number, an edit committed while the page was on its way would never reach Priya.',
+            focus: ['priya', 'gateway', 'collab'],
+            activeEdges: ['p-gw', 'gw-collab'],
+            packets: [{ path: ['priya', 'gateway', 'collab'], label: 'WS since=1287' }],
+            inspect: [{ label: 'WebSocket upgrade', content: lines('GET /v1/collab?page=p_42&since=1287 HTTP/1.1', 'Upgrade: websocket', 'Connection: Upgrade') }],
+          },
+          {
+            title: 'Catch up from 1287',
+            caption: 'The collaboration server reads the op log after 1287. Nobody has edited since that snapshot, so there’s nothing to send. Had Ravi committed an op in that half second, it would be sent first.',
+            focus: ['collab', 'oplog'],
+            activeEdges: ['collab-oplog'],
+            packets: [
+              { path: ['collab', 'oplog'], label: 'seq > 1287' },
+              { path: ['oplog', 'collab'], label: '0 ops', tone: 'data', delay: 1 },
+            ],
+            inspect: [{ label: 'SQL', content: lines('SELECT seq, author_id, ops FROM page_ops', "WHERE page_id = 'p_42' AND seq > 1287", 'ORDER BY seq;              -- 0 rows') }],
+          },
+          {
+            title: 'Priya is live',
+            caption: 'The socket is open and Priya is up to date. From now on, every committed edit reaches her over this connection, and her own edits leave the same way. **Load a snapshot by version, then stream everything after it.**',
+            focus: ['collab', 'gateway', 'priya'],
+            activeEdges: ['gw-collab', 'p-gw'],
+            packets: [{ path: ['collab', 'gateway', 'priya'], label: 'live at 1287', tone: 'response' }],
+            nodeState: { priya: { tone: 'ok', badge: 'live @1287' } },
+          },
+        ],
+      },
+    },
+    {
       kind: 'text',
       text: '**Store small rows, load them with one query, and cache the assembled page.**',
     },
@@ -589,7 +726,7 @@ CREATE TABLE comments (
         ],
       },
     },
-    { kind: 'heading', text: 'Key flow 1: a real-time edit' },
+    { kind: 'heading', text: 'Key flow: a real-time edit' },
     {
       kind: 'text',
       text: 'Priya and Ravi both have the page "Q3 roadmap" (`p_42`) open at version 1287. Priya types " by Q3" at the end of the block "Ship offline mode". At the same moment, Ravi types "Goal: " at the start of the same block. Let’s follow Priya’s edit from her keyboard to Ravi’s screen, and see how both edits end up on both screens.',
@@ -601,7 +738,7 @@ CREATE TABLE comments (
         width: 800,
         height: 420,
         nodes: [priya, ravi, c1, c2, ps, log, blocks],
-        edges: rtEdges.filter((e) => e.id !== 'c2-log'),
+        edges: [...rtEdges, { id: 'c2-blocks', from: 'c2', to: 'blocks' }],
         steps: [
           {
             title: 'Priya’s client applies the edit locally',
@@ -731,11 +868,11 @@ CREATE TABLE comments (
             packets: [{ path: ['c2', 'ravi'], label: 'op 1288', tone: 'event' }],
           },
           {
-            title: 'Ravi’s client merges and converges',
+            title: 'Ravi’s client adjusts Priya’s op',
             caption:
-              'Ravi has his own pending edit, "Goal: " at the start of the block. His client adjusts Priya’s op to account for it: her position 17 becomes 23. When Ravi’s op reaches the server it becomes 1289, and Priya applies it at position 0. Both screens now show the same text.',
-            focus: ['ravi', 'priya'],
-            nodeState: { ravi: { tone: 'ok', badge: 'converged' }, priya: { tone: 'ok', badge: 'converged' } },
+              'Ravi has his own pending edit, "Goal: " at the start of the block, typed at the same moment. His client adjusts Priya’s op to account for it: her position 17 becomes 23, after his 6 characters. His screen now shows both edits.',
+            focus: ['ravi'],
+            nodeState: { ravi: { tone: 'busy', badge: '1 pending' } },
             inspect: [
               {
                 label: 'Merging on Ravi’s client',
@@ -746,12 +883,66 @@ CREATE TABLE comments (
                   '  insertText(b_7, pos 17, " by Q3")',
                   '  shifted past Ravi’s 6 characters → pos 23',
                   '',
-                  'Server commits Ravi’s op as 1289 (pos 0, no shift)',
-                  '',
-                  'Both screens: "Goal: Ship offline mode by Q3"',
+                  'Ravi’s screen: "Goal: Ship offline mode by Q3"',
                 ),
               },
             ],
+          },
+          {
+            title: 'Ravi’s op reaches the server',
+            caption: 'Meanwhile Ravi’s own batch travels to Collab server 2. It was written against version 1287, the same version Priya started from.',
+            focus: ['ravi', 'c2'],
+            activeEdges: ['b-c2'],
+            packets: [{ path: ['ravi', 'c2'], label: 'ops @1287' }],
+            inspect: [
+              {
+                label: 'WebSocket message',
+                content: lines(
+                  '{ "type": "ops", "pageId": "p_42",',
+                  '  "clientId": "c_4", "clientSeq": 112,',
+                  '  "baseVersion": 1287,',
+                  '  "ops": [{ "op": "insertText", "blockId": "b_7",',
+                  '            "pos": 0, "text": "Goal: " }] }',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Adjust, then commit as 1289',
+            caption:
+              'Version 1288 is already taken by Priya’s op, which Collab server 2 received a moment ago. So the server adjusts Ravi’s op against it: an insert at position 0 comes before position 17, so it stays at 0. Then it commits the op as 1289, in one transaction as before.',
+            focus: ['c2', 'log', 'blocks'],
+            activeEdges: ['c2-log', 'c2-blocks'],
+            packets: [
+              { path: ['c2', 'log'], label: 'INSERT seq 1289', tone: 'data' },
+              { path: ['c2', 'blocks'], label: 'UPDATE b_7', tone: 'data' },
+            ],
+            nodeState: { c2: { tone: 'busy', badge: 'next: 1289' }, log: { tone: 'ok', badge: '1289' } },
+            inspect: [
+              {
+                label: 'Server checks',
+                content: lines(
+                  'permission   u_ravi on p_42 → edit (cached)',
+                  'base vs head 1287 < 1288 → adjust against 1288',
+                  'adjusted     insertText(b_7, pos 0, "Goal: ")',
+                  '             (pos 0 is before pos 17: no shift)',
+                  'assign       version 1289',
+                ),
+              },
+            ],
+          },
+          {
+            title: 'Both screens match',
+            caption:
+              'Collab server 2 acks Ravi and publishes op 1289, which reaches Priya by the same route her op took to Ravi. Priya applies it at position 0. Both screens show the same text, and neither person waited for the other.',
+            focus: ['c2', 'ravi', 'ps', 'c1', 'priya'],
+            activeEdges: ['b-c2', 'ps-c2', 'c1-ps', 'a-c1'],
+            packets: [
+              { path: ['c2', 'ravi'], label: 'ack 1289', tone: 'response' },
+              { path: ['c2', 'ps', 'c1', 'priya'], label: 'op 1289', tone: 'event' },
+            ],
+            nodeState: { ravi: { tone: 'ok', badge: 'version 1289' }, priya: { tone: 'ok', badge: 'version 1289' } },
+            inspect: [{ label: 'Both screens', content: lines('block b_7: "Goal: Ship offline mode by Q3"', 'page p_42 at version 1289') }],
           },
         ],
       },
@@ -783,7 +974,7 @@ CREATE TABLE comments (
       code: `{ "type": "presence", "pageId": "p_42", "userId": "u_ravi",
   "cursor": { "blockId": "b_7", "pos": 6 }, "ts": 1795945267312 }`,
     },
-    { kind: 'heading', text: 'Key flow 2: offline edits and reconnect' },
+    { kind: 'heading', text: 'Key flow: offline edits and reconnect' },
     {
       kind: 'text',
       text: 'Now Ravi steps out of the study group for real. Later that morning his train enters a tunnel while he’s still editing the roadmap. He ticks a to-do and starts typing in another block.',

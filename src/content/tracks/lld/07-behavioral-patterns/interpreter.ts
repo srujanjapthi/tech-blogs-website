@@ -148,6 +148,44 @@ const rN1000: DiagramNode = {
 
 const CTX = { label: 'Context', content: 'km = 4', language: 'text' };
 
+/* ---------- Diagram 3: the rain rule wraps the standard tree ---------- */
+
+const wCode: DiagramNode = {
+  ...rCode,
+  info: 'The code that needs a delivery fee on a rainy evening. It holds the rain rule and a context with `km = 4`.',
+};
+
+const wDiv: DiagramNode = {
+  id: 'div',
+  label: 'rain: Divide',
+  kind: 'object',
+  x: 400,
+  y: 70,
+  w: 170,
+  info: 'The root of the rain rule. Its left part is the whole standard tree, and its right part is the number 2.',
+};
+
+const wFee: DiagramNode = {
+  id: 'fee',
+  label: 'fee: Add',
+  sublabel: 'the standard tree',
+  kind: 'object',
+  x: 250,
+  y: 240,
+  w: 200,
+  info: 'The same `Add` tree as in the diagram above, for `3000 + km * 1000`. The rain rule reuses it without changing it.',
+};
+
+const wTwo: DiagramNode = {
+  id: 'two',
+  label: 'n2: NumberExpr',
+  kind: 'object',
+  x: 560,
+  y: 240,
+  w: 170,
+  info: 'The number 2, the divisor for half price.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -614,12 +652,12 @@ console.log(rain.interpret(new Context(new Map([['km', 4]])))); // 3500`,
     { kind: 'heading', text: 'Evaluating the tree' },
     {
       kind: 'text',
-      text: 'One call on the root starts a chain of calls down the tree, and values flow back up. Here is the standard rule for a 4 km trip.',
+      text: 'One call on the root starts a chain of calls down the tree, and values flow back up. Here is the standard rule for a 4 km trip, then a 10 km one.',
     },
     {
       kind: 'diagram',
       diagram: {
-        title: 'interpret() on 3000 + km * 1000, with km = 4',
+        title: 'interpret() on 3000 + km * 1000',
         width: 800,
         height: 390,
         nodes: [rCode, rAdd, rN3000, rMul, rKm, rN1000],
@@ -713,12 +751,93 @@ console.log(rain.interpret(new Context(new Map([['km', 4]])))); // 3500`,
             nodeState: { add: { tone: 'ok', badge: '7000' } },
             packets: [{ path: ['add', 'code'], label: '7000', tone: 'response' }],
           },
+          {
+            title: 'Same tree, another trip',
+            caption: 'The next order is 10 km away. Your code passes a new context to the same tree. The same calls run, `km` now answers 10, and the root returns 13000, which is ₹130. The tree is never rebuilt.',
+            focus: ['code', 'add', 'km'],
+            activeEdges: ['c-a'],
+            nodeState: { km: { tone: 'ok', badge: 'km = 10' }, add: { tone: 'ok', badge: '13000' } },
+            packets: [
+              { path: ['code', 'add'], label: 'interpret(ctx)' },
+              { path: ['add', 'code'], label: '13000', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'Context', content: 'km = 10', language: 'text' }],
+          },
         ],
       },
     },
     {
       kind: 'text',
-      text: '**Every node asks its children, then does one small sum.**',
+      text: '**Every node asks its children, then does one small sum.**\n\nThe rain rule puts one `Divide` on top of that same tree. Here it is for the 4 km trip.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'The rain rule: one node on top',
+        width: 800,
+        height: 330,
+        nodes: [wCode, wDiv, wFee, wTwo],
+        edges: [
+          { id: 'w-c-d', from: 'code', to: 'div' },
+          { id: 'w-d-f', from: 'div', to: 'fee' },
+          { id: 'w-d-t', from: 'div', to: 'two' },
+        ],
+        steps: [
+          {
+            title: 'One extra node',
+            caption: 'The rain rule is `Divide(fee, 2)`. Its left part is the whole standard tree, unchanged. Its right part is the number 2.',
+            focus: ['div', 'fee', 'two'],
+            activeEdges: ['w-d-f', 'w-d-t'],
+            inspect: [
+              {
+                label: 'Tree',
+                content: 'Divide\n  Add                 (the standard tree)\n    NumberExpr(3000)\n    Multiply\n      VariableExpr(km)\n      NumberExpr(1000)\n  NumberExpr(2)',
+                language: 'text',
+              },
+            ],
+          },
+          {
+            title: 'Ask the root',
+            caption: 'It is raining in Pune. Your code calls `interpret` on the rain rule, with `km` set to 4.',
+            focus: ['code', 'div'],
+            activeEdges: ['w-c-d'],
+            packets: [{ path: ['code', 'div'], label: 'interpret(ctx)' }],
+            inspect: [CTX],
+          },
+          {
+            title: 'The standard tree runs',
+            caption: '`Divide` asks its left part first. That part is the standard tree, so every call from the diagram above runs inside it.',
+            focus: ['div', 'fee'],
+            activeEdges: ['w-d-f'],
+            packets: [{ path: ['div', 'fee'], label: 'interpret(ctx)' }],
+          },
+          {
+            title: 'It answers 7000',
+            caption: 'The standard tree returns 7000, exactly as before. It has no idea it is part of a bigger rule.',
+            focus: ['div', 'fee'],
+            activeEdges: ['w-d-f'],
+            packets: [{ path: ['fee', 'div'], label: '7000', tone: 'response' }],
+          },
+          {
+            title: 'Then the divisor',
+            caption: '`Divide` asks its right part, and the number answers 2.',
+            focus: ['div', 'two'],
+            activeEdges: ['w-d-t'],
+            packets: [
+              { path: ['div', 'two'], label: 'interpret(ctx)' },
+              { path: ['two', 'div'], label: '2', tone: 'response', delay: 1 },
+            ],
+          },
+          {
+            title: 'Check, then divide',
+            caption: 'The divisor is not 0, so `Divide` returns 7000 / 2 = 3500 paise: ₹35 in the rain. Half price cost one extra node, and the standard tree did not change.',
+            focus: ['code', 'div'],
+            activeEdges: ['w-c-d'],
+            nodeState: { div: { tone: 'ok', badge: '3500' } },
+            packets: [{ path: ['div', 'code'], label: '3500', tone: 'response' }],
+          },
+        ],
+      },
     },
     { kind: 'heading', text: 'A small parser' },
     {

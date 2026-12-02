@@ -220,3 +220,33 @@ export function contentBounds(spec: {
   const bottom = Math.min(spec.height, maxY + PAD.bottom);
   return { x, y, w: right - x, h: bottom - y };
 }
+
+/**
+ * How far the picture is panned (never zoomed) so the visible part of a
+ * diagram that builds up step by step sits in the middle of its frame. Once
+ * most of the picture is showing it stays put. In diagram units.
+ */
+export function cameraOffset(
+  spec: {
+    width: number;
+    height: number;
+    nodes: readonly DiagramNode[];
+    groups?: readonly { id: string; x: number; y: number; w: number; h: number }[];
+    edges?: readonly { id: string; from: string; to: string; curve?: number; label?: string }[];
+  },
+  visible: ReadonlySet<string>,
+  bounds: Rect,
+): Point {
+  const shown = {
+    width: spec.width,
+    height: spec.height,
+    nodes: spec.nodes.filter((n) => visible.has(n.id)),
+    groups: (spec.groups ?? []).filter((g) => visible.has(g.id)),
+    edges: (spec.edges ?? []).filter((e) => visible.has(e.id) && visible.has(e.from) && visible.has(e.to)),
+  };
+  if (shown.nodes.length === 0) return { x: 0, y: 0 };
+  const part = contentBounds(shown);
+  const offset = (whole: number, wholeSize: number, piece: number, pieceSize: number) =>
+    pieceSize > wholeSize * 0.8 ? 0 : Math.round(whole + wholeSize / 2 - (piece + pieceSize / 2));
+  return { x: offset(bounds.x, bounds.w, part.x, part.w), y: offset(bounds.y, bounds.h, part.y, part.h) };
+}

@@ -318,8 +318,9 @@ try {
         steps: [
           {
             title: 'Three orders to refund',
-            caption: 'Your code holds three payments in a `List<PaymentMethod>`. To the loop, each one is just “a `PaymentMethod`”, and the interface promises `refund`.',
+            caption: 'Your code holds three payments in a `List<PaymentMethod>` and will call `refund(18000)` on each, in order. To the loop, each one is just “a `PaymentMethod`”, and the interface promises `refund`.',
             focus: ['code', 'card1', 'cash', 'card2'],
+            activeEdges: ['c-1', 'c-cash', 'c-2'],
           },
           {
             title: 'Refund Neha',
@@ -354,9 +355,9 @@ try {
           },
           {
             title: 'Rohan is never refunded',
-            caption: 'The exception jumps straight out of the loop. Rohan’s order, a normal card payment, is skipped. He waits all weekend for ₹180 that never comes.',
+            caption: 'The exception jumps straight out of the loop, so the call to Rohan’s card never happens. His order, a normal card payment, is skipped. He waits all weekend for ₹180 that never comes.',
             focus: ['code', 'card2'],
-            nodeState: { card2: { tone: 'warn', badge: 'skipped' } },
+            nodeState: { card1: { tone: 'ok', badge: 'refunded' }, card2: { tone: 'warn', badge: 'skipped' } },
             inspect: [{ label: 'Console', content: 'Refunded 18000 paise to card ending 4242\nRefund run stopped: Cash orders cannot be refunded in the app', language: 'text' }],
           },
           {
@@ -571,7 +572,74 @@ for (const payment of refundable) {
     },
     {
       kind: 'text',
-      text: '**What just happened.** Both card payments were refunded, Neha’s and then Rohan’s. Imran’s cash payment never reached the loop, because the compiler would not let it in. The TypeScript tab shows that error for real: the line marked `@ts-expect-error` fails to type-check, and the marker tells the compiler that this failure is intended.\n\nHere is the change as a class diagram.',
+      text: '**What just happened.** Both card payments were refunded, Neha’s and then Rohan’s. Imran’s cash payment never reached the loop, because the compiler would not let it in. The TypeScript tab shows that error for real: the line marked `@ts-expect-error` fails to type-check, and the marker tells the compiler that this failure is intended.\n\nHere is the new run, call by call.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'Every refund runs',
+        width: 800,
+        height: 400,
+        nodes: [refundCode, card1, cashObj, card2],
+        edges: [
+          { id: 'c-1', from: 'code', to: 'card1' },
+          { id: 'c-2', from: 'code', to: 'card2' },
+        ],
+        steps: [
+          {
+            title: 'Only refundable payments',
+            caption: 'The refund job now holds a `List<Refundable>`. Neha’s and Rohan’s cards go in. Imran’s cash payment cannot: the compiler rejects it, so his order is handled elsewhere.',
+            focus: ['code', 'card1', 'card2', 'cash'],
+            activeEdges: ['c-1', 'c-2'],
+            nodeState: { cash: { badge: 'not Refundable' } },
+            inspect: [{ label: 'The list', content: 'List<Refundable> refundable =\n        List.of(nehaCard, rohanCard);', language: 'java' }],
+          },
+          {
+            title: 'Refund Neha',
+            caption: 'The loop calls `refund(18000)` on Neha’s card, exactly as before.',
+            focus: ['code', 'card1'],
+            activeEdges: ['c-1'],
+            packets: [{ path: ['code', 'card1'], label: 'refund(18000)' }],
+          },
+          {
+            title: 'Neha gets ₹180 back',
+            caption: 'The card gives the money back and the method returns normally.',
+            focus: ['code', 'card1'],
+            activeEdges: ['c-1'],
+            nodeState: { card1: { tone: 'ok', badge: 'refunded' } },
+            packets: [{ path: ['card1', 'code'], label: 'returns', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Refunded 18000 paise to card ending 4242', language: 'text' }],
+          },
+          {
+            title: 'Refund Rohan',
+            caption: 'There is no cash payment in the way this time. The next item is Rohan’s card, and the loop calls `refund(18000)` on it.',
+            focus: ['code', 'card2'],
+            activeEdges: ['c-2'],
+            nodeState: { card1: { tone: 'ok', badge: 'refunded' } },
+            packets: [{ path: ['code', 'card2'], label: 'refund(18000)' }],
+          },
+          {
+            title: 'Rohan gets ₹180 back',
+            caption: 'Rohan’s card is refunded too, the same night. Nothing about his order changed. The object before it simply can no longer be in the list.',
+            focus: ['code', 'card2'],
+            activeEdges: ['c-2'],
+            nodeState: { card1: { tone: 'ok', badge: 'refunded' }, card2: { tone: 'ok', badge: 'refunded' } },
+            packets: [{ path: ['card2', 'code'], label: 'returns', tone: 'response' }],
+            inspect: [{ label: 'Console', content: 'Refunded 18000 paise to card ending 4242\nRefunded 18000 paise to card ending 4444', language: 'text' }],
+          },
+          {
+            title: 'Every promise kept',
+            caption: 'The loop itself did not change, only the type of its list. Every object in that list really can refund, so the loop can trust each one. The class that cannot refund never promised to.',
+            focus: ['code', 'card1', 'card2', 'cash'],
+            activeEdges: ['c-1', 'c-2'],
+            nodeState: { card1: { tone: 'ok', badge: 'refunded' }, card2: { tone: 'ok', badge: 'refunded' }, cash: { badge: 'never promised' } },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'text',
+      text: 'And here is the change as a class diagram.',
     },
     {
       kind: 'diagram',
@@ -835,7 +903,7 @@ checkResize(new Square(2));
         steps: [
           {
             title: 'Set the width of a rectangle',
-            caption: '`checkResize` receives a `Rectangle` and sets its width to 5. Only the width changes.',
+            caption: '`checkResize` runs twice: first on a 2 by 3 `Rectangle`, then on a `Square` of side 2. It starts by setting the rectangle’s width to 5. Only the width changes.',
             focus: ['code', 'rect'],
             activeEdges: ['c-r'],
             packets: [{ path: ['code', 'rect'], label: 'setWidth(5)' }],
@@ -851,11 +919,14 @@ checkResize(new Square(2));
           },
           {
             title: 'Area 20, as expected',
-            caption: '5 times 4 is 20. The check passes.',
+            caption: '`checkResize` asks for the area. 5 times 4 is 20, so the check passes.',
             focus: ['code', 'rect'],
             activeEdges: ['c-r'],
             nodeState: { rect: { tone: 'ok', badge: 'area 20' } },
-            packets: [{ path: ['rect', 'code'], label: '20', tone: 'response' }],
+            packets: [
+              { path: ['code', 'rect'], label: 'getArea()' },
+              { path: ['rect', 'code'], label: '20', tone: 'response', delay: 1 },
+            ],
           },
           {
             title: 'Now give it a Square',
@@ -876,11 +947,14 @@ checkResize(new Square(2));
           },
           {
             title: 'Area 16, not 20',
-            caption: '4 times 4 is 16. Code that was correct for every rectangle now gives the wrong answer.',
+            caption: '`checkResize` asks for the area. 4 times 4 is 16. Code that was correct for every rectangle now gives the wrong answer.',
             focus: ['code', 'square'],
             activeEdges: ['c-s'],
             nodeState: { square: { tone: 'error', badge: 'area 16' } },
-            packets: [{ path: ['square', 'code'], label: '16', tone: 'error' }],
+            packets: [
+              { path: ['code', 'square'], label: 'getArea()' },
+              { path: ['square', 'code'], label: '16', tone: 'error', delay: 1 },
+            ],
           },
           {
             title: 'A broken postcondition',

@@ -250,7 +250,10 @@ export default defineLesson({
             caption: 'dockerd calls containerd over **gRPC**, a way for one program to call functions in another. Docker files its objects under `moby`, a containerd namespace: containerd’s own label for grouping objects, not a Linux namespace. The runtime name tells containerd which shim to use.',
             focus: ['dockerd', 'containerd'],
             activeEdges: ['d-c'],
-            packets: [{ path: ['dockerd', 'containerd'], label: 'Containers/Create' }],
+            packets: [
+              { path: ['dockerd', 'containerd'], label: 'Containers/Create' },
+              { path: ['containerd', 'dockerd'], label: 'ok', tone: 'response', delay: 1 },
+            ],
             inspect: [
               {
                 label: 'gRPC call (simplified)',
@@ -282,16 +285,24 @@ export default defineLesson({
             focus: ['shim', 'runc', 'proc'],
             activeEdges: ['s-r', 'r-p'],
             nodeState: { runc: { tone: 'busy', badge: 'creating' }, proc: { tone: 'warn', badge: 'created', note: 'waiting to start' } },
-            packets: [{ path: ['shim', 'runc'], label: 'runc create' }],
+            packets: [
+              { path: ['shim', 'runc'], label: 'runc create' },
+              { path: ['runc', 'proc'], label: 'new process', tone: 'data', delay: 1 },
+            ],
             inspect: [{ label: 'What the shim runs (simplified)', language: 'bash', content: `runc create \\\n  --bundle <bundle directory> \\\n  --pid-file <bundle directory>/init.pid \\\n  ${CID.slice(0, 32)}…` }],
           },
           {
             title: 'runc exits',
-            caption: 'Its job done, runc exits. Earlier, the shim registered as a **subreaper**: a process that adopts orphaned descendants. So the waiting process becomes the shim’s child. The shim also holds the container’s input and output streams.',
+            caption: 'Its job done, runc exits with status 0. Earlier, the shim registered as a **subreaper**: a process that adopts orphaned descendants. So the waiting process becomes the shim’s child. The shim reports the new PID, and containerd answers dockerd: the task is created.',
             show: ['s-p'],
-            focus: ['shim', 'proc'],
-            activeEdges: ['s-p'],
+            focus: ['dockerd', 'containerd', 'shim', 'runc', 'proc'],
+            activeEdges: ['s-r', 's-p', 'c-s', 'd-c'],
             nodeState: { runc: { badge: 'exited' }, proc: { tone: 'warn', badge: 'created', note: 'waiting to start' } },
+            packets: [
+              { path: ['runc', 'shim'], label: 'exit 0', tone: 'response' },
+              { path: ['shim', 'containerd'], label: 'pid 48211', tone: 'response', delay: 1 },
+              { path: ['containerd', 'dockerd'], label: 'task created', tone: 'response', delay: 2 },
+            ],
             inspect: [{ label: 'Process tree now', content: 'containerd-shim-runc-v2\n └─ runc init      (waiting to run the program)' }],
           },
           {
@@ -307,17 +318,24 @@ export default defineLesson({
             title: 'runc start runs the program',
             caption: 'The shim runs `runc start`. runc tells the waiting process to go ahead, and that process replaces itself with the image’s command, `node server.js`. runc exits again. The app now runs as PID 1 inside its own namespaces.',
             focus: ['shim', 'runc', 'proc'],
-            activeEdges: ['s-r', 's-p'],
+            activeEdges: ['s-r', 'r-p', 's-p'],
             nodeState: { runc: { badge: 'exited' }, proc: { tone: 'ok', badge: 'running', note: 'PID 1 inside, 48211 on the host' } },
-            packets: [{ path: ['shim', 'runc'], label: 'runc start' }],
+            packets: [
+              { path: ['shim', 'runc'], label: 'runc start' },
+              { path: ['runc', 'proc'], label: 'go', tone: 'event', delay: 1 },
+              { path: ['runc', 'shim'], label: 'exit 0', tone: 'response', delay: 2 },
+            ],
           },
           {
             title: 'The CLI gets 204 and prints the ID',
-            caption: 'dockerd answers the start request with `204 No Content`, and the CLI prints the ID and exits. Still running: dockerd, containerd, one shim for this container, and the app. The waiter and the cook have both left: neither the CLI nor runc is running.',
+            caption: 'The shim and containerd report that the task started. dockerd answers the start request with `204 No Content`, and the CLI prints the ID and exits. Still running: dockerd, containerd, one shim and the app. The waiter and the cook have both left.',
             focus: ['cli', 'dockerd', 'containerd', 'shim', 'proc'],
-            activeEdges: ['c-d', 's-p'],
+            activeEdges: ['c-s', 'd-c', 'c-d', 's-p'],
             nodeState: { proc: { tone: 'ok', badge: 'running' }, runc: { badge: 'not running' } },
-            packets: [{ path: ['dockerd', 'cli'], label: '204 No Content', tone: 'response' }],
+            packets: [
+              { path: ['shim', 'containerd', 'dockerd'], label: 'started', tone: 'response' },
+              { path: ['dockerd', 'cli'], label: '204 No Content', tone: 'response', delay: 2 },
+            ],
             inspect: [
               { label: 'Terminal', content: `$ docker run -d --name notes-api -p 8080:3000 ...\n${CID}` },
               {
@@ -387,7 +405,7 @@ export default defineLesson({
             caption: 'The manifest points to a **config** file, which holds settings such as the command to run. It also lists each layer by digest and size. A **digest** is a hash of the content, so it names exactly one set of bytes.',
             focus: ['engine', 'registry'],
             activeEdges: ['e-r'],
-            packets: [{ path: ['registry', 'engine'], label: 'manifest', tone: 'data' }],
+            packets: [{ path: ['registry', 'engine'], label: 'manifest', tone: 'response' }],
             inspect: [
               {
                 label: 'Manifest (trimmed)',
@@ -400,7 +418,10 @@ export default defineLesson({
             caption: 'For each layer it lacks, the Engine downloads the blob by its digest. Then it hashes what arrived and compares the result with the digest. A corrupted or tampered layer wouldn’t match, and the pull would fail.',
             focus: ['engine', 'registry'],
             activeEdges: ['e-r'],
-            packets: [{ path: ['registry', 'engine'], label: 'layer blobs', tone: 'data' }],
+            packets: [
+              { path: ['engine', 'registry'], label: 'GET blob' },
+              { path: ['registry', 'engine'], label: 'layer blobs', tone: 'response', delay: 1 },
+            ],
             inspect: [
               { label: 'HTTP request (one per layer)', content: 'GET /v2/acme/notes-api/blobs/sha256:5b8096006f34… HTTP/1.1\nHost: registry.example.com' },
               { label: 'Check', content: 'sha256(received bytes) == sha256:5b8096006f34…  -> OK' },

@@ -263,15 +263,27 @@ export default defineLesson({
           },
           {
             title: 'More requests, same connection',
-            caption: 'Each file is another HTTP request. They reuse the connection that’s already open, so there’s no new DNS lookup, TCP handshake or TLS handshake. When the last one arrives, the page is complete.',
+            caption: 'Each file is another HTTP request. The stylesheet goes first, over the connection that’s already open: no new DNS lookup, TCP handshake or TLS handshake. In practice, an HTTP/1.1 connection carries one request at a time, so files on it take turns.',
+            focus: ['browser', 'server'],
+            activeEdges: ['b-s'],
+            nodeState: { browser: { tone: 'busy', badge: 'rendering' } },
+            packets: [
+              { path: ['browser', 'server'], label: 'GET /app.css' },
+              { path: ['server', 'browser'], label: '200 OK', tone: 'response', delay: 1 },
+            ],
+            inspect: [{ label: 'HTTP request', content: 'GET /app.css HTTP/1.1\nHost: shop.example.com\nAccept: text/css,*/*;q=0.1' }],
+          },
+          {
+            title: 'The page is complete',
+            caption: 'The script and the photo follow the same way. When the last one arrives, Neha sees the finished page. On this connection, the setup (DNS, TCP, TLS) was paid once, and each file after it cost just one round trip.',
             focus: ['browser', 'server'],
             activeEdges: ['b-s'],
             nodeState: { browser: { tone: 'ok', badge: 'page shown' } },
             packets: [
-              { path: ['browser', 'server'], label: 'GET /app.css' },
-              { path: ['browser', 'server'], label: 'GET /app.js', delay: 0.4 },
+              { path: ['browser', 'server'], label: 'GET /app.js' },
               { path: ['server', 'browser'], label: '200 OK', tone: 'response', delay: 1 },
-              { path: ['server', 'browser'], label: '200 OK', tone: 'response', delay: 1.4 },
+              { path: ['browser', 'server'], label: 'GET /img/lamp.jpg', delay: 2 },
+              { path: ['server', 'browser'], label: '200 OK', tone: 'response', delay: 3 },
             ],
           },
         ],
@@ -298,7 +310,7 @@ export default defineLesson({
         steps: [
           {
             title: 'The server is listening',
-            caption: 'The server program has told its operating system to accept connections on port 443. It’s in the `LISTEN` state. The browser has no connection yet.',
+            caption: 'The server program has told its operating system to accept connections on port 443. It’s in the `LISTEN` state. The browser has no connection yet. Three messages will open one.',
             nodeState: { client: { badge: 'CLOSED' }, srv: { badge: 'LISTEN' } },
           },
           {

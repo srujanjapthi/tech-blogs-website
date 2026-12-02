@@ -18,7 +18,7 @@ export const projects: Module = {
       title: "Project: URL Shortener",
       summary: "A warm-up end to end: short codes, redirects at scale, caching and analytics.",
       level: 'intermediate',
-      minutes: 18,
+      minutes: 20,
       load: () => import('./design-url-shortener'),
     },
     {
@@ -26,7 +26,7 @@ export const projects: Module = {
       title: 'Project: News Feed',
       summary: 'A social feed end to end: fan-out on write vs read, ranking, caching and the celebrity problem.',
       level: 'advanced',
-      minutes: 22,
+      minutes: 24,
       load: () => import('./design-news-feed'),
     },
     {
@@ -34,7 +34,7 @@ export const projects: Module = {
       title: 'Project: Chat App',
       summary: 'Real-time messaging end to end: connections, delivery receipts, ordering, presence, group chats and offline sync.',
       level: 'advanced',
-      minutes: 25,
+      minutes: 27,
       load: () => import('./design-chat-app'),
     },
     {
@@ -42,7 +42,7 @@ export const projects: Module = {
       title: "Project: Collaborative Workspace (Notion-like)",
       summary: "Blocks, pages, permissions, real-time editing, offline sync and search.",
       level: 'advanced',
-      minutes: 21,
+      minutes: 24,
       load: () => import('./design-collaborative-workspace'),
     },
     {
@@ -50,7 +50,7 @@ export const projects: Module = {
       title: "Project: Deployment Platform (Vercel-like)",
       summary: "Git push to global URL: builds, artifacts, edge routing, previews and rollbacks.",
       level: 'advanced',
-      minutes: 22,
+      minutes: 24,
       load: () => import('./design-deployment-platform'),
     },
     {
@@ -74,7 +74,7 @@ export const projects: Module = {
       title: "Project: API Client (Postman-like)",
       summary: "Collections, environments, team sync, request runners, mocks and monitors.",
       level: 'advanced',
-      minutes: 25,
+      minutes: 27,
       load: () => import('./design-api-client'),
     },
     {
@@ -82,7 +82,7 @@ export const projects: Module = {
       title: "Project: This Learning Platform",
       summary: "The design behind the site you are using: static-first, content as data, and how it would grow.",
       level: 'intermediate',
-      minutes: 20,
+      minutes: 21,
       load: () => import('./design-this-learning-platform'),
     },
   ],

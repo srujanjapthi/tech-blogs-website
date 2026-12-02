@@ -95,6 +95,35 @@ const rNullLog: DiagramNode = {
 
 const calcFields = 'discount = NoDiscount.INSTANCE\nlogger   = NullLogger.INSTANCE';
 
+/* ---------- Before the null object: a guest checkout with null fields ---------- */
+
+const nCalc: DiagramNode = {
+  ...rCalc,
+  info: 'Neha’s calculator in the first version. Both of its fields are `null`, so every method has to remember to check them.',
+};
+
+const nDiscount: DiagramNode = {
+  id: 'nodisc',
+  label: 'null',
+  sublabel: 'the discount field',
+  kind: 'generic',
+  x: 660,
+  y: 95,
+  w: 170,
+  info: 'Not an object at all. The `discount` field points nowhere, and any method called through it throws.',
+};
+
+const nLogger: DiagramNode = {
+  id: 'nolog',
+  label: 'null',
+  sublabel: 'the logger field',
+  kind: 'generic',
+  x: 660,
+  y: 305,
+  w: 170,
+  info: 'Logging is switched off on this server, so the `logger` field is `null` too.',
+};
+
 export default defineLesson({
   blocks: [
     {
@@ -321,6 +350,73 @@ console.log(guest.describe()); // throws TypeError: Cannot read properties of nu
     {
       kind: 'text',
       text: '**What just happened.** `totalPaise` had both of its checks, so Neha was charged the right amount: 45000 paise, ₹450. Then the receipt screen called `describe`, which called a method on `null`. Java threw a `NullPointerException`, and the screen crashed after the payment had gone through.',
+    },
+    {
+      kind: 'diagram',
+      diagram: {
+        title: 'A guest checkout with null fields',
+        width: 800,
+        height: 380,
+        nodes: [rCode, nCalc, nDiscount, nLogger],
+        edges: [
+          { id: 'c-calc', from: 'code', to: 'calc' },
+          { id: 'calc-disc', from: 'calc', to: 'nodisc', dashed: true },
+          { id: 'calc-log', from: 'calc', to: 'nolog', dashed: true },
+        ],
+        steps: [
+          {
+            title: 'A calculator built with null',
+            caption: 'The checkout builds Neha’s calculator with `new PriceCalculator(null, null)`. Both fields point to no object at all.',
+            focus: ['calc', 'nodisc', 'nolog'],
+            activeEdges: ['calc-disc', 'calc-log'],
+            inspect: [{ label: 'calc', content: 'discount = null\nlogger   = null', language: 'text' }],
+          },
+          {
+            title: 'Ask for the total',
+            caption: 'Your code calls `totalPaise(45000)` for Neha’s ₹450 dinner.',
+            focus: ['code', 'calc'],
+            activeEdges: ['c-calc'],
+            packets: [{ path: ['code', 'calc'], label: 'totalPaise(45000)' }],
+          },
+          {
+            title: 'Two checks, two skips',
+            caption: '`totalPaise` remembers both checks. `discount` is `null`, so `off` stays 0. `logger` is `null`, so nothing is logged.',
+            focus: ['calc', 'nodisc', 'nolog'],
+            nodeState: { calc: { tone: 'busy', badge: 'checked twice' } },
+            inspect: [{ label: 'Inside totalPaise', content: 'discount != null   false, so off = 0\nlogger   != null   false, so no log line', language: 'text' }],
+          },
+          {
+            title: 'The total is right',
+            caption: 'It returns 45000. Neha pays ₹450, and the money leaves her account.',
+            focus: ['code', 'calc'],
+            activeEdges: ['c-calc'],
+            packets: [{ path: ['calc', 'code'], label: '45000', tone: 'response' }],
+          },
+          {
+            title: 'The receipt asks for a description',
+            caption: 'The receipt screen calls `describe()` to print the discount line.',
+            focus: ['code', 'calc'],
+            activeEdges: ['c-calc'],
+            packets: [{ path: ['code', 'calc'], label: 'describe()' }],
+          },
+          {
+            title: 'No check this time',
+            caption: '`describe` calls `discount.describe()` without a check. There is no object to call, so Java throws a `NullPointerException`.',
+            focus: ['calc', 'nodisc'],
+            activeEdges: ['calc-disc'],
+            nodeState: { nodisc: { tone: 'error', badge: 'no object' } },
+            packets: [{ path: ['calc', 'nodisc'], label: 'describe()', tone: 'error' }],
+          },
+          {
+            title: 'The receipt crashes',
+            caption: 'The exception reaches the receipt screen, which shows “Something went wrong”. Neha has already paid. One forgotten check out of three was enough.',
+            focus: ['code', 'calc'],
+            activeEdges: ['c-calc'],
+            nodeState: { code: { tone: 'error', badge: 'crashed' } },
+            packets: [{ path: ['calc', 'code'], label: 'NullPointer…', tone: 'error' }],
+          },
+        ],
+      },
     },
     {
       kind: 'list',
@@ -687,11 +783,41 @@ console.log(guest.describe());
           },
           {
             title: 'Return the total',
-            caption: 'The calculator subtracts 0 from 45000 and returns 45000. Neha’s checkout ran the same lines as Arjun’s, and no null check ran anywhere.',
+            caption: 'The calculator subtracts 0 from 45000 and returns 45000. Neha pays ₹450, the same lines as Arjun’s checkout ran.',
             focus: ['code', 'calc'],
             activeEdges: ['c-calc'],
             nodeState: { calc: { tone: 'ok', badge: '45000' } },
             packets: [{ path: ['calc', 'code'], label: '45000', tone: 'response' }],
+          },
+          {
+            title: 'The receipt asks for a description',
+            caption: 'The receipt screen calls `describe()`, the call that crashed in the first version.',
+            focus: ['code', 'calc'],
+            activeEdges: ['c-calc'],
+            packets: [{ path: ['code', 'calc'], label: 'describe()' }],
+          },
+          {
+            title: 'Ask the discount, still no check',
+            caption: 'The calculator calls `discount.describe()`. This time the field holds an object, so there is something to answer.',
+            focus: ['calc', 'none'],
+            activeEdges: ['calc-none'],
+            packets: [{ path: ['calc', 'none'], label: 'describe()' }],
+          },
+          {
+            title: 'The null object answers',
+            caption: '`NoDiscount` returns `"none"`, the neutral answer for a receipt line.',
+            focus: ['calc', 'none'],
+            activeEdges: ['calc-none'],
+            packets: [{ path: ['none', 'calc'], label: '"none"', tone: 'response' }],
+          },
+          {
+            title: 'The receipt prints',
+            caption: 'The receipt reads “Discount: none”. The call that crashed before now lands on a real object, and no null check ran anywhere.',
+            focus: ['code', 'calc'],
+            activeEdges: ['c-calc'],
+            nodeState: { code: { tone: 'ok', badge: 'receipt shown' } },
+            packets: [{ path: ['calc', 'code'], label: '"Discount: none"', tone: 'response' }],
+            inspect: [{ label: 'Receipt', content: 'Discount: none', language: 'text' }],
           },
         ],
       },
