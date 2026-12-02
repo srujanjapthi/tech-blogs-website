@@ -110,7 +110,7 @@ function TableBlock({ columns, rows, caption }: { columns: string[]; rows: strin
       role={overflows ? 'region' : undefined}
       aria-label={overflows ? `Table${caption ? `: ${caption.replace(/[`*]/g, '')}` : ''} (scrolls sideways)` : undefined}
     >
-      <table className={styles.table}>
+      <table className={styles.table} data-stack={columns.length >= 3 || undefined}>
         {caption && (
           <caption>
             <Inline text={caption} />
@@ -134,7 +134,7 @@ function TableBlock({ columns, rows, caption }: { columns: string[]; rows: strin
                     <Inline text={cell} />
                   </th>
                 ) : (
-                  <td key={c}>
+                  <td key={c} data-label={columns[c]?.replace(/[`*]/g, '')}>
                     <Inline text={cell} />
                   </td>
                 ),

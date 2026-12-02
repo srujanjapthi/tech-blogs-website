@@ -46,3 +46,12 @@ describe('isSafeExternalUrl', () => {
     expect(isSafeExternalUrl('not a url')).toBe(false);
   });
 });
+
+describe('withBreakPoints', () => {
+  it('adds break points between words and after dots in long names, and leaves short ones alone', () => {
+    expect(render(formatInline('`SpotAssignmentStrategy`', resolve))).toBe('<code>Spot<wbr></wbr>Assignment<wbr></wbr>Strategy</code>');
+    expect(render(formatInline('`order.getCustomer()`', resolve))).toBe('<code>order.<wbr></wbr>get<wbr></wbr>Customer(<wbr></wbr>)</code>');
+    expect(render(formatInline('`Level`', resolve))).toBe('<code>Level</code>');
+    expect(render(formatInline('`docker run -d`', resolve))).toBe('<code>docker run -d</code>');
+  });
+});

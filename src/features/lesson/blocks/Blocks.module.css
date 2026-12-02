@@ -138,11 +138,63 @@
     var(--surface);
 }
 
-/* Phones: columns keep a readable width and the table scrolls, instead of crushing every column. */
+/*
+ * Phones. Two-column tables stay tables (each column gets half the width).
+ * Tables with three or more columns become a stack of small cards: the row's
+ * name on top, then each value under its column label, so nothing is squeezed
+ * and nothing scrolls sideways.
+ */
 @media (max-width: 560px) {
-  .table th,
-  .table td {
-    min-width: 9rem;
+  .tableWrap:has(.table[data-stack]) {
+    background: var(--surface);
+  }
+  .table[data-stack],
+  .table[data-stack] tbody,
+  .table[data-stack] tr,
+  .table[data-stack] th,
+  .table[data-stack] td {
+    display: block;
+  }
+  .table[data-stack] caption {
+    display: block;
+  }
+  /* Column headers move into each card's labels; kept for screen readers. */
+  .table[data-stack] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table[data-stack] tbody tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table[data-stack] tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .table[data-stack] th,
+  .table[data-stack] td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .table[data-stack] tbody th {
+    margin-bottom: 6px;
+  }
+  .table[data-stack] td + td,
+  .table[data-stack] th + td {
+    margin-top: 6px;
+  }
+  .table[data-stack] td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-subtle);
   }
 }
 

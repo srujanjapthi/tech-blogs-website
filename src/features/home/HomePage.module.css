@@ -620,7 +620,7 @@
 
 @media (max-width: 960px) {
   .hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 40px;
     padding-top: 48px;
   }
@@ -720,5 +720,16 @@
 @media (max-width: 600px) {
   .concepts {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phones: the live diagram can't be read at this size (the lessons have the
+   full diagrams), so the hero is just the words and the two buttons. */
+@media (max-width: 600px) {
+  .heroDemo {
+    display: none;
+  }
+  .hero {
+    padding-bottom: 8px;
   }
 }

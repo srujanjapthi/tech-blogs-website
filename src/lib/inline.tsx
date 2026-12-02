@@ -51,7 +51,7 @@ export function formatInline(
       return <strong key={i}>{formatInline(part.slice(2, -2), resolveLesson)}</strong>;
     }
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return <code key={i}>{part.slice(1, -1)}</code>;
+      return <code key={i}>{withBreakPoints(part.slice(1, -1))}</code>;
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
       return <em key={i}>{formatInline(part.slice(1, -1), resolveLesson)}</em>;
@@ -63,6 +63,23 @@ export function formatInline(
     }
     return part;
   });
+}
+
+/** Identifiers shorter than this never need a break point. */
+const BREAK_FROM = 14;
+
+/**
+ * Long code names (`SpotAssignmentStrategy`, `order.getCustomer().getCity()`,
+ * `/var/run/secrets/token`) get invisible break points between words and after
+ * dots, slashes and underscores, so on a narrow phone they wrap where a person
+ * would split them instead of in the middle of a word. Copying the text is
+ * unchanged: `<wbr>` adds no characters.
+ */
+export function withBreakPoints(code: string): ReactNode {
+  if (code.length < BREAK_FROM || /\s/.test(code)) return code;
+  const pieces = code.split(/(?<=[./_:,(])|(?<=[a-z0-9])(?=[A-Z])/);
+  if (pieces.length < 2) return code;
+  return pieces.flatMap((piece, j) => (j === 0 ? [piece] : [<wbr key={j} />, piece]));
 }
 
 function renderLink(
