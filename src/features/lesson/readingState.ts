@@ -144,7 +144,8 @@ export function jumpToSection(id: string, reducedMotion: boolean): boolean {
   // Move keyboard focus to the section for screen reader and keyboard users.
   target.setAttribute('tabindex', '-1');
   target.focus({ preventScroll: true });
-  flash(target);
+  // A long smooth scroll can take longer than the highlight lasts, so it starts on arrival.
+  flashOnArrival(target);
   return true;
 }
 
@@ -181,6 +182,43 @@ export function scrollPageTo(target: Element, where: 'start' | 'center', reduced
 }
 
 const timers = new WeakMap<Element, number>();
+
+/** Quiet time after the last scroll event that counts as "the scroll has finished". */
+const SCROLL_SETTLE_MS = 120;
+/** Never wait longer than this for a scroll to finish (for example while the reader keeps scrolling). */
+const ARRIVAL_TIMEOUT_MS = 3000;
+let cancelPendingFlash: (() => void) | null = null;
+
+/**
+ * Highlights an element once the page has stopped scrolling to it, so the
+ * reader sees the highlight on arrival however far the jump was. A newer jump
+ * cancels a highlight still waiting for its scroll to finish.
+ */
+export function flashOnArrival(element: HTMLElement): void {
+  cancelPendingFlash?.();
+  let settle = 0;
+  const finish = () => {
+    cleanup();
+    flash(element);
+  };
+  const onScroll = () => {
+    window.clearTimeout(settle);
+    settle = window.setTimeout(finish, SCROLL_SETTLE_MS);
+  };
+  const timeout = window.setTimeout(finish, ARRIVAL_TIMEOUT_MS);
+  const cleanup = () => {
+    window.clearTimeout(settle);
+    window.clearTimeout(timeout);
+    window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('scrollend', finish);
+    if (cancelPendingFlash === cleanup) cancelPendingFlash = null;
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('scrollend', finish);
+  // Covers a jump that needs no scrolling (already in place, or an instant scroll).
+  settle = window.setTimeout(finish, SCROLL_SETTLE_MS + 30);
+  cancelPendingFlash = cleanup;
+}
 
 export function flash(element: HTMLElement): void {
   window.clearTimeout(timers.get(element));
