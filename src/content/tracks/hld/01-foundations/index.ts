@@ -54,6 +54,14 @@ export const foundations: Module = {
       load: () => import('./apis-rest-graphql-grpc'),
     },
     {
+      slug: 'api-design-pagination-and-versioning',
+      title: "API Design: Pagination, Versioning and Errors",
+      summary: "Designing APIs that last: paging through big lists, changing an API without breaking old clients, and errors clients can act on.",
+      level: 'intermediate',
+      minutes: 17,
+      load: () => import('./api-design-pagination-and-versioning'),
+    },
+    {
       slug: 'latency-and-throughput',
       title: "Latency, Throughput and Bandwidth",
       summary: "The three numbers that describe how fast a system feels and how much it can handle.",

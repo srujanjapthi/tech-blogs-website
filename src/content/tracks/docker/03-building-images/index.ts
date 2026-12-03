@@ -37,5 +37,13 @@ export const buildingImages: Module = {
       minutes: 12,
       load: () => import('./tags-and-registries'),
     },
+    {
+      slug: 'multi-platform-images',
+      title: "Multi-Platform Images",
+      summary: "One image name that runs on Intel and ARM machines: platforms, manifest lists and building with buildx.",
+      level: 'intermediate',
+      minutes: 15,
+      load: () => import('./multi-platform-images'),
+    },
   ],
 };

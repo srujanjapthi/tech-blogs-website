@@ -70,6 +70,14 @@ export const data: Module = {
       load: () => import('./consistent-hashing'),
     },
     {
+      slug: 'hot-keys-and-hot-partitions',
+      title: "Hot Keys and Hot Partitions",
+      summary: "When one key or shard gets most of the traffic: spotting it, and fixes such as splitting, salting, replicas and caching.",
+      level: 'advanced',
+      minutes: 17,
+      load: () => import('./hot-keys-and-hot-partitions'),
+    },
+    {
       slug: 'cap-theorem-and-pacelc',
       title: "CAP Theorem and PACELC",
       summary: "What you must give up when the network splits, and the latency trade-off when it does not.",
@@ -92,6 +100,14 @@ export const data: Module = {
       level: 'intermediate',
       minutes: 13,
       load: () => import('./object-storage'),
+    },
+    {
+      slug: 'data-warehouses-and-olap',
+      title: "Data Warehouses and OLAP",
+      summary: "Why analytics needs a different database: row vs column storage, star schemas, date partitions, and moving data in with ETL, ELT and change data capture.",
+      level: 'intermediate',
+      minutes: 17,
+      load: () => import('./data-warehouses-and-olap'),
     },
   ],
 };

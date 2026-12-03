@@ -38,6 +38,14 @@ export const asyncCommunication: Module = {
       load: () => import('./delivery-guarantees-and-idempotency'),
     },
     {
+      slug: 'backpressure-and-load-shedding',
+      title: "Backpressure and Load Shedding",
+      summary: "When work arrives faster than it can be done: bounded queues, slowing producers down, and dropping work on purpose.",
+      level: 'advanced',
+      minutes: 15,
+      load: () => import('./backpressure-and-load-shedding'),
+    },
+    {
       slug: 'real-time-communication',
       title: "Real-Time: Polling, WebSockets and SSE",
       summary: "Pushing updates to users the moment they happen.",
